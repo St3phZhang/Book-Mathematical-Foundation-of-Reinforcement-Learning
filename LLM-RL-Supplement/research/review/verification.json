@@ -1,0 +1,130 @@
+{
+  "chapter_count": 11,
+  "chapter_cjk_characters": 57020,
+  "chapter_display_math": 302,
+  "chapter_inline_math": 1271,
+  "chapter_math_total": 1573,
+  "appendix_math_total": 76,
+  "exercises": 55,
+  "local_links_checked": 89,
+  "format_or_link_errors": [],
+  "per_file": [
+    {
+      "path": "LLM-RL-Supplement/chapters/11-language-model-as-policy.md",
+      "cjk_characters": 4133,
+      "display_math": 19,
+      "inline_math": 72,
+      "exercises": 4,
+      "sha256": "f13b7d20fe68c8525c9e7a982c824d16d120c27105cd5238f0bb351e6dc81296"
+    },
+    {
+      "path": "LLM-RL-Supplement/chapters/12-reward-and-kl.md",
+      "cjk_characters": 4524,
+      "display_math": 31,
+      "inline_math": 134,
+      "exercises": 5,
+      "sha256": "a52341819faa969a87a74b652141809d7e6fea0e33602fb00fdf42fdaa794553"
+    },
+    {
+      "path": "LLM-RL-Supplement/chapters/13-ppo-rlhf.md",
+      "cjk_characters": 4512,
+      "display_math": 33,
+      "inline_math": 126,
+      "exercises": 5,
+      "sha256": "35d9d3d7b87fff353d67c540ba6c77d2c9ce51f1d7013cf7a495c4440a78ca21"
+    },
+    {
+      "path": "LLM-RL-Supplement/chapters/14-direct-preference-optimization.md",
+      "cjk_characters": 5859,
+      "display_math": 32,
+      "inline_math": 110,
+      "exercises": 6,
+      "sha256": "6e116c69092f441f0bf4b079e3ab850013993b95f6ba1fc221668c2d12ca3089"
+    },
+    {
+      "path": "LLM-RL-Supplement/chapters/15-reinforce-rloo-grpo.md",
+      "cjk_characters": 4707,
+      "display_math": 32,
+      "inline_math": 147,
+      "exercises": 5,
+      "sha256": "8c5a2600c9de6ea1fe47c4f9cb80db1e7a7a28fac5735aabc9b134eec5d343b7"
+    },
+    {
+      "path": "LLM-RL-Supplement/chapters/16-stable-reasoning-optimization.md",
+      "cjk_characters": 5288,
+      "display_math": 24,
+      "inline_math": 164,
+      "exercises": 5,
+      "sha256": "e285c49b77a639547999a069169f788346b9cba889fb5335cac11a142082c86e"
+    },
+    {
+      "path": "LLM-RL-Supplement/chapters/17-verifiable-rewards-and-exploration.md",
+      "cjk_characters": 6805,
+      "display_math": 35,
+      "inline_math": 112,
+      "exercises": 5,
+      "sha256": "c8cec8f75bc83943d12a5669fd39ce257e6d5535209e3ccf9b16a770dafa3a4a"
+    },
+    {
+      "path": "LLM-RL-Supplement/chapters/18-multiturn-agent-rl.md",
+      "cjk_characters": 5889,
+      "display_math": 25,
+      "inline_math": 115,
+      "exercises": 5,
+      "sha256": "b13f56dbd2d70c29ef20756cd3b431df0219855185504eadb460d2c1078d1b26"
+    },
+    {
+      "path": "LLM-RL-Supplement/chapters/19-offpolicy-and-systems.md",
+      "cjk_characters": 5558,
+      "display_math": 31,
+      "inline_math": 129,
+      "exercises": 5,
+      "sha256": "cdfe6f4cfcf9fc034ee149d89fc36b7826357185ad6b63a1745f9674a910d090"
+    },
+    {
+      "path": "LLM-RL-Supplement/chapters/20-pretraining-distillation.md",
+      "cjk_characters": 5511,
+      "display_math": 25,
+      "inline_math": 97,
+      "exercises": 5,
+      "sha256": "c8e4554a1491cb05ce190199b229e97b5cb357f09ca85d30b4813f0a38e94243"
+    },
+    {
+      "path": "LLM-RL-Supplement/chapters/21-experiments-and-evaluation.md",
+      "cjk_characters": 4234,
+      "display_math": 15,
+      "inline_math": 65,
+      "exercises": 5,
+      "sha256": "383eb80d88f66b6bde0c8d9a2cfd88ef468e7e52bcc89dfa323030e9c2e28553"
+    },
+    {
+      "path": "LLM-RL-Supplement/appendices/algorithm-map.md",
+      "cjk_characters": 1078,
+      "display_math": 0,
+      "inline_math": 0,
+      "exercises": 0,
+      "sha256": "2a91a8e6dece513cd5df519f5ad91db06c642e51e649526a3df641e15e2f8337"
+    },
+    {
+      "path": "LLM-RL-Supplement/appendices/notation-and-glossary.md",
+      "cjk_characters": 2045,
+      "display_math": 1,
+      "inline_math": 75,
+      "exercises": 0,
+      "sha256": "5bd1e949457382a15324dfc1c07f0ef32c76cc8640c78bdf1d739fbfe9a66633"
+    }
+  ],
+  "numeric_report.json_matches_committed": true,
+  "numeric_training.csv_matches_committed": true,
+  "link_check_note": "Exclude math and fenced code; the expression [..](e_i-e_j) is mathematical multiplication, not a Markdown link.",
+  "math_compilation": {
+    "katex_version": "0.16.22",
+    "checked": 1649,
+    "failures": []
+  },
+  "chapter_revision": "0b1f45580adfa281a8f534ee64243c9573890cdc",
+  "numeric_checks": 33,
+  "largest_numeric_error": 1.0767720048932006e-10,
+  "reading_edition_generated": true,
+  "changed_paths_outside_supplement": []
+}

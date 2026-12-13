@@ -4,8 +4,8 @@
 
 ## 1. 已完成的交付
 
-- 11 章独立中文正文，约 5.4 万汉字；包含数学推导、原创算例、算法过程、问答和 55 道带解题要点的习题。
-- 正文含 290 个独立公式块，以及 1,140 处行内数学表达式。计数是 Markdown 数学片段数量，不代表不同定理的数量。
+- 11 章独立中文正文，约 5.7 万汉字；包含数学推导、原创算例、算法过程、问答和 55 道带解题要点的习题。
+- 正文含 302 个独立公式块，以及 1,271 处行内数学表达式。计数是 Markdown 数学片段数量，不代表不同定理的数量。
 - 统一符号、算法定位、原书覆盖核查和章节设计。
 - 58 项去重一手来源：50 项论文或书籍、7 项官方实现、1 项作者课程页面。版本固定状态逐项列在 [source-index.md](source-index.md)。
 - 可运行 NumPy 实验、真实计算结果与收敛图；只依赖标准库的连续阅读版合并脚本。
@@ -32,6 +32,11 @@ python3 LLM-RL-Supplement/examples/toy_text_grid.py --check --plot --output /tmp
 | PPO | 正、负优势下分别计算裁剪目标 |
 | 预训练奖励 | 同一输入的共同基准在组中心化中抵消 |
 | 多轮查询 | 独立期望收益与中心有限差分梯度 |
+| 基线方差 | 对三个结果直接枚举二阶矩，与正文展开式独立核算 |
+| 随机分母 | 分别对两个批次计算更新后再取期望，比较方向 |
+| 前缀分布 | 局部比率与完整轨迹比率对两分支期望的不同修正 |
+| 接受目标 | 比较平均 log 接受率与算术平均成功率 |
+| pass@k | 枚举二项分布计数，核对组合估计器的总体期望 |
 
 此外，实验真实执行了各 3,000 步的精确 KL 正则策略梯度和总体 DPO 优化。在参考概率 `(0.5, 0.25, 0.25)`、奖励 `(2, 1, 0)`、KL 系数 1 下，两者均达到闭式解
 
@@ -41,7 +46,7 @@ python3 LLM-RL-Supplement/examples/toy_text_grid.py --check --plot --output /tmp
 
 对应的比较数据是完整比较图上的精确 Bradley–Terry 总体概率。这个设置满足特殊的可实现条件。训练记录见 [training.csv](../examples/results/training.csv)，解释与图见[第 21 章](../chapters/21-experiments-and-evaluation.md)。
 
-本轮新增基线方差、随机分母、前缀分布修正、接受目标差异和 pass@k 枚举检查。下文文献与呈现条目保留初稿核查记录；本轮进展和最终复核状态以 [审阅与修订报告](review-report.md) 为准。
+本轮新增基线方差、随机分母、前缀分布修正、接受目标差异和 pass@k 枚举检查。独立盲评、逐章修改与停止依据见 [审阅与修订报告](review-report.md)。
 
 ## 3. 文献与数学交叉审阅
 
@@ -63,11 +68,11 @@ python3 LLM-RL-Supplement/examples/toy_text_grid.py --check --plot --output /tmp
 | GKD / RLP | 明确回答与 token 分母、前缀采样导数、奖励路径停止梯度 |
 | 跨章算例 | 标注奖励与候选支持集变化，避免把新概率比误代入固定前缀树 |
 
-详细证据见 [review-agentic.md](review-agentic.md)、[review-preference.md](review-preference.md)、[rlhf-sources.md](rlhf-sources.md) 和 [reasoning-sources.md](reasoning-sources.md)。这些记录保留了审阅时的建议与推导过程，正文包含最终修订。
+详细证据见 [review-agentic.md](review-agentic.md)、[review-preference.md](review-preference.md)、[rlhf-sources.md](rlhf-sources.md) 和 [reasoning-sources.md](reasoning-sources.md)。这些记录保留了初稿审阅时的建议与推导过程。后续两轮修订与独立复评记录在 [review/](review/README.md)，正文包含已落实的修改。
 
 ## 4. 文档与呈现检查
 
-- 用 KaTeX 0.16.22 分别编译正文的全部 1,430 处数学片段，未发现语法错误；附录与研究记录中的数学也进行了相同检查。
+- 用 KaTeX 0.16.22 编译修订正文的全部 1,573 处数学片段与附录的 76 处，共 1,649 处，未发现语法错误。
 - 检查代码围栏、折叠选读块、章节导航及相对文件链接。
 - 连续阅读版通过 [build_reading_edition.py](../scripts/build_reading_edition.py) 从分章原文生成，保留公式和代码块；图像与代码使用所指定 GitHub 版本的链接。
 - 实际查看过收敛图，确认坐标、图例和两组结果可以辨认。

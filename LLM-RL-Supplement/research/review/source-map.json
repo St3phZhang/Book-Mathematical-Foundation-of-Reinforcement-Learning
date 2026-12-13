@@ -214,6 +214,13 @@
       "seed": 8113936397706217934,
       "manifest": "round-2/manifest.json",
       "status": "review_and_revision_complete"
+    },
+    {
+      "round": 3,
+      "chapter_revision": "0b1f45580adfa281a8f534ee64243c9573890cdc",
+      "seed": 7707330478194697948,
+      "manifest": "round-3/manifest.json",
+      "status": "independent_reviews_in_progress"
     }
   ],
   "round2_pair_changes": {
@@ -361,6 +368,129 @@
       "anchor": {
         "sha256": "1132b36e5e45b8ebb5007da5f903356ab663b33393be63c2f5bcd3d345eb8993",
         "whitespace_units": 137
+      }
+    }
+  ],
+  "round3_materials": [
+    {
+      "chapter": 11,
+      "candidate": {
+        "sha256": "957e7e4400315f9c23e93370f01cc58831b02bbd931bb03dadd4d06dd68fc51c",
+        "whitespace_units": 527
+      },
+      "anchor": {
+        "sha256": "f438f7a04a6f5ecba6fcd8ca0ba572a083358825ef7245fd36e8ad6a4ee3343d",
+        "whitespace_units": 658
+      }
+    },
+    {
+      "chapter": 12,
+      "candidate": {
+        "sha256": "385342e613d1ab37b8f21d241a5b93fa544328100545d889df6b46fd45dfb494",
+        "whitespace_units": 481
+      },
+      "anchor": {
+        "sha256": "66afcd0d8abe09ce8a805cffce44c4a1ef47b5746f542dd1257857be29131365",
+        "whitespace_units": 478
+      }
+    },
+    {
+      "chapter": 13,
+      "candidate": {
+        "sha256": "106f8403d6719547d0a96892d8b939f0bbd63a60c22f983bcdd96126922141c6",
+        "whitespace_units": 698
+      },
+      "anchor": {
+        "sha256": "0796e1d3d70fd587fc79678032d7f9818a4ba6704925f66bef4dee87f5aa7974",
+        "whitespace_units": 495
+      }
+    },
+    {
+      "chapter": 14,
+      "candidate": {
+        "sha256": "5396326bed8e1542fbdd9e189e22573073e1039821f059a1fb75371f675243a9",
+        "whitespace_units": 518
+      },
+      "anchor": {
+        "sha256": "0d8dd6d1df9a2b0f39a4092cb15c657cdaed5d0d36f01b3e669faa2fc85df5cb",
+        "whitespace_units": 355
+      }
+    },
+    {
+      "chapter": 15,
+      "candidate": {
+        "sha256": "9b24f53d3ac07bf9fca9d23c707d7a67b13f7b1ba780e4cc611e612cd5226961",
+        "whitespace_units": 640
+      },
+      "anchor": {
+        "sha256": "9d52e54e361f85dab371abd2343ae575d945565d907d646da376d6e26a2d786b",
+        "whitespace_units": 537
+      }
+    },
+    {
+      "chapter": 16,
+      "candidate": {
+        "sha256": "9135c0835072862e6e5e9240dee56b285ad2e1b05d6bac38dd8b86067a9018f9",
+        "whitespace_units": 1121
+      },
+      "anchor": {
+        "sha256": "317371821711e2d858f9e43d68c34fbfbb818d44a01e9f5e5e72d4ca28f36978",
+        "whitespace_units": 952
+      }
+    },
+    {
+      "chapter": 17,
+      "candidate": {
+        "sha256": "7750d53b0b1a5ff8211aa52c6509ac2356c15b37a7a76eb11fb2617fb57da511",
+        "whitespace_units": 670
+      },
+      "anchor": {
+        "sha256": "f4dbe36877b5138e7bc5e64b869060370535476448655b7324438e8d0c262b4e",
+        "whitespace_units": 700
+      }
+    },
+    {
+      "chapter": 18,
+      "candidate": {
+        "sha256": "b41d9ce87365bbc6fe3ff13508fc932d231b88cdbfea5094c5871440c5b368da",
+        "whitespace_units": 541
+      },
+      "anchor": {
+        "sha256": "f438f7a04a6f5ecba6fcd8ca0ba572a083358825ef7245fd36e8ad6a4ee3343d",
+        "whitespace_units": 658
+      }
+    },
+    {
+      "chapter": 19,
+      "candidate": {
+        "sha256": "d1aaa15f18f9eb58f03def2d64d9216348f8d822827c51dd55546a4ccbcac5fd",
+        "whitespace_units": 511
+      },
+      "anchor": {
+        "sha256": "6a008f09e0d65bcc17ac13f46d02a0749557f7a51c688a3a4829b8e2ca470f2f",
+        "whitespace_units": 701
+      }
+    },
+    {
+      "chapter": 20,
+      "candidate": {
+        "sha256": "3ba669620cd44c0cc9cbfd3830d677860b434887d524a03c3b0bd7ff3b339780",
+        "whitespace_units": 490
+      },
+      "anchor": {
+        "sha256": "6a008f09e0d65bcc17ac13f46d02a0749557f7a51c688a3a4829b8e2ca470f2f",
+        "whitespace_units": 701
+      }
+    },
+    {
+      "chapter": 21,
+      "candidate": {
+        "sha256": "6b8369045b0f39b71e3565574ccb997a114cdb93454a38f0005981ec0fea495f",
+        "whitespace_units": 351
+      },
+      "anchor": {
+        "sha256": "bc7c10d349b5b92d5f14db2d016d3164b281a82cc59aebe8594b3558b246f4bd",
+        "whitespace_units": 152
       }
     }
   ]
