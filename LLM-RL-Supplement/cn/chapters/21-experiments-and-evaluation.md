@@ -12,14 +12,14 @@
 
 ## 21.2 配套实验的边界与运行方式
 
-本补充教材提供 [toy_text_grid.py](../examples/toy_text_grid.py)。它使用 Python 与 NumPy，在三个完整候选回答上学习 softmax 策略；可选使用 Matplotlib 画图。运行位置为仓库根目录：
+本补充教材提供 [toy_text_grid.py](../../examples/toy_text_grid.py)。它使用 Python 与 NumPy，在三个完整候选回答上学习 softmax 策略；可选使用 Matplotlib 画图。运行位置为仓库根目录：
 
 ```bash
 python3 -m pip install -r LLM-RL-Supplement/examples/requirements.txt
 python3 LLM-RL-Supplement/examples/toy_text_grid.py --check --plot --output /tmp/llm-rl-grid-results
 ```
 
-输出包括 `report.json`、`training.csv` 和 `convergence.svg`。随教材保存的结果位于 [examples/results](../examples/results/)。脚本不下载模型，也不调用外部推理服务。
+输出包括 `report.json`、`training.csv` 和 `convergence.svg`。随教材保存的结果位于 [examples/results](../../examples/results/)。脚本不下载模型，也不调用外部推理服务。
 
 这个实验的用途是核验推导。它没有 Transformer、自然语言泛化、GPU 通信、学习到的奖励模型或真实长回答。图中的更新步数也不代表不同算法在实际训练中的相同 FLOPs。凡是从这个实验推出“某算法在真实 LLM 上更快、更好”的结论，都超出了实验支持的范围。
 
@@ -103,7 +103,7 @@ $$
 
 两种优化都使用学习率 0.3，由参考策略初始化。结果来自随附脚本的实际运行，没有使用真实 LLM 基准。
 
-![有限候选策略的优化结果](../examples/results/convergence.svg)
+![有限候选策略的优化结果](../../examples/results/convergence.svg)
 
 左图比较共同的 KL 正则目标，右图比较与闭式解的 $L_1$ 距离。这里的 DPO 使用完整比较图、精确总体偏好概率和可实现模型，满足第 14 章推导所需的特殊条件。若改成少量含噪偏好、缺失比较边、模型容量受限或不同奖励标度，结论就需要重新验证。
 
@@ -322,7 +322,7 @@ $$
 3. Rafailov et al., *Direct Preference Optimization: Your Language Model is Secretly a Reward Model*, 2023，条件推导参见第 14 章。https://arxiv.org/abs/2305.18290
 4. Schulman et al., *High-Dimensional Continuous Control Using Generalized Advantage Estimation*, 2015/ICLR 2016。https://arxiv.org/abs/1506.02438
 5. Espeholt et al., *IMPALA: Scalable Distributed Deep-RL with Importance Weighted Actor-Learner Architectures*, ICML 2018，V-trace 与固定点。https://proceedings.mlr.press/v80/espeholt18a.html
-6. 本教材实验源代码：[toy_text_grid.py](../examples/toy_text_grid.py)；完整数值：[report.json](../examples/results/report.json)；训练序列：[training.csv](../examples/results/training.csv)。
+6. 本教材实验源代码：[toy_text_grid.py](../../examples/toy_text_grid.py)；完整数值：[report.json](../../examples/results/report.json)；训练序列：[training.csv](../../examples/results/training.csv)。
 
 ---
 

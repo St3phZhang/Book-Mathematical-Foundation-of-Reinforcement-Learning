@@ -21,7 +21,7 @@ python3 -m pip install -r LLM-RL-Supplement/examples/requirements.txt
 python3 LLM-RL-Supplement/examples/toy_text_grid.py --check --plot --output /tmp/llm-rl-grid-results
 ```
 
-本次修订后运行通过 **33 项检查**，其中最大绝对误差为 `1.0767720048932006e-10`。完整结果保存在 [report.json](../examples/results/report.json)。
+本次修订后运行通过 **33 项检查**，其中最大绝对误差为 `1.0767720048932006e-10`。完整结果保存在 [report.json](../../examples/results/report.json)。
 
 | 检查范围 | 使用的独立判据 |
 |---|---|
@@ -44,7 +44,7 @@ python3 LLM-RL-Supplement/examples/toy_text_grid.py --check --plot --output /tmp
 (0.7989726093, 0.1469627985, 0.0540645922)
 ```
 
-对应的比较数据是完整比较图上的精确 Bradley–Terry 总体概率。这个设置满足特殊的可实现条件。训练记录见 [training.csv](../examples/results/training.csv)，解释与图见[第 21 章](../chapters/21-experiments-and-evaluation.md)。
+对应的比较数据是完整比较图上的精确 Bradley–Terry 总体概率。这个设置满足特殊的可实现条件。训练记录见 [training.csv](../../examples/results/training.csv)，解释与图见[第 21 章](../chapters/21-experiments-and-evaluation.md)。
 
 本轮新增基线方差、随机分母、前缀分布修正、接受目标差异和 pass@k 枚举检查。独立盲评、逐章修改与停止依据见 [审阅与修订报告](review-report.md)。
 
@@ -74,7 +74,7 @@ python3 LLM-RL-Supplement/examples/toy_text_grid.py --check --plot --output /tmp
 
 - 用 KaTeX 0.16.22 编译修订正文的全部 1,581 处数学片段与附录的 76 处，共 1,657 处，未发现语法错误。
 - 检查代码围栏、折叠选读块、章节导航及相对文件链接。
-- 连续阅读版通过 [build_reading_edition.py](../scripts/build_reading_edition.py) 从分章原文生成，保留公式和代码块；图像与代码使用所指定 GitHub 版本的链接。
+- 连续阅读版通过 [build_reading_edition.py](../../scripts/build_reading_edition.py) 从分章原文生成，保留公式和代码块；图像与代码使用所指定 GitHub 版本的链接。
 - 实际查看过收敛图，确认坐标、图例和两组结果可以辨认。
 
 KaTeX 编译证明数学语法可解析，不等于证明数学命题正确，也不保证所有阅读器完全相同的排版。Markdown 中的 Mermaid 与折叠段落需要阅读器支持；公式和正文不依赖这些交互功能。

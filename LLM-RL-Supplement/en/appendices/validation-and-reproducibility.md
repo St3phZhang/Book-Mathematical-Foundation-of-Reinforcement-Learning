@@ -1,0 +1,91 @@
+# Appendix D: Validation and reproducibility
+
+The experiments in this supplement are small mathematical experiments. They use a finite response space so that expectations can be evaluated exactly and gradients can be checked independently by finite differences. This makes the assumptions visible and the calculations reproducible.
+
+## D.1 Running the experiment
+
+From the repository root:
+
+```bash
+python3 -m pip install -r LLM-RL-Supplement/examples/requirements.txt
+python3 LLM-RL-Supplement/examples/toy_text_grid.py --check --plot --output /tmp/llm-rl-grid-results
+```
+
+The script uses NumPy; Matplotlib is needed only for `--plot`. It does not download a model or contact an inference service. Its outputs are `report.json`, `training.csv`, and, with plotting enabled, `convergence.svg`.
+
+The English-edition preparation reran the shared program on 2026-12-13. All **33 numerical checks passed**. The largest absolute discrepancy was approximately $1.08\times10^{-10}$. The [recorded numerical report](../../examples/results/report.json) contains the individual values, and [Chapter 21](../chapters/21-experiments-and-evaluation.md) develops their interpretation.
+
+| Mathematical question | Independent numerical comparison |
+|---|---|
+| Does a token policy define the stated response distribution? | Enumerate paths, including EOS and truncation outcomes. |
+| Are the KL-regularized and DPO gradients correct? | Compare analytic expressions with central finite differences. |
+| Do the closed-form policy weights solve the regularized objective? | Evaluate the stationary condition at the analytic optimum. |
+| What happens when a group baseline includes the current sample? | Enumerate every candidate group for several group sizes. |
+| How do termination and collection truncation affect GAE? | Use distinct successor-value conditions. |
+| Does PPO clipping depend on the advantage sign? | Evaluate positive- and negative-advantage cases separately. |
+| Does a common reward offset survive group centering? | Compute centered coefficients before and after the offset. |
+| Is the tool-query policy gradient consistent with expected utility? | Compare trajectory-based and directly differentiated expectations. |
+| Which baseline minimizes variance in the finite example? | Enumerate second moments and compare the derived expression. |
+| Can a random length denominator change a mean update direction? | Normalize each possible batch before taking its expectation. |
+| Does a local ratio correct a prefix distribution? | Compare local and full-trajectory changes of measure. |
+| Do two acceptance-based objectives weight tasks identically? | Compare mean log acceptance with arithmetic mean success. |
+| Is the finite-sample pass@$k$ estimator unbiased? | Enumerate the binomial success-count distribution. |
+
+Passing these checks supports the expressions used in the finite examples. It does not remove the assumptions from the mathematical arguments.
+
+## D.2 A complete optimization example
+
+The program also runs 3,000 steps of exact KL-regularized policy optimization and 3,000 steps of population DPO. The reference distribution is $(0.5,0.25,0.25)$, rewards are $(2,1,0)$, and the KL coefficient is 1. Both procedures approach the analytic optimum
+
+$$
+\pi^*=(0.7989726093,\;0.1469627985,\;0.0540645922).
+$$
+
+The preference probabilities are exact Bradley–Terry population probabilities on a complete comparison graph. The policy can represent any interior distribution on the three candidates. These assumptions are essential to the agreement. The result does not imply identical optimization trajectories, finite-data behavior, or large-model performance.
+
+See the [training record](../../examples/results/training.csv) and [convergence figure](../../examples/results/convergence.svg). Both editions use the same code and numerical outputs.
+
+## D.3 Checking the Markdown edition
+
+Run the structural check from the repository root:
+
+```bash
+python3 LLM-RL-Supplement/scripts/check_english_edition.py
+```
+
+It checks that Chapters 11–21 are present, that all exercise identifiers and numbered equations in the Chinese source remain represented, that numbered citations resolve to the chapter bibliography, and that local file links resolve after the bilingual reorganization. It also checks for unbalanced optional-reading blocks and unexpected Chinese prose in English chapter files.
+
+The source has **55 exercises**: four in Chapter 11, six in Chapter 14, and five in each other chapter. Preserving their identifiers is an integrity check; the independent review must still examine the questions and solutions themselves.
+
+Mathematical syntax is additionally checked with KaTeX 0.16.22 during editorial validation. Parsing can identify malformed commands or delimiters, but cannot establish a theorem's correctness. Similarly, file-link checks do not guarantee that every online source remains available or that every Markdown reader renders Mermaid diagrams and optional-reading blocks identically.
+
+The syntax check can be repeated with a separately installed KaTeX package:
+
+```bash
+npm install --prefix /tmp/llm-rl-md-tools --no-audit --no-fund katex@0.16.22
+node LLM-RL-Supplement/scripts/check_math.cjs \
+  --katex-module /tmp/llm-rl-md-tools/node_modules/katex
+```
+
+The [review directory](../review/README.md) records the actual checks and independent reviews for the published revision. Any counts there apply to the specified revision rather than all future edits.
+
+## D.4 Rebuilding the continuous edition
+
+The chapter files and appendices are the maintained sources. To rebuild the complete English Markdown file:
+
+```bash
+python3 LLM-RL-Supplement/scripts/build_reading_edition.py \
+  --language en \
+  --output /tmp/llm-rl-supplement-en.md \
+  --revision main
+```
+
+Use `--language cn` for the Chinese edition. The default remains `cn` for compatibility with existing commands. The script refuses to build an edition missing one of Chapters 11–21. Mathematical expressions and code blocks are protected while links are rewritten.
+
+## D.5 What has not been reproduced
+
+No full-scale language-model pretraining, RLHF, reasoning-RL, or tool-agent training has been run as part of this edition. The cited papers' performance claims have been checked against their primary reports, not reproduced on matching hardware and datasets. The optional experimental projects in Chapter 21 are proposed exercises, not completed results.
+
+The independent reviews address mathematics, pedagogy, English, coverage, and source support. They are AI-assisted editorial reviews and do not amount to external peer review or endorsement by the original book's author.
+
+[English contents](../README.md) · [Source guide](source-guide.md)
