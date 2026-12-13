@@ -32,6 +32,8 @@
 | 20 | [预训练、自训练与蒸馏的衔接](chapters/20-pretraining-distillation.md) | STaR、ReST、ReST-EM、蒸馏/GKD、RPT、Quiet-STaR、RLP |
 | 21 | [实验与评估](chapters/21-experiments-and-evaluation.md) | 可运行有限策略实验、梯度核验、pass@k、计算预算、对照设计 |
 
+审阅进展与逐章修改见 [审阅与修订报告](research/review-report.md)，匿名评审依据见 [方法与原始记录](research/review/README.md)。
+
 辅助材料：[统一符号与术语](appendices/notation-and-glossary.md) · [算法定位速查](appendices/algorithm-map.md) · [一手来源索引](research/source-index.md) · [验证说明](research/validation.md)。
 
 ### 三条阅读路线

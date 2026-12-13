@@ -21,7 +21,7 @@ python3 -m pip install -r LLM-RL-Supplement/examples/requirements.txt
 python3 LLM-RL-Supplement/examples/toy_text_grid.py --check --plot --output /tmp/llm-rl-grid-results
 ```
 
-本次运行通过 **22 项检查**，其中最大绝对误差为 `1.0767720048932006e-10`。完整结果保存在 [report.json](../examples/results/report.json)。
+本次修订后运行通过 **33 项检查**，其中最大绝对误差为 `1.0767720048932006e-10`。完整结果保存在 [report.json](../examples/results/report.json)。
 
 | 检查范围 | 使用的独立判据 |
 |---|---|
@@ -40,6 +40,8 @@ python3 LLM-RL-Supplement/examples/toy_text_grid.py --check --plot --output /tmp
 ```
 
 对应的比较数据是完整比较图上的精确 Bradley–Terry 总体概率。这个设置满足特殊的可实现条件。训练记录见 [training.csv](../examples/results/training.csv)，解释与图见[第 21 章](../chapters/21-experiments-and-evaluation.md)。
+
+本轮新增基线方差、随机分母、前缀分布修正、接受目标差异和 pass@k 枚举检查。下文文献与呈现条目保留初稿核查记录；本轮进展和最终复核状态以 [审阅与修订报告](review-report.md) 为准。
 
 ## 3. 文献与数学交叉审阅
 

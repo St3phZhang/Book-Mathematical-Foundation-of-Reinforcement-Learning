@@ -1,0 +1,366 @@
+{
+  "baseline_commit": "963ebe8cc3a410fa941827eba3510d28f96e5a78",
+  "original_book_commit": "05c6c971818c1bb44ad9638b22bab12a35a976c3",
+  "method_reference_commit": "6854744467762272cac78483e454099fc3f7ba10",
+  "language": "原书英文保留，新增选节译成英文；数学排版、章号和来源标签统一。翻译保真问题及修复另见报告，首轮材料保持冻结。",
+  "word_count_definition": "Whitespace-separated segments, including mathematical fragments; used only for coarse length matching, not tokenizer counts.",
+  "limits": [
+    "Paired complete sections are sampled from each chapter, not whole chapters.",
+    "Original reference texts and images are not redistributed.",
+    "Topic fingerprints, translation bias, and same-model-family correlations remain possible.",
+    "Some original reference passages have their own mathematical ambiguities; they were not repaired in the review copies."
+  ],
+  "pairs": [
+    {
+      "chapter": 11,
+      "candidate_sections": "11.5, including worked example 11.1",
+      "anchor_sections": "10.1, including Algorithm 10.1",
+      "anchor_print_pages": [
+        216,
+        217
+      ],
+      "matching_note": "Convert a known policy-gradient objective into a sample update; explain action-value estimation or response sampling.",
+      "limitations": "Candidate includes two parameterizations and a numerical example; anchor has a two-network algorithm, with policy-gradient theorem assumed.",
+      "baseline_whitespace_tokens": {
+        "candidate": 503,
+        "anchor": 404
+      },
+      "baseline_sha256": {
+        "candidate": "e272b6f86bef720493fa25a0f682fa005850a52cb670198ed1e49351b07f285c",
+        "anchor": "79c9e4a241279285b7a4b7bde5cc56a49b7650b8d96ab077b0021d8e1474097c"
+      }
+    },
+    {
+      "chapter": 12,
+      "candidate_sections": "12.4.1–12.4.2 (including optional KL proof)",
+      "anchor_sections": "3.3.1–3.3.2",
+      "anchor_print_pages": [
+        39,
+        40
+      ],
+      "matching_note": "Solve maximization over a finite action/response distribution; work through examples and restate the mathematical structure.",
+      "limitations": "KL/Lagrange optimization requires more calculus than linear maximization; original adds matrix-vector form. Prior KL knowledge given for the candidate.",
+      "baseline_whitespace_tokens": {
+        "candidate": 413,
+        "anchor": 478
+      },
+      "baseline_sha256": {
+        "candidate": "495ef85feee5227d05b35b0ae45143a8b664fefc9cb176b1a6e0932df2818610",
+        "anchor": "66afcd0d8abe09ce8a805cffce44c4a1ef47b5746f542dd1257857be29131365"
+      }
+    },
+    {
+      "chapter": 13,
+      "candidate_sections": "13.3.1–13.3.3",
+      "anchor_sections": "7.3",
+      "anchor_print_pages": [
+        138,
+        139
+      ],
+      "matching_note": "Derive multistep TD estimators, relate endpoints to Monte Carlo, explain bias/variance and implementation.",
+      "limitations": "GAE mixes n-step estimates and has a numerical example; Sarsa uses one fixed n and discusses online delay.",
+      "baseline_whitespace_tokens": {
+        "candidate": 521,
+        "anchor": 495
+      },
+      "baseline_sha256": {
+        "candidate": "4ad77de7d99b4b1efe3ce2b4f0b888b9274eb702d0643664616f071d0f7ce194",
+        "anchor": "945b5cdcada1543d3db24ae48569cd4af4ecb191387baa5a3359cd1ac54ea2e4"
+      }
+    },
+    {
+      "chapter": 14,
+      "candidate_sections": "14.2.1–14.2.3",
+      "anchor_sections": "10.3.2, including Box 10.2",
+      "anchor_print_pages": [
+        224,
+        225
+      ],
+      "matching_note": "Transform a population objective by probability identities into a trainable expression; explain the assumptions and give a complete derivation.",
+      "limitations": "Candidate is a reward-policy reparameterization; anchor needs discounted occupancy and importance sampling. The prerequisite note supplies the identity used by its proof.",
+      "baseline_whitespace_tokens": {
+        "candidate": 452,
+        "anchor": 355
+      },
+      "baseline_sha256": {
+        "candidate": "0aa469ee636d1f57bbcec25deb3f7122d39bb6b60dd0696a1df50574b051e410",
+        "anchor": "0d8dd6d1df9a2b0f39a4092cb15c657cdaed5d0d36f01b3e669faa2fc85df5cb"
+      }
+    },
+    {
+      "chapter": 15,
+      "candidate_sections": "15.3 (complete, including optional box and 15.3.1 ReMax)",
+      "anchor_sections": "10.2.1 (complete, including Box 10.1)",
+      "anchor_print_pages": "217–219",
+      "matching_note": "baseline invariance and variance",
+      "limitations": "Full baseline section selected; RLOO is reviewed in full chapter audit but is not part of this blind comparison. Neutral prerequisites restore the response example needed by the revision. Original equation references renumbered, original chapter identity removed; no mathematical correction made to anchor.",
+      "baseline_whitespace_tokens": {
+        "candidate": 439,
+        "anchor": 537
+      },
+      "baseline_sha256": {
+        "candidate": "ffbfe6e7ca64ebb3de392297212585ffc64ed43ac1d026540bbb171f491bc442",
+        "anchor": "9d52e54e361f85dab371abd2343ae575d945565d907d646da376d6e26a2d786b"
+      }
+    },
+    {
+      "chapter": 16,
+      "candidate_sections": "16.2–16.3 (complete consecutive sections)",
+      "anchor_sections": "6.4.3–6.4.4 (complete consecutive subsections)",
+      "anchor_print_pages": "118–121; Figure 6.5 on printed page 118",
+      "matching_note": "sample aggregation and its gradient effects",
+      "limitations": "Original Figure 6.5 retained as cropped figure-mean-estimation.png; chart axes and curves preserved, page header/figure number removed. Caption retained. Running-mean prerequisite restored; equation references renumbered. Explicit assumptions in new text are part of that text, not added to anchor.",
+      "baseline_whitespace_tokens": {
+        "candidate": 879,
+        "anchor": 952
+      },
+      "baseline_sha256": {
+        "candidate": "e805dfcb8515ee30cadca296e30db4fc57e09c9e797f18cacd23e523fdb0df8c",
+        "anchor": "317371821711e2d858f9e43d68c34fbfbb818d44a01e9f5e5e72d4ca28f36978"
+      }
+    },
+    {
+      "chapter": 17,
+      "candidate_sections": "17.6 (complete, including 17.6.1–17.6.3)",
+      "anchor_sections": "5.4.1–5.4.2 (complete consecutive subsections, including Algorithm 5.3)",
+      "anchor_print_pages": "89–91",
+      "matching_note": "exploration, sampling support and effective reward signal",
+      "limitations": "Topic match is conceptual rather than algorithm-identical. The original provides an implementable MC loop, whereas the candidate studies exploration constraints. Original forward reference to Figure 5.8 removed; no explanatory claim from that figure is needed for the included derivation. Connected grid, MC improvement and exploring-start prerequisites supplied neutrally. No original mathematical claim corrected.",
+      "baseline_whitespace_tokens": {
+        "candidate": 585,
+        "anchor": 700
+      },
+      "baseline_sha256": {
+        "candidate": "6580eb48cb7f1801e92fd942847c268e27b48a4845099015b823d32e44512041",
+        "anchor": "f4dbe36877b5138e7bc5e64b869060370535476448655b7324438e8d0c262b4e"
+      }
+    },
+    {
+      "chapter": 18,
+      "candidate_sections": "18.4（含18.4.1、18.4.2与折扣选读，全部完整）",
+      "anchor_sections": "原9.4（含Algorithm9.1）",
+      "anchor_print_pages": "210–212",
+      "matching_note": "finite-trajectory score function to reward-to-go; Monte Carlo policy-gradient construction",
+      "limitations": "基础策略梯度的两种展开。原书直接从已给梯度出发，新增展开多轮条件期望，现代主题略难；完整短节匹配，不强行等长。",
+      "baseline_whitespace_tokens": {
+        "candidate": 516,
+        "anchor": 658
+      },
+      "baseline_sha256": {
+        "candidate": "32e25874716938ef61f344b83e6a50e3c817fe9d0522b70a11a8ea2b0948e570",
+        "anchor": "f438f7a04a6f5ecba6fcd8ca0ba572a083358825ef7245fd36e8ad6a4ee3343d"
+      }
+    },
+    {
+      "chapter": 19,
+      "candidate_sections": "19.3（含19.3.1–19.3.3，全部完整）",
+      "anchor_sections": "原10.3.1",
+      "anchor_print_pages": "221–224",
+      "matching_note": "change-of-measure identity, support, example, policy gradient",
+      "limitations": "原书单步变量均值；新增从单步延至整轨迹，难度略高。都含支持反例、公式与使用解释。",
+      "baseline_whitespace_tokens": {
+        "candidate": 495,
+        "anchor": 701
+      },
+      "baseline_sha256": {
+        "candidate": "d535bb6ffe92096f3fe1ad4307e32aedf3ff2e7263f0e3a8a19d9bdd7c53a808",
+        "anchor": "6a008f09e0d65bcc17ac13f46d02a0749557f7a51c688a3a4829b8e2ca470f2f"
+      }
+    },
+    {
+      "chapter": 20,
+      "candidate_sections": "20.2（含20.2.1、算例20.1、20.2.2，全部完整）",
+      "anchor_sections": "原6.4引入主体及6.4.1（至6.4.2之前）",
+      "anchor_print_pages": "114–116",
+      "matching_note": "a population objective, a data distribution, and the gradient estimator connecting them",
+      "limitations": "原书SGD与均值估计；新增接受分布与加权似然。前者基础优化，后者应用分布转换；按教学任务匹配。",
+      "baseline_whitespace_tokens": {
+        "candidate": 437,
+        "anchor": 659
+      },
+      "baseline_sha256": {
+        "candidate": "9d27f5b7a312eb65e0453722b5daab0681ec078b71e5610d746a0256c1ede9a8",
+        "anchor": "3a7bb940078c14dcc96140570613178998c3df2252958df36df8e5cdb49a4332"
+      }
+    },
+    {
+      "chapter": 21,
+      "candidate_sections": "21.7（含21.7.1–21.7.3，全部完整）",
+      "anchor_sections": "原5.1（含Box5.1、Figure5.2）",
+      "anchor_print_pages": "78–80",
+      "matching_note": "estimate a success/mean probability from samples and identify dependence assumptions",
+      "limitations": "新增还覆盖预算与泛化，原书集中估计器与方差。保留完整节界的代价是内容范围不完全相同；不把排序当严格同题测验。",
+      "baseline_whitespace_tokens": {
+        "candidate": 516,
+        "anchor": 672
+      },
+      "baseline_sha256": {
+        "candidate": "ccfa2f8807c9b3c053c088b48173718be020035e2f48762acd179c4f943a29a5",
+        "anchor": "4f56499b560f44742fa24847b15b6f637f7f0ad0634cfa519ef948d30122560a"
+      }
+    }
+  ],
+  "rounds": [
+    {
+      "round": 1,
+      "chapter_revision": "963ebe8cc3a410fa941827eba3510d28f96e5a78",
+      "seed": 3000928918222572297,
+      "manifest": "round-1/manifest.json",
+      "status": "review_and_revision_complete"
+    },
+    {
+      "round": 2,
+      "chapter_revision": "0082c4a424940b1e2228cf93d1dec8c4592cb559",
+      "seed": 8113936397706217934,
+      "manifest": "round-2/manifest.json",
+      "status": "independent_reviews_in_progress"
+    }
+  ],
+  "round2_pair_changes": {
+    "11": {
+      "anchor_sections": "9.4 including Algorithm 9.1",
+      "reason": "两名首轮评审判定QAC与完整回答REINFORCE教学任务不可比；改为同类采样策略梯度。",
+      "shared_anchor_with": 18
+    },
+    "20": {
+      "anchor_sections": "10.3.1 complete",
+      "reason": "两名首轮评审判定基础SGD与接受条件分布任务不可比；改为完整换测度教学单元。",
+      "shared_anchor_with": 19
+    },
+    "21": {
+      "candidate_sections": "21.7.1 complete",
+      "anchor_sections": "Box 5.1 complete",
+      "reason": "首轮三位评审均判定泛化/预算/覆盖率整体与均值估计不匹配；收窄至估计量与其无偏性证明。",
+      "limitations": "篇幅约2:1，组合估计与基础均值方差证明仍有难度差异。"
+    }
+  },
+  "preparation_corrections": [
+    "首轮15匿名标题残留group estimates，与已收窄的完整15.3不符。第二轮修正标题，首轮保持冻结。",
+    "首轮21英译将含糊的全部失败比例指代提前改为补集，不能用其判断原中文该句正确性。第一轮修订已修正中文，第二轮同步。",
+    "第二轮将16裁剪函数补回移至明确前置知识，恢复13原书锚点漏录的n上标，统一14/18的花体D。",
+    "13修订译本H改H_t与中文同步；实际送审内容以各轮manifest的哈希为准。"
+  ],
+  "round2_materials": [
+    {
+      "chapter": 11,
+      "candidate": {
+        "sha256": "bdd26933e7e21d14ba51d63cbc5763d25a6b3bf8cc27749d548198de9aaa6bff",
+        "whitespace_units": 516
+      },
+      "anchor": {
+        "sha256": "f438f7a04a6f5ecba6fcd8ca0ba572a083358825ef7245fd36e8ad6a4ee3343d",
+        "whitespace_units": 658
+      }
+    },
+    {
+      "chapter": 12,
+      "candidate": {
+        "sha256": "385342e613d1ab37b8f21d241a5b93fa544328100545d889df6b46fd45dfb494",
+        "whitespace_units": 481
+      },
+      "anchor": {
+        "sha256": "66afcd0d8abe09ce8a805cffce44c4a1ef47b5746f542dd1257857be29131365",
+        "whitespace_units": 478
+      }
+    },
+    {
+      "chapter": 13,
+      "candidate": {
+        "sha256": "106f8403d6719547d0a96892d8b939f0bbd63a60c22f983bcdd96126922141c6",
+        "whitespace_units": 698
+      },
+      "anchor": {
+        "sha256": "0796e1d3d70fd587fc79678032d7f9818a4ba6704925f66bef4dee87f5aa7974",
+        "whitespace_units": 495
+      }
+    },
+    {
+      "chapter": 14,
+      "candidate": {
+        "sha256": "5396326bed8e1542fbdd9e189e22573073e1039821f059a1fb75371f675243a9",
+        "whitespace_units": 518
+      },
+      "anchor": {
+        "sha256": "0d8dd6d1df9a2b0f39a4092cb15c657cdaed5d0d36f01b3e669faa2fc85df5cb",
+        "whitespace_units": 355
+      }
+    },
+    {
+      "chapter": 15,
+      "candidate": {
+        "sha256": "9b24f53d3ac07bf9fca9d23c707d7a67b13f7b1ba780e4cc611e612cd5226961",
+        "whitespace_units": 640
+      },
+      "anchor": {
+        "sha256": "9d52e54e361f85dab371abd2343ae575d945565d907d646da376d6e26a2d786b",
+        "whitespace_units": 537
+      }
+    },
+    {
+      "chapter": 16,
+      "candidate": {
+        "sha256": "52810bda3fe427633498cc814b0b7a44d3ae41bdea205c6d7b5ba9e01c2dbe8c",
+        "whitespace_units": 1043
+      },
+      "anchor": {
+        "sha256": "317371821711e2d858f9e43d68c34fbfbb818d44a01e9f5e5e72d4ca28f36978",
+        "whitespace_units": 952
+      }
+    },
+    {
+      "chapter": 17,
+      "candidate": {
+        "sha256": "7750d53b0b1a5ff8211aa52c6509ac2356c15b37a7a76eb11fb2617fb57da511",
+        "whitespace_units": 670
+      },
+      "anchor": {
+        "sha256": "f4dbe36877b5138e7bc5e64b869060370535476448655b7324438e8d0c262b4e",
+        "whitespace_units": 700
+      }
+    },
+    {
+      "chapter": 18,
+      "candidate": {
+        "sha256": "b41d9ce87365bbc6fe3ff13508fc932d231b88cdbfea5094c5871440c5b368da",
+        "whitespace_units": 541
+      },
+      "anchor": {
+        "sha256": "f438f7a04a6f5ecba6fcd8ca0ba572a083358825ef7245fd36e8ad6a4ee3343d",
+        "whitespace_units": 658
+      }
+    },
+    {
+      "chapter": 19,
+      "candidate": {
+        "sha256": "d1aaa15f18f9eb58f03def2d64d9216348f8d822827c51dd55546a4ccbcac5fd",
+        "whitespace_units": 511
+      },
+      "anchor": {
+        "sha256": "6a008f09e0d65bcc17ac13f46d02a0749557f7a51c688a3a4829b8e2ca470f2f",
+        "whitespace_units": 701
+      }
+    },
+    {
+      "chapter": 20,
+      "candidate": {
+        "sha256": "3ba669620cd44c0cc9cbfd3830d677860b434887d524a03c3b0bd7ff3b339780",
+        "whitespace_units": 490
+      },
+      "anchor": {
+        "sha256": "6a008f09e0d65bcc17ac13f46d02a0749557f7a51c688a3a4829b8e2ca470f2f",
+        "whitespace_units": 701
+      }
+    },
+    {
+      "chapter": 21,
+      "candidate": {
+        "sha256": "6b8369045b0f39b71e3565574ccb997a114cdb93454a38f0005981ec0fea495f",
+        "whitespace_units": 351
+      },
+      "anchor": {
+        "sha256": "1132b36e5e45b8ebb5007da5f903356ab663b33393be63c2f5bcd3d345eb8993",
+        "whitespace_units": 137
+      }
+    }
+  ]
+}
