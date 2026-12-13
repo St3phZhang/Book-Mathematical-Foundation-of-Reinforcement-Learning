@@ -213,7 +213,7 @@
       "chapter_revision": "0082c4a424940b1e2228cf93d1dec8c4592cb559",
       "seed": 8113936397706217934,
       "manifest": "round-2/manifest.json",
-      "status": "independent_reviews_in_progress"
+      "status": "review_and_revision_complete"
     }
   ],
   "round2_pair_changes": {
@@ -238,7 +238,8 @@
     "首轮15匿名标题残留group estimates，与已收窄的完整15.3不符。第二轮修正标题，首轮保持冻结。",
     "首轮21英译将含糊的全部失败比例指代提前改为补集，不能用其判断原中文该句正确性。第一轮修订已修正中文，第二轮同步。",
     "第二轮将16裁剪函数补回移至明确前置知识，恢复13原书锚点漏录的n上标，统一14/18的花体D。",
-    "13修订译本H改H_t与中文同步；实际送审内容以各轮manifest的哈希为准。"
+    "13修订译本H改H_t与中文同步；实际送审内容以各轮manifest的哈希为准。",
+    "第三轮为完整Box5.1补回原5.1正文已有的X有限值域前置条件；证明框正文、配对和节界不变。第二轮材料仍保持冻结，有限方差相关批评需考虑这一摘录上下文缺口。"
   ],
   "round2_materials": [
     {
