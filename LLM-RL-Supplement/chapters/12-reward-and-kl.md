@@ -153,7 +153,7 @@ $$
 
 $$
 J_\beta(\pi)
-=\mathbb E_{x\sim D}\left[
+=\mathbb E_{x\sim\mathcal D}\left[
 \mathbb E_{y\sim\pi(\cdot\mid x)}R(x,y)
 -\beta D_{\mathrm{KL}}\big(\pi(\cdot\mid x)\|\pi_{\mathrm{ref}}(\cdot\mid x)\big)
 \right],\quad \beta>0.
@@ -183,7 +183,15 @@ $$
 \tag{12.6}
 $$
 
-加入乘子 $\alpha$，对 $p_y$ 求导，
+对概率和约束加入乘子 $\alpha$，拉格朗日函数为
+
+$$
+\mathcal F(p,\alpha)=\sum_y p_yR_y
+-\beta\sum_y p_y\log\frac{p_y}{q_y}
++\alpha\left(\sum_y p_y-1\right).
+$$
+
+先寻找所有 $p_y>0$ 的驻点，对 $p_y$ 求导并令其为零，
 
 $$
 R_y-\beta\left(\log\frac{p_y}{q_y}+1\right)+\alpha=0.
@@ -201,7 +209,7 @@ Z(x)=\sum_y\pi_{\mathrm{ref}}(y\mid x)\exp(R(x,y)/\beta).
 \tag{12.7}
 $$
 
-这个结果适用于在完整概率分布上进行的优化。若策略被限制在某个神经网络参数族中，网络未必能够精确表示 $\pi^*$，梯度法也未必找到全局最优点。[2]
+因为 $q_y>0$、$R_y$ 有限、$\beta>0$，式 (12.7) 给出的每个概率都严格为正，满足刚才求导使用的内部点条件。下面的 KL 非负性验证进一步排除了边界分布得到更大目标值的可能。这个结果适用于在完整概率分布上进行的优化。若策略被限制在某个神经网络参数族中，网络未必能够精确表示 $\pi^*$，梯度法也未必找到全局最优点。[2]
 
 <details>
 <summary>选读：用 KL 非负性验证全局最优性</summary>
@@ -268,13 +276,12 @@ $$
 $$
 D_{\mathrm{KL}}\big(\pi_\theta(y\mid x)\|\pi_{\mathrm{ref}}(y\mid x)\big)
 =\mathbb E_{y\sim\pi_\theta}\left[\sum_t k_t\right]
-=\mathbb E_{s_t\sim\pi_\theta}\left[
-\sum_t D_{\mathrm{KL}}\big(\pi_\theta(\cdot\mid s_t)\|\pi_{\mathrm{ref}}(\cdot\mid s_t)\big)
-\right].
+=\sum_{t=1}^{H}\sum_s d_{\theta,t}(s\mid x)
+D_{\mathrm{KL}}\big(\pi_\theta(\cdot\mid s)\|\pi_{\mathrm{ref}}(\cdot\mid s)\big).
 \tag{12.9}
 $$
 
-式 (12.9) 采用有限时域、包含 EOS 的完整回答，并把终止后的项视为零。最后一项的前缀分布由当前策略诱导。若用另一个行为策略的回答直接求平均，通常不能把结果称为当前策略 KL 的无偏估计。
+这里 $d_{\theta,t}(s\mid x)=P_{\pi_\theta}(T\ge t,s_t=s\mid x)$ 是“回答尚未结束且前缀为 $s$”的概率，其对 $s$ 求和为 $P(T\ge t\mid x)$，未必等于 1。式 (12.9) 采用有限时域，计入实际生成的 EOS，并把终止后的项视为零；这正是随机长度回答仍能使用 KL 链式法则的原因。最后一项的前缀权重由当前策略诱导。若用另一个行为策略的回答直接求平均，通常不能把结果称为当前策略 KL 的无偏估计。
 
 **样本值与期望值必须区分。** 如果某个被采样 token 的当前概率小于参考概率，它的 $k_t$ 为负。这不违反 KL 非负性，因为非负性约束的是按相应分布取出的期望。
 
@@ -417,9 +424,9 @@ AI 评价可能有位置偏差、长度偏差和共享错误。对同一回答�
 
 ### 习题 12.1：奖励的零点
 
-把例 12.1 中两个回答的奖励都加上 100。比较概率和式 (12.7) 的最优策略分别如何变化？
+对于同一输入，把三个候选回答的奖励都加上 100。比较概率和式 (12.7) 的最优策略分别如何变化？如果只给 $y_A,y_B$ 加 100、保留 $y_C$ 的奖励不变，结论是否相同？
 
-**解题要点。** 分数差不变，因此比较概率不变。最优策略的所有未归一化权重同乘 $e^{100/\beta}$，归一化后不变。期望奖励和正则化目标值增加 100。
+**解题要点。** 同时平移全部回答时，所有分数差不变，比较概率不变；最优策略的全部未归一化权重同乘 $e^{100/\beta}$，归一化后不变。期望奖励和正则化目标值增加 100。只平移 $y_A,y_B$ 时，它们之间的比较概率仍不变，但它们相对 $y_C$ 的分数差增大，完整最优策略也会改变。
 
 ### 习题 12.2：并列最高分
 

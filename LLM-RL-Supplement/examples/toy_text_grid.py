@@ -226,6 +226,47 @@ def check_assertions() -> dict:
         return p * (q - 0.1) + (1 - p) * 0.5
     checked("two_turn_agent_return", agent_return(np.array([alpha, eta])), 0.58)
     checked("two_turn_agent_gradient", finite_difference(agent_return, np.array([alpha, eta])), [0.048, 0.064], 2e-9)
+
+    # Ch15: evaluate variance directly over outcomes, independently of the
+    # expanded quadratic printed in the text. A baseline can also hurt.
+    scores = np.eye(3) - REFERENCE[None, :]
+    for baseline, expected in ((0.0, 0.3515625), (0.75, 0.09375),
+                               (0.65, 0.0875), (2.0, 1.2265625)):
+        sample_gradients = (TASK_REWARDS - baseline)[:, None] * scores
+        mean_gradient = REFERENCE @ sample_gradients
+        trace_variance = float(
+            REFERENCE @ np.sum(sample_gradients ** 2, axis=1)
+            - mean_gradient @ mean_gradient)
+        checked(f"baseline_trace_variance_b{baseline}", trace_variance, expected)
+
+    # Ch16: batch normalization is a random weight, not a fixed learning rate.
+    batch_sums = np.array([[2.0, 0.0], [0.0, 6.0]])
+    lengths = np.array([2.0, 6.0])
+    checked("constant_length_expected_gradient", np.mean(batch_sums / 6.0, axis=0), [1 / 6, 1 / 2])
+    checked("random_length_expected_gradient", np.mean(batch_sums / lengths[:, None], axis=0), [1 / 2, 1 / 2])
+
+    # Ch19: correcting only the last action leaves the prefix distribution old.
+    behavior_prefix = np.array([0.9, 0.1])
+    target_prefix = np.array([0.1, 0.9])
+    branch_reward = np.array([0.0, 1.0])
+    checked("local_ratio_misses_prefix_distribution", behavior_prefix @ branch_reward, 0.1)
+    checked("trajectory_ratio_corrects_prefix_distribution",
+            behavior_prefix @ ((target_prefix / behavior_prefix) * branch_reward), 0.9)
+
+    # Ch20: log of per-task acceptance and mean success are distinct objectives.
+    before, after = np.array([0.9, 0.1]), np.array([0.5, 0.25])
+    checked("mean_log_acceptance_improves", float(np.log(after).mean() > np.log(before).mean()), 1.0)
+    checked("mean_success_can_decrease", [before.mean(), after.mean()], [0.5, 0.375])
+
+    # Ch21: enumerate binomial counts to check the combinatorial estimator's
+    # expectation, instead of substituting an empirical success rate.
+    n, k, success = 5, 2, 0.3
+    expected_pass = 0.0
+    for count in range(n + 1):
+        mass = math.comb(n, count) * success ** count * (1 - success) ** (n - count)
+        failure_sets = math.comb(n - count, k) if n - count >= k else 0
+        expected_pass += mass * (1 - failure_sets / math.comb(n, k))
+    checked("pass_at_k_unbiased_binomial_enumeration", expected_pass, 1 - (1 - success) ** k)
     return {"passed": len(tests), "checks": tests, "largest_error": max(t["max_abs_error"] for t in tests)}
 
 

@@ -28,7 +28,7 @@ $\pi_{\mathrm{old}}$ 是本轮采样前保存的策略快照。本章首先假�
 对于一个不显含策略参数的整段任务奖励，
 
 $$
-J(\theta)=\mathbb E_{x\sim D,y\sim\pi_\theta}[R(x,y)].
+J(\theta)=\mathbb E_{x\sim\mathcal D,y\sim\pi_\theta}[R(x,y)].
 $$
 
 对有限回答空间展开求导，
@@ -111,10 +111,10 @@ $$
 
 ### 13.3.2 从混合多步估计到递推式
 
-设当前位置距离终止还有 $H=T-t+1$ 个动作。对 $n<H$ 的估计赋权 $(1-\lambda)\lambda^{n-1}$，最后的 $H$ 步估计赋权 $\lambda^{H-1}$。这些权重之和为 1。把式 (13.6) 代入，$\delta_{t+l}$ 的总系数为
+设当前位置距离终止还有 $H_t=T-t+1$ 个动作。对 $n<H_t$ 的估计赋权 $(1-\lambda)\lambda^{n-1}$，最后的 $H_t$ 步估计赋权 $\lambda^{H_t-1}$。这些权重之和为 1。把式 (13.6) 代入，$\delta_{t+l}$ 的总系数为
 
 $$
-\gamma^l\left[(1-\lambda)\sum_{n=l+1}^{H-1}\lambda^{n-1}+\lambda^{H-1}\right]
+\gamma^l\left[(1-\lambda)\sum_{n=l+1}^{H_t-1}\lambda^{n-1}+\lambda^{H_t-1}\right]
 =(\gamma\lambda)^l.
 $$
 
@@ -136,7 +136,22 @@ $$
 - 当 $\lambda=1$，在完整终止轨迹上得到 $G_t-V_{\mathrm{old}}(s_t)$。
 - 当 $0<\lambda<1$，不同长度估计共同参与。
 
-通常用偏差与方差的折衷解释 $\lambda$。精确说，如果价值函数本身准确且采样匹配，多个 $\lambda$ 都可以给出相应的正确期望；近似价值函数和截断边界使误差进入估计。不存在一个对所有任务最好的 $\lambda$。
+通常用偏差与方差的折衷解释 $\lambda$，但要区分“优势数值有偏”与“策略梯度有偏”。完整终止轨迹上的 $\lambda=1$ 给出 $G_t-V_{\mathrm{old}}(s_t)$：即使价值估计不准确，它仍只是与当前动作无关的基线，所以不使 on-policy 策略梯度产生偏差。$\lambda<1$ 则使用后续状态的估计值，后续状态受当前动作影响，价值误差可能进入期望策略梯度。如果价值函数准确且采样匹配，各个 $\lambda$ 都可给出正确的优势条件期望。不存在一个对所有任务最好的 $\lambda$。
+
+<details>
+<summary>选读：价值误差从哪里进入 GAE？</summary>
+
+记 $e(s)=V_{\mathrm{old}}(s)-V^{\pi_{\mathrm{old}}}(s)$，终止状态满足 $e=0$。将近似价值与真实价值分别代入式 (13.7)，二者差为
+
+$$
+\widehat A_t[V_{\mathrm{old}}]-\widehat A_t[V^{\pi_{\mathrm{old}}}]
+=-e(s_t)+\gamma(1-\lambda)
+\sum_{l=1}^{H_t-1}(\gamma\lambda)^{l-1}e(s_{t+l}).
+$$
+
+这是把相邻 TD 残差中的价值误差合并后的结果。第一项只依赖当前状态，乘上当前 score-function 后期望为零。后面各项涉及动作之后访问的状态，通常不能同样消去；当 $\lambda=1$ 时，它们全部消失。若轨迹只在系统边界截断且后继价值误差不为零，还需保留边界项 $\gamma(\gamma\lambda)^{H_t-1}e(s_{t+H_t})$。这个分解说明了为何终止规则和 bootstrap 精度会改变偏差。
+
+</details>
 
 ### 13.3.3 手算三个 token 的优势
 
@@ -237,13 +252,22 @@ $$
 \tag{13.13}
 $$
 
-其中 $g$ 是替代目标梯度，$F$ 是该点 KL 的 Hessian，在常见正则条件下对应 Fisher 信息矩阵。若 $F$ 可逆，拉格朗日一阶条件给出 $\Delta$ 与 $F^{-1}g$ 同方向，用约束确定长度，
+其中 $g$ 是替代目标梯度。为什么 KL 从二阶开始？在新旧策略相同处 KL 为零且取得最小值，一阶导数为零。记 $u(s,a)=\nabla_\theta\log\pi_\theta(a\mid s)|_{\theta_{\mathrm{old}}}$，在有限固定支持、可交换求导与求和等条件下，二阶矩阵为
+
+$$
+F=\mathbb E_{s\sim d_{\mathrm{old}},a\sim\pi_{\mathrm{old}}}
+[u(s,a)u(s,a)^\top].
+$$
+
+它也叫 Fisher 信息矩阵；$\Delta^\top F\Delta$ 衡量同一次参数移动造成的局部概率变化。若 $F$ 可逆、$g\ne0$，拉格朗日一阶条件给出 $\Delta$ 与 $F^{-1}g$ 同方向，用约束确定长度，
 
 $$
 \Delta^*
 =\sqrt{\frac{2\eta_{\mathrm{KL}}}{g^\top F^{-1}g}}\,F^{-1}g.
 \tag{13.14}
 $$
+
+例如在一个前缀只有两个动作，令 $p=\sigma(\theta)$。两种动作的 score 分别为 $1-p$ 与 $-p$，所以 $F=p(1-p)^2+(1-p)p^2=p(1-p)$。若旧概率 $p=1/2$、只有第一个动作奖励为 1，则 $g=p(1-p)=1/4$。取 $\eta_{\mathrm{KL}}=0.005$，式 (13.14) 给出 $\Delta^*=0.2$，新概率约为 $0.5498$。读者可以直接计算新旧二项分布的 KL 来检查局部近似，而不必先操作大矩阵。若 $g=0$，这个局部线性模型没有指定的改善方向，应保持 $\Delta=0$，不能使用含零分母的式 (13.14)。
 
 实际算法用矩阵向量积和共轭梯度等方法近似计算方向，并用阻尼、线搜索处理近似误差。神经网络参数存在冗余时，$F$ 也未必可逆，式 (13.14) 不能直接照搬为求矩阵逆的代码。
 
@@ -380,7 +404,7 @@ InstructGPT 还研究了把预训练语言建模梯度混入后训练的 PPO-ptx
 $$
 J_{\mathrm{total}}(\theta)
 =J_\beta(\theta)+\alpha_{\mathrm{ptx}}
-\mathbb E_{z\sim D_{\mathrm{pretrain}}}[\log\pi_\theta(z)],
+\mathbb E_{z\sim\mathcal D_{\mathrm{pretrain}}}[\log\pi_\theta(z)],
 \qquad\alpha_{\mathrm{ptx}}\ge0.
 \tag{13.20}
 $$

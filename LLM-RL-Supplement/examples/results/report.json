@@ -107,7 +107,7 @@
     ]
   },
   "verification": {
-    "passed": 22,
+    "passed": 33,
     "checks": [
       {
         "name": "grid_task_rewards",
@@ -196,6 +196,50 @@
       {
         "name": "two_turn_agent_gradient",
         "max_abs_error": 3.024606953783149e-11
+      },
+      {
+        "name": "baseline_trace_variance_b0.0",
+        "max_abs_error": 0.0
+      },
+      {
+        "name": "baseline_trace_variance_b0.75",
+        "max_abs_error": 0.0
+      },
+      {
+        "name": "baseline_trace_variance_b0.65",
+        "max_abs_error": 2.7755575615628914e-17
+      },
+      {
+        "name": "baseline_trace_variance_b2.0",
+        "max_abs_error": 0.0
+      },
+      {
+        "name": "constant_length_expected_gradient",
+        "max_abs_error": 0.0
+      },
+      {
+        "name": "random_length_expected_gradient",
+        "max_abs_error": 0.0
+      },
+      {
+        "name": "local_ratio_misses_prefix_distribution",
+        "max_abs_error": 0.0
+      },
+      {
+        "name": "trajectory_ratio_corrects_prefix_distribution",
+        "max_abs_error": 0.0
+      },
+      {
+        "name": "mean_log_acceptance_improves",
+        "max_abs_error": 0.0
+      },
+      {
+        "name": "mean_success_can_decrease",
+        "max_abs_error": 0.0
+      },
+      {
+        "name": "pass_at_k_unbiased_binomial_enumeration",
+        "max_abs_error": 1.1102230246251565e-16
       }
     ],
     "largest_error": 1.0767720048932006e-10
