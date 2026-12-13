@@ -1,12 +1,12 @@
 {
   "chapter_count": 11,
-  "chapter_cjk_characters": 57088,
+  "chapter_cjk_characters": 57107,
   "chapter_display_math": 303,
-  "chapter_inline_math": 1276,
-  "chapter_math_total": 1579,
+  "chapter_inline_math": 1278,
+  "chapter_math_total": 1581,
   "appendix_math_total": 76,
   "exercises": 55,
-  "local_links_checked": 89,
+  "local_links_checked": 94,
   "format_or_link_errors": [],
   "per_file": [
     {
@@ -83,11 +83,11 @@
     },
     {
       "path": "LLM-RL-Supplement/chapters/20-pretraining-distillation.md",
-      "cjk_characters": 5579,
+      "cjk_characters": 5598,
       "display_math": 26,
-      "inline_math": 102,
+      "inline_math": 104,
       "exercises": 5,
-      "sha256": "fbd419945a057dc2c8e202fb3d736d0f8e9ea74633e1b50a0d5ae00ce5e5035f"
+      "sha256": "96f113f850a6c5ec8680f359e597022720bd896e1215b52a457228ed79b62a19"
     },
     {
       "path": "LLM-RL-Supplement/chapters/21-experiments-and-evaluation.md",
@@ -119,13 +119,63 @@
   "link_check_note": "Exclude math and fenced code; the expression [..](e_i-e_j) is mathematical multiplication, not a Markdown link.",
   "math_compilation": {
     "katex_version": "0.16.22",
-    "checked": 1655,
+    "checked": 1657,
     "failures": []
   },
-  "chapter_revision": "0b1f45580adfa281a8f534ee64243c9573890cdc",
   "numeric_checks": 33,
   "largest_numeric_error": 1.0767720048932006e-10,
   "reading_edition_generated": true,
   "changed_paths_outside_supplement": [],
-  "incremental_validation_note": "Chapter 20 normalization bridge added after the 0b1f455 revision; all other chapter and appendix hashes are unchanged. Updated chapter 20 expressions recompiled; numeric implementation unchanged."
+  "incremental_validation_note": "All chapter and appendix formulas were compiled at the full-review checkpoint. Chapter 20 was recompiled after its normalization bridge and again after the final local J definition (130 expressions). All other chapter and appendix SHA-256 hashes remain unchanged. Numeric implementation and its 33-check results remain unchanged.",
+  "last_blind_review_revision": "696ae2b68b204e367e8bd98c1449a272093092d7",
+  "verified_content": "Final chapter and appendix bytes identified by per_file.sha256 in this commit; includes the post-round-4 local J definition.",
+  "final_ch20_math_check": {
+    "version": "0.16.22",
+    "checked": 130,
+    "failures": []
+  },
+  "review_record_validation": [
+    {
+      "round": 1,
+      "reviewer_contexts": 3,
+      "pairwise_judgments": 33,
+      "balanced_first_two_sides": true,
+      "overall": {
+        "candidate": 14,
+        "not_comparable": 11,
+        "tie": 6,
+        "anchor": 2
+      }
+    },
+    {
+      "round": 2,
+      "reviewer_contexts": 3,
+      "pairwise_judgments": 33,
+      "balanced_first_two_sides": true,
+      "overall": {
+        "candidate": 18,
+        "not_comparable": 15
+      }
+    },
+    {
+      "round": 3,
+      "reviewer_contexts": 3,
+      "pairwise_judgments": 33,
+      "balanced_first_two_sides": true,
+      "overall": {
+        "candidate": 20,
+        "tie": 1,
+        "not_comparable": 12
+      }
+    },
+    {
+      "round": 4,
+      "reviewer_contexts": 3,
+      "pairwise_judgments": 3,
+      "balanced_first_two_sides": true,
+      "overall": {
+        "candidate": 3
+      }
+    }
+  ]
 }

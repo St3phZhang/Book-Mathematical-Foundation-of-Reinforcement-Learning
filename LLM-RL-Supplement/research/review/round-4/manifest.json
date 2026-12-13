@@ -1,0 +1,115 @@
+{
+  "round": 4,
+  "seed": 1167935584654635154,
+  "chapters": [
+    20
+  ],
+  "method": "random pair order; balanced first-two-reviewer side reversal; fresh ids",
+  "reviewers": [
+    {
+      "reader": 1,
+      "packet_sha256": "fa2afd18e9657cfb7d5fcf5da08e875400da6e16eb6141f74ead1b03842d5479",
+      "pairs": [
+        {
+          "pair_id": "P01",
+          "chapter": 20,
+          "materials": [
+            {
+              "id": "M95BAD65C",
+              "role": "candidate",
+              "sha256": "8ac7fb4590b77d7b003f51912b2b29a5e878a16e072dbbfc31a6fbaade3d7f12",
+              "characters": 4562,
+              "whitespace_tokens": 551,
+              "position": 1,
+              "figures": []
+            },
+            {
+              "id": "M5C751AEB",
+              "role": "anchor",
+              "sha256": "6a008f09e0d65bcc17ac13f46d02a0749557f7a51c688a3a4829b8e2ca470f2f",
+              "characters": 5364,
+              "whitespace_tokens": 696,
+              "position": 2,
+              "figures": [
+                {
+                  "file": "figure-M5C751AEB-1.png",
+                  "sha256": "7f604e745b34c61739bd7bb7311483efe23d05bd1deb6bc5c0844832b2b9747a"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "reader": 2,
+      "packet_sha256": "dfdd12d2074e7b0da1f1208d07c87ccd5f5d8b635b0e8177fdae5a37d4741b17",
+      "pairs": [
+        {
+          "pair_id": "P01",
+          "chapter": 20,
+          "materials": [
+            {
+              "id": "MF15D60DD",
+              "role": "anchor",
+              "sha256": "6a008f09e0d65bcc17ac13f46d02a0749557f7a51c688a3a4829b8e2ca470f2f",
+              "characters": 5364,
+              "whitespace_tokens": 696,
+              "position": 1,
+              "figures": [
+                {
+                  "file": "figure-MF15D60DD-1.png",
+                  "sha256": "7f604e745b34c61739bd7bb7311483efe23d05bd1deb6bc5c0844832b2b9747a"
+                }
+              ]
+            },
+            {
+              "id": "MF963D906",
+              "role": "candidate",
+              "sha256": "8ac7fb4590b77d7b003f51912b2b29a5e878a16e072dbbfc31a6fbaade3d7f12",
+              "characters": 4562,
+              "whitespace_tokens": 551,
+              "position": 2,
+              "figures": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "reader": 3,
+      "packet_sha256": "b8da746146072021d4eed3ba920c3a0b94cef5f2fac9f5c226d4f67959bc4251",
+      "pairs": [
+        {
+          "pair_id": "P01",
+          "chapter": 20,
+          "materials": [
+            {
+              "id": "MF204B148",
+              "role": "candidate",
+              "sha256": "8ac7fb4590b77d7b003f51912b2b29a5e878a16e072dbbfc31a6fbaade3d7f12",
+              "characters": 4562,
+              "whitespace_tokens": 551,
+              "position": 1,
+              "figures": []
+            },
+            {
+              "id": "MFBF31347",
+              "role": "anchor",
+              "sha256": "6a008f09e0d65bcc17ac13f46d02a0749557f7a51c688a3a4829b8e2ca470f2f",
+              "characters": 5364,
+              "whitespace_tokens": 696,
+              "position": 2,
+              "figures": [
+                {
+                  "file": "figure-MFBF31347-1.png",
+                  "sha256": "7f604e745b34c61739bd7bb7311483efe23d05bd1deb6bc5c0844832b2b9747a"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

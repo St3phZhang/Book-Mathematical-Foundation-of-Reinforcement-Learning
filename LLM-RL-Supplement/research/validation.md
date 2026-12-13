@@ -5,7 +5,7 @@
 ## 1. 已完成的交付
 
 - 11 章独立中文正文，约 5.7 万汉字；包含数学推导、原创算例、算法过程、问答和 55 道带解题要点的习题。
-- 正文含 303 个独立公式块，以及 1,276 处行内数学表达式。计数是 Markdown 数学片段数量，不代表不同定理的数量。
+- 正文含 303 个独立公式块，以及 1,278 处行内数学表达式。计数是 Markdown 数学片段数量，不代表不同定理的数量。
 - 统一符号、算法定位、原书覆盖核查和章节设计。
 - 58 项去重一手来源：50 项论文或书籍、7 项官方实现、1 项作者课程页面。版本固定状态逐项列在 [source-index.md](source-index.md)。
 - 可运行 NumPy 实验、真实计算结果与收敛图；只依赖标准库的连续阅读版合并脚本。
@@ -68,11 +68,11 @@ python3 LLM-RL-Supplement/examples/toy_text_grid.py --check --plot --output /tmp
 | GKD / RLP | 明确回答与 token 分母、前缀采样导数、奖励路径停止梯度 |
 | 跨章算例 | 标注奖励与候选支持集变化，避免把新概率比误代入固定前缀树 |
 
-详细证据见 [review-agentic.md](review-agentic.md)、[review-preference.md](review-preference.md)、[rlhf-sources.md](rlhf-sources.md) 和 [reasoning-sources.md](reasoning-sources.md)。这些记录保留了初稿审阅时的建议与推导过程。后续两轮修订与独立复评记录在 [review/](review/README.md)，正文包含已落实的修改。
+详细证据见 [review-agentic.md](review-agentic.md)、[review-preference.md](review-preference.md)、[rlhf-sources.md](rlhf-sources.md) 和 [reasoning-sources.md](reasoning-sources.md)。这些记录保留了初稿审阅时的建议与推导过程。后续三轮全范围审阅修订与第四轮定向复核记录在 [review/](review/README.md)，正文包含已落实的修改。第四轮后补齐的一处局部目标定义由主编核验，未再次盲评。
 
 ## 4. 文档与呈现检查
 
-- 用 KaTeX 0.16.22 编译修订正文的全部 1,579 处数学片段与附录的 76 处，共 1,655 处，未发现语法错误。
+- 用 KaTeX 0.16.22 编译修订正文的全部 1,581 处数学片段与附录的 76 处，共 1,657 处，未发现语法错误。
 - 检查代码围栏、折叠选读块、章节导航及相对文件链接。
 - 连续阅读版通过 [build_reading_edition.py](../scripts/build_reading_edition.py) 从分章原文生成，保留公式和代码块；图像与代码使用所指定 GitHub 版本的链接。
 - 实际查看过收敛图，确认坐标、图例和两组结果可以辨认。

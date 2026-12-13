@@ -3,7 +3,7 @@
   "original_book_commit": "05c6c971818c1bb44ad9638b22bab12a35a976c3",
   "method_reference_commit": "6854744467762272cac78483e454099fc3f7ba10",
   "language": "原书英文保留，新增选节译成英文；数学排版、章号和来源标签统一。翻译保真问题及修复另见报告，首轮材料保持冻结。",
-  "word_count_definition": "Whitespace-separated segments, including mathematical fragments; used only for coarse length matching, not tokenizer counts.",
+  "word_count_definition": "Whitespace-separated segments, including mathematical fragments; used only for coarse length matching. This source map counts prepared excerpt files; manifests count rendered packet bodies after anonymous figure-link rewriting, so their counts may differ slightly.",
   "limits": [
     "Paired complete sections are sampled from each chapter, not whole chapters.",
     "Original reference texts and images are not redistributed.",
@@ -220,7 +220,18 @@
       "chapter_revision": "0b1f45580adfa281a8f534ee64243c9573890cdc",
       "seed": 7707330478194697948,
       "manifest": "round-3/manifest.json",
-      "status": "reviews_complete_minor_bridge_revision"
+      "status": "review_and_revision_complete"
+    },
+    {
+      "round": 4,
+      "chapter_revision": "696ae2b68b204e367e8bd98c1449a272093092d7",
+      "seed": 1167935584654635154,
+      "chapters": [
+        20
+      ],
+      "manifest": "round-4/manifest.json",
+      "status": "review_complete_minor_definition_copyedit",
+      "post_review_edit": "Added the local definition of J in section 20.2.2. Editor-checked; not reviewed in a fifth blind round."
     }
   ],
   "round2_pair_changes": {
@@ -493,5 +504,26 @@
         "whitespace_units": 152
       }
     }
-  ]
+  ],
+  "round4_materials": [
+    {
+      "chapter": 20,
+      "candidate": {
+        "sha256": "8ac7fb4590b77d7b003f51912b2b29a5e878a16e072dbbfc31a6fbaade3d7f12",
+        "whitespace_units": 551
+      },
+      "anchor": {
+        "sha256": "6a008f09e0d65bcc17ac13f46d02a0749557f7a51c688a3a4829b8e2ca470f2f",
+        "whitespace_units": 701
+      }
+    }
+  ],
+  "completion": {
+    "full_rounds": 3,
+    "targeted_rounds": 1,
+    "fresh_judge_contexts": 12,
+    "pairwise_judgments": 102,
+    "maximum_rounds": 4,
+    "post_final_review_change": "Local J definition added to chapter 20 by the editor; no further blind review. Per-file final hashes are recorded in verification.json."
+  }
 }
