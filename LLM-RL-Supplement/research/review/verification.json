@@ -1,9 +1,9 @@
 {
   "chapter_count": 11,
-  "chapter_cjk_characters": 57020,
-  "chapter_display_math": 302,
-  "chapter_inline_math": 1271,
-  "chapter_math_total": 1573,
+  "chapter_cjk_characters": 57088,
+  "chapter_display_math": 303,
+  "chapter_inline_math": 1276,
+  "chapter_math_total": 1579,
   "appendix_math_total": 76,
   "exercises": 55,
   "local_links_checked": 89,
@@ -83,11 +83,11 @@
     },
     {
       "path": "LLM-RL-Supplement/chapters/20-pretraining-distillation.md",
-      "cjk_characters": 5511,
-      "display_math": 25,
-      "inline_math": 97,
+      "cjk_characters": 5579,
+      "display_math": 26,
+      "inline_math": 102,
       "exercises": 5,
-      "sha256": "c8e4554a1491cb05ce190199b229e97b5cb357f09ca85d30b4813f0a38e94243"
+      "sha256": "fbd419945a057dc2c8e202fb3d736d0f8e9ea74633e1b50a0d5ae00ce5e5035f"
     },
     {
       "path": "LLM-RL-Supplement/chapters/21-experiments-and-evaluation.md",
@@ -119,12 +119,13 @@
   "link_check_note": "Exclude math and fenced code; the expression [..](e_i-e_j) is mathematical multiplication, not a Markdown link.",
   "math_compilation": {
     "katex_version": "0.16.22",
-    "checked": 1649,
+    "checked": 1655,
     "failures": []
   },
   "chapter_revision": "0b1f45580adfa281a8f534ee64243c9573890cdc",
   "numeric_checks": 33,
   "largest_numeric_error": 1.0767720048932006e-10,
   "reading_edition_generated": true,
-  "changed_paths_outside_supplement": []
+  "changed_paths_outside_supplement": [],
+  "incremental_validation_note": "Chapter 20 normalization bridge added after the 0b1f455 revision; all other chapter and appendix hashes are unchanged. Updated chapter 20 expressions recompiled; numeric implementation unchanged."
 }

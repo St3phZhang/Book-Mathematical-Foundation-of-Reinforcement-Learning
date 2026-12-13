@@ -64,12 +64,18 @@ def main() -> None:
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--round", type=int, required=True)
     parser.add_argument("--reviewers", type=int, default=3)
+    parser.add_argument("--chapters", type=int, nargs="+", choices=range(11, 22),
+                        default=list(range(11, 22)),
+                        help="Limit a follow-up review to specified complete units")
     parser.add_argument("--seed", type=int)
     args = parser.parse_args()
+    scope = sorted(set(args.chapters))
+    if len(scope) != len(args.chapters):
+        raise ValueError("Chapter identifiers must not be repeated")
     seed = args.seed if args.seed is not None else secrets.randbits(64)
     rng = random.Random(seed)
     inputs = {}
-    for chapter in range(11, 22):
+    for chapter in scope:
         for role in ("candidate", "anchor"):
             path = args.materials / f"ch{chapter}_{role}.md"
             data = path.read_bytes()
@@ -79,12 +85,12 @@ def main() -> None:
                 raise ValueError(f"Possible provenance leak: {path.name}")
             inputs[(chapter, role)] = (body, digest(data))
     args.output.mkdir(parents=True, exist_ok=True)
-    manifest = {"round": args.round, "seed": seed,
+    manifest = {"round": args.round, "seed": seed, "chapters": scope,
                 "method": "random pair order; balanced first-two-reviewer side reversal; fresh ids",
                 "reviewers": []}
-    first_sides = {c: rng.randrange(2) for c in range(11, 22)}
+    first_sides = {c: rng.randrange(2) for c in scope}
     for reviewer in range(1, args.reviewers + 1):
-        chapters = list(range(11, 22))
+        chapters = scope.copy()
         rng.shuffle(chapters)
         folder = args.output / f"reader-{reviewer}"
         folder.mkdir(exist_ok=True)
@@ -124,7 +130,7 @@ def main() -> None:
     (args.output / "manifest.json").write_text(
         json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(json.dumps({"round": args.round, "seed": seed,
-                      "reviewers": args.reviewers, "pairs_per_reviewer": 11}))
+                      "reviewers": args.reviewers, "pairs_per_reviewer": len(scope)}))
 
 
 if __name__ == "__main__":
