@@ -1,0 +1,3 @@
+numpy>=1.24
+# Optional, used only with --plot:
+matplotlib>=3.7

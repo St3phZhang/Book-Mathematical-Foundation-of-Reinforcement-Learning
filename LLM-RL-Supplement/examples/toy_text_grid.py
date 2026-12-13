@@ -1,0 +1,327 @@
+#!/usr/bin/env python3
+"""Exact, small experiments for the LLM RL supplement (Python 3 + NumPy).
+
+This is a finite candidate policy, not an LLM benchmark or production trainer.
+Run: python3 LLM-RL-Supplement/examples/toy_text_grid.py --check --output /tmp/grid-results
+All expectations used for correctness checks are enumerated or computed exactly.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import itertools
+import json
+import math
+from pathlib import Path
+
+import numpy as np
+
+
+CANDIDATES = ("R D STOP", "D R STOP", "R STOP")
+REFERENCE = np.array([0.5, 0.25, 0.25], dtype=float)
+TASK_REWARDS = np.array([1.0, 1.0, 0.0])
+# Chapter 12's explicitly modified route-preference reward.
+PREFERENCE_REWARDS = np.array([2.0, 1.0, 0.0])
+
+
+def execute_grid(text: str) -> dict:
+    """Execute the four-cell grid; invalid format and truncation are explicit."""
+    row, col = 0, 0
+    tokens = text.split()
+    stopped = False
+    valid = bool(tokens)
+    moves = {"R": (0, 1), "D": (1, 0), "L": (0, -1), "U": (-1, 0)}
+    for idx, token in enumerate(tokens):
+        if token == "STOP":
+            stopped = True
+            valid = valid and idx == len(tokens) - 1
+            break
+        if token not in moves:
+            valid = False
+            break
+        dr, dc = moves[token]
+        nr, nc = row + dr, col + dc
+        if 0 <= nr < 2 and 0 <= nc < 2:
+            row, col = nr, nc
+    return {
+        "position": [row, col], "terminated": stopped,
+        "truncated": valid and not stopped, "valid": valid,
+        "reward": float(valid and stopped and (row, col) == (1, 1)),
+    }
+
+
+def softmax(logits: np.ndarray) -> np.ndarray:
+    shifted = logits - np.max(logits)
+    exps = np.exp(shifted)
+    return exps / exps.sum()
+
+
+def sigmoid(value: float) -> float:
+    if value >= 0:
+        return 1.0 / (1.0 + math.exp(-value))
+    ev = math.exp(value)
+    return ev / (1.0 + ev)
+
+
+def kl_optimum(rewards: np.ndarray, reference: np.ndarray, beta: float) -> np.ndarray:
+    if beta <= 0 or np.any(reference <= 0):
+        raise ValueError("This example requires beta > 0 and full reference support")
+    return softmax(np.log(reference) + rewards / beta)
+
+
+def regularized_objective_gradient(
+    logits: np.ndarray, rewards: np.ndarray, reference: np.ndarray, beta: float
+) -> tuple[float, np.ndarray]:
+    policy = softmax(logits)
+    shaped = rewards - beta * np.log(policy / reference)
+    objective = float(policy @ shaped)
+    gradient = policy * (shaped - objective)
+    return objective, gradient
+
+
+def dpo_population_loss_gradient(
+    logits: np.ndarray, rewards: np.ndarray, reference: np.ndarray, beta: float
+) -> tuple[float, np.ndarray]:
+    """Population BT preferences for all unordered pairs; no finite-label noise.
+
+    BT uses sigmoid(R_i-R_j). DPO uses beta times the log-policy-ratio gap.
+    Conditions deliberately match the exact KL optimum in this finite setting.
+    """
+    policy = softmax(logits)
+    ratios = np.log(policy / reference)
+    gradient = np.zeros_like(logits)
+    loss = 0.0
+    pairs = list(itertools.combinations(range(len(policy)), 2))
+    for i, j in pairs:
+        target = sigmoid(float(rewards[i] - rewards[j]))
+        delta = beta * float(ratios[i] - ratios[j])
+        loss += float(np.logaddexp(0.0, delta)) - target * delta
+        weight = beta * (sigmoid(delta) - target)
+        gradient[i] += weight
+        gradient[j] -= weight
+    return loss / len(pairs), gradient / len(pairs)
+
+
+def finite_difference(fn, values: np.ndarray, h: float = 1e-6) -> np.ndarray:
+    result = np.zeros_like(values)
+    for i in range(len(values)):
+        offset = np.zeros_like(values)
+        offset[i] = h
+        result[i] = (fn(values + offset) - fn(values - offset)) / (2 * h)
+    return result
+
+
+def exact_group_gradient(
+    policy: np.ndarray, rewards: np.ndarray, group_size: int, baseline: str
+) -> np.ndarray:
+    """Enumerate independent complete-response samples from the same prompt.
+
+    No clipping, no KL, no response-length averaging; scores are logit scores.
+    GRPO here means ONLY its standardized group-advantage estimator component.
+    The epsilon-free zero-variance groups are assigned zero advantage explicitly.
+    """
+    if group_size < 2:
+        raise ValueError("At least two responses are required")
+    result = np.zeros_like(policy)
+    eye = np.eye(len(policy))
+    for sample in itertools.product(range(len(policy)), repeat=group_size):
+        ids = np.array(sample)
+        probability = float(np.prod(policy[ids]))
+        batch_rewards = rewards[ids]
+        centered = batch_rewards - batch_rewards.mean()
+        if baseline == "inclusive":
+            advantages = centered
+        elif baseline == "rloo":
+            advantages = centered * group_size / (group_size - 1)
+        elif baseline == "standardized":
+            std = float(batch_rewards.std(ddof=0))
+            advantages = centered / std if std > 0 else np.zeros(group_size)
+        else:
+            raise ValueError(baseline)
+        scores = eye[ids] - policy[None, :]
+        result += probability * np.mean(advantages[:, None] * scores, axis=0)
+    return result
+
+
+def gae(
+    rewards: np.ndarray, values: np.ndarray, bootstrap_value: float,
+    terminated: bool, gamma: float = 1.0, lam: float = 0.9
+) -> np.ndarray:
+    """One stored segment. Only true MDP termination forces bootstrap to zero.
+
+    A collection cutoff bootstraps if the specified task would continue.
+    If the budget is itself part of task termination, pass terminated=True.
+    """
+    tail = 0.0 if terminated else bootstrap_value
+    result = np.zeros_like(rewards)
+    accumulator = 0.0
+    for t in reversed(range(len(rewards))):
+        next_value = values[t + 1] if t + 1 < len(values) else tail
+        delta = rewards[t] + gamma * next_value - values[t]
+        accumulator = delta + gamma * lam * accumulator
+        result[t] = accumulator
+    return result
+
+
+def check_assertions() -> dict:
+    tests: list[dict] = []
+
+    def checked(name: str, observed, expected, atol: float = 1e-9):
+        left, right = np.asarray(observed), np.asarray(expected)
+        if not np.allclose(left, right, rtol=0, atol=atol):
+            raise AssertionError(f"{name}: observed={left}, expected={right}")
+        tests.append({"name": name, "max_abs_error": float(np.max(np.abs(left - right)))})
+
+    checked("grid_task_rewards", [execute_grid(y)["reward"] for y in CANDIDATES], TASK_REWARDS)
+    checked("truncated_route_not_success", execute_grid("R D")["reward"], 0.0)
+    checked("tokens_after_eos_invalid", execute_grid("R D STOP U")["valid"], 0.0)
+    # Independent reconstruction using the token prefix tree.
+    checked("sequence_probability_product", [0.75 * (2 / 3), 0.25, 0.75 / 3], REFERENCE)
+
+    logits = np.array([0.2, -0.4, 0.7])
+    objective, grad = regularized_objective_gradient(logits, PREFERENCE_REWARDS, REFERENCE, 0.7)
+    numgrad = finite_difference(
+        lambda v: regularized_objective_gradient(v, PREFERENCE_REWARDS, REFERENCE, 0.7)[0], logits
+    )
+    checked("kl_objective_gradient_finite_difference", grad, numgrad, 2e-9)
+
+    loss, grad_dpo = dpo_population_loss_gradient(logits, PREFERENCE_REWARDS, REFERENCE, 0.7)
+    numgrad_dpo = finite_difference(
+        lambda v: dpo_population_loss_gradient(v, PREFERENCE_REWARDS, REFERENCE, 0.7)[0], logits
+    )
+    checked("dpo_gradient_finite_difference", grad_dpo, numgrad_dpo, 2e-9)
+
+    optimal = kl_optimum(PREFERENCE_REWARDS, REFERENCE, 1.0)
+    checked("exact_optimum_stationary", regularized_objective_gradient(
+        np.log(optimal), PREFERENCE_REWARDS, REFERENCE, 1.0)[1], np.zeros(3))
+    checked("dpo_population_stationary_at_same_optimum", dpo_population_loss_gradient(
+        np.log(optimal), PREFERENCE_REWARDS, REFERENCE, 1.0)[1], np.zeros(3))
+
+    true_gradient = REFERENCE * (TASK_REWARDS - float(REFERENCE @ TASK_REWARDS))
+    for k in (2, 3, 4):
+        checked(f"rloo_unbiased_K{k}", exact_group_gradient(REFERENCE, TASK_REWARDS, k, "rloo"), true_gradient)
+        checked(f"inclusive_baseline_shrinkage_K{k}", exact_group_gradient(
+            REFERENCE, TASK_REWARDS, k, "inclusive"), (k - 1) / k * true_gradient)
+
+    rewards = np.array([0.0, 1.0])
+    values = np.array([0.4, 0.7])
+    checked("gae_true_terminal", gae(rewards, values, 0.5, True), [0.57, 0.3])
+    checked("gae_collection_cutoff", gae(rewards, values, 0.5, False), [1.02, 0.8])
+
+    # Positive and negative PPO advantages clip on different sides.
+    surrogate = lambda ratio, advantage: min(ratio * advantage, float(np.clip(ratio, 0.8, 1.2)) * advantage)
+    checked("ppo_positive_advantage", surrogate(1.5, 2), 2.4)
+    checked("ppo_negative_advantage", surrogate(0.5, -2), -1.6)
+
+    # Ch20: group centering cancels a shared no-think log-score.
+    scores = np.array([-1.0, -2.0, -3.0])
+    for baseline in (-1.5, -2.5):
+        gain = scores - baseline
+        checked(f"shared_reward_baseline_cancels_{baseline}", gain - gain.mean(), [1, 0, -1])
+
+    # Ch18's hidden-obstacle interaction, differentiated independently.
+    alpha, eta = math.log(0.4 / 0.6), math.log(0.8 / 0.2)
+    def agent_return(v):
+        p, q = sigmoid(float(v[0])), sigmoid(float(v[1]))
+        return p * (q - 0.1) + (1 - p) * 0.5
+    checked("two_turn_agent_return", agent_return(np.array([alpha, eta])), 0.58)
+    checked("two_turn_agent_gradient", finite_difference(agent_return, np.array([alpha, eta])), [0.048, 0.064], 2e-9)
+    return {"passed": len(tests), "checks": tests, "largest_error": max(t["max_abs_error"] for t in tests)}
+
+
+def run_experiments(steps: int = 3000) -> tuple[dict, list[dict]]:
+    beta = 1.0
+    optimal = kl_optimum(PREFERENCE_REWARDS, REFERENCE, beta)
+    rl_logits = np.log(REFERENCE)
+    dpo_logits = np.log(REFERENCE)
+    history = []
+    for step in range(steps + 1):
+        for name, logits in (("exact_policy_gradient", rl_logits), ("population_dpo", dpo_logits)):
+            policy = softmax(logits)
+            objective, _ = regularized_objective_gradient(logits, PREFERENCE_REWARDS, REFERENCE, beta)
+            if step % 10 == 0 or step == steps:
+                history.append({
+                    "method": name, "step": step, "p_A": float(policy[0]),
+                    "p_B": float(policy[1]), "p_C": float(policy[2]),
+                    "regularized_objective": objective,
+                    "task_success": float(policy @ TASK_REWARDS),
+                    "preference_reward": float(policy @ PREFERENCE_REWARDS),
+                    "l1_to_optimum": float(np.abs(policy - optimal).sum()),
+                })
+        if step < steps:
+            rl_logits += 0.3 * regularized_objective_gradient(rl_logits, PREFERENCE_REWARDS, REFERENCE, beta)[1]
+            dpo_logits -= 0.3 * dpo_population_loss_gradient(dpo_logits, PREFERENCE_REWARDS, REFERENCE, beta)[1]
+
+    true_gradient = REFERENCE * (TASK_REWARDS - float(REFERENCE @ TASK_REWARDS))
+    groups = {str(k): {
+        name: exact_group_gradient(REFERENCE, TASK_REWARDS, k, name).tolist()
+        for name in ("inclusive", "rloo", "standardized")
+    } for k in (2, 3, 4)}
+    # Exact IS and clipped, unnormalized IS are separate from a V-trace fixed point.
+    mu = np.array([0.8, 0.2]); target = np.array([0.4, 0.6]); reward = np.array([0.0, 1.0])
+    ratios = target / mu
+    clipped_mass = mu * np.minimum(1.0, ratios)
+    report = {
+        "scope": "Finite candidate policy; all results are toy calculations, not LLM experiments.",
+        "candidates": list(CANDIDATES), "reference": REFERENCE.tolist(),
+        "task_rewards": TASK_REWARDS.tolist(), "optimization_rewards": PREFERENCE_REWARDS.tolist(),
+        "beta": beta, "steps": steps, "learning_rate": 0.3,
+        "exact_optimum": optimal.tolist(),
+        "rl_final": softmax(rl_logits).tolist(), "dpo_final": softmax(dpo_logits).tolist(),
+        "true_unregularized_task_gradient": true_gradient.tolist(), "group_gradient_expectations": groups,
+        "importance_sampling": {
+            "behavior_expectation": float(mu @ reward),
+            "target_expectation": float(target @ reward),
+            "exact_is_expectation": float(mu @ (ratios * reward)),
+            "clipped_unnormalized_is_expectation": float(clipped_mass @ reward),
+            "vtrace_fixed_point_policy_at_cap_1": (clipped_mass / clipped_mass.sum()).tolist(),
+        },
+    }
+    return report, history
+
+
+def make_plot(history: list[dict], destination: Path) -> None:
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    plt.rcParams.update({"font.size": 10, "axes.spines.top": False, "axes.spines.right": False})
+    fig, axes = plt.subplots(1, 2, figsize=(10, 3.6), layout="constrained")
+    for name, label in (("exact_policy_gradient", "Exact policy gradient"), ("population_dpo", "Population DPO")):
+        rows = [r for r in history if r["method"] == name]
+        axes[0].plot([r["step"] for r in rows], [r["regularized_objective"] for r in rows], label=label)
+        axes[1].semilogy([r["step"] for r in rows], [max(r["l1_to_optimum"], 1e-16) for r in rows], label=label)
+    axes[0].set(xlabel="Update step", ylabel="Expected reward minus KL", title="A. Common finite-model optimum")
+    axes[1].set(xlabel="Update step", ylabel="L1 distance to exact optimum", title="B. Optimization error")
+    axes[0].legend(frameon=False)
+    for axis in axes: axis.grid(alpha=0.2)
+    fig.savefig(destination)
+    plt.close(fig)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="Run exact enumeration and finite-difference checks")
+    parser.add_argument("--output", type=Path, help="Directory for report.json, training.csv, optional convergence.svg")
+    parser.add_argument("--plot", action="store_true", help="Generate a figure (requires matplotlib)")
+    args = parser.parse_args()
+    if args.plot and args.output is None:
+        parser.error("--plot requires --output")
+    checks = check_assertions() if args.check else None
+    report, history = run_experiments()
+    if checks is not None: report["verification"] = checks
+    if args.output is not None:
+        args.output.mkdir(parents=True, exist_ok=True)
+        (args.output / "report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        with (args.output / "training.csv").open("w", encoding="utf-8", newline="") as handle:
+            writer = csv.DictWriter(handle, fieldnames=list(history[0]))
+            writer.writeheader(); writer.writerows(history)
+        if args.plot: make_plot(history, args.output / "convergence.svg")
+    concise = {key: report[key] for key in ("scope", "exact_optimum", "rl_final", "dpo_final", "importance_sampling")}
+    if checks is not None:
+        concise["checks_passed"] = checks["passed"]
+        concise["largest_error"] = checks["largest_error"]
+    print(json.dumps(concise, indent=2))
+
+
+if __name__ == "__main__":
+    main()

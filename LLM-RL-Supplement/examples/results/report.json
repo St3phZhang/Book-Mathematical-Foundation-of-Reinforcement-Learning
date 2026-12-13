@@ -1,0 +1,203 @@
+{
+  "scope": "Finite candidate policy; all results are toy calculations, not LLM experiments.",
+  "candidates": [
+    "R D STOP",
+    "D R STOP",
+    "R STOP"
+  ],
+  "reference": [
+    0.5,
+    0.25,
+    0.25
+  ],
+  "task_rewards": [
+    1.0,
+    1.0,
+    0.0
+  ],
+  "optimization_rewards": [
+    2.0,
+    1.0,
+    0.0
+  ],
+  "beta": 1.0,
+  "steps": 3000,
+  "learning_rate": 0.3,
+  "exact_optimum": [
+    0.7989726093006055,
+    0.14696279851039798,
+    0.054064592188996466
+  ],
+  "rl_final": [
+    0.7989726093006054,
+    0.14696279851039762,
+    0.05406459218899711
+  ],
+  "dpo_final": [
+    0.7989726093006054,
+    0.14696279851039787,
+    0.05406459218899672
+  ],
+  "true_unregularized_task_gradient": [
+    0.125,
+    0.0625,
+    -0.1875
+  ],
+  "group_gradient_expectations": {
+    "2": {
+      "inclusive": [
+        0.0625,
+        0.03125,
+        -0.09375
+      ],
+      "rloo": [
+        0.125,
+        0.0625,
+        -0.1875
+      ],
+      "standardized": [
+        0.125,
+        0.0625,
+        -0.1875
+      ]
+    },
+    "3": {
+      "inclusive": [
+        0.08333333333333336,
+        0.041666666666666664,
+        -0.12500000000000003
+      ],
+      "rloo": [
+        0.12499999999999999,
+        0.0625,
+        -0.18749999999999997
+      ],
+      "standardized": [
+        0.17677669529663684,
+        0.08838834764831843,
+        -0.2651650429449553
+      ]
+    },
+    "4": {
+      "inclusive": [
+        0.09375,
+        0.046875,
+        -0.140625
+      ],
+      "rloo": [
+        0.125,
+        0.06250000000000003,
+        -0.1875
+      ],
+      "standardized": [
+        0.20562896934131855,
+        0.1028144846706593,
+        -0.3084434540119778
+      ]
+    }
+  },
+  "importance_sampling": {
+    "behavior_expectation": 0.2,
+    "target_expectation": 0.6,
+    "exact_is_expectation": 0.6,
+    "clipped_unnormalized_is_expectation": 0.2,
+    "vtrace_fixed_point_policy_at_cap_1": [
+      0.6666666666666666,
+      0.3333333333333333
+    ]
+  },
+  "verification": {
+    "passed": 22,
+    "checks": [
+      {
+        "name": "grid_task_rewards",
+        "max_abs_error": 0.0
+      },
+      {
+        "name": "truncated_route_not_success",
+        "max_abs_error": 0.0
+      },
+      {
+        "name": "tokens_after_eos_invalid",
+        "max_abs_error": 0.0
+      },
+      {
+        "name": "sequence_probability_product",
+        "max_abs_error": 0.0
+      },
+      {
+        "name": "kl_objective_gradient_finite_difference",
+        "max_abs_error": 1.0767720048932006e-10
+      },
+      {
+        "name": "dpo_gradient_finite_difference",
+        "max_abs_error": 7.582645622505879e-11
+      },
+      {
+        "name": "exact_optimum_stationary",
+        "max_abs_error": 1.7740755737807435e-16
+      },
+      {
+        "name": "dpo_population_stationary_at_same_optimum",
+        "max_abs_error": 3.700743415417188e-17
+      },
+      {
+        "name": "rloo_unbiased_K2",
+        "max_abs_error": 0.0
+      },
+      {
+        "name": "inclusive_baseline_shrinkage_K2",
+        "max_abs_error": 0.0
+      },
+      {
+        "name": "rloo_unbiased_K3",
+        "max_abs_error": 2.7755575615628914e-17
+      },
+      {
+        "name": "inclusive_baseline_shrinkage_K3",
+        "max_abs_error": 2.7755575615628914e-17
+      },
+      {
+        "name": "rloo_unbiased_K4",
+        "max_abs_error": 2.7755575615628914e-17
+      },
+      {
+        "name": "inclusive_baseline_shrinkage_K4",
+        "max_abs_error": 0.0
+      },
+      {
+        "name": "gae_true_terminal",
+        "max_abs_error": 1.1102230246251565e-16
+      },
+      {
+        "name": "gae_collection_cutoff",
+        "max_abs_error": 0.0
+      },
+      {
+        "name": "ppo_positive_advantage",
+        "max_abs_error": 0.0
+      },
+      {
+        "name": "ppo_negative_advantage",
+        "max_abs_error": 0.0
+      },
+      {
+        "name": "shared_reward_baseline_cancels_-1.5",
+        "max_abs_error": 0.0
+      },
+      {
+        "name": "shared_reward_baseline_cancels_-2.5",
+        "max_abs_error": 0.0
+      },
+      {
+        "name": "two_turn_agent_return",
+        "max_abs_error": 1.1102230246251565e-16
+      },
+      {
+        "name": "two_turn_agent_gradient",
+        "max_abs_error": 3.024606953783149e-11
+      }
+    ],
+    "largest_error": 1.0767720048932006e-10
+  }
+}

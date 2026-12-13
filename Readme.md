@@ -1,3 +1,15 @@
+# 本 fork 新增：大模型训练中的强化学习
+
+新增独立中文补充教材 **第 11—21 章**，承接原书的数学推导、网格算例与 Q&A 结构，覆盖 RLHF/PPO、DPO、GRPO 与推理训练、多轮 agent、异步采样，以及预训练和蒸馏中的 RL。
+
+- [进入补充教材目录](LLM-RL-Supplement/README.md)
+- [原书覆盖核查与章节设计](LLM-RL-Supplement/research/roadmap-and-coverage.md)
+- [配套可运行实验](LLM-RL-Supplement/examples/toy_text_grid.py)
+
+这些章节是本 fork 独立新增的学习材料，不属于原作者撰写或审定的正式章节。下方保留上游项目说明。
+
+---
+
 # About the Latex source code of my slides
 
 If you are a professor and preparing a course and would like to use any content from my slides, feel free to reach out by email. I can share the source code with you. The slides were created using Latex/Beamer.
