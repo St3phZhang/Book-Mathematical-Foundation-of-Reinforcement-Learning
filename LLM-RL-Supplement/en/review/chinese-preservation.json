@@ -1,0 +1,216 @@
+{
+  "baseline": "7d8b78da44eab6eb6b2381cba2d488e8ece0ff48",
+  "files": 52,
+  "all_preserved": true,
+  "allowed_changes": "Relative links to shared examples/scripts and explicit --language cn build option only",
+  "details": [
+    {
+      "file": "LLM-RL-Supplement/cn/README.md",
+      "matches_source_after_path_adjustment": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/appendices/algorithm-map.md",
+      "matches_source_after_path_adjustment": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/appendices/notation-and-glossary.md",
+      "matches_source_after_path_adjustment": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/chapters/11-language-model-as-policy.md",
+      "matches_source_after_path_adjustment": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/chapters/12-reward-and-kl.md",
+      "matches_source_after_path_adjustment": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/chapters/13-ppo-rlhf.md",
+      "matches_source_after_path_adjustment": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/chapters/14-direct-preference-optimization.md",
+      "matches_source_after_path_adjustment": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/chapters/15-reinforce-rloo-grpo.md",
+      "matches_source_after_path_adjustment": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/chapters/16-stable-reasoning-optimization.md",
+      "matches_source_after_path_adjustment": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/chapters/17-verifiable-rewards-and-exploration.md",
+      "matches_source_after_path_adjustment": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/chapters/18-multiturn-agent-rl.md",
+      "matches_source_after_path_adjustment": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/chapters/19-offpolicy-and-systems.md",
+      "matches_source_after_path_adjustment": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/chapters/20-pretraining-distillation.md",
+      "matches_source_after_path_adjustment": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/chapters/21-experiments-and-evaluation.md",
+      "matches_source_after_path_adjustment": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/research/book-audit-notes.md",
+      "matches_source_after_path_adjustment": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/research/reasoning-sources.md",
+      "matches_source_after_path_adjustment": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/research/review/README.md",
+      "matches_source_after_path_adjustment": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/research/review/collect_blind_reviews.py",
+      "matches_source_after_path_adjustment": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/research/review/derivation-checks-11-14.json",
+      "matches_source_after_path_adjustment": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/research/review/prepare_blind_review.py",
+      "matches_source_after_path_adjustment": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/research/review/round-1/decoded.json",
+      "matches_source_after_path_adjustment": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/research/review/round-1/manifest.json",
+      "matches_source_after_path_adjustment": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/research/review/round-1/reader-1/review.json",
+      "matches_source_after_path_adjustment": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/research/review/round-1/reader-2/review.json",
+      "matches_source_after_path_adjustment": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/research/review/round-1/reader-3/review.json",
+      "matches_source_after_path_adjustment": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/research/review/round-2/decoded.json",
+      "matches_source_after_path_adjustment": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/research/review/round-2/manifest.json",
+      "matches_source_after_path_adjustment": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/research/review/round-2/reader-1/review.json",
+      "matches_source_after_path_adjustment": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/research/review/round-2/reader-2/review.json",
+      "matches_source_after_path_adjustment": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/research/review/round-2/reader-3/review.json",
+      "matches_source_after_path_adjustment": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/research/review/round-2/revision-notes.md",
+      "matches_source_after_path_adjustment": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/research/review/round-3/decoded.json",
+      "matches_source_after_path_adjustment": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/research/review/round-3/manifest.json",
+      "matches_source_after_path_adjustment": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/research/review/round-3/reader-1/review.json",
+      "matches_source_after_path_adjustment": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/research/review/round-3/reader-2/review.json",
+      "matches_source_after_path_adjustment": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/research/review/round-3/reader-3/review.json",
+      "matches_source_after_path_adjustment": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/research/review/round-3/revision-notes.md",
+      "matches_source_after_path_adjustment": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/research/review/round-4/decoded.json",
+      "matches_source_after_path_adjustment": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/research/review/round-4/manifest.json",
+      "matches_source_after_path_adjustment": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/research/review/round-4/reader-1/review.json",
+      "matches_source_after_path_adjustment": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/research/review/round-4/reader-2/review.json",
+      "matches_source_after_path_adjustment": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/research/review/round-4/reader-3/review.json",
+      "matches_source_after_path_adjustment": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/research/review/round-4/revision-notes.md",
+      "matches_source_after_path_adjustment": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/research/review/source-map.json",
+      "matches_source_after_path_adjustment": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/research/review/verification.json",
+      "matches_source_after_path_adjustment": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/research/review-agentic.md",
+      "matches_source_after_path_adjustment": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/research/review-preference.md",
+      "matches_source_after_path_adjustment": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/research/review-report.md",
+      "matches_source_after_path_adjustment": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/research/rlhf-sources.md",
+      "matches_source_after_path_adjustment": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/research/roadmap-and-coverage.md",
+      "matches_source_after_path_adjustment": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/research/source-index.md",
+      "matches_source_after_path_adjustment": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/research/validation.md",
+      "matches_source_after_path_adjustment": true
+    }
+  ]
+}

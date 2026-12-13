@@ -102,7 +102,7 @@ def main() -> None:
         output = [
             "# Reinforcement Learning for Language Models: Mathematical Principles and Algorithms\n",
             "An independent supplement to *Mathematical Foundations of Reinforcement Learning*, Chapters 11–21.\n",
-            "English edition prepared and reviewed on 2026-12-13. Independently written with AI assistance; not an official continuation written or endorsed by the original author.\n",
+            "English edition. Independently written with AI assistance; not an official continuation written or endorsed by the original author. Preparation and review dates are recorded in the accompanying review log.\n",
             f"[Chapter files and shared code]({github}/tree/{args.revision}/LLM-RL-Supplement/en) · Repository revision `{args.revision}`.\n",
             "This reading edition includes every chapter, worked exercises, notation, an algorithm map, a source guide, and reproducibility notes. Chapter-local reference numbers restart in each chapter.\n",
             '<a id="contents"></a>\n\n## Contents\n',

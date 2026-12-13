@@ -282,7 +282,7 @@ To understand a training pipeline, ask four questions: Where do the data come fr
 | RL with verifiable rewards, or RLVR | Generated responses scored by a verifier | Expected task reward | May use PPO, RLOO, GRPO, or other optimizers |
 | Tool use and multi-turn agent RL | Actions, observations, and trajectory rewards | Expected interaction return | Requires histories and credit assignment across turns |
 | Filtering, self-training, and distillation | Selected responses or teacher distributions | Weighted likelihood or distribution matching | Can alternate with RL; each update has its own objective |
-| Research approaches such as RPT and RLP | Text prefixes and subsequent text | Prediction rewards or gains from reasoning | Introduce RL objectives into pretraining or continued training |
+| Research approaches such as RPT and RLP (*Reinforcement as a Pretraining Objective*) | Text prefixes and subsequent text | Prediction rewards or gains from reasoning | Introduce RL objectives into pretraining or continued training |
 
 The table describes mechanisms, not a mandatory pipeline. DeepSeek-R1-Zero and the cold-start DeepSeek-R1 pipeline use different training arrangements, and the Llama 3 report describes repeated post-training iterations.[1,3] A technical report should be read by reconstructing its actual objectives and data dependencies.
 

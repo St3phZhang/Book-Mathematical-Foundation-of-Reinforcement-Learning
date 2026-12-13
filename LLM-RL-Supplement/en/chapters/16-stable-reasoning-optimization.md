@@ -237,15 +237,23 @@ For each iteration:
         Retain complete groups containing both correct and incorrect
         answers, using the stated correctness rule.
 
-    When B groups are available or the sampling budget is exhausted:
-        Calculate group-standardized coefficients and stop their gradients.
-        Apply asymmetric clipping.
-        Aggregate using the valid-token count over the declared domain.
-        Update πθ.
-        Record retention rate, generated tokens, lengths, and clipping rates.
+    After B groups are available or the sampling budget is exhausted:
+        Apply the stated action and overlength masks.
+        Record retention rate, budget exhaustion, and all generated tokens,
+        including tokens from discarded groups.
+        If the buffer is empty or no valid action tokens remain:
+            Skip the optimizer update.
+        Otherwise:
+            Calculate group-standardized coefficients and stop their gradients.
+            Apply asymmetric clipping.
+            Aggregate using actual valid-token counts in the declared domains;
+            omit any empty domain before division. A partial buffer uses its
+            actual counts, not the target B.
+            Update πθ.
+            Record lengths and clipping rates.
 ~~~
 
-The finite resampling budget is an explicit teaching addition. A faithful implementation must also fix the treatment of overlength masks, reward scales, and batch-wide aggregation.
+The finite resampling budget and the empty-buffer branch are explicit teaching additions. A skipped update must follow a stated rule for continuing, stopping, or changing task selection; the algorithm does not silently change the prompt distribution. A faithful implementation must also fix the treatment of overlength masks, reward scales, and batch-wide aggregation.
 
 ## 16.5 GSPO: A response-level ratio and clipping decision
 
@@ -421,7 +429,7 @@ $$
 
 The coefficient remains nonzero beyond a hard clipping threshold and is not fixed at a clipped upper bound as in CISPO.
 
-Equation (16.18) is differentiated from the stated objective. The advantage factor is retained explicitly; it is absent from one displayed gradient in the cited paper version despite being present in its objective.
+Equation (16.18) is differentiated from the stated objective. In the cited v1 paper [5], equation (7) omits the advantage factor, although the objective in equations (5)–(6) contains it and the general gradient in equation (15) retains it. Our expression follows that objective and agrees with the advantage-bearing general gradient.
 
 SAPO still uses group standardization and response-length averaging. Smoothness does not establish unbiasedness for the original expected reward. The paper's approximate connection to a sequence-level GSPO-like formulation additionally assumes ratios near $1$ and low within-response dispersion of log ratios. It should not be extended to arbitrary long responses.
 

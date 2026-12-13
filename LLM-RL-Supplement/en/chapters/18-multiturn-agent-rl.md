@@ -234,7 +234,7 @@ $$
 
 The outer $\gamma^{j-1}$ belongs to this starting-state discounted objective and cannot silently be omitted.
 
-Discounting once per model call, once per token, and once per unit of elapsed time defines three different objectives. If a macro-action lasts $d_j$ primitive time steps, a semi-Markov formulation discounts the next decision by $\gamma^{d_j}$. Rewards accumulated during that action must use the same time scale. [7] For example, primitive rewards $r_{j,0},\ldots,r_{j,d_j-1}$ contribute $\sum_{\ell=0}^{d_j-1}\gamma^\ell r_{j,\ell}$ before the continuation value is added. Dividing a loss by its token count defines a separate weighting rule and does not implement this temporal discounting automatically.
+Discounting once per model call, once per token, and once per unit of elapsed time defines three different objectives. If a macro-action lasts $n_j$ primitive time steps, a semi-Markov formulation discounts the next decision by $\gamma^{n_j}$. Rewards accumulated during that action must use the same time scale. [7] For example, primitive rewards $r_{j,0},\ldots,r_{j,n_j-1}$ contribute $\sum_{\ell=0}^{n_j-1}\gamma^\ell r_{j,\ell}$ before the continuation value is added. Dividing a loss by its token count defines a separate weighting rule and does not implement this temporal discounting automatically.
 
 </details>
 
@@ -336,7 +336,7 @@ Attaching one total score to every generated token still permits a trajectory RE
 
 The simplest implementation of (18.11) assigns one turn-level advantage to all output tokens in that turn. This correctly expresses the score-function gradient of the complete turn action. We can introduce a value function and use turn-level TD or GAE to obtain more structured estimates.
 
-Let $d_j=1$ when turn $j$ truly terminates the episode. The turn-level TD residual is
+Let $d_j=1$ when turn $j$ truly terminates the episode. The following recurrences discount once per turn. For a primitive-time objective, use the duration-dependent discount $\gamma^{n_j}$ and the discounted rewards accumulated within the turn, as explained in Section 18.4. The turn-level TD residual is
 
 $$
 \delta_j=r_j+\gamma(1-d_j)V_\phi(h_{j+1})-V_\phi(h_j).
@@ -503,7 +503,7 @@ The navigation task, numerical examples, expanded derivations, and exercises are
 3. Jian Li et al. **Improving Search Agent with One Line of Code.** arXiv:2603.10069v1, 10 March 2026. The named SAPO method introduces a conditional token-level KL constraint. [Paper](https://arxiv.org/abs/2603.10069v1).
 4. Dayang Liang et al. **SAPO: Single-Rollout Autoregressive Policy Optimization for Agentic Reinforcement Learning.** arXiv:2608.19842v4, 26 October 2026. Shared action/value modeling, turn-level GAE, and an auxiliary on-policy SARSA objective. [Paper](https://arxiv.org/abs/2608.19842v4).
 5. Shiyu Zhao. **Mathematical Foundations of Reinforcement Learning.** Springer, 2025. Chapters 1, 9, and 10 supply the MDP, policy-gradient, baseline, and actor-critic foundations. [Original book repository](https://github.com/MathFoundationRL/Book-Mathematical-Foundation-of-Reinforcement-Learning).
-6. Leslie Pack Kaelbling, Michael L. Littman, and Anthony R. Cassandra. **Planning and Acting in Partially Observable Stochastic Domains.** *Artificial Intelligence* 101(1–2):99–134, 1998. The state/observation distinction and belief-state construction. [Author-hosted paper](https://www.cassandra.org/arc/papers/aij98.pdf).
+6. Leslie Pack Kaelbling, Michael L. Littman, and Anthony R. Cassandra. **Planning and Acting in Partially Observable Stochastic Domains.** *Artificial Intelligence* 101(1–2):99–134, 1998. The state/observation distinction and belief-state construction. [Author-hosted published paper](https://people.csail.mit.edu/lpk/papers/aij98-pomdp.pdf).
 7. Richard S. Sutton, Doina Precup, and Satinder Singh. **Between MDPs and Semi-MDPs: A Framework for Temporal Abstraction in Reinforcement Learning.** *Artificial Intelligence* 112(1–2):181–211, 1999. Temporal abstraction and duration-dependent continuation discounts. [Paper](https://ics.uci.edu/~dechter/courses/ics-295/winter-2018/papers/Sutton-Precup-Singh-AIJ99.pdf).
 
 ---

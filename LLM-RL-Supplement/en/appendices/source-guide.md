@@ -26,7 +26,7 @@ These categories can appear in the same section. For example, Chapter 12 cites t
 | [18](../chapters/18-multiturn-agent-rl.md#references) | Partial observation, temporal abstraction, and tool-agent training | POMDP and semi-Markov foundations; Search-R1, Agent Lightning, and explicitly identified agentic SAPO works. The query-cost gradient example is derived for the textbook task. |
 | [19](../chapters/19-offpolicy-and-systems.md#references) | V-trace, sampling transformations, and asynchronous collection | IMPALA's formal V-trace analysis, nucleus sampling, PipelineRL, and official RLax code. The code is an implementation cross-check, with its revision specified in the chapter. |
 | [20](../chapters/20-pretraining-distillation.md#references) | Self-training, distillation, and reasoning-assisted pretraining objectives | STaR, ReST/ReST-EM, classical and sequence-level distillation, GKD, RPT, Quiet-STaR, and RLP. Initialization, task distributions, and stopped-gradient choices are treated separately. |
-| [21](../chapters/21-experiments-and-evaluation.md#references) | Evaluation estimators and compute-budget comparisons | The original pass@$k$ paper and test-time-compute research, together with sources for the mathematical checks. The recorded finite-policy experiment is this repository's own computation. |
+| [21](../chapters/21-experiments-and-evaluation.md#references) | Evaluation estimators, compute budgets, and model-selection bias | The original pass@$k$ paper, test-time-compute research, and Cawley–Talbot's analysis of selection bias, together with sources for the mathematical checks. The recorded finite-policy experiment is this repository's own computation. |
 
 ## C.3 Version and implementation conventions
 

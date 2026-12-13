@@ -66,6 +66,8 @@ For example, a nonnegative sample expression may have the correct expected KL va
 | $u_j$ | Model-generated response or tool action at one turn |
 | $o_j$ | Environment observation or tool result |
 | $j$ | Interaction-turn index |
+| $n_j$ | Number of primitive time steps occupied by turn action $j$ in the semi-Markov discussion |
+| $d_j$ | Indicator of true episode termination after turn $j$ |
 | $t$ | Token index, or a decision index at an explicitly defined granularity |
 | $\tau$ | Complete interaction trajectory |
 

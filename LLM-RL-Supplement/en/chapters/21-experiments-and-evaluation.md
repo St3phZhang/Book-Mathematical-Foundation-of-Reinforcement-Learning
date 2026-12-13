@@ -246,6 +246,8 @@ Training compute and inference compute should be reported separately. Additional
 
 A policy may exploit weaknesses of its training reward model or verifier. Independent evaluation should examine exact or near duplication with training data, whether the verifier covers the task requirements, and whether timeouts or formatting failures were improperly removed. Chapter 17 gives an explicit example of how verifier error changes the optimization direction.
 
+Separate training, validation, and final test data by their roles. Use validation data to choose checkpoints, prompts, decoding budgets, hyperparameters, and the next training round, as in Chapter 20. Then freeze the selected model and inference protocol before evaluating on the final test set. Once a test result influences these choices, that data set has participated in model selection and no longer provides an untouched final evaluation. Repeated selection can favor configurations that happen to score well on the finite evaluation sample, even when those examples never enter a gradient update. Cawley and Talbot analyze this source of selection bias. [9] Report the selection procedure and its budget together with the final test results.
+
 When comparing models, use the same test problems and consistent inference protocols where possible. Retain both models' outcomes for every problem and analyze the paired differences. Repeated generation measures generation variability. Multiple independent training runs are needed to investigate variability from training. These are different sources of uncertainty. The need to report uncertainty from finite evaluation data and training runs is also emphasized by Agarwal et al. in their analysis of deep RL evaluation. [8]
 
 For a bootstrap over problems, resample each problem together with all its associated generations. Treating every generation as an independent new problem would discard the shared difficulty of those outputs. When reporting an interval, specify whether it represents variation in sampled problems, generated answers, or training seeds. Bootstrap resampling is a general estimation method; the choice of sampling unit must follow the question being asked. [7]
@@ -282,11 +284,14 @@ Hold the training data, verifier, budget, and evaluation protocol fixed while in
 ### Algorithm 21.1: An interpretable algorithm comparison
 
 ```text
-Fix the data split, initialization, reward/verifier, reference policy, and total budget.
+Fix training, validation, and final test splits, initialization, reward/verifier,
+reference policy, and total budget.
 Choose a comparison that changes one mechanism, such as response-length division.
 Record the same sampling, updating, and evaluation fields for both conditions.
 Use a small example to predict the change in weighting.
-Run the comparison; report means, variability, costs, and anomalous trajectories.
+Use validation results for model and protocol selection; record the selection budget.
+Freeze the selected models and protocols, then compare them on the final test set.
+Report means, variability, costs, and anomalous trajectories.
 Check whether the improvement persists under independent verification and a fixed budget.
 Limit conclusions to the models, tasks, and sampling conditions actually tested.
 ```
@@ -301,9 +306,9 @@ An independently known answer helps identify sign errors, changes in normalizati
 
 The experiment deliberately satisfies population Bradley–Terry preferences, complete comparison coverage, and a realizable policy. Chapter 14 explains the differences when these assumptions fail. The plot verifies a conditional result.
 
-**Can zero-variance GRPO groups be excluded from the compute budget because they contribute no gradient?**
+**Can zero-variance GRPO groups be excluded from the compute budget because their reward advantages are zero?**
 
-Generation and verification have already consumed resources. Filtering may increase the information in each retained update, but an efficiency comparison must count discarded groups as well.
+Generation and verification have already consumed resources. Zero reward advantages remove the group's reward-policy term; KL regularization or other auxiliary terms may still contribute gradients. Filtering may increase the information in each retained update, but an efficiency comparison must count discarded groups as well.
 
 **If pass@64 improves while pass@1 falls, has the model improved?**
 
@@ -343,6 +348,7 @@ The three-candidate calculations, estimator enumerations, boundary examples, pas
 6. This supplement's experimental implementation: [toy_text_grid.py](../../examples/toy_text_grid.py); full numerical results: [report.json](../../examples/results/report.json); optimization sequences: [training.csv](../../examples/results/training.csv).
 7. Bradley Efron. **Bootstrap Methods: Another Look at the Jackknife.** *The Annals of Statistics* 7(1):1–26, 1979. The primary paper for bootstrap estimation. The choice of paired problem records here is the textbook's application to the stated sampling unit. [Publication](https://doi.org/10.1214/aos/1176344552).
 8. Rishabh Agarwal, Max Schwarzer, Pablo Samuel Castro, Aaron Courville, and Marc G. Bellemare. **Deep Reinforcement Learning at the Edge of the Statistical Precipice.** NeurIPS 2021; arXiv:2108.13264v4, 5 January 2022. Uncertainty reporting and evaluation with finite training runs. [Paper](https://arxiv.org/abs/2108.13264v4).
+9. Gavin C. Cawley and Nicola L. C. Talbot. **On Over-fitting in Model Selection and Subsequent Selection Bias in Performance Evaluation.** *Journal of Machine Learning Research* 11(70):2079–2107, 2010. Sections 4–5 analyze overfitting to model-selection criteria and the resulting evaluation bias. [Publication](https://www.jmlr.org/papers/v11/cawley10a.html); [paper](https://www.jmlr.org/papers/volume11/cawley10a/cawley10a.pdf).
 
 ---
 

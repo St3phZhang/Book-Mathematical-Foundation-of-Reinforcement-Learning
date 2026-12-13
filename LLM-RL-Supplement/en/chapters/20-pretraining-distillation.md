@@ -139,17 +139,18 @@ The paper also makes a specific initialization choice: each improvement round fi
 ### Algorithm 20.1: Generate, filter, and retrain
 
 ```text
-Input: task set D, initial policy π0, verifier V, number of iterations M.
+Input: training tasks D, held-out validation tasks, initial policy π0,
+       verifier V, number of iterations M.
 For m = 0, ..., M-1:
     Generate K responses for each task using frozen πm.
     Apply V; save responses, task identities, model versions, and acceptance results.
     Construct the training set with explicit task weights.
     Record tasks for which no response was accepted.
     Starting from the specified initialization, fit accepted responses to obtain πm+1.
-    Evaluate success, coverage, and diversity on independent tasks.
+    Evaluate success, coverage, and diversity on validation tasks.
 ```
 
-The initialization can be the previous model or a fixed base model. These choices produce different optimization paths and should be reported as experimental settings.
+The initialization can be the previous model or a fixed base model. These choices produce different optimization paths and should be reported as experimental settings. Validation results may guide the iteration count and other choices. Keep a separate final test set for evaluating the selected procedure after these choices are fixed; Section 21.7.3 explains the distinction.
 
 ## 20.4 Distillation: Learning a teacher's behavior
 
@@ -206,7 +207,7 @@ The final expectation uses the teacher's unnormalized probability of reaching a 
 
 A deployed student encounters its own prefixes. Teacher-only prefix data may not cover states reached after the student's mistakes. GKD lets a student generate responses and queries the teacher at those prefixes. [7]
 
-A teaching expression is
+A teaching expression for the fully student-generated case is
 
 $$
 \widehat{\mathcal L}_{\mathrm{GKD}}
@@ -215,7 +216,7 @@ D\bigl(\pi_T(\cdot\mid s_{i,t}),\pi_\theta(\cdot\mid s_{i,t})\bigr).
 \tag{20.11}
 $$
 
-Here $B$ is the number of student-generated responses, $T_i$ their valid lengths, and $s_{i,t}$ their prefixes. This convention gives equal weight to responses and averages positions within each response. During an update, the sampled prefixes are treated as fixed data and the local divergence is differentiated. “On-policy” describes where the prefixes came from. It does not automatically introduce a REINFORCE term for their generation probability. The GKD paper explicitly distinguishes its update from backpropagating through the sampling process. [7]
+Here $B$ is the number of student-generated responses, $T_i$ their valid lengths, and $s_{i,t}$ their prefixes. This convention gives equal weight to responses and averages positions within each response. General GKD also allows a mixture of student-generated sequences and fixed teacher-generated or ground-truth sequences; (20.11) uses a student-data fraction of one. During an update, the sampled prefixes are treated as fixed data and the local divergence is differentiated. This differentiation convention also applies to the mixture. “On-policy” describes where the prefixes came from. It does not automatically introduce a REINFORCE term for their generation probability. The GKD paper explicitly distinguishes its update from backpropagating through the sampling process. [7, Section 3.1]
 
 If the objective is instead written as $\mathbb E_{s\sim d_{\pi_\theta}}[D_s(\theta)]$ and its complete derivative is desired, the parameter dependence of $d_{\pi_\theta}$ must also be handled. Fixed-prefix updates follow a different differentiation convention. Chapter 19's distinction between behavior and target distributions remains relevant.
 
@@ -316,6 +317,8 @@ An ascent step increases the first thought's probability. The calculation concer
 
 Quiet-STaR generates internal thoughts at text positions and obtains REINFORCE feedback from prediction of subsequent observed tokens. Its implementation includes parallel thought generation and a prediction-mixing head. [4] Text therefore supplies feedback without requiring a human-written rationale at every training position.
 
+Quiet-STaR also includes a negative-log-likelihood loss for predicting observed text. That term trains the prediction/mixing components and supplies a next-token signal to the base model, alongside the REINFORCE update for rationale generation. Its v2 procedure suppresses negative rewards in the latter term as a stability heuristic; the paper explicitly notes possible bias. [4, Section 4.4.3] The method thus combines learning which thoughts to generate with learning to predict from them. The frozen-predictor derivation above isolates only the first mechanism.
+
 RLP, *Reinforcement as a Pretraining Objective*, v2 compares a thought-conditioned predictor with a no-thought EMA teacher using a reward of the form (20.14). It shares network parameters between thought generation and prediction, while stopping the reward-scoring gradient in the policy update. [5, Section 2]
 
 **Version-specific reading.** Section 2.4 and Algorithm 1 of v2 specify no additional standard NTP loss; policy updates act on generated thought tokens. The introduction also mentions interleaving with likelihood training, which conflicts with that explicit description. Here we follow the stated method and algorithm and do not infer an unreported training configuration. The inconsistency remains a limitation of the source, rather than evidence for an unspecified mixed objective.
@@ -396,7 +399,8 @@ Each step can discard useful information. Keeping only a best answer loses failu
 ### Algorithm 20.2: An explicit training cycle
 
 ```text
-Input: base model, task distribution, independent evaluation data, budget per round.
+Input: base model, training tasks, separate validation and final test sets,
+       budget per round.
 1. Use demonstrations to teach required formats; record the actual SFT data.
 2. Sample or search; retain responses, behavior policies, costs, and verification results.
 3. Choose the update according to the objective:
@@ -404,8 +408,11 @@ Input: base model, task distribution, independent evaluation data, budget per ro
    b. Learn comparisons: a direct preference loss.
    c. Optimize generation success: a policy gradient with explicit sampling conventions.
    d. Transfer teacher distributions: a distillation loss.
-4. Compare single-sample quality, search-assisted quality, and costs at matched budgets.
-5. Use independent evaluation to choose the next data distribution and update rule.
+4. On validation tasks, compare single-sample quality, search-assisted quality,
+   and costs at matched budgets.
+5. Use validation results to choose the next training distribution and update rule.
+6. After selecting and freezing the model and inference protocol, evaluate on
+   the final test set.
 ```
 
 This is the textbook's experimental organization, not the full recipe of any particular paper or commercial model. Actual projects also involve data cleaning, optimizers, parallel systems, and architecture choices that require separate study.
@@ -461,7 +468,7 @@ The conditional-acceptance derivations, task-weighting counterexample, grid calc
 1. Eric Zelikman, Yuhuai Wu, Jesse Mu, and Noah D. Goodman. **STaR: Bootstrapping Reasoning With Reasoning.** NeurIPS 2022; arXiv:2203.14465v2, 20 May 2022. Generation, rationalization using known answers, and filtered fine-tuning. [Paper](https://arxiv.org/abs/2203.14465v2).
 2. Avi Singh et al. **Beyond Human Data: Scaling Self-Training for Problem-Solving with Language Models.** TMLR 2024; arXiv:2312.06585v4, 18 April 2024. Section 3 and Algorithm 1 define ReST$^{\mathrm{EM}}$; its improvement rounds initialize from the base model. [Paper](https://arxiv.org/html/2312.06585v4).
 3. Qingxiu Dong et al. **Reinforcement Pre-Training.** arXiv:2506.08007v1, 9 June 2025. Section 3 and equation (3) define prefix-matching rewards; Section 3.3 specifies the starting model and corpus. [Paper](https://arxiv.org/html/2506.08007v1).
-4. Eric Zelikman et al. **Quiet-STaR: Language Models Can Teach Themselves to Think Before Speaking.** arXiv:2403.09629v2, 18 March 2024. Sections 4.3–4.4 cover prediction mixing and rationale-generation optimization. [Paper](https://arxiv.org/html/2403.09629v2).
+4. Eric Zelikman et al. **Quiet-STaR: Language Models Can Teach Themselves to Think Before Speaking.** arXiv:2403.09629v2, 18 March 2024. Sections 4.3–4.4 cover prediction mixing, rationale-policy feedback, the additional likelihood loss, and negative-reward suppression. [Paper](https://arxiv.org/html/2403.09629v2).
 5. Ali Hatamizadeh et al. **RLP: Reinforcement as a Pretraining Objective.** ICLR 2026 camera-ready; arXiv:2510.01265v2, 1 March 2026. Section 2, equations (5)–(8), and Algorithm 1 support the specified reward and update; this chapter separately analyzes shared-parameter differentiation and baseline cancellation. [Paper](https://arxiv.org/html/2510.01265v2).
 6. Geoffrey Hinton, Oriol Vinyals, and Jeff Dean. **Distilling the Knowledge in a Neural Network.** arXiv:1503.02531v1, 9 March 2015. Soft targets and temperature-based distillation. [Paper](https://arxiv.org/abs/1503.02531v1).
 7. Rishabh Agarwal et al. **On-policy Distillation of Language Models: Learning from Self-Generated Mistakes.** ICLR 2024; arXiv:2306.13649v3, 17 January 2024. Section 3 and Algorithm 1 explain student-generated prefixes and generalized distillation. [Paper](https://arxiv.org/html/2306.13649v3).

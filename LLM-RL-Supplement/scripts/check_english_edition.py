@@ -11,6 +11,7 @@ import json
 import re
 from pathlib import Path
 from urllib.parse import unquote
+from build_reading_edition import add_section_anchors
 
 SUPPLEMENT = Path(__file__).resolve().parents[1]
 REPO = SUPPLEMENT.parent
@@ -91,12 +92,20 @@ def main() -> None:
         if text.count("<details>") != text.count("</details>"):
             errors.append(f"{path.relative_to(REPO)}: unbalanced details block")
         for target in re.findall(r"!?\[[^\]\n]*\]\(([^\s)]+)\)", prose(text)):
-            if re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*:", target) or target.startswith("#"):
+            if re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*:", target):
                 continue
-            location = unquote(target.split("#", 1)[0])
+            location, separator, fragment = target.partition("#")
+            location = unquote(location)
+            destination = path if not location else path.parent / location
             links_checked += 1
-            if not (path.parent / location).exists():
+            if not destination.exists():
                 errors.append(f"{path.relative_to(REPO)}: broken local link {target}")
+            elif separator and destination.suffix == ".md":
+                body = destination.read_text(encoding="utf-8")
+                _, headings = add_section_anchors(body, "check")
+                explicit = set(re.findall(r'<a\s+(?:id|name)=["\']([^"\']+)["\']', body))
+                if unquote(fragment) not in set(headings) | explicit:
+                    errors.append(f"{path.relative_to(REPO)}: missing local anchor {target}")
     report = {"scope": "English canonical chapters plus bilingual local-file navigation",
               "chapters": chapters, "chapter_count": len(chapters),
               "exercise_count": sum(len(c["exercises"]) for c in chapters),

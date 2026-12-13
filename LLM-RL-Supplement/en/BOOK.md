@@ -2,7 +2,7 @@
 
 An independent supplement to *Mathematical Foundations of Reinforcement Learning*, Chapters 11–21.
 
-English edition prepared and reviewed on 2026-12-13. Independently written with AI assistance; not an official continuation written or endorsed by the original author.
+English edition. Independently written with AI assistance; not an official continuation written or endorsed by the original author. Preparation and review dates are recorded in the accompanying review log.
 
 [Chapter files and shared code](https://github.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/tree/main/LLM-RL-Supplement/en) · Repository revision `main`.
 
@@ -342,7 +342,7 @@ To understand a training pipeline, ask four questions: Where do the data come fr
 | RL with verifiable rewards, or RLVR | Generated responses scored by a verifier | Expected task reward | May use PPO, RLOO, GRPO, or other optimizers |
 | Tool use and multi-turn agent RL | Actions, observations, and trajectory rewards | Expected interaction return | Requires histories and credit assignment across turns |
 | Filtering, self-training, and distillation | Selected responses or teacher distributions | Weighted likelihood or distribution matching | Can alternate with RL; each update has its own objective |
-| Research approaches such as RPT and RLP | Text prefixes and subsequent text | Prediction rewards or gains from reasoning | Introduce RL objectives into pretraining or continued training |
+| Research approaches such as RPT and RLP (*Reinforcement as a Pretraining Objective*) | Text prefixes and subsequent text | Prediction rewards or gains from reasoning | Introduce RL objectives into pretraining or continued training |
 
 The table describes mechanisms, not a mandatory pipeline. DeepSeek-R1-Zero and the cold-start DeepSeek-R1 pipeline use different training arrangements, and the Llama 3 report describes repeated post-training iterations.[1,3] A technical report should be read by reconstructing its actual objectives and data dependencies.
 
@@ -2331,7 +2331,7 @@ Why does sampling responses from the current policy fail to establish that backp
 
 ## References
 
-1. Rafailov et al. *Direct Preference Optimization: Your Language Model is Secretly a Reward Model*. NeurIPS 2023; checked version: arXiv v3, 2024. Sections 3–5 and Appendices A.1–A.4; equations (4)–(7) develop the reward parameterization, loss, and gradient. [Paper](https://arxiv.org/html/2305.18290v3).
+1. Rafailov et al. *Direct Preference Optimization: Your Language Model is Secretly a Reward Model*. NeurIPS 2023; checked version: arXiv v3, 2024. Sections 3–5 and Appendices A.1–A.4; equations (4)–(7) give the reward parameterization and loss, while the unnumbered display following equation (7) and Appendix A.4 give the gradient. [Paper](https://arxiv.org/html/2305.18290v3).
 2. Azar et al. *A General Theoretical Paradigm to Understand Learning from Human Preferences*. First released in 2023; AISTATS 2024; checked version: arXiv v2, 22 November 2023. Sections 4–5, Theorem 2, Proposition 3, and equations (8)–(17): IPO's objective, support assumptions, and sampled square loss. [Paper](https://arxiv.org/html/2310.12036v2).
 3. Ethayarajh et al. *KTO: Model Alignment as Prospect Theoretic Optimization*. ICML 2024; checked version: arXiv v3, 3 September 2024. Section 4.1, equation (8), and “KL Estimate”: unpaired feedback, the detached reference point, and its biased batch approximation. [Paper](https://arxiv.org/html/2402.01306v3).
 4. Hong et al. *ORPO: Monolithic Preference Optimization without Reference Model*. 2024; checked version: arXiv v2, 14 March 2024. Sections 4.1–4.3, equations (3)–(7): normalized log-likelihood, odds, and combined objective. [Paper](https://arxiv.org/html/2403.07691v2) · [Authors' implementation](https://github.com/xfactlab/orpo).
@@ -3229,15 +3229,23 @@ For each iteration:
         Retain complete groups containing both correct and incorrect
         answers, using the stated correctness rule.
 
-    When B groups are available or the sampling budget is exhausted:
-        Calculate group-standardized coefficients and stop their gradients.
-        Apply asymmetric clipping.
-        Aggregate using the valid-token count over the declared domain.
-        Update πθ.
-        Record retention rate, generated tokens, lengths, and clipping rates.
+    After B groups are available or the sampling budget is exhausted:
+        Apply the stated action and overlength masks.
+        Record retention rate, budget exhaustion, and all generated tokens,
+        including tokens from discarded groups.
+        If the buffer is empty or no valid action tokens remain:
+            Skip the optimizer update.
+        Otherwise:
+            Calculate group-standardized coefficients and stop their gradients.
+            Apply asymmetric clipping.
+            Aggregate using actual valid-token counts in the declared domains;
+            omit any empty domain before division. A partial buffer uses its
+            actual counts, not the target B.
+            Update πθ.
+            Record lengths and clipping rates.
 ~~~
 
-The finite resampling budget is an explicit teaching addition. A faithful implementation must also fix the treatment of overlength masks, reward scales, and batch-wide aggregation.
+The finite resampling budget and the empty-buffer branch are explicit teaching additions. A skipped update must follow a stated rule for continuing, stopping, or changing task selection; the algorithm does not silently change the prompt distribution. A faithful implementation must also fix the treatment of overlength masks, reward scales, and batch-wide aggregation.
 
 <a id="chapter-16--165-gspo-a-response-level-ratio-and-clipping-decision"></a>
 
@@ -3429,7 +3437,7 @@ $$
 
 The coefficient remains nonzero beyond a hard clipping threshold and is not fixed at a clipped upper bound as in CISPO.
 
-Equation (16.18) is differentiated from the stated objective. The advantage factor is retained explicitly; it is absent from one displayed gradient in the cited paper version despite being present in its objective.
+Equation (16.18) is differentiated from the stated objective. In the cited v1 paper [5], equation (7) omits the advantage factor, although the objective in equations (5)–(6) contains it and the general gradient in equation (15) retains it. Our expression follows that objective and agrees with the advantage-bearing general gradient.
 
 SAPO still uses group standardization and response-length averaging. Smoothness does not establish unbiasedness for the original expected reward. The paper's approximate connection to a sequence-level GSPO-like formulation additionally assumes ratios near $1$ and low within-response dispersion of log ratios. It should not be extended to arbitrary long responses.
 
@@ -3941,7 +3949,7 @@ Set $Q=0$ for an unvisited edge. One simulation consists of four steps.
    \tag{17.14}
    $$
 
-   until reaching an unexpanded or terminal node. The constant $c_{\mathrm{puct}}>0$ controls exploration. If all root counts are zero, use the prior to choose the first edge; this makes the initialization explicit.
+   until reaching an unexpanded or terminal node. The constant $c_{\mathrm{puct}}>0$ controls exploration. At any expanded node whose outgoing visit counts are all zero, choose a first edge with the largest prior probability, using a fixed rule to break ties. This convention applies both to the root and to newly expanded internal nodes.
 
 2. **Expansion.** At a nonterminal leaf, create candidate actions and their priors. A language-model vocabulary can be large, so a practical search may expand only a subset. This restricts the branches available in that search.
 
@@ -4382,7 +4390,7 @@ $$
 
 The outer $\gamma^{j-1}$ belongs to this starting-state discounted objective and cannot silently be omitted.
 
-Discounting once per model call, once per token, and once per unit of elapsed time defines three different objectives. If a macro-action lasts $d_j$ primitive time steps, a semi-Markov formulation discounts the next decision by $\gamma^{d_j}$. Rewards accumulated during that action must use the same time scale. [7] For example, primitive rewards $r_{j,0},\ldots,r_{j,d_j-1}$ contribute $\sum_{\ell=0}^{d_j-1}\gamma^\ell r_{j,\ell}$ before the continuation value is added. Dividing a loss by its token count defines a separate weighting rule and does not implement this temporal discounting automatically.
+Discounting once per model call, once per token, and once per unit of elapsed time defines three different objectives. If a macro-action lasts $n_j$ primitive time steps, a semi-Markov formulation discounts the next decision by $\gamma^{n_j}$. Rewards accumulated during that action must use the same time scale. [7] For example, primitive rewards $r_{j,0},\ldots,r_{j,n_j-1}$ contribute $\sum_{\ell=0}^{n_j-1}\gamma^\ell r_{j,\ell}$ before the continuation value is added. Dividing a loss by its token count defines a separate weighting rule and does not implement this temporal discounting automatically.
 
 </details>
 
@@ -4494,7 +4502,7 @@ Attaching one total score to every generated token still permits a trajectory RE
 
 The simplest implementation of (18.11) assigns one turn-level advantage to all output tokens in that turn. This correctly expresses the score-function gradient of the complete turn action. We can introduce a value function and use turn-level TD or GAE to obtain more structured estimates.
 
-Let $d_j=1$ when turn $j$ truly terminates the episode. The turn-level TD residual is
+Let $d_j=1$ when turn $j$ truly terminates the episode. The following recurrences discount once per turn. For a primitive-time objective, use the duration-dependent discount $\gamma^{n_j}$ and the discounted rewards accumulated within the turn, as explained in Section 18.4. The turn-level TD residual is
 
 $$
 \delta_j=r_j+\gamma(1-d_j)V_\phi(h_{j+1})-V_\phi(h_j).
@@ -4681,7 +4689,7 @@ The navigation task, numerical examples, expanded derivations, and exercises are
 3. Jian Li et al. **Improving Search Agent with One Line of Code.** arXiv:2603.10069v1, 10 March 2026. The named SAPO method introduces a conditional token-level KL constraint. [Paper](https://arxiv.org/abs/2603.10069v1).
 4. Dayang Liang et al. **SAPO: Single-Rollout Autoregressive Policy Optimization for Agentic Reinforcement Learning.** arXiv:2608.19842v4, 26 October 2026. Shared action/value modeling, turn-level GAE, and an auxiliary on-policy SARSA objective. [Paper](https://arxiv.org/abs/2608.19842v4).
 5. Shiyu Zhao. **Mathematical Foundations of Reinforcement Learning.** Springer, 2025. Chapters 1, 9, and 10 supply the MDP, policy-gradient, baseline, and actor-critic foundations. [Original book repository](https://github.com/MathFoundationRL/Book-Mathematical-Foundation-of-Reinforcement-Learning).
-6. Leslie Pack Kaelbling, Michael L. Littman, and Anthony R. Cassandra. **Planning and Acting in Partially Observable Stochastic Domains.** *Artificial Intelligence* 101(1–2):99–134, 1998. The state/observation distinction and belief-state construction. [Author-hosted paper](https://www.cassandra.org/arc/papers/aij98.pdf).
+6. Leslie Pack Kaelbling, Michael L. Littman, and Anthony R. Cassandra. **Planning and Acting in Partially Observable Stochastic Domains.** *Artificial Intelligence* 101(1–2):99–134, 1998. The state/observation distinction and belief-state construction. [Author-hosted published paper](https://people.csail.mit.edu/lpk/papers/aij98-pomdp.pdf).
 7. Richard S. Sutton, Doina Precup, and Satinder Singh. **Between MDPs and Semi-MDPs: A Framework for Temporal Abstraction in Reinforcement Learning.** *Artificial Intelligence* 112(1–2):181–211, 1999. Temporal abstraction and duration-dependent continuation discounts. [Paper](https://ics.uci.edu/~dechter/courses/ics-295/winter-2018/papers/Sutton-Precup-Singh-AIJ99.pdf).
 
 ---
@@ -5405,17 +5413,18 @@ The paper also makes a specific initialization choice: each improvement round fi
 ### Algorithm 20.1: Generate, filter, and retrain
 
 ```text
-Input: task set D, initial policy π0, verifier V, number of iterations M.
+Input: training tasks D, held-out validation tasks, initial policy π0,
+       verifier V, number of iterations M.
 For m = 0, ..., M-1:
     Generate K responses for each task using frozen πm.
     Apply V; save responses, task identities, model versions, and acceptance results.
     Construct the training set with explicit task weights.
     Record tasks for which no response was accepted.
     Starting from the specified initialization, fit accepted responses to obtain πm+1.
-    Evaluate success, coverage, and diversity on independent tasks.
+    Evaluate success, coverage, and diversity on validation tasks.
 ```
 
-The initialization can be the previous model or a fixed base model. These choices produce different optimization paths and should be reported as experimental settings.
+The initialization can be the previous model or a fixed base model. These choices produce different optimization paths and should be reported as experimental settings. Validation results may guide the iteration count and other choices. Keep a separate final test set for evaluating the selected procedure after these choices are fixed; Section 21.7.3 explains the distinction.
 
 <a id="chapter-20--204-distillation-learning-a-teachers-behavior"></a>
 
@@ -5480,7 +5489,7 @@ The final expectation uses the teacher's unnormalized probability of reaching a 
 
 A deployed student encounters its own prefixes. Teacher-only prefix data may not cover states reached after the student's mistakes. GKD lets a student generate responses and queries the teacher at those prefixes. [7]
 
-A teaching expression is
+A teaching expression for the fully student-generated case is
 
 $$
 \widehat{\mathcal L}_{\mathrm{GKD}}
@@ -5489,7 +5498,7 @@ D\bigl(\pi_T(\cdot\mid s_{i,t}),\pi_\theta(\cdot\mid s_{i,t})\bigr).
 \tag{20.11}
 $$
 
-Here $B$ is the number of student-generated responses, $T_i$ their valid lengths, and $s_{i,t}$ their prefixes. This convention gives equal weight to responses and averages positions within each response. During an update, the sampled prefixes are treated as fixed data and the local divergence is differentiated. “On-policy” describes where the prefixes came from. It does not automatically introduce a REINFORCE term for their generation probability. The GKD paper explicitly distinguishes its update from backpropagating through the sampling process. [7]
+Here $B$ is the number of student-generated responses, $T_i$ their valid lengths, and $s_{i,t}$ their prefixes. This convention gives equal weight to responses and averages positions within each response. General GKD also allows a mixture of student-generated sequences and fixed teacher-generated or ground-truth sequences; (20.11) uses a student-data fraction of one. During an update, the sampled prefixes are treated as fixed data and the local divergence is differentiated. This differentiation convention also applies to the mixture. “On-policy” describes where the prefixes came from. It does not automatically introduce a REINFORCE term for their generation probability. The GKD paper explicitly distinguishes its update from backpropagating through the sampling process. [7, Section 3.1]
 
 If the objective is instead written as $\mathbb E_{s\sim d_{\pi_\theta}}[D_s(\theta)]$ and its complete derivative is desired, the parameter dependence of $d_{\pi_\theta}$ must also be handled. Fixed-prefix updates follow a different differentiation convention. Chapter 19's distinction between behavior and target distributions remains relevant.
 
@@ -5606,6 +5615,8 @@ An ascent step increases the first thought's probability. The calculation concer
 
 Quiet-STaR generates internal thoughts at text positions and obtains REINFORCE feedback from prediction of subsequent observed tokens. Its implementation includes parallel thought generation and a prediction-mixing head. [4] Text therefore supplies feedback without requiring a human-written rationale at every training position.
 
+Quiet-STaR also includes a negative-log-likelihood loss for predicting observed text. That term trains the prediction/mixing components and supplies a next-token signal to the base model, alongside the REINFORCE update for rationale generation. Its v2 procedure suppresses negative rewards in the latter term as a stability heuristic; the paper explicitly notes possible bias. [4, Section 4.4.3] The method thus combines learning which thoughts to generate with learning to predict from them. The frozen-predictor derivation above isolates only the first mechanism.
+
 RLP, *Reinforcement as a Pretraining Objective*, v2 compares a thought-conditioned predictor with a no-thought EMA teacher using a reward of the form (20.14). It shares network parameters between thought generation and prediction, while stopping the reward-scoring gradient in the policy update. [5, Section 2]
 
 **Version-specific reading.** Section 2.4 and Algorithm 1 of v2 specify no additional standard NTP loss; policy updates act on generated thought tokens. The introduction also mentions interleaving with likelihood training, which conflicts with that explicit description. Here we follow the stated method and algorithm and do not infer an unreported training configuration. The inconsistency remains a limitation of the source, rather than evidence for an unspecified mixed objective.
@@ -5694,7 +5705,8 @@ Each step can discard useful information. Keeping only a best answer loses failu
 ### Algorithm 20.2: An explicit training cycle
 
 ```text
-Input: base model, task distribution, independent evaluation data, budget per round.
+Input: base model, training tasks, separate validation and final test sets,
+       budget per round.
 1. Use demonstrations to teach required formats; record the actual SFT data.
 2. Sample or search; retain responses, behavior policies, costs, and verification results.
 3. Choose the update according to the objective:
@@ -5702,8 +5714,11 @@ Input: base model, task distribution, independent evaluation data, budget per ro
    b. Learn comparisons: a direct preference loss.
    c. Optimize generation success: a policy gradient with explicit sampling conventions.
    d. Transfer teacher distributions: a distillation loss.
-4. Compare single-sample quality, search-assisted quality, and costs at matched budgets.
-5. Use independent evaluation to choose the next data distribution and update rule.
+4. On validation tasks, compare single-sample quality, search-assisted quality,
+   and costs at matched budgets.
+5. Use validation results to choose the next training distribution and update rule.
+6. After selecting and freezing the model and inference protocol, evaluate on
+   the final test set.
 ```
 
 This is the textbook's experimental organization, not the full recipe of any particular paper or commercial model. Actual projects also involve data cleaning, optimizers, parallel systems, and architecture choices that require separate study.
@@ -5765,7 +5780,7 @@ The conditional-acceptance derivations, task-weighting counterexample, grid calc
 1. Eric Zelikman, Yuhuai Wu, Jesse Mu, and Noah D. Goodman. **STaR: Bootstrapping Reasoning With Reasoning.** NeurIPS 2022; arXiv:2203.14465v2, 20 May 2022. Generation, rationalization using known answers, and filtered fine-tuning. [Paper](https://arxiv.org/abs/2203.14465v2).
 2. Avi Singh et al. **Beyond Human Data: Scaling Self-Training for Problem-Solving with Language Models.** TMLR 2024; arXiv:2312.06585v4, 18 April 2024. Section 3 and Algorithm 1 define ReST$^{\mathrm{EM}}$; its improvement rounds initialize from the base model. [Paper](https://arxiv.org/html/2312.06585v4).
 3. Qingxiu Dong et al. **Reinforcement Pre-Training.** arXiv:2506.08007v1, 9 June 2025. Section 3 and equation (3) define prefix-matching rewards; Section 3.3 specifies the starting model and corpus. [Paper](https://arxiv.org/html/2506.08007v1).
-4. Eric Zelikman et al. **Quiet-STaR: Language Models Can Teach Themselves to Think Before Speaking.** arXiv:2403.09629v2, 18 March 2024. Sections 4.3–4.4 cover prediction mixing and rationale-generation optimization. [Paper](https://arxiv.org/html/2403.09629v2).
+4. Eric Zelikman et al. **Quiet-STaR: Language Models Can Teach Themselves to Think Before Speaking.** arXiv:2403.09629v2, 18 March 2024. Sections 4.3–4.4 cover prediction mixing, rationale-policy feedback, the additional likelihood loss, and negative-reward suppression. [Paper](https://arxiv.org/html/2403.09629v2).
 5. Ali Hatamizadeh et al. **RLP: Reinforcement as a Pretraining Objective.** ICLR 2026 camera-ready; arXiv:2510.01265v2, 1 March 2026. Section 2, equations (5)–(8), and Algorithm 1 support the specified reward and update; this chapter separately analyzes shared-parameter differentiation and baseline cancellation. [Paper](https://arxiv.org/html/2510.01265v2).
 6. Geoffrey Hinton, Oriol Vinyals, and Jeff Dean. **Distilling the Knowledge in a Neural Network.** arXiv:1503.02531v1, 9 March 2015. Soft targets and temperature-based distillation. [Paper](https://arxiv.org/abs/1503.02531v1).
 7. Rishabh Agarwal et al. **On-policy Distillation of Language Models: Learning from Self-Generated Mistakes.** ICLR 2024; arXiv:2306.13649v3, 17 January 2024. Section 3 and Algorithm 1 explain student-generated prefixes and generalized distillation. [Paper](https://arxiv.org/html/2306.13649v3).
@@ -6061,6 +6076,8 @@ Training compute and inference compute should be reported separately. Additional
 
 A policy may exploit weaknesses of its training reward model or verifier. Independent evaluation should examine exact or near duplication with training data, whether the verifier covers the task requirements, and whether timeouts or formatting failures were improperly removed. Chapter 17 gives an explicit example of how verifier error changes the optimization direction.
 
+Separate training, validation, and final test data by their roles. Use validation data to choose checkpoints, prompts, decoding budgets, hyperparameters, and the next training round, as in Chapter 20. Then freeze the selected model and inference protocol before evaluating on the final test set. Once a test result influences these choices, that data set has participated in model selection and no longer provides an untouched final evaluation. Repeated selection can favor configurations that happen to score well on the finite evaluation sample, even when those examples never enter a gradient update. Cawley and Talbot analyze this source of selection bias. [9] Report the selection procedure and its budget together with the final test results.
+
 When comparing models, use the same test problems and consistent inference protocols where possible. Retain both models' outcomes for every problem and analyze the paired differences. Repeated generation measures generation variability. Multiple independent training runs are needed to investigate variability from training. These are different sources of uncertainty. The need to report uncertainty from finite evaluation data and training runs is also emphasized by Agarwal et al. in their analysis of deep RL evaluation. [8]
 
 For a bootstrap over problems, resample each problem together with all its associated generations. Treating every generation as an independent new problem would discard the shared difficulty of those outputs. When reporting an interval, specify whether it represents variation in sampled problems, generated answers, or training seeds. Bootstrap resampling is a general estimation method; the choice of sampling unit must follow the question being asked. [7]
@@ -6109,11 +6126,14 @@ Hold the training data, verifier, budget, and evaluation protocol fixed while in
 ### Algorithm 21.1: An interpretable algorithm comparison
 
 ```text
-Fix the data split, initialization, reward/verifier, reference policy, and total budget.
+Fix training, validation, and final test splits, initialization, reward/verifier,
+reference policy, and total budget.
 Choose a comparison that changes one mechanism, such as response-length division.
 Record the same sampling, updating, and evaluation fields for both conditions.
 Use a small example to predict the change in weighting.
-Run the comparison; report means, variability, costs, and anomalous trajectories.
+Use validation results for model and protocol selection; record the selection budget.
+Freeze the selected models and protocols, then compare them on the final test set.
+Report means, variability, costs, and anomalous trajectories.
 Check whether the improvement persists under independent verification and a fixed budget.
 Limit conclusions to the models, tasks, and sampling conditions actually tested.
 ```
@@ -6130,9 +6150,9 @@ An independently known answer helps identify sign errors, changes in normalizati
 
 The experiment deliberately satisfies population Bradley–Terry preferences, complete comparison coverage, and a realizable policy. Chapter 14 explains the differences when these assumptions fail. The plot verifies a conditional result.
 
-**Can zero-variance GRPO groups be excluded from the compute budget because they contribute no gradient?**
+**Can zero-variance GRPO groups be excluded from the compute budget because their reward advantages are zero?**
 
-Generation and verification have already consumed resources. Filtering may increase the information in each retained update, but an efficiency comparison must count discarded groups as well.
+Generation and verification have already consumed resources. Zero reward advantages remove the group's reward-policy term; KL regularization or other auxiliary terms may still contribute gradients. Filtering may increase the information in each retained update, but an efficiency comparison must count discarded groups as well.
 
 **If pass@64 improves while pass@1 falls, has the model improved?**
 
@@ -6176,6 +6196,7 @@ The three-candidate calculations, estimator enumerations, boundary examples, pas
 6. This supplement's experimental implementation: [toy_text_grid.py](https://github.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/blob/main/LLM-RL-Supplement/examples/toy_text_grid.py); full numerical results: [report.json](https://github.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/blob/main/LLM-RL-Supplement/examples/results/report.json); optimization sequences: [training.csv](https://github.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/blob/main/LLM-RL-Supplement/examples/results/training.csv).
 7. Bradley Efron. **Bootstrap Methods: Another Look at the Jackknife.** *The Annals of Statistics* 7(1):1–26, 1979. The primary paper for bootstrap estimation. The choice of paired problem records here is the textbook's application to the stated sampling unit. [Publication](https://doi.org/10.1214/aos/1176344552).
 8. Rishabh Agarwal, Max Schwarzer, Pablo Samuel Castro, Aaron Courville, and Marc G. Bellemare. **Deep Reinforcement Learning at the Edge of the Statistical Precipice.** NeurIPS 2021; arXiv:2108.13264v4, 5 January 2022. Uncertainty reporting and evaluation with finite training runs. [Paper](https://arxiv.org/abs/2108.13264v4).
+9. Gavin C. Cawley and Nicola L. C. Talbot. **On Over-fitting in Model Selection and Subsequent Selection Bias in Performance Evaluation.** *Journal of Machine Learning Research* 11(70):2079–2107, 2010. Sections 4–5 analyze overfitting to model-selection criteria and the resulting evaluation bias. [Publication](https://www.jmlr.org/papers/v11/cawley10a.html); [paper](https://www.jmlr.org/papers/volume11/cawley10a/cawley10a.pdf).
 
 ---
 
@@ -6261,6 +6282,8 @@ For example, a nonnegative sample expression may have the correct expected KL va
 | $u_j$ | Model-generated response or tool action at one turn |
 | $o_j$ | Environment observation or tool result |
 | $j$ | Interaction-turn index |
+| $n_j$ | Number of primitive time steps occupied by turn action $j$ in the semi-Markov discussion |
+| $d_j$ | Indicator of true episode termination after turn $j$ |
 | $t$ | Token index, or a decision index at an explicitly defined granularity |
 | $\tau$ | Complete interaction trajectory |
 
@@ -6451,7 +6474,7 @@ These categories can appear in the same section. For example, Chapter 12 cites t
 | [18](#chapter-18--references) | Partial observation, temporal abstraction, and tool-agent training | POMDP and semi-Markov foundations; Search-R1, Agent Lightning, and explicitly identified agentic SAPO works. The query-cost gradient example is derived for the textbook task. |
 | [19](#chapter-19--references) | V-trace, sampling transformations, and asynchronous collection | IMPALA's formal V-trace analysis, nucleus sampling, PipelineRL, and official RLax code. The code is an implementation cross-check, with its revision specified in the chapter. |
 | [20](#chapter-20--references) | Self-training, distillation, and reasoning-assisted pretraining objectives | STaR, ReST/ReST-EM, classical and sequence-level distillation, GKD, RPT, Quiet-STaR, and RLP. Initialization, task distributions, and stopped-gradient choices are treated separately. |
-| [21](#chapter-21--references) | Evaluation estimators and compute-budget comparisons | The original pass@$k$ paper and test-time-compute research, together with sources for the mathematical checks. The recorded finite-policy experiment is this repository's own computation. |
+| [21](#chapter-21--references) | Evaluation estimators, compute budgets, and model-selection bias | The original pass@$k$ paper, test-time-compute research, and Cawley–Talbot's analysis of selection bias, together with sources for the mathematical checks. The recorded finite-policy experiment is this repository's own computation. |
 
 <a id="sources--c3-version-and-implementation-conventions"></a>
 
@@ -6508,15 +6531,15 @@ The English-edition preparation reran the shared program on 2026-12-13. All **33
 
 | Mathematical question | Independent numerical comparison |
 |---|---|
-| Does a token policy define the stated response distribution? | Enumerate paths, including EOS and truncation outcomes. |
+| Do the three candidate probabilities and ending rules match the stated example? | Reconstruct the three probabilities from fixed token factors; separately check an unfinished route and text after STOP. |
 | Are the KL-regularized and DPO gradients correct? | Compare analytic expressions with central finite differences. |
 | Do the closed-form policy weights solve the regularized objective? | Evaluate the stationary condition at the analytic optimum. |
 | What happens when a group baseline includes the current sample? | Enumerate every candidate group for several group sizes. |
 | How do termination and collection truncation affect GAE? | Use distinct successor-value conditions. |
 | Does PPO clipping depend on the advantage sign? | Evaluate positive- and negative-advantage cases separately. |
 | Does a common reward offset survive group centering? | Compute centered coefficients before and after the offset. |
-| Is the tool-query policy gradient consistent with expected utility? | Compare trajectory-based and directly differentiated expectations. |
-| Which baseline minimizes variance in the finite example? | Enumerate second moments and compare the derived expression. |
+| Is the analytic tool-query gradient consistent with expected utility? | Compare finite differences of the expected query utility with the analytic gradient. |
+| Do the stated baseline variances agree with direct calculation? | Enumerate second moments for four specified baselines, including the analytically derived optimum. |
 | Can a random length denominator change a mean update direction? | Normalize each possible batch before taking its expectation. |
 | Does a local ratio correct a prefix distribution? | Compare local and full-trajectory changes of measure. |
 | Do two acceptance-based objectives weight tasks identically? | Compare mean log acceptance with arithmetic mean success. |

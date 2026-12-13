@@ -366,7 +366,7 @@ Set $Q=0$ for an unvisited edge. One simulation consists of four steps.
    \tag{17.14}
    $$
 
-   until reaching an unexpanded or terminal node. The constant $c_{\mathrm{puct}}>0$ controls exploration. If all root counts are zero, use the prior to choose the first edge; this makes the initialization explicit.
+   until reaching an unexpanded or terminal node. The constant $c_{\mathrm{puct}}>0$ controls exploration. At any expanded node whose outgoing visit counts are all zero, choose a first edge with the largest prior probability, using a fixed rule to break ties. This convention applies both to the root and to newly expanded internal nodes.
 
 2. **Expansion.** At a nonterminal leaf, create candidate actions and their priors. A language-model vocabulary can be large, so a practical search may expand only a subset. This restricts the branches available in that search.
 

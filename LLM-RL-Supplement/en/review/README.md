@@ -1,7 +1,7 @@
 # English edition: chapter review and revision record
 
-**Date:** 13 December 2026.  
-**Chinese source baseline:** [`7d8b78da44eab6eb6b2381cba2d488e8ece0ff48`](https://github.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/commit/7d8b78da44eab6eb6b2381cba2d488e8ece0ff48).  
+**Work dates:** 13–14 December 2026, Australia/Sydney.
+**Chinese source baseline:** [`7d8b78da44eab6eb6b2381cba2d488e8ece0ff48`](https://github.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/commit/7d8b78da44eab6eb6b2381cba2d488e8ece0ff48).
 **Original-book baseline:** [`05c6c971818c1bb44ad9638b22bab12a35a976c3`](https://github.com/MathFoundationRL/Book-Mathematical-Foundation-of-Reinforcement-Learning/tree/05c6c971818c1bb44ad9638b22bab12a35a976c3).
 
 This record accompanies the complete English text. The Chinese edition and its historical review material have moved to `cn/`; the original chapter text is retained, with location-dependent links adjusted. Shared experiments remain under `LLM-RL-Supplement/examples/`.
@@ -40,7 +40,26 @@ The shared numerical program was rerun: all 33 checks passed, with maximum absol
 
 The completed first draft preserves **192 numbered source equations and all 55 exercises with solutions**. Its canonical English chapters, appendices, and contents contain **1,706 mathematical snippets**, all of which compiled with KaTeX 0.16.22. The chapter text contains about **42,900 whitespace-delimited tokens**, including formulas, tables, code, and references; this is a descriptive count rather than a quality score.
 
-Subsequent independent findings and their resolutions are recorded below as they are completed.
+Round 1 was committed to `main` as [`e3b579e`](https://github.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/commit/e3b579eff6747f5148d5b39f852e19bcde844c9c).
+
+### Round 2: independent review and implemented corrections
+
+All eleven chapters and all four appendices received independent review by a subagent that had not authored them. Reviewers found no incorrect core derivation or missing original chapter content. They identified the following localized changes, which have been implemented in the text.
+
+| Location | Finding | Implemented change |
+|---|---|---|
+| 11.6; Chapter 14 references | An abbreviation and a paper location needed greater precision. | Expanded RLP at first use; located the DPO gradient after the paper's equation (7) and in Appendix A.4. |
+| Algorithm 16.1 | A finite sampling budget could leave no retained group and an undefined average. | Added the empty-buffer/no-valid-token branch, skipped the update, recorded all costs, and specified actual partial-buffer denominators. |
+| 16.6.2; 17.7 | SAPO source location and the PUCT first-edge convention were too narrow. | Identified SAPO equations (7) and (15); applied the zero-visit initialization convention to every expanded node. |
+| 18.4; 18.6 | Duration and termination reused a symbol. | Separated $n_j$ from $d_j$ and stated the time scale of the turn-level recurrence; updated Appendix A. |
+| 20.4.3; 20.6.2 | GKD's special case and Quiet-STaR's other gradient path needed explicit treatment. | Identified the pure student-prefix case and added Quiet-STaR's prediction NLL path and the source's negative-reward heuristic. |
+| Algorithms 20.1–20.2; 21.7–21.8 | Repeated evaluation influenced model selection without a distinct final-test role. | Separated training, validation, and final test sets; added the directly relevant Cawley–Talbot primary source. |
+| 21.9 | Zero reward advantage was described too broadly as zero gradient. | Limited the statement to the reward-policy term; retained possible KL and auxiliary gradients. |
+| Appendix D.1 | Three descriptions exceeded the exact code checks. | Limited them to fixed-path probability factors, finite differences of query utility, and four specified baseline variances. No extra tests were added to justify broader claims. |
+
+Full independent reports preserve both the original findings and their resolution records: [Chapters 11–14](round-2/chapters-11-14.md), [Chapters 15–17 and appendices](round-2/chapters-15-17-and-appendices.md), and [Chapters 18–21](round-2/chapters-18-21.md).
+
+The editor also verified that all **52 relocated Chinese files** match the source after the explicitly allowed path and build-option changes: [preservation record](chinese-preservation.json). No substantive Chinese chapter content was removed or overwritten. Document validation now checks local section anchors as well as file paths. A final targeted review follows the second-round checkpoint.
 
 ## 4. Evidence limits
 

@@ -17,15 +17,15 @@ The English-edition preparation reran the shared program on 2026-12-13. All **33
 
 | Mathematical question | Independent numerical comparison |
 |---|---|
-| Does a token policy define the stated response distribution? | Enumerate paths, including EOS and truncation outcomes. |
+| Do the three candidate probabilities and ending rules match the stated example? | Reconstruct the three probabilities from fixed token factors; separately check an unfinished route and text after STOP. |
 | Are the KL-regularized and DPO gradients correct? | Compare analytic expressions with central finite differences. |
 | Do the closed-form policy weights solve the regularized objective? | Evaluate the stationary condition at the analytic optimum. |
 | What happens when a group baseline includes the current sample? | Enumerate every candidate group for several group sizes. |
 | How do termination and collection truncation affect GAE? | Use distinct successor-value conditions. |
 | Does PPO clipping depend on the advantage sign? | Evaluate positive- and negative-advantage cases separately. |
 | Does a common reward offset survive group centering? | Compute centered coefficients before and after the offset. |
-| Is the tool-query policy gradient consistent with expected utility? | Compare trajectory-based and directly differentiated expectations. |
-| Which baseline minimizes variance in the finite example? | Enumerate second moments and compare the derived expression. |
+| Is the analytic tool-query gradient consistent with expected utility? | Compare finite differences of the expected query utility with the analytic gradient. |
+| Do the stated baseline variances agree with direct calculation? | Enumerate second moments for four specified baselines, including the analytically derived optimum. |
 | Can a random length denominator change a mean update direction? | Normalize each possible batch before taking its expectation. |
 | Does a local ratio correct a prefix distribution? | Compare local and full-trajectory changes of measure. |
 | Do two acceptance-based objectives weight tasks identically? | Compare mean log acceptance with arithmetic mean success. |
