@@ -1,6 +1,6 @@
 # Chapter 16. Objectives and Stability for Long Responses
 
-> Chapters 13 and 15 introduced clipped policy updates and group-relative coefficients. This chapter examines how response length, normalization, importance ratios, and clipping affect those updates. The goal is to derive the differences among Dr. GRPO, DAPO, GSPO, CISPO, and Soft Adaptive Policy Optimization, and to develop a systematic way to read a new optimization method.
+> Chapters 13 and 15 introduced clipped policy updates and group-relative coefficients. This chapter examines how response length, normalization, importance ratios, and clipping affect those updates. The goal is to understand three practical decisions: how to weight responses, which generated data to retain, and how to limit updates when the current policy differs from the sampling policy. We use documented training recipes to make these decisions concrete.
 
 ## 16.1 Motivating question: Why study a denominator?
 
@@ -8,7 +8,9 @@ Suppose that a GRPO implementation is running and its training reward is increas
 
 Recall that the GRPO objective in Chapter 15 averages token terms within each response before averaging across responses. This gives a smaller coefficient to each token in a longer response. Group standardization, clipping thresholds, and sample filtering introduce additional choices about prompt weighting, update magnitude, and the sampled data.
 
-We will first analyze these choices separately and then assemble several representative algorithms. Dr. GRPO and DAPO examine normalization and length weighting; GSPO changes the unit at which ratios and clipping are applied; CISPO and SAPO change how gradients behave away from the old policy [1–5]. These methods share a policy-gradient foundation, but generally define different surrogate objectives.
+We first analyze weighting, then sampling and length control, then update geometry. The examples have different roles. GRPO is used across the DeepSeek and Qwen families; later Qwen3 models use GSPO, MiniMax models use CISPO, and the SAPO paper explicitly reports Qwen3-VL training [3–8]. These are documented recipes, with no implication that one formula is universal.
+
+DAPO provides an influential set of engineering choices: MiniMax-M1 explicitly incorporates its dynamic sampling and length penalty [2, 4]. We study those mechanisms without identifying the whole MiniMax recipe as DAPO. Dr. GRPO contributes a useful analysis of normalization bias [1]; its name is not an additional required model family. The mathematical questions remain the same when a vendor combines or modifies the components.
 
 Unless stated otherwise, advantages have already been calculated and their gradients are stopped. Data are sampled from a frozen $\pi_{\mathrm{old}}$. To keep the derivations focused, the main formulas omit reference-policy KL. Any added KL term requires its own coefficient, sampling convention, and aggregation rule.
 
@@ -98,27 +100,30 @@ $$
 
 The two expected vectors are not parallel. Although each realized batch has the same direction under the two rules, the random denominator changes the relative contribution of different batches. Statements about unbiasedness require an expectation over the entire sampling process.
 
-## 16.3 Dr. GRPO: Removing two data-dependent normalizations
+## 16.3 Separating reward centering from normalization
 
-Dr. GRPO removes the response-specific $1/T_i$ factor and the group standard deviation in the advantage. With a fixed scale $C$, the form considered here is [1]
+Centering rewards and scaling them by their sample standard deviation are separate decisions. DeepSeek-V3.2 documents centered rewards without the group standard-deviation divisor, while retaining a response-average objective [8]. The Dr. GRPO analysis removes both that divisor and response-specific length averaging [1]. To isolate the two choices, consider the following constant-scale surrogate:
 
 $$
-\widehat A_i^{\mathrm{Dr}}=R_i-\bar R,\qquad
-J_{\mathrm{Dr}}=
+\widehat A_i^{\mathrm{center}}=R_i-\bar R,\qquad
+J_{\mathrm{center}}=
 \mathbb E\left[
 \frac1{KC}\sum_i\sum_t
-\ell_\epsilon(\rho_{i,t},\widehat A_i^{\mathrm{Dr}})
+\ell_\epsilon(\rho_{i,t},\widehat A_i^{\mathrm{center}})
 \right].
 \tag{16.4}
 $$
 
 Here $\ell_\epsilon$ is the minimum-based clipping function from Chapter 15. A fixed generation budget is one possible choice of $C$. If that budget changes during a curriculum, its effect on the update scale should be recorded.
 
-Removing the standard deviation gives equal scales to equal reward differences across prompts. For rewards $(1,1,0,0)$, the centered coefficients are $(0.5,0.5,-0.5,-0.5)$, while standardized coefficients are $(1,1,-1,-1)$. The preceding length example held coefficients fixed at $\pm1$ to isolate aggregation. Substituting actual Dr. GRPO coefficients into its constant-average column therefore introduces another factor of $0.5$.
+Removing the standard deviation gives equal scales to equal reward differences across prompts. For rewards $(1,1,0,0)$, the centered coefficients are $(0.5,0.5,-0.5,-0.5)$, while standardized coefficients are $(1,1,-1,-1)$. The preceding length example held coefficients fixed at $\pm1$ to isolate aggregation. Substituting centered coefficients into its constant-average column therefore introduces another factor of $0.5$.
 
 ### What does “unbiased” require?
 
-The Dr. GRPO paper uses this term to emphasize removal of length- and difficulty-related weighting relative to the original return objective. A precise numerical statement must also retain the finite-group factor and the constant $1/C$.
+Removing two normalizations makes the weighting easier to inspect. It does not remove finite-group effects or make an old-policy clipped update exact. Under independent on-policy sampling, fixed reward, group size $K>1$ and fixed $C$, equation (15.12) implies that the unclipped gradient of (16.4) is proportional to the expected-return gradient, with factor $(K-1)/(KC)$.
+
+<details>
+<summary>Derivation of the remaining finite-group factor</summary>
 
 Let
 
@@ -130,7 +135,7 @@ Assume a fixed reward, fixed $K>1$ and $C$, independent on-policy sampling withi
 
 $$
 \begin{aligned}
-\mathbb E[\widehat g_{\mathrm{Dr}}]
+\mathbb E[\widehat g_{\mathrm{center}}]
 &=\frac1C\mathbb E\left[
 \frac1K\sum_i(R_i-\bar R)
 \nabla_\theta\log\pi_\theta(y_i\mid x)\right]\\
@@ -144,7 +149,9 @@ Fixed common factors can be absorbed into the learning rate. Nevertheless, a dir
 
 Clipping, old-prefix distributions, additional reward normalization, and support changes can introduce further discrepancies. Removing two normalization factors does not establish that every update in every implementation is unbiased. The value of the simplified objective is that its weighting is easier to inspect.
 
-## 16.4 DAPO: Clipping, informative groups, and long responses
+</details>
+
+## 16.4 Sampling useful groups and controlling length: The DAPO recipe
 
 DAPO retains group-standardized coefficients, uses token aggregation, separates lower and upper clipping ranges, and introduces dynamic sampling and overlength handling [2]. Define
 
@@ -255,7 +262,9 @@ For each iteration:
 
 The finite resampling budget and the empty-buffer branch are explicit teaching additions. A skipped update must follow a stated rule for continuing, stopping, or changing task selection; the algorithm does not silently change the prompt distribution. A faithful implementation must also fix the treatment of overlength masks, reward scales, and batch-wide aggregation.
 
-## 16.5 GSPO: A response-level ratio and clipping decision
+## 16.5 Updating at response level: GSPO
+
+Qwen documents GSPO in the later Qwen3 Instruct, Coder and Thinking models [6]. The initial Qwen3 report instead names GRPO; the release-specific distinction matters.
 
 GRPO uses a separate ratio $\rho_{i,t}$ for every token. When those ratios vary substantially, tokens in the same response can receive different clipping decisions despite sharing one terminal reward. GSPO uses one length-normalized ratio for the whole response [3].
 
@@ -361,11 +370,11 @@ Given grouped responses sampled from frozen πold:
 
 GSPO-token uses stopped-gradient constructions to retain a response-level forward ratio while allowing token-specific coefficients. Equivalence to basic GSPO requires conditions such as equal advantages within each response. Token-specific or multi-turn feedback requires an explicit formula rather than an assumed equivalence.
 
-## 16.6 Further methods that retain gradients
+## 16.6 Retaining useful gradients beyond a hard clipping boundary
 
 ### 16.6.1 CISPO: Clip a weight and stop its gradient
 
-CISPO is introduced in the MiniMax-M1 report [4]. It clips a token ratio and uses the clipped value as a stopped-gradient weight:
+MiniMax-M1 introduces CISPO, and MiniMax’s later Forge V2 engineering account retains it for M4 expert RL [4, 7]. Its practical question is how to bound an off-policy weight while continuing to learn from the token. CISPO clips a token ratio and uses the clipped value as a stopped-gradient weight:
 
 $$
 \widehat\rho_{i,t}=
@@ -390,7 +399,7 @@ Weight clipping changes the estimate, and a token ratio does not fully correct p
 
 ### 16.6.2 SAPO: Smooth control of the update
 
-Here SAPO means Qwen's **Soft Adaptive Policy Optimization** [5]. Other methods use the same acronym. Define
+Here SAPO means Qwen's **Soft Adaptive Policy Optimization** [5], explicitly used to train the Qwen3-VL family. We study it as a representative smooth-gating design. The source does not establish that all later Qwen text models use it. Define
 
 $$
 f_\tau(\rho)=\frac4\tau\sigma(\tau(\rho-1)),
@@ -429,26 +438,52 @@ $$
 
 The coefficient remains nonzero beyond a hard clipping threshold and is not fixed at a clipped upper bound as in CISPO.
 
-Equation (16.18) is differentiated from the stated objective. In the cited v1 paper [5], equation (7) omits the advantage factor, although the objective in equations (5)–(6) contains it and the general gradient in equation (15) retains it. Our expression follows that objective and agrees with the advantage-bearing general gradient.
+Equation (16.18) follows directly from the objective and retains the advantage factor, consistently with the corrected v2 source [5].
 
 SAPO still uses group standardization and response-length averaging. Smoothness does not establish unbiasedness for the original expected reward. The paper's approximate connection to a sequence-level GSPO-like formulation additionally assumes ratios near $1$ and low within-response dispersion of log ratios. It should not be extended to arbitrary long responses.
 
-## 16.7 Reading algorithms through the same dimensions
+**Representative recipe: Fitting a KL-regularized improvement step.**
 
-The following table compares the core forms defined above. Sampling, rewards, KL, and system-level choices can be combined differently; a combination requires its own complete objective.
+Kimi k1.5's online mirror-descent variant and K2's inherited objective connect directly to Chapter 12's KL-regularized optimum [9, 10]. At each round, freeze the current policy $\mu$ as both sampling policy and local reference. Hold sampled responses and rewards fixed during optimization, then refresh the reference for the next round. This reference has a different role from a permanent SFT anchor.
 
-| Method | Update coefficient | Ratio | Main aggregation | How updates are limited |
-|---|---|---|---|---|
-| Original terminal-reward GRPO | Group centering and standardization | Token $\rho_{i,t}$ | $1/(KT_i)$ per token | Sign-dependent hard clipping |
-| Dr. GRPO | Group centering | Token $\rho_{i,t}$ | Fixed $1/(KC)$ | Sign-dependent hard clipping |
-| DAPO | Group standardization | Token $\rho_{i,t}$ | Valid-token count | Asymmetric clipping and dynamic sampling |
-| GSPO | Group standardization | Response geometric mean $q_i$ | One term per response; gradient contains $1/T_i$ | Response-level hard clipping |
-| CISPO | Group standardization in the original report | Token $\rho_{i,t}$ | Token count | Clipped, stopped-gradient weight |
-| Soft Adaptive PO | Group standardization | Token $\rho_{i,t}$ | $1/(KT_i)$ per token | Smooth gating function |
+For a fixed prompt, maximizing $\mathbb E_\pi R-\beta D_{\mathrm{KL}}(\pi\|\mu)$ over response distributions gives
 
-Original GRPO includes reference KL. The DAPO and MiniMax-M1 CISPO recipes omit that term. This comparison does not prescribe KL-free training for every reasoning task. The choice depends on which behaviors should be retained, reward reliability, and the desired training constraints.
+$$
+\beta\log\frac{\pi^*(y\mid x)}{\mu(y\mid x)}
+=R(x,y)-\beta\log Z(x),\qquad
+Z(x)=\mathbb E_{y\sim\mu}\exp(R(x,y)/\beta).
+$$
 
-When examining a new method, identify its reward, baseline or advantage, sampling distribution, ratio granularity, stopped-gradient quantities, and averaging domain. These determine whether a proposed change affects the objective, the estimator, or the computational schedule.
+The practical update instead fits this relationship on $K$ sampled responses using the squared-error loss
+
+$$
+L(\theta)=\frac1K\sum_i
+\left[\beta\log\frac{\pi_\theta(y_i\mid x)}{\mu(y_i\mid x)}
+-(R_i-\bar R)\right]^2,
+\qquad \bar R=\frac1K\sum_i R_i.
+$$
+
+The ratio uses the probability of the entire response, including its reasoning tokens. Neither its denominator nor the centered rewards receive gradients. K1.5 discusses a sampled log-mean-exp estimate of $\beta\log Z$ and the practical substitution by $\bar R$; K2 explicitly uses the latter [9, 10]. Mean centering approximates the normalizer: $\beta\log Z$ approaches $\mathbb E_\mu R$ as $\beta\to\infty$ under suitable moment conditions. They generally differ at finite $\beta$. For two equally likely responses with rewards $(1,0)$ and $\beta=1$, $\log Z\approx0.620$, while the mean is $0.5$.
+
+At $\pi_\theta=\mu$, the descent direction is proportional to $\sum_i(R_i-\bar R)\nabla\log\pi_\theta(y_i\mid x)$. Further steps depend on the regression residual and the squared log-ratio term. This local surrogate is distinct from PPO/GRPO clipping, and fitting approximate targets does not exactly solve the original KL problem. Reward error, finite-group centering and stale samples still matter. The method needs no learned value baseline, but supplies only response-level credit here. Kimi K3 explicitly follows K2.5's later optimization, so these equations should not be attributed unchanged to K3 [11].
+
+## 16.7 Reading a training recipe through its decisions
+
+The decisions below are independent until a complete recipe fixes how they interact.
+
+| Decision | What changes mathematically | Concrete examples in this chapter |
+|---|---|---|
+| Center or standardize rewards | Finite-group dependence and relative prompt scales | Original GRPO versus centered-reward objectives |
+| Average by response, fixed budget, or token count | Relative token/response weights and sometimes the expected update direction | Equations (16.1)–(16.4) |
+| Retain only informative groups | Conditional sampling, generation cost and possibly update weighting | DAPO; adopted dynamic-sampling component in MiniMax-M1 |
+| Penalize excessive length | The reward being optimized | DAPO and MiniMax-M1 length-control recipes |
+| Limit token or response updates | Which sampled contributions remain active | Token clipping versus Qwen GSPO |
+| Clip a coefficient or soften a surrogate | The derivative, even when forward values look similar | MiniMax CISPO and Qwen SAPO |
+| Fit a regularized improvement target | The residual between reward and a response log-ratio | Kimi k1.5 and K2's mirror-descent surrogate |
+
+Original GRPO includes reference KL; DAPO and MiniMax-M1 CISPO omit it in their reported recipes [2, 4]. This does not prescribe KL-free training for every reasoning task. Reward reliability, behavior retention and the complete data mixture determine why a constraint is used. Likewise, DeepSeek-V3.2's centered rewards do not imply that it adopted the whole Dr. GRPO recipe [8].
+
+For a new recipe, write down its reward, baseline, sampling distribution, ratio granularity, stopped-gradient quantities and averaging domain before interpreting a benchmark result. A different data curriculum, teacher or verifier can account for an improvement even when the optimizer is unchanged. Chapters 17–20 examine these other sources of progress.
 
 ## 16.8 Questions and answers
 
@@ -509,13 +544,19 @@ Suppose every prompt currently has success probability $1$. What happens if the 
 
 ## References
 
-1. Liu et al. *Understanding R1-Zero-Like Training: A Critical Perspective*. arXiv:2503.20783v2, 2025, Sections 3.1–3.2 and Appendix A. Source of Dr. GRPO and its normalization analysis. [Versioned paper](https://arxiv.org/html/2503.20783v2).
-2. Yu et al. *DAPO: An Open-Source LLM Reinforcement Learning System at Scale*. arXiv:2503.14476v1, 2025, Section 3, Equations (8)–(13). Asymmetric clipping, dynamic sampling, token aggregation, and overlength handling. [Versioned paper](https://arxiv.org/html/2503.14476v1).
-3. Zheng et al. *Group Sequence Policy Optimization*. arXiv:2507.18071v1, 2025, Section 4, Equations (6)–(18). GSPO and GSPO-token. [Versioned paper](https://arxiv.org/html/2507.18071v1).
+1. Liu et al. *Understanding R1-Zero-Like Training: A Critical Perspective*. COLM 2025, Sections 3.1–3.2 and Appendix A. Diagnostic source for normalization analysis; not an adoption claim. [Published paper](https://proceedings.colm.cc/paper_files/paper/2025/hash/ecd8143eeaf83e6dc87ffcb683b0f81b-Abstract-Conference.html).
+2. Yu et al. *DAPO: An Open-Source LLM Reinforcement Learning System at Scale*. NeurIPS 2025, Section 3. Asymmetric clipping, dynamic sampling, token aggregation, and overlength handling. [Published paper](https://proceedings.neurips.cc/paper_files/paper/2025/hash/a4277440d50f1f15d2cb4c14f7e0c0d2-Abstract-Conference.html); [versioned technical text](https://arxiv.org/html/2503.14476v2).
+3. Zheng et al. *Group Sequence Policy Optimization*. arXiv:2507.18071v2, 2025, Section 4, Equations (6)–(18). GSPO and GSPO-token. [Versioned paper](https://arxiv.org/html/2507.18071v2).
 4. MiniMax. *MiniMax-M1: Scaling Test-Time Compute Efficiently with Lightning Attention*. arXiv:2506.13585v1, 2025, Section 3.1, Equations (4)–(7). CISPO's stopped-gradient weights and the reported training recipe. [Versioned paper](https://arxiv.org/html/2506.13585v1).
-5. Gao et al. *Soft Adaptive Policy Optimization*. arXiv:2511.20347v1, 2025, Sections 3–4, especially Equations (5)–(6) and (15)–(19). The derivative in this chapter is calculated directly from the objective and retains its advantage factor. [Versioned paper](https://arxiv.org/html/2511.20347v1).
+5. Gao et al. *Soft Adaptive Policy Optimization*. arXiv:2511.20347v2, 2025, Sections 3–4 and 5.2. Objective, gradient and explicit Qwen3-VL training evidence. [Versioned paper](https://arxiv.org/html/2511.20347v2).
+6. Qwen Team. *GSPO: Towards Scalable Reinforcement Learning for Language Models*. 27 July 2025. Explicit attribution to later Qwen3 Instruct, Coder and Thinking releases. [Official engineering article](https://qwenlm.github.io/blog/gspo/).
+7. MiniMax. *Forge V2*. 4 December 2026, “RL and MOPD” / “Expert RL”. Documents CISPO in M4 specialist training; this is an adoption source, not evidence of cross-vendor prevalence. [Official engineering article](https://www.minimax.io/blog/forge-v2).
+8. DeepSeek-AI. *DeepSeek-V3.2: Pushing the Frontier of Open Large Language Models*. arXiv:2512.02556v1, 2025, Section 3.1. Centered rewards and separately specified stability corrections. [Official technical report](https://arxiv.org/html/2512.02556v1).
+9. Kimi Team. *Kimi k1.5: Scaling Reinforcement Learning with LLMs*. arXiv:2501.12599v1, 2025, Section 2.3.2, Equations (2)–(3). Changing-reference mirror descent, log-ratio regression, and approximation of the log normalizer. [Official technical report](https://arxiv.org/html/2501.12599v1).
+10. Kimi Team. *Kimi K2: Open Agentic Intelligence*. arXiv:2507.20534v1, 2025, Section 3.2.3. Explicit reward-centered squared-error objective inherited from K1.5. [Official technical report](https://arxiv.org/html/2507.20534v1).
+11. Kimi Team. *Kimi K3: Open Frontier Intelligence*. arXiv:2607.24653v2, 2026, Section 4.1.2. Attributes its policy optimization to K2.5, with per-token regularization for stale partial rollouts. [Official technical report](https://arxiv.org/html/2607.24653v2).
 
-The grid examples, random-denominator counterexample, finite-group scaling calculation, and filtering identities are independent pedagogical analyses. Empirical claims in the source papers remain specific to their model, data, and compute settings. The cited versions were checked on 13 December 2026.
+The grid examples, random-denominator counterexample, finite-group scaling calculation, and filtering identities are independent pedagogical analyses. Empirical claims in the source papers remain specific to their model, data, and compute settings. The cited versions were checked on 14 December 2026 (Australia/Sydney).
 
 ---
 

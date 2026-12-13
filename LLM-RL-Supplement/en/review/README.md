@@ -1,5 +1,7 @@
 # English edition: chapter review and revision record
 
+> Current update: the [2026-12-14 adoption-led review](../../review/adoption-review-2026-12-14.md) and [replacement coverage audit](../../review/coverage-and-literature-audit-2026-12-14.md) govern the revised English curriculum. The rounds below are the earlier English-translation reviews and remain historical records.
+
 **Work dates:** 13–14 December 2026, Australia/Sydney.
 **Chinese source baseline:** [`7d8b78da44eab6eb6b2381cba2d488e8ece0ff48`](https://github.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/commit/7d8b78da44eab6eb6b2381cba2d488e8ece0ff48).
 **Original-book baseline:** [`05c6c971818c1bb44ad9638b22bab12a35a976c3`](https://github.com/MathFoundationRL/Book-Mathematical-Foundation-of-Reinforcement-Learning/tree/05c6c971818c1bb44ad9638b22bab12a35a976c3).

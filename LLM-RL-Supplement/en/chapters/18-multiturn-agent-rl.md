@@ -14,7 +14,7 @@ This example raises three questions:
 2. After querying, can it use the result correctly?
 3. When the final route succeeds, how should the earlier query decision be updated?
 
-The third question connects tool use to policy gradients. A final reward must influence earlier decisions, while a tool result becomes information available to later decisions. A training procedure must preserve this causal order. Search-R1 includes retrieval calls in RL trajectories, and Agent Lightning organizes model calls into trainable transitions. They provide concrete examples of these modeling choices. [1, 2]
+The third question connects tool use to policy gradients. A final reward must influence earlier decisions, while a tool result becomes information available to later decisions. A training procedure must preserve this causal order. Kimi K2 and MiniMax-M1 train with executable agent environments; their reports make this a concrete part of large-model post-training. [3, 4] We develop the probability model before examining their environment choices. Search-R1 and Agent Lightning remain useful research implementations of particular interfaces, without being assumed to define a frontier model's training recipe. [1, 2]
 
 ## 18.2 States, observations, histories, and actions
 
@@ -41,7 +41,7 @@ P(z_{j+1},o_{j+1},r_j\mid z_{1:j},u_{1:j})
 \tag{18.1}
 $$
 
-The model may not observe $z_j$. Before a query, the blocked cell is part of the environment state but is absent from the model's information. This is a **partially observable Markov decision process**, or POMDP. Agent Lightning explicitly distinguishes execution states from model inputs and treats the entire token sequence from one model call as an action. [2] The underlying distinction between state and observation is developed in the POMDP literature. [6]
+The model may not observe $z_j$. Before a query, the blocked cell is part of the environment state but is absent from the model's information. This is a **partially observable Markov decision process**, or POMDP. The distinction between state and observation is developed in the POMDP literature. [6] A model call can be treated as a complete action regardless of the software framework implementing it.
 
 The complete history $h_j$ contains the information acquired so far. With a fixed environment model and initial distribution, it determines a conditional distribution over future observations. We can therefore formulate a decision process on histories. A shortened context $c_j$ need not preserve this property.
 
@@ -125,7 +125,7 @@ $$
 
 The probability that the query tool returns “upper cell blocked” belongs to $P$. Adding a term $\log\pi_\theta(\text{tool result})$ would replace an environment probability with a policy probability and would give a different gradient.
 
-When the interaction is stored as one token sequence, define an action-loss mask $m_t$. It is one for tokens sampled by the policy being trained, and zero for external observations, user inputs, and fixed template tokens. The policy objective sums only positions with $m_t=1$. Search-R1's retrieved-token loss mask is an application of this principle. [1]
+When the interaction is stored as one token sequence, define an action-loss mask $m_t$. It is one for tokens sampled by the policy being trained, and zero for external observations, user inputs, and fixed template tokens. The policy objective sums only positions with $m_t=1$. Search-R1's retrieved-token mask illustrates this rule. [1] In production agent training, call provenance matters too: MiniMax M4's AFlow gateway separates trainable policy turns from auxiliary calls. [11] An auxiliary summary does not become a trained action merely because it appeared in an agent log.
 
 **A minimal example.** Each row below may represent several tokens; every position must retain its origin.
 
@@ -424,11 +424,13 @@ If $C(h_j)$ is a fixed truncation rule, this chapter treats it as part of the in
 
 If the same trainable parameters $\theta$ generate both summaries and actions, summary probabilities also depend on $\theta$. Omitting their score terms optimizes only part of the decision sequence. That can be an intentional modular-training scheme, but it is not the complete joint policy gradient.
 
+This choice appears in deployed training recipes: MiniMax M2.5 includes context management in its RL interaction loop. [9] In the navigation task, a learned `SUMMARIZE` action should preserve which cell is blocked. Its eventual reward can depend on whether the retained information enables a correct route. When the summarizer is frozen instead, its output is an observation from the fixed interface; the action mask must reflect that different training problem.
+
 ### 18.8.4 Multiple roles and shared parameters
 
 When one model acts as planner, executor, and checker, role identifiers can be included in the contexts, and all its trainable decisions contribute score terms. If only the executor is optimized, the other roles should be held fixed or their changes between collection and updating must be modeled explicitly.
 
-With several simultaneously trained models, each faces other policies that may change. Treating those policies as an unchanged environment misses this nonstationarity. Agent Lightning distinguishes selecting calls for training from jointly optimizing multiple models; a concrete method still needs a joint objective and an update schedule. [2]
+With several simultaneously trained models, each faces other policies that may change. Treating those policies as an unchanged environment misses this nonstationarity. A concrete method needs a joint objective and an update schedule. Kimi K2.5's PARL makes a narrower choice: it trains the orchestrator with frozen subagents. [8] Section 18.9 explains why that choice changes the gradient.
 
 <details>
 <summary>Further discussion: What should constitute a baseline group?</summary>
@@ -441,18 +443,62 @@ A common task name also does not imply a common decision state. The answer stage
 
 </details>
 
-## 18.9 Reading recent agent-training methods
+## 18.9 From a solvable environment to a trainable agent
 
-The probability decomposition provides a useful order for reading a method: identify actions and observations, then rewards, advantages, probability ratios, and masks, and finally the training system. This locates a change in the task definition, estimator, or optimization step.
+### 18.9.1 Constructing tasks, feedback, and a curriculum
 
-| Method | Connection to this chapter | Reading location |
-|---|---|---|
-| Search-R1 | Multi-turn retrieval trajectories, outcome rewards, retrieved-text loss masks | Section 3 and Appendix A of [1] |
-| Agent Lightning / LightningRL | Model-call transitions and a credit-assignment interface | Sections 3.1–3.3 of [2] |
-| Search Agent Policy Optimization | Conditional token-level KL constraints for drift in search-agent training | Optional extension, [3] |
-| Single-Rollout Autoregressive Policy Optimization | Shared autoregressive action/value generation, turn-level GAE, auxiliary value learning | Optional extension, [4] |
+The objective in (18.6) presupposes that we can sample tasks, reset environments, execute actions, and obtain rewards. These requirements often determine whether agent RL is feasible. Kimi K2 describes synthetic tool trajectories alongside real execution environments; MiniMax M2.1 describes executable software tasks and rubric-guided application-development verification. [3, 10] These are different ways to supply training experience. They do not make a simulator or judge infallible.
 
-The last two methods share the abbreviation SAPO. They are separate works and also differ from Chapter 16's Soft Adaptive Policy Optimization. The table explains their relationship to foundational questions. Their reported gains do not establish a universal ranking across tasks or models.
+For our navigation environment, specify a task by
+
+$$
+x=(\text{grid},\text{obstacle distribution},\text{tool reliability},\text{budget}).
+$$
+
+Suppose early training gives $q=0.4$ and query cost $0.1$. Equation (18.13) then favors answering immediately: the current policy cannot use the observation well enough to justify its cost. Successful query trajectories can still improve $q$ through (18.14), but the coupled update may meanwhile reduce the query probability $p$. A curriculum can first supply reliable tool observations and simple maps, or SFT demonstrations that connect an observation to an appropriate action. As that conditional skill improves, the same reward can make querying beneficial. A batch containing only failures supplies no success contrast for a group-centered estimator.
+
+Let $D_k$ denote the task distribution at training stage $k$. The learning objective is now
+
+$$
+J_k(\theta)=\mathbb E_{x\sim D_k,\,\tau\sim p_\theta(\cdot\mid x)}[R_x(\tau)].
+$$
+
+Changing $D_k$ changes the training objective. Preserve a fixed held-out task distribution when deciding whether the curriculum helped. Diagnose failures before changing difficulty:
+
+| Observed failure | What needs investigation |
+|---|---|
+| No trajectory reaches the goal | Reachable tasks, exploration, useful demonstrations, or budget |
+| Correct observation, wrong route | Conditional decision skill or context retention |
+| Invalid tool arguments | Action representation and executable constraints |
+| Repeated tool calls without progress | Reward loopholes or excessive credit for intermediate actions |
+| Tool unavailable | Environment reliability and treatment of infrastructure errors |
+
+These diagnoses concern the probability model and feedback. They do not require a separate named optimizer for every failure type. Pure internal revision is another possible multi-turn task: the first answer becomes context for a later attempt, even without a tool. Calling a second attempt an environment interaction does not establish that it received new external information or that its self-evaluation is reliable.
+
+### 18.9.2 Representative direction: Learning parallel delegation
+
+Kimi K2.5's PARL provides an actual model-training example of learning delegation. Its orchestrator is trained while workers remain frozen; auxiliary rewards for delegation and completed subtasks are annealed away, leaving the task outcome central. [8] This is a representative direction with a narrower adoption base than ordinary single-agent outcome RL.
+
+To see the mathematical consequence, extend our task: before answering, an orchestrator may request two independent map checks. Let $u_j$ be an orchestration action and $v_j$ a worker response drawn from a fixed worker policy $q$:
+
+$$
+p_\theta(\tau)
+=p_0\prod_j\pi_\theta(u_j\mid h_j)\,
+q(v_j\mid h_j,u_j)\,P(o_{j+1}\mid h_j,u_j,v_j).
+$$
+
+Differentiation contributes score terms only from $\pi_\theta$. Worker replies condition later decisions but supply no worker-policy gradient. If workers are trained jointly, their factors also depend on trainable parameters and the gradient must change accordingly.
+
+Now suppose the two checks take four and six time units and orchestration takes one. Sequential execution takes $1+4+6=11$ units; parallel execution takes $1+\max(4,6)=7$, under the assumption that resources permit both checks to run together. Starting ten unnecessary workers can increase total work without improving the completion time or answer. A useful objective therefore distinguishes success, elapsed time, and total resource use:
+
+$$
+R=R_{\mathrm{task}}-\lambda_{\mathrm{time}}C_{\mathrm{elapsed}}
+-\lambda_{\mathrm{work}}C_{\mathrm{total}}.
+$$
+
+This equation is our teaching objective, not a reconstruction of PARL's full implementation. It explains why a critical-path constraint and a work budget are different. Early auxiliary rewards may help explore delegation; they also create opportunities to reward empty or redundant subtasks. Their usefulness must be tested against independent task success after the auxiliary incentives are reduced.
+
+The production cases establish the importance of environment design, observable context, and credit assignment. Chapter 16 treats update objectives, Chapter 19 treats trajectory collection, and Chapter 20 treats distillation of trained capabilities. None of these interfaces requires assuming that all agent models use the same algorithm.
 
 ## 18.10 Questions and answers
 
@@ -496,15 +542,19 @@ No. A shared value model can condition on history, role, and stage. The relevant
 
 ## References
 
-The navigation task, numerical examples, expanded derivations, and exercises are original teaching constructions. The cited systems illustrate applications. Sources and specified versions were checked on 2026-12-13.
+The navigation task, numerical examples, expanded derivations, and exercises are original teaching constructions. Official model reports support the adopted training cases; research implementations are identified separately. Sources and specified versions were checked on 2026-12-14.
 
 1. Bowen Jin et al. **Search-R1: Training LLMs to Reason and Leverage Search Engines with Reinforcement Learning.** arXiv:2503.09516v4, 21 July 2025. Section 3.1 and Appendix A support multi-turn modeling and retrieved-token masks. [Paper](https://arxiv.org/html/2503.09516v4); [author implementation](https://github.com/PeterGriffinJin/Search-R1).
 2. Xufang Luo et al. **Agent Lightning: Train ANY AI Agents with Reinforcement Learning.** arXiv:2508.03680v1, 5 August 2025. Sections 3.1–3.3 cover execution state, model observation, complete-turn actions, and credit assignment. [Paper](https://arxiv.org/html/2508.03680v1); [official implementation](https://github.com/microsoft/agent-lightning).
-3. Jian Li et al. **Improving Search Agent with One Line of Code.** arXiv:2603.10069v1, 10 March 2026. The named SAPO method introduces a conditional token-level KL constraint. [Paper](https://arxiv.org/abs/2603.10069v1).
-4. Dayang Liang et al. **SAPO: Single-Rollout Autoregressive Policy Optimization for Agentic Reinforcement Learning.** arXiv:2608.19842v4, 26 October 2026. Shared action/value modeling, turn-level GAE, and an auxiliary on-policy SARSA objective. [Paper](https://arxiv.org/abs/2608.19842v4).
+3. Kimi Team. **Kimi K2: Open Agentic Intelligence.** arXiv:2507.20534v1, 28 July 2025. Sections 3.1–3.2 describe agent-data synthesis, execution environments, and reward design. [Official technical report](https://arxiv.org/html/2507.20534v1).
+4. MiniMax. **MiniMax-M1: Scaling Test-Time Compute Efficiently with Lightning Attention.** arXiv:2506.13585v1, 16 June 2025. Section 4 covers execution-based software-engineering rewards and model-based feedback. [Official technical report](https://arxiv.org/html/2506.13585v1).
 5. Shiyu Zhao. **Mathematical Foundations of Reinforcement Learning.** Springer, 2025. Chapters 1, 9, and 10 supply the MDP, policy-gradient, baseline, and actor-critic foundations. [Original book repository](https://github.com/MathFoundationRL/Book-Mathematical-Foundation-of-Reinforcement-Learning).
 6. Leslie Pack Kaelbling, Michael L. Littman, and Anthony R. Cassandra. **Planning and Acting in Partially Observable Stochastic Domains.** *Artificial Intelligence* 101(1–2):99–134, 1998. The state/observation distinction and belief-state construction. [Author-hosted published paper](https://people.csail.mit.edu/lpk/papers/aij98-pomdp.pdf).
 7. Richard S. Sutton, Doina Precup, and Satinder Singh. **Between MDPs and Semi-MDPs: A Framework for Temporal Abstraction in Reinforcement Learning.** *Artificial Intelligence* 112(1–2):181–211, 1999. Temporal abstraction and duration-dependent continuation discounts. [Paper](https://ics.uci.edu/~dechter/courses/ics-295/winter-2018/papers/Sutton-Precup-Singh-AIJ99.pdf).
+8. Kimi Team. **Kimi K2.5: Visual Agentic Intelligence.** arXiv:2602.02276v1, 2 February 2026. Section 3 specifies the trainable orchestrator, frozen workers, staged rewards, and critical-step budget; Section 4.4.2 describes policy optimization. [Official technical report](https://arxiv.org/html/2602.02276v1).
+9. MiniMax. **Forge: Scalable Agent RL Framework and Algorithm.** Official engineering article, 13 February 2026. Sections 2.2 and 4 discuss context management inside the RL loop and reward design. [Article](https://www.minimax.io/news/forge-scalable-agent-rl-framework-and-algorithm).
+10. MiniMax. **MiniMax M2.1: Post-Training Experience and Insights for Agent Models.** Official engineering article, 22 January 2026. Agentic Data Synthesis describes executable tasks and agent-based verification. [Article](https://www.minimax.io/news/post-training-experience-and-insights-for-agent-models).
+11. MiniMax. **Forge V2.0: Cluster-Scale Agentic RL Systems and Algorithms Behind MiniMax M4.** Official engineering article, 4 December 2026. AFlow / Inference Gateway Integration distinguishes trainable policy turns and auxiliary calls. [Article](https://www.minimax.io/blog/forge-v2).
 
 ---
 

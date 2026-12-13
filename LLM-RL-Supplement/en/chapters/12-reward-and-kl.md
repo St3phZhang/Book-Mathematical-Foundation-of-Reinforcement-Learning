@@ -30,6 +30,8 @@ We will answer two questions.
 
 The first question leads to reward modeling. The second leads to KL regularization. An RLHF pipeline connects both components to policy optimization; InstructGPT provides a documented example.[1]
 
+The separation has an earlier foundation: Christiano et al. learned rewards from comparisons of behavior segments, and Stiennon et al. applied the comparison–reward–policy sequence to language summarization.[3,14] These examples establish the source of the learning signal. They do not identify human preference with an error-free task reward.
+
 ## 12.2 The Bradley–Terry preference model
 
 ### 12.2.1 From a score difference to a comparison probability
@@ -357,7 +359,7 @@ V^*(s)=\beta\log\sum_a\pi_{\mathrm{ref}}(a\mid s)e^{Q^*(s,a)/\beta},
 \tag{12.12}
 $$
 
-Equations (12.11)–(12.12) are the soft Bellman optimality equations for this setting.[3,7] The ordinary Bellman optimality equation takes the largest action value. KL regularization replaces that maximum with a reference-weighted log-sum-exp. The finite-horizon, undiscounted derivation here is the supplement's specialization of the regularized dynamic-programming principle.
+Equations (12.11)–(12.12) are the soft Bellman optimality equations for this setting.[7] The ordinary Bellman optimality equation takes the largest action value. KL regularization replaces that maximum with a reference-weighted log-sum-exp. The finite-horizon, undiscounted derivation here is the supplement's specialization of the regularized dynamic-programming principle.
 
 **Example 12.2: Recovering the same optimal distribution on the prefix tree.** The response-level reference probabilities are $(0.5,0.25,0.25)$. Thus the first-step reference probabilities are $0.75$ for `R` and $0.25$ for `D`. After `R`, the reference probabilities of `D` and `STOP` are $2/3$ and $1/3$. All other continuations are deterministic.
 
@@ -389,11 +391,51 @@ This tree has deterministic prefix transitions. An agent interacting with a stoc
 
 The H in RLHF identifies human feedback. If another model supplies the comparisons, the same loss (12.3) can train a reward model, and the same objective (12.5) can train the policy. This is one form of reinforcement learning from AI feedback, or RLAIF.
 
-Constitutional AI includes a supervised stage based on principle-guided critiques and revisions, followed by an RL stage using AI comparisons.[4] These stages should be distinguished when describing its learning algorithm.
+### 12.7.1 Documented training uses
 
-An AI evaluator can also score newly generated responses directly, avoiding a separately trained reward model.[5] Alternatively, AI comparisons can create preference pairs for the direct optimization methods in Chapter 14. Feedback source, candidate sampling, training objective, and optimizer are separate choices.
+Constitutional AI first constructs principle-guided revisions for supervised learning, then uses AI comparisons to train a preference model for RL.[4] Anthropic explicitly documents its use in Claude.[12] The original recipe also includes human helpfulness comparisons; replacing harmlessness labels does not eliminate human choices about the constitution or the remaining feedback.
 
-AI judgments may exhibit position or verbosity biases.[5,9] Reversing the presentation order of a pair, evaluating on an independent verifier or human holdout set, and recording the judging prompt are useful experimental controls. Errors shared by the policy and judge are a further reason to retain independent evaluation. These controls are methodological recommendations; they do not establish that a particular judge is unbiased. Training reward and independently measured quality should be tracked separately.
+OpenAI's deliberative alignment gives another concrete use: synthetic examples teach specification-aware reasoning through SFT, and a specification-informed reward model then guides RL for the o-series.[11] The supervised update increases likelihood of supplied reasoning-and-answer examples; the RL update evaluates the policy's own samples. A specification influences both data and reward, while these remain different learning rules.
+
+Gemini 2.5 documents human-preference reward models together with a prompted Critic that grades against rubrics, and also uses verifiable and generative model rewards.[10] Here *Critic* denotes an evaluator of responses, not necessarily the value function in Section 12.3. Such a generative evaluator can produce a verdict directly or supply comparisons for a learned reward model or DPO.[5] Its use does not identify the policy optimizer.
+
+### 12.7.2 From a generated judgment to a reward
+
+Consider a new teaching objective for the grid: reach the goal and explain the route clearly. Let $e$ be an execution record produced by the grid simulator, and let $u$ state the explanation rubric. An evaluator sees $(x,y,e,u)$ and may generate an assessment $c$ followed by a binary verdict $v$. A bounded score is
+
+$$
+p_\psi(x,y,e,u)
+=\sum_c q_\psi(c\mid x,y,e,u)
+q_\psi(v=\mathrm{yes}\mid x,y,e,u,c).
+\tag{12.13}
+$$
+
+This is the evaluator's probability of a positive verdict, marginalizing its generated assessment. It is not automatically the probability that the answer is truly good. Sampling several assessments and averaging their conditional verdict probabilities estimates this quantity; averaging sampled binary verdicts is another estimator. Both add evaluation cost, and correlated systematic errors survive averaging.
+
+For this example only, choose
+
+$$
+R_{\mathrm{mix}}(x,y)=R_{\mathrm{exec}}(x,y)+0.25p_\psi(x,y,e,u).
+\tag{12.14}
+$$
+
+This formula and its coefficients are our teaching design, not Gemini's undisclosed mixing rule.
+
+| Response action | Independent execution reward | Evaluator's explanation score | Mixed reward |
+|---|---:|---:|---:|
+| $y_A$: `R D STOP`, with a clear explanation | 1 | 0.8 | 1.20 |
+| $y_B$: `D R STOP`, with a less clear explanation | 1 | 0.6 | 1.15 |
+| $y_C$: `R STOP`, with a persuasive but false success claim | 0 | 0.9 | 0.225 |
+
+The erroneous judgment on $y_C$ demonstrates why evaluator output and execution evidence remain separate. Under the stated score ranges, the explanation term cannot outweigh one unit of execution success. This protection depends on a correct execution check and on the chosen weighting. It does not prove general reward reliability.
+
+There are two different training interfaces. Freeze the evaluator and use $R_{\mathrm{mix}}$ as a terminal reward in (12.5), or compare candidates under a declared rule and store a preference pair for (12.3) or Chapter 14. A scalar score is not automatically a calibrated Bradley–Terry logit, and converting scores into hard pairs discards uncertainty. Ties and invalid judgments need explicit handling. The environment record must be supplied by the checker; a response's own claim of passing a test is not equivalent evidence.
+
+### 12.7.3 Conditions and limits
+
+The judge sees only the evidence supplied to it. A coherent assessment cannot establish a hidden fact, run an omitted test, or prove every intermediate reasoning step. AI judgments can also depend on presentation order and verbosity.[5,9] Useful controls include reversing pair order, checking current-policy outputs with independent humans or program tests, and tracking judge errors separately from policy reward. Chapter 21 develops the evaluation loop.
+
+A documented implementation need not deserve its own method chapter. Gemma 3 reports RL based on improved BOND, WARM, and WARP, with human, code-execution, and mathematics feedback.[13] WARM concerns averaging reward-model weights, whereas WARP concerns rewarded policy weights; these are different objects from averaging verdicts in (12.13). The report establishes their role in that recipe without disclosing all modifications. We retain this as a representative use of feedback and training composition. Chapter 20 explains the shared selection and distillation principles without reproducing three additional algorithms.
 
 ## 12.8 Algorithm: Constructing rewards from comparisons
 
@@ -480,13 +522,18 @@ A state has two actions with reference probabilities $1/2$, action values $Q^*=(
 
 1. Ouyang et al. *Training language models to follow instructions with human feedback*. NeurIPS 2022; checked version: arXiv v1, 2022. Sections 3.1 and 3.5, equations (1)–(2): reward modeling and PPO-based training. [Paper](https://arxiv.org/html/2203.02155v1).
 2. Rafailov et al. *Direct Preference Optimization: Your Language Model is Secretly a Reward Model*. NeurIPS 2023; checked version: arXiv v3, 2024. Sections 3–4 and Appendix A.1: the preference model and KL-regularized optimum. [Paper](https://arxiv.org/html/2305.18290v3).
-3. Xie et al. *Exploratory Preference Optimization: Harnessing Implicit Q*-Approximation for Sample-Efficient RLHF*. 2024; checked version: arXiv v1. Section 2 and Appendix C.4: KL-regularized MDPs and soft values. [Paper](https://arxiv.org/html/2405.21046v1).
+3. Christiano et al. *Deep Reinforcement Learning from Human Preferences*. NeurIPS 2017. The comparison-based reward-learning foundation. [Proceedings](https://proceedings.neurips.cc/paper_files/paper/2017/hash/d5e2c0adad503c91f91df240d0cd4e49-Abstract.html).
 4. Bai et al. *Constitutional AI: Harmlessness from AI Feedback*. 2022; checked version: arXiv v1. Sections 1.2, 3, and 4 distinguish supervised revision from AI-feedback RL. [Paper](https://arxiv.org/html/2212.08073v1).
 5. Lee et al. *RLAIF vs. RLHF: Scaling Reinforcement Learning from Human Feedback with AI Feedback*. First released in 2023; checked version: arXiv v3, 2024. Sections 2.1–2.2 distinguish labeling bias, canonical RLAIF, and direct RLAIF. [Paper](https://arxiv.org/html/2309.00267v3).
 6. Bradley, R. A., and Terry, M. E. *Rank Analysis of Incomplete Block Designs: I. The Method of Paired Comparisons*. *Biometrika* 39(3–4), 324–345, 1952. Original paired-comparison model. [Published article](https://doi.org/10.1093/biomet/39.3-4.324).
 7. Geist, M., Scherrer, B., and Pietquin, O. *A Theory of Regularized Markov Decision Processes*. ICML 2019, PMLR 97, 2160–2169. Foundational treatment of regularized Bellman operators. [Proceedings](https://proceedings.mlr.press/v97/geist19a.html).
 8. Gao, L., Schulman, J., and Hilton, J. *Scaling Laws for Reward Model Overoptimization*. ICML 2023, PMLR 202, 10835–10866. Empirical analysis using a synthetic gold-reward/proxy-reward setup; used here for the failure mode, not a universal quantitative law. [Proceedings](https://proceedings.mlr.press/v202/gao23h.html).
 9. Zheng et al. *Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena*. NeurIPS 2023 Datasets and Benchmarks. Primary study of position, verbosity, and other judging biases. [Proceedings](https://proceedings.neurips.cc/paper_files/paper/2023/hash/91f18a1287b398d378ef22505bf41832-Abstract-Datasets_and_Benchmarks.html).
+10. Gemini Team. *Gemini 2.5: Pushing the Frontier with Advanced Reasoning, Multimodality, Long Context, and Next Generation Agentic Capabilities*. 2025; checked version: arXiv v1. Sections 2.4–2.5 and 5.3 document verifiable/generative rewards and human-plus-rubric-Critic feedback. [Official report](https://arxiv.org/html/2507.06261v1).
+11. Guan et al. *Deliberative Alignment: Reasoning Enables Safer Language Models*. 2024; checked version: arXiv v2, January 2025. The method and official explanation explicitly connect synthetic SFT and specification-informed RL to o-series models. [Paper](https://arxiv.org/abs/2412.16339v2) · [Official explanation](https://openai.com/index/deliberative-alignment/).
+12. Anthropic. *Claude's constitution*. 9 May 2023. “What is Constitutional AI?” connects the supervised and AI-feedback RL procedure to deployed Claude. [Official article](https://www.anthropic.com/news/claudes-constitution). The [2026 update](https://www.anthropic.com/news/claude-new-constitution) documents continued use of constitutional synthetic data without specifying a policy optimizer.
+13. Gemma Team. *Gemma 3 Technical Report*. 2025; checked version: arXiv v1. Section 3 names improved BOND/WARM/WARP in the deployed training recipe and identifies its reward sources; bibliography gives the original methods. [Official report](https://arxiv.org/html/2503.19786v1).
+14. Stiennon et al. *Learning to summarize from human feedback*. NeurIPS 2020; checked version: arXiv v3, February 2022. Human summary comparisons, reward learning, and policy training. [Paper](https://arxiv.org/abs/2009.01325v3).
 
 All grid values, finite-support proofs, and worked numerical calculations are teaching constructions of this supplement. Published empirical findings are identified separately from these derivations.
 

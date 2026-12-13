@@ -8,7 +8,7 @@ This supplement is for readers who have studied the original book's ten chapters
 
 The original book supplies the required foundations: Markov decision processes, Bellman equations, Monte Carlo and temporal-difference learning, function approximation, policy gradients, REINFORCE, actor-critic methods, baselines, and importance sampling. The new chapters build on those foundations through a continuing grid-world example. Each chapter develops its objectives and estimators before presenting algorithms, questions and answers, and worked exercises.
 
-The English edition is based on the Chinese supplement at [`7d8b78d`](https://github.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/commit/7d8b78da44eab6eb6b2381cba2d488e8ece0ff48). The original book was checked at upstream revision [`05c6c97`](https://github.com/MathFoundationRL/Book-Mathematical-Foundation-of-Reinforcement-Learning/tree/05c6c971818c1bb44ad9638b22bab12a35a976c3). The English edition retains the substantive derivations, examples, algorithms, questions, and solutions, with corrections and additional source support recorded in the [review record](review/README.md).
+The English edition is based on the Chinese supplement at [`7d8b78d`](https://github.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/commit/7d8b78da44eab6eb6b2381cba2d488e8ece0ff48). The original book was checked at upstream revision [`05c6c97`](https://github.com/MathFoundationRL/Book-Mathematical-Foundation-of-Reinforcement-Learning/tree/05c6c971818c1bb44ad9638b22bab12a35a976c3). The English edition was revised on 2026-12-14 using actual adoption in influential models as its content-selection criterion. Core mathematical derivations remain; less-used named variants have been compressed, and optional RL-pretraining research has moved to Appendix E. This English revision goes beyond the earlier Chinese source and does not claim that both editions are synchronized. The [coverage audit](../review/coverage-and-literature-audit-2026-12-14.md), [model evidence ledger](../review/model-training-evidence-2026-12-14.md), and [review record](review/README.md) document the decisions.
 
 These are independently written learning materials prepared with AI assistance. They are not official chapters written or endorsed by the original author.
 
@@ -27,7 +27,7 @@ These are independently written learning materials prepared with AI assistance. 
 | 17 | [Verifiable rewards, process feedback, and exploration](chapters/17-verifiable-rewards-and-exploration.md) | How do verification, process labels, shaping, and search produce useful information? |
 | 18 | [Reinforcement learning for multi-turn tool agents](chapters/18-multiturn-agent-rl.md) | How should histories, tool observations, costs, and credit across turns enter a policy-gradient calculation? |
 | 19 | [Behavior policies and asynchronous training](chapters/19-offpolicy-and-systems.md) | Which distribution generated the data, and which differences can importance sampling or V-trace correct? |
-| 20 | [Connecting pretraining, self-training, and distillation](chapters/20-pretraining-distillation.md) | How do generate-and-filter learning, teacher supervision, and reasoning-assisted prediction differ? |
+| 20 | [Connecting pretraining, self-training, and distillation](chapters/20-pretraining-distillation.md) | How do filtering, RL, and teacher consolidation connect in documented model-training pipelines? |
 | 21 | [Experiments and evaluation](chapters/21-experiments-and-evaluation.md) | How can we verify formulas and compare training or inference procedures under a stated budget? |
 
 ### Appendices
@@ -36,6 +36,7 @@ These are independently written learning materials prepared with AI assistance. 
 - [B. Algorithm map](appendices/algorithm-map.md): objectives, estimators, assumptions, and implementation-reading order.
 - [C. Source guide](appendices/source-guide.md): primary sources, version conventions, and the distinction between reported findings and textbook derivations.
 - [D. Validation and reproducibility](appendices/validation-and-reproducibility.md): executable examples, document checks, and limits of the verification.
+- [E. Optional RL-pretraining research](appendices/rl-pretraining-research.md): retained RPT/Quiet-STaR/RLP analyses, outside the main course.
 
 ### Three reading routes
 
@@ -43,7 +44,9 @@ These are independently written learning materials prepared with AI assistance. 
 2. **Preference learning and RLHF:** review original Chapters 9–10, then read Chapters 11–14, 19, and 21.
 3. **Reasoning and tool agents:** read Chapters 11–13 and 15–21; return to Chapter 14 when direct preference losses become relevant.
 
-Chapter 11 locates pretraining and post-training in one pipeline. Chapter 20 returns to pretraining-related research after the reader has learned policy gradients, KL regularization, and group baselines. Its later placement reflects those prerequisites.
+Chapter 11 locates pretraining and post-training in one pipeline. Chapter 20 connects those stages through the DeepSeek-R1 case and develops on-policy consolidation of RL-trained specialists. The optional Appendix E examines RL-derived text objectives after the necessary prerequisites; those research proposals are not presented as standard pretraining stages.
+
+For the main course, follow the problem, derivation, worked example, and algorithm in each chapter. Marked optional blocks supply limited theoretical contrasts. Chapter 14 emphasizes DPO practice; Chapters 15–16 organize optimization by baseline, sample weighting, and update geometry; Chapters 17–21 emphasize feedback, environment construction, system behavior, training dependencies, and evaluation.
 
 ## A running example: grid commands, responses, and tool actions
 

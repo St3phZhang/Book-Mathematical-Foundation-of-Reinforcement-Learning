@@ -53,9 +53,9 @@ Run the structural check from the repository root:
 python3 LLM-RL-Supplement/scripts/check_english_edition.py
 ```
 
-It checks that Chapters 11–21 are present, that all exercise identifiers and numbered equations in the Chinese source remain represented, that numbered citations resolve to the chapter bibliography, and that local file links resolve after the bilingual reorganization. It also checks for unbalanced optional-reading blocks and unexpected Chinese prose in English chapter files.
+It checks that Chapters 11–21 are present, that exercise and algorithm identifiers remain represented except for explicitly recorded curriculum changes, that numbered citations resolve, and that local links resolve. The 2026-12-14 adoption revision retires four equation identifiers and one algorithm identifier in Chapter 14 after replacing its variant catalogue, and moves ten Chapter 20 research equations to Appendix E. The checker reports these declarations rather than requiring the English curriculum to mirror the earlier Chinese edition. It also checks for unbalanced optional-reading blocks, repeated equation identifiers, and unexpected Chinese prose in English chapters.
 
-The source has **55 exercises**: four in Chapter 11, six in Chapter 14, and five in each other chapter. Preserving their identifiers is an integrity check; the independent review must still examine the questions and solutions themselves.
+The revised English edition has **56 exercises**: four in Chapter 11, seven in Chapter 14, and five in each other chapter. The earlier source had 55. Identifier checks establish inventory only; independent review examines the actual questions and solutions.
 
 Mathematical syntax is additionally checked with KaTeX 0.16.22 during editorial validation. Parsing can identify malformed commands or delimiters, but cannot establish a theorem's correctness. Similarly, file-link checks do not guarantee that every online source remains available or that every Markdown reader renders Mermaid diagrams and optional-reading blocks identically.
 

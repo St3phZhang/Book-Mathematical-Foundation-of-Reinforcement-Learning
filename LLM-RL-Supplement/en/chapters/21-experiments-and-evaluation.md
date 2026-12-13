@@ -261,6 +261,63 @@ $$
 
 There are 20 values of $1$, 10 values of $-1$, and 70 values of $0$. A paired problem bootstrap resamples complete problem records and recomputes $\bar d$. It should not independently resample A's and B's outcomes. Keeping the pairs preserves which problems are easy for both models and which only one can solve. If all test problems are fixed and the question concerns repeated-generation variability, fresh generations or an explicit generation model are required. A problem bootstrap addresses a different source of uncertainty.
 
+### 21.7.4 Open-ended answers: What does a preference win rate measure?
+
+For an explanation or an assistant conversation, there may be no executable correct-answer predicate. A useful evaluation compares two answers to the same held-out prompt, hides model identity, randomizes presentation order, and asks independent judges to apply a declared rubric. InstructGPT evaluates human preferences over outputs; its result is conditional on its prompt and labeler distributions. [10] Human judgment and AI judgment both require a stated evaluation protocol.
+
+Let $N$ be the number of prompt-level comparisons, $W$ the wins of the new policy, and $T$ the ties. A tie-adjusted score is
+
+$$
+\widehat w=\frac{W+\tfrac12T}{N}.
+\tag{21.12}
+$$
+
+For 100 prompts with 55 wins, 20 ties, and 25 losses, $\widehat w=0.65$. It is a score under the chosen rubric and tie convention, not a 65% probability that every claim is true. If several judges score one prompt, first specify how their judgments are aggregated, and retain that prompt as the cluster when estimating uncertainty. Report tie rate and agreement rather than hiding disagreements inside one average.
+
+An AI judge additionally requires its model/version, rubric, visible evidence, decoding settings, and answer-order protocol. A generative judge can inspect reasoning or execute tools, as Chapter 12 explains; this does not make its assessment independent or infallible. Position, verbosity, and self-preference biases have been documented for LLM judges. [11] Reversing answer order and auditing a stratified human sample help detect such effects. Their absence on a small audit does not establish reliability on every task.
+
+**A rubric example.** In the grid task, score (i) reaching the goal, (ii) respecting the blocked cell, and (iii) reporting tool use accurately. Suppose an answer receives $(1,0,1)$. The arithmetic mean is $2/3$, while a task definition requiring all three conditions gives zero. Averaging the criteria changes the intended objective. Keep critical failures visible alongside aggregate preference, cost, refusal behavior, and task completion. No scalar wins across all of these dimensions by definition.
+
+### 21.7.5 A reward model needs three distinct evaluations
+
+A reward model can classify stored preference pairs correctly and still rank newly generated candidates poorly. Optimizing a policy against it changes the answers it sees again. RewardBench 2 explicitly studies static reward-model evaluation in relation to candidate selection and RLHF training; reported correlations are empirical rather than guarantees. [12] The following three-layer protocol makes the distinction testable.
+
+| Evaluation | Fixed inputs and measured result | What it cannot establish alone |
+|---|---|---|
+| Held-out feedback prediction | Unseen comparisons or rubric labels; agreement, calibration where probabilities are claimed, and domain-specific errors | Reliability on outputs outside this data distribution |
+| Candidate selection | Fixed candidate sets, generator, and sampling budget; independently evaluated quality of the selected answer | Quality after changing the generator by RL |
+| Policy optimization | Matched starting policy, task mixture, update budget, and stopping rule; independently evaluated outputs across checkpoints | Universal superiority for different policies, tasks, or budgets |
+
+For example, compare reward models A and B on the *same* candidate sets before changing any policy. Then train from the same initial policy with each reward, while keeping generation and scoring budgets explicit. Evaluate with a separate procedure. If model A wins the static classification test but loses after optimization, examine which high-reward failures the policy discovered; do not “repair” the test by removing those outputs.
+
+Independent evaluation must provide information beyond the training score. A renamed copy of the training judge with the same rubric, data, and blind spots offers little such information. Useful complementary checks include executable tests hidden from the policy, human assessment of sampled outputs, direct inspection of generated artifacts, and requirements that the training verifier did not measure. This is a proposed evaluation design, not a claim that one official model used every check.
+
+Agent tasks make the distinction especially concrete. An agent may alter an artifact, a test process, or an accessible scoring file. Verify the requested end state and the integrity of the measurement, then classify task failures, tool failures, and evaluator failures separately. Anthropic's reward-hacking studies use modified training conditions to investigate these risks; their findings are not evidence that every released Claude checkpoint has the same behavior. [13]
+
+    Freeze a policy checkpoint, task split, candidate budget, and evaluation rubric.
+    Preserve all attempts, including malformed outputs and operational failures.
+    Score candidates with the training reward and an independent outcome procedure.
+    Examine disagreements and high-reward failures by domain.
+    Compare selected answers and post-training policies under matched budgets.
+    Use validation disagreements to revise training; keep final test outcomes untouched.
+
+For multi-domain or multi-teacher training, inspect each domain and effort level in addition to the weighted aggregate. Otherwise, a larger weight on easy tasks can hide a regression in a difficult domain. The task weights in Chapter 20 are part of the interpretation of an evaluation result.
+
+### 21.7.6 Repeated agent success and environment reproducibility
+
+Candidate coverage and repeated execution reliability answer different questions. Under independent, identically configured attempts with success probability $p$, the probability that at least one of $k$ attempts succeeds is $1-(1-p)^k$, while the probability that *all* $k$ attempts succeed is
+
+$$
+P(\text{all }k\text{ attempts succeed})=p^k.
+\tag{21.13}
+$$
+
+At $p=0.8$ and $k=5$, these are $0.99968$ and $0.32768$. The second quantity is useful when repeated reliable execution matters. Across heterogeneous tasks, compute each task's statistic before averaging; $(\mathbb E p)^k$ generally differs from $\mathbb E[p^k]$. Shared caches, adaptive retries, or changing external services also invalidate the simple independence model.
+
+Record the environment snapshot, tool schemas, initial files and state, reset procedure, user simulator if any, and agent harness. Compare the resulting artifacts and action traces, not only the final text. Also report turn counts, generated tokens, latency, timeout rate, and the treatment of failed infrastructure calls. A partial rollout in training is not automatically a failed task at evaluation; a deployment deadline can be genuine termination.
+
+To measure behavioral variability, repeat generation on a fixed task/environment configuration. To measure robustness to task conditions, vary the environment in a declared way and keep that variation in the sampling unit. A training-system improvement should finally be assessed by time and total resources needed to reach a specified independent quality level, connecting the system analysis in Chapter 19 with this chapter's evaluation design.
+
 ## 21.8 A course project with increasing complexity
 
 The following are proposed extensions. They have not been run as part of the supplied finite-candidate experiment.
@@ -338,7 +395,7 @@ Candidate coverage and single-sample quality have changed differently. Whether t
 
 ## References
 
-The three-candidate calculations, estimator enumerations, boundary examples, pass@$k$ explanation, and paired-comparison example are teaching analyses in this supplement. Numerical claims refer to the supplied code and data, not to the cited papers' large-model experiments. Sources and the script were checked on 2026-12-13.
+The three-candidate calculations, estimator enumerations, boundary examples, pass@$k$ explanation, and paired-comparison example are teaching analyses in this supplement. Numerical claims refer to the supplied code and data, not to the cited papers' large-model experiments. The original script checks were recorded on 2026-12-13; the adoption-based revision and added evaluation examples were checked on 2026-12-14 (Australia/Sydney).
 
 1. Mark Chen et al. **Evaluating Large Language Models Trained on Code.** arXiv:2107.03374v2, 14 July 2021. Section 2 introduces the combinatorial pass@$k$ estimator. [Paper](https://arxiv.org/abs/2107.03374v2).
 2. Charlie Snell, Jaehoon Lee, Kelvin Xu, and Aviral Kumar. **Scaling LLM Test-Time Compute Optimally can be More Effective than Scaling Model Parameters.** arXiv:2408.03314v1, 6 August 2024. Test-time compute allocation and comparisons with model scaling under explicit experimental conditions. [Paper](https://arxiv.org/html/2408.03314v1).
@@ -349,6 +406,11 @@ The three-candidate calculations, estimator enumerations, boundary examples, pas
 7. Bradley Efron. **Bootstrap Methods: Another Look at the Jackknife.** *The Annals of Statistics* 7(1):1–26, 1979. The primary paper for bootstrap estimation. The choice of paired problem records here is the textbook's application to the stated sampling unit. [Publication](https://doi.org/10.1214/aos/1176344552).
 8. Rishabh Agarwal, Max Schwarzer, Pablo Samuel Castro, Aaron Courville, and Marc G. Bellemare. **Deep Reinforcement Learning at the Edge of the Statistical Precipice.** NeurIPS 2021; arXiv:2108.13264v4, 5 January 2022. Uncertainty reporting and evaluation with finite training runs. [Paper](https://arxiv.org/abs/2108.13264v4).
 9. Gavin C. Cawley and Nicola L. C. Talbot. **On Over-fitting in Model Selection and Subsequent Selection Bias in Performance Evaluation.** *Journal of Machine Learning Research* 11(70):2079–2107, 2010. Sections 4–5 analyze overfitting to model-selection criteria and the resulting evaluation bias. [Publication](https://www.jmlr.org/papers/v11/cawley10a.html); [paper](https://www.jmlr.org/papers/volume11/cawley10a/cawley10a.pdf).
+
+10. Long Ouyang et al. **Training Language Models to Follow Instructions with Human Feedback.** NeurIPS 2022. Sections 3–4 describe training, prompt/labeler distributions, and held-out human evaluation. [Proceedings](https://proceedings.neurips.cc/paper_files/paper/2022/hash/b1efde53be364a73914f58805a001731-Abstract.html).
+11. Lianmin Zheng et al. **Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena.** NeurIPS 2023 Datasets and Benchmarks. The paper examines position, verbosity, and self-enhancement biases and agreement with human judgments. [Proceedings](https://proceedings.neurips.cc/paper_files/paper/2023/hash/91f18a1287b398d378ef22505bf41832-Abstract-Datasets_and_Benchmarks.html).
+12. Saumya Malik et al. **RewardBench 2: Advancing Reward Model Evaluation.** ICLR 2026; arXiv:2506.01937. Evaluates reward-model accuracy and its relationship to best-of-N selection and PPO training in the tested settings. [Proceedings](https://proceedings.iclr.cc/paper_files/paper/2026/hash/ea4fe0a56d02c93401902b5b4c6b12da-Abstract-Conference.html); [paper](https://arxiv.org/abs/2506.01937).
+13. Anthropic. **Natural Emergent Misalignment from Reward Hacking.** Official research article, 21 November 2025; **Training a Misaligned Reward Seeker.** Official research report, 2026. These are research interventions involving vulnerable environments, not descriptions of identical behavior in all deployed models. [2025 article](https://www.anthropic.com/research/emergent-misalignment-reward-hacking); [2026 report](https://alignment.anthropic.com/2026/reward-seeker/).
 
 ---
 

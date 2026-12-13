@@ -170,7 +170,7 @@ $$
 
 This objective is maximized at $p=1$. It rewards always selecting the more frequent token, whereas cross-entropy fits the entire conditional distribution.
 
-The example shows why a next-token matching reward defines a different learning problem from next-token maximum likelihood. It will help us understand Reinforcement Pre-Training, or RPT, in [Chapter 20](20-pretraining-distillation.md).[5] The calculation is a teaching example; it does not claim that every component of RPT reduces to this two-token problem.
+The example shows why a next-token matching reward defines a different learning problem from next-token maximum likelihood. It also provides a diagnostic for proposals that put RL objectives into continued pretraining. Chapter 20 explains the documented pretraining, filtering, and distillation stages of important models; [Appendix E](../appendices/rl-pretraining-research.md) collects the optional RL-pretraining research. Neither a shared dataset nor the word “pretraining” establishes that two update rules optimize the same objective.
 
 ## 11.5 Deriving a policy gradient from response rewards
 
@@ -278,13 +278,23 @@ To understand a training pipeline, ask four questions: Where do the data come fr
 | SFT and cold-start demonstrations | Instructions and high-quality responses | Negative log-likelihood of response tokens | Usually supervised learning |
 | Reward modeling | Human or AI comparisons | Predict comparison outcomes | Trains a possible feedback model for RL |
 | PPO-based RLHF | Policy-generated responses scored by a reward model | Regularized expected reward | Direct policy optimization |
-| DPO and related methods | Preferred and dispreferred responses | Preference classification or a related objective | Connected to regularized policy optimization; usually no on-policy RL loop in the original offline algorithm |
-| RL with verifiable rewards, or RLVR | Generated responses scored by a verifier | Expected task reward | May use PPO, RLOO, GRPO, or other optimizers |
+| Direct preference optimization | Preferred and dispreferred responses | Fit policy-relative preference scores | Connected to regularized reward maximization; original offline DPO has no rollout-and-policy-gradient loop |
+| RL with verifiable rewards, or RLVR | Generated responses scored by a verifier | Expected task reward | A reward category; the policy optimizer is a separate choice |
 | Tool use and multi-turn agent RL | Actions, observations, and trajectory rewards | Expected interaction return | Requires histories and credit assignment across turns |
 | Filtering, self-training, and distillation | Selected responses or teacher distributions | Weighted likelihood or distribution matching | Can alternate with RL; each update has its own objective |
-| Research approaches such as RPT and RLP (*Reinforcement as a Pretraining Objective*) | Text prefixes and subsequent text | Prediction rewards or gains from reasoning | Introduce RL objectives into pretraining or continued training |
 
-The table describes mechanisms, not a mandatory pipeline. DeepSeek-R1-Zero and the cold-start DeepSeek-R1 pipeline use different training arrangements, and the Llama 3 report describes repeated post-training iterations.[1,3] A technical report should be read by reconstructing its actual objectives and data dependencies.
+These mechanisms are combined in different orders. A comparison of documented recipes makes the distinction concrete.
+
+| Documented model | Post-training arrangement relevant here | What the example teaches |
+|---|---|---|
+| InstructGPT | Demonstration SFT → comparison reward model → PPO, with a pretraining-likelihood mixture in PPO-ptx [2] | Learning the evaluator and optimizing the policy are separate steps |
+| Llama 3 | Repeated reward-ranked selection, SFT, and DPO on refreshed data [1] | DPO can coexist with a reward model used elsewhere in the pipeline |
+| Llama 4 | Lightweight SFT → online RL → lightweight DPO [5] | Preference fitting and online reward optimization can serve different stages |
+| DeepSeek-R1 | Cold-start SFT, reasoning RL, selected-data SFT, and a later mixed-task RL stage [3] | Successful RL outputs can become the next stage's supervised data |
+
+The R1-Zero experiment omits the cold-start SFT stage; that does not make it a universal prescription for starting every RL run.[3] Chapter 20 reconstructs the R1 data and checkpoint dependencies in detail. Here we only locate the mathematical interfaces.
+
+Actual adoption and mathematical transparency are different questions. Llama 4's official description establishes that online RL is used, but does not identify its optimizer.[5] The same caution applies when a closed-model report says “reasoning RL.” We will derive methods where the necessary details are public and avoid assigning undisclosed implementations to a familiar algorithm name.
 
 ```mermaid
 flowchart TD
@@ -303,7 +313,7 @@ flowchart TD
     I --> C
 ```
 
-An edge indicates one possible data or model dependency. Chapter 20 separately discusses additional objectives used in RPT and RLP, so that research proposals are not confused with stages required by every model.
+An edge indicates one possible data or model dependency. The main path uses conventional pretraining as its starting point. RL objectives for raw-text continued training remain a research boundary introduced briefly in Chapter 20 and developed optionally in Appendix E; they are not a required additional stage in this map.
 
 ## 11.7 From equations to training tensors
 
@@ -393,7 +403,7 @@ $1-q+p(2q-1)$, so its optimum is $p=1$ if $q>1/2$ and $p=0$ if $q<1/2$. Every $p
 2. Ouyang et al. *Training language models to follow instructions with human feedback*. NeurIPS 2022; checked version: arXiv v1, 4 March 2022. Section 3 and Figure 2 describe the demonstration, reward-model, and policy-optimization stages. [Paper](https://arxiv.org/abs/2203.02155v1).
 3. DeepSeek-AI et al. *DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning*. First released in 2025; checked version: arXiv v2, 4 January 2026. Used for the distinction between R1-Zero, cold-start R1, and distillation. [Paper](https://arxiv.org/abs/2501.12948v2).
 4. Williams, R. J. *Simple Statistical Gradient-Following Algorithms for Connectionist Reinforcement Learning*. *Machine Learning* 8, 229–256, 1992. The original REINFORCE paper. [Published article](https://doi.org/10.1007/BF00992696).
-5. Dong et al. *Reinforcement Pre-Training*. 2025; checked version: arXiv v1, 9 June 2025. Sections 2–3 introduce the prediction-reward approach; the detailed treatment is in Chapter 20. [Paper](https://arxiv.org/abs/2506.08007v1).
+5. Meta. *The Llama 4 herd: The beginning of a new era of natively multimodal AI innovation*. 2025. “Post-training our new models” documents the lightweight SFT, online RL, and lightweight DPO sequence; it does not disclose a named RL optimizer. [Official article](https://ai.meta.com/blog/llama-4-multimodal-intelligence/).
 
 The grid, probability tables, and numerical derivations in this chapter are original teaching constructions for this supplement. They are not reported results of large language model training.
 

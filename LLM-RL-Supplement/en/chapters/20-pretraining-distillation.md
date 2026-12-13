@@ -1,14 +1,14 @@
 # Chapter 20 Pretraining, Self-Training, Reinforcement Learning, and Distillation
 
-> This chapter builds on the likelihood and policy-gradient objectives in Chapter 11, the KL analysis in Chapter 12, and the group baselines in Chapter 15. We examine the complete training process by writing down the objective at each stage: when a model imitates data, when it optimizes its sampled behavior, when a student learns from a teacher, and when reinforcement learning is applied to ordinary text prediction.
+> This chapter builds on the likelihood and policy-gradient objectives in Chapter 11, the KL analysis in Chapter 12, and the group baselines in Chapter 15. We examine the complete training process by writing down the objective at each stage: when a model imitates data, when it optimizes its sampled behavior, when a student learns from a teacher, and how RL-trained specialists are consolidated into one model. Optional research on RL-derived text prediction is separated in Appendix E.
 
 ## 20.1 Motivating question: What does a training-stage name tell us?
 
-Consider three operations. We can keep successful routes and apply supervised fine-tuning. We can sample routes and use success rewards in a policy gradient. We can also generate a thought and score whether it helps predict the next piece of text. All three may appear in one language-model project, but their optimization variables and gradient paths differ.
+Consider three operations. We can keep successful routes and apply supervised fine-tuning. We can sample routes and use success rewards in a policy gradient. We can also let a student visit a prefix and ask an RL-trained teacher for a distribution over its next action. All three may appear in one language-model project, but their optimization variables and gradient paths differ.
 
 Two descriptions are useful. A project has stages such as pretraining, continued pretraining, SFT, post-training, and distillation. Its mathematical updates may use maximum likelihood, reward-weighted likelihood, preference losses, policy gradients, or distribution matching. One stage can combine several mechanisms, and one mechanism can appear at several stages.
 
-Initialization is another separate choice. Training from random parameters, continuing an existing base model, and starting from a model that already reasons well are different experiments. Work on RL signals derived from ordinary text demonstrates particular combinations of initialization, data, budget, and evaluation. Those conditions determine the scope of its conclusions. [3–5]
+Initialization is another separate choice. Training from random parameters, continuing an existing base model, and starting from a model that already reasons well are different experiments. Actual model reports document different combinations of initialization, data, rewards, and transfer stages. Those dependencies, rather than the stage name alone, determine the learning problem. [8,11–15]
 
 ## 20.2 How filtering creates a new training distribution
 
@@ -220,164 +220,124 @@ Here $B$ is the number of student-generated responses, $T_i$ their valid lengths
 
 If the objective is instead written as $\mathbb E_{s\sim d_{\pi_\theta}}[D_s(\theta)]$ and its complete derivative is desired, the parameter dependence of $d_{\pi_\theta}$ must also be handled. Fixed-prefix updates follow a different differentiation convention. Chapter 19's distinction between behavior and target distributions remains relevant.
 
-## 20.5 Constructing reinforcement-learning tasks from ordinary text
+### 20.4.4 Consolidating RL-trained specialists with on-policy distillation
 
-### 20.5.1 Reasoning before prediction
+Suppose one expert solves navigation tasks and another uses a query tool well. We want one student that can do both. Sampling only successful teacher responses supplies demonstrations, but gives little supervision at prefixes produced by the student's own mistakes. On-policy distillation instead lets the student act and asks the relevant teacher how it would distribute probability at those same prefixes.
 
-Chapter 11 gives the conventional next-token prediction objective. Now take a text prefix $u$ and its observed next token $v$. Ask the model to generate a thought $c$ and then a prediction $\hat v$. Treat $(c,\hat v)$ as an action sequence and define
+This mechanism now has direct model-training evidence. DeepSeek-V4 uses full-vocabulary reverse-KL distillation; Kimi K3 and MiniMax M4 disclose sampled-token teacher/student log-ratio signals within their training procedures. [11–13] These are different estimators and implementations of a related goal. Distillation in this setting consolidates specialists into a general model; it need not reduce parameter count.
 
-$$
-J_{\mathrm{match}}(\theta)
-=\mathbb E_{(u,v)\sim\mathcal D}
-\mathbb E_{(c,\hat v)\sim\pi_\theta(\cdot\mid u)}
-[\mathbf1\{\hat v=v\}].
-\tag{20.12}
-$$
-
-The data provide a verifiable label, while the model provides sampled actions. The binary example in Chapter 11 shows that maximizing this match reward differs from fitting the full next-token distribution by cross-entropy.
-
-### 20.5.2 RPT and prefix-matching rewards
-
-Reinforcement Pre-Training, or RPT, turns text prefixes into reasoning tasks and checks predictions against the observed continuation. [3] Its actual prediction rule is more detailed than the single-token idealization (20.12). A prediction can span several tokens, so it compares byte prefixes and requires the predicted length to end at a ground-truth token boundary.
-
-Let $b_{\mathrm{gt}}$ be the true continuation bytes, $b_{\mathrm{pred}}$ the predicted bytes, $\ell$ their predicted length, and $\mathcal B$ the valid ground-truth token-boundary lengths. Then
-
-$$
-R_{\mathrm{RPT}}
-=\mathbf1\{b_{\mathrm{pred}}=b_{\mathrm{gt}}[1:\ell],\ \ell\in\mathcal B\}.
-\tag{20.13}
-$$
-
-Answer extraction, boundaries, and formatting rules therefore affect the reward. The training can use the GRPO machinery already developed in earlier chapters.
-
-The v1 experiments initialize from DeepSeek-R1-Distill-Qwen-14B, use OmniMATH text, and filter positions for prediction difficulty. [3, Section 3.3] They support conclusions about this objective under that initialization and corpus. They do not establish that general pretraining from random initialization can be replaced in all settings.
-
-### 20.5.3 The observed next token and a plausible next token
-
-A corpus supplies one observed continuation at a position. Another continuation may be plausible and still receive zero matching reward. The distinction follows from the objective. Probability calibration requires cross-entropy or distributional evaluation; exact guessing requires match accuracy; reasoning transfer requires separate downstream tasks.
-
-The true continuation $v$ must also remain unavailable to the thought-generating policy. The scorer can read it. Giving it to the policy in advance changes the information available and leaks the target.
-
-## 20.6 Replacing binary matching with predictive improvement
-
-### 20.6.1 A log-likelihood-ratio reward
-
-Binary matches can be sparse. Alternatively, ask whether a thought improves prediction of the observed continuation. Let $p_\omega(v\mid u,c)$ be a thought-conditioned predictor and $p_{\bar\omega}(v\mid u)$ a no-thought baseline. Define
-
-$$
-R_{\mathrm{gain}}(u,v,c)
-=\log p_\omega(v\mid u,c)-\log p_{\bar\omega}(v\mid u).
-\tag{20.14}
-$$
-
-First freeze both predictors and optimize only the thought policy $\pi_\theta(c\mid u)$. The gradient is
-
-$$
-\nabla_\theta J
-=\mathbb E[R_{\mathrm{gain}}\nabla_\theta\log\pi_\theta(c\mid u)].
-\tag{20.15}
-$$
-
-At fixed $u,c$, expectation over $p_{\mathrm{data}}(v\mid u)$ gives
+Fix a prefix $s$, a frozen teacher distribution $q(a\mid s)$, and a student $p_\theta(a\mid s)$ with compatible vocabulary and support. The local reverse-KL loss and its gradient are
 
 $$
 \begin{aligned}
-\mathbb E_v[R_{\mathrm{gain}}]
-&=\sum_vp_{\mathrm{data}}(v\mid u)
-\log\frac{p_\omega(v\mid u,c)}{p_{\bar\omega}(v\mid u)}\\
-&=H(p_{\mathrm{data}},p_{\bar\omega})
--H(p_{\mathrm{data}},p_\omega(\cdot\mid u,c)).
+\ell_s(\theta)&=\sum_a p_\theta(a\mid s)
+\log\frac{p_\theta(a\mid s)}{q(a\mid s)},\\
+\nabla_\theta\ell_s
+&=\mathbb E_{a\sim p_\theta}
+\left[\log\frac{p_\theta(a\mid s)}{q(a\mid s)}
+\nabla_\theta\log p_\theta(a\mid s)\right].
 \end{aligned}
-\tag{20.16}
+\tag{20.23}
 $$
 
-The expected score is the reduction in cross-entropy relative to the baseline. This is a scoring identity. A positive score on one sample says that the predictor assigns that sample more probability; it does not prove the thought's semantic correctness.
-
-### Example 20.2: Two thoughts with opposite predictive effects
-
-Suppose the next command in a navigation record is `D`. Its probability without a thought is $0.25$. Thought $c_1$ changes it to $0.5$, and thought $c_2$ changes it to $0.125$. Therefore,
+The derivative initially contains an additional $1$ in the coefficient. It cancels because $\sum_a\nabla_\theta p_\theta(a\mid s)=0$. Therefore, at the sampling snapshot, ascending with detached coefficient
 
 $$
-R_1=\log2\approx0.6931,\qquad
-R_2=-\log2\approx-0.6931.
-\tag{20.17}
+a_{\mathrm{KD}}(s,a)=
+\operatorname{sg}\!\left[
+\log q(a\mid s)-\log p_{\mathrm{old}}(a\mid s)\right]
+\tag{20.24}
 $$
 
-If the thoughts are equally likely, mean reward is zero. With $P(c_1)=\sigma(\alpha)$, the derivative at probability $1/2$ is
+has the negative expected local-KL gradient. This is a fixed-prefix, on-policy statement with no clipping. It does not differentiate the student's state-visitation distribution, and a token-local coefficient is not automatically the reward-to-go gradient of a full sequence objective. The distinction in Section 20.4.3 still applies.
+
+**Example 20.3: Learning at a student's mistaken prefix.** After an unnecessary query, let the student assign $(0.5,0.5)$ to “move toward the goal” and “query again,” while a teacher assigns $(0.8,0.2)$. The two coefficients are $\log(1.6)\approx0.4700$ and $\log(0.4)\approx-0.9163$. If $\alpha$ is the student's binary logit, the expected ascent update at $p=1/2$ is
 
 $$
-\frac{\partial J}{\partial\alpha}
-=\frac14(R_1-R_2)=\frac12\log2\approx0.3466.
-\tag{20.18}
+\mathbb E[a_{\mathrm{KD}}\nabla_\alpha\log p_\alpha]
+=\frac14\log4\approx0.3466.
+\tag{20.25}
 $$
 
-An ascent step increases the first thought's probability. The calculation concerns the specified prediction score; it provides no general guarantee that probability-improving explanations are truthful.
+The student learns to stop repeating the query even though this prefix need not occur in the teacher's own demonstrations. If the teacher is unreliable at that prefix, the same mechanism transfers its error.
 
-### 20.6.2 Quiet-STaR and RLP
-
-Quiet-STaR generates internal thoughts at text positions and obtains REINFORCE feedback from prediction of subsequent observed tokens. Its implementation includes parallel thought generation and a prediction-mixing head. [4] Text therefore supplies feedback without requiring a human-written rationale at every training position.
-
-Quiet-STaR also includes a negative-log-likelihood loss for predicting observed text. That term trains the prediction/mixing components and supplies a next-token signal to the base model, alongside the REINFORCE update for rationale generation. Its v2 procedure suppresses negative rewards in the latter term as a stability heuristic; the paper explicitly notes possible bias. [4, Section 4.4.3] The method thus combines learning which thoughts to generate with learning to predict from them. The frozen-predictor derivation above isolates only the first mechanism.
-
-RLP, *Reinforcement as a Pretraining Objective*, v2 compares a thought-conditioned predictor with a no-thought EMA teacher using a reward of the form (20.14). It shares network parameters between thought generation and prediction, while stopping the reward-scoring gradient in the policy update. [5, Section 2]
-
-**Version-specific reading.** Section 2.4 and Algorithm 1 of v2 specify no additional standard NTP loss; policy updates act on generated thought tokens. The introduction also mentions interleaving with likelihood training, which conflicts with that explicit description. Here we follow the stated method and algorithm and do not infer an unreported training configuration. The inconsistency remains a limitation of the source, rather than evidence for an unspecified mixed objective.
-
-Its corrected group advantage is
+For several experts, let $d$ denote a task domain and $e$ an optional effort level. Select a teacher $q_{d,e}$ using the declared task mixture. A fixed-prefix teaching objective is
 
 $$
-\widehat A_i=\frac{K}{K-1}(R_i-\bar R),
-\qquad\bar R=\frac1K\sum_jR_j.
-\tag{20.19}
+\mathcal L_{\mathrm{local}}(\theta)
+=\mathbb E_{(d,e,x),\,s\sim d_{\pi_{\mathrm{old}}}}
+\left[D_{\mathrm{KL}}\!\left(
+\pi_\theta(\cdot\mid s,e)\Vert q_{d,e}(\cdot\mid s)
+\right)\right].
+\tag{20.26}
 $$
 
-This equals the leave-one-out advantage. The update also uses token ratios, clipping, and thought-length normalization. Unbiasedness of the baseline component does not establish unbiasedness of the entire clipped, normalized procedure with a changing scorer.
+Here $d_{\pi_{\mathrm{old}}}$ is a frozen prefix distribution with an explicitly chosen weighting over positions. Routing teachers by domain avoids requiring a coding expert to supervise an unrelated task. Averaging reverse KLs to several teachers at the *same* prefix instead favors a normalized geometric combination of their probabilities; matching an arithmetic mixture defines a different objective. Neither operation means averaging model weights.
 
-### 20.6.3 Shared parameters require a precise derivative
+An implementable teaching loop is:
 
-If the scorer also uses current parameters, the reward is $R_\theta(c)$. The full derivative is
+    Freeze the current student snapshot and the chosen domain/effort teachers.
+    Sample tasks from the stated domain mixture.
+    Let the student generate actions and receive actual environment observations.
+    Query the assigned teacher at the same observable prefixes.
+    Compute full-vocabulary local KL, or detached sampled-token log-ratio signals.
+    If using clipping, stale-data correction, or token averaging, state those choices.
+    Update only the student on trainable action tokens; then refresh its snapshot.
+    Evaluate each domain, effort budget, and the consolidated model independently.
 
-$$
-\nabla_\theta\mathbb E_{c\sim\pi_\theta}[R_\theta(c)]
-=\mathbb E[R_\theta(c)\nabla_\theta\log\pi_\theta(c)]
-+\mathbb E[\nabla_\theta R_\theta(c)].
-\tag{20.20}
-$$
+The unclipped calculation (20.23) is the mathematical reference. Production clipping limits extreme signals but changes that gradient; local importance weights do not fully correct a changed distribution of prefixes. Teacher scoring also consumes compute, and access to only text completions cannot supply arbitrary token distributions. Long trajectories may reach states outside the teacher's competence. These limitations explain why teacher selection, rollout freshness, horizon, masks, and independent evaluation are part of the method, alongside the KL direction.
 
-Detaching the reward retains only the first term. One interpretation freezes the scored rewards for an update and optimizes behavior against them. When shared network parameters later change, the scorer may change too. This can be an intentional algorithm, but its update is not the full derivative in (20.20).
+## 20.5 Conventional pretraining and the boundary of RL-derived text objectives
 
-The cross-entropy identity (20.16), the policy-gradient property for a frozen reward, and the stability of a shared-network implementation are separate statements. Approximate finite-step optimization, clipping, function approximation, and a moving scorer do not inherit a monotonic-improvement guarantee from that identity. The derivative distinction here is our independent analysis of the stated objective; it should not be attributed to a stronger theorem in [5].
+Conventional pretraining supplies the initial distribution from which later rollouts are drawn. Its next-token likelihood objective was derived in Section 11.4. SFT changes the examples and the scored positions; filtered SFT changes their distribution according to (20.2). None of these changes alone introduces a score-function reward update. Even an excellent verifier cannot reinforce a useful behavior that the initial policy never samples. Conversely, preserving useful language behavior may require an auxiliary likelihood loss during post-training. InstructGPT's PPO-ptx experiments provide a concrete example of mixing pretraining gradients with RL updates. [14, Section 3.1]
 
-### 20.6.4 What group centering removes
-
-For one prefix, suppose the baseline score $B=\log p_{\bar\omega}(v\mid u)$ is identical for all sampled thoughts. Let their conditioned scores be $S_i$. Since $R_i=S_i-B$,
-
-$$
-R_i-\bar R=(S_i-B)-(\bar S-B)=S_i-\bar S.
-\tag{20.21}
-$$
-
-Thus, the common baseline cancels from a purely group-centered policy coefficient. It may still support reporting absolute improvement or an additional filtering or scaling step. To claim that it changes the centered coefficient, one must identify such an additional operation. This conclusion is an algebraic analysis of the objective.
-
-<details>
-<summary>Further discussion: Expected log probability and log expected probability</summary>
-
-For fixed $u,v$, define the marginal predictor
+For a textbook mixture with fixed data and a parameter-independent reward, write
 
 $$
-\widetilde p(v\mid u)=\mathbb E_{c\sim\pi}[p_\omega(v\mid u,c)].
+\mathcal J_{\mathrm{mix}}(\theta)
+=\mathbb E_{x,y\sim\pi_\theta}[R(x,y)]
+-\beta\,\mathbb E_x D_{\mathrm{KL}}(\pi_\theta\Vert\pi_{\mathrm{ref}})
++\lambda\,\mathbb E_{u,v\sim\mathcal D_{\mathrm{text}}}
+\log\pi_\theta(v\mid u).
+\tag{20.27}
 $$
 
-Concavity of the logarithm gives
+The first term uses model-generated actions; the last uses data-provided targets. Their gradients add, but their sampling distributions and purposes remain distinct. The coefficient, data mixture, and reference are choices, rather than consequences of the phrase “RL fine-tuning.” This expression illustrates the mechanism; it is not an exact reconstruction of every production objective.
+
+RPT, Quiet-STaR, and RLP instead construct rewards from prediction of ordinary text. Their mathematical distinctions remain useful, but the reviewed evidence does not justify teaching them as required stages of influential-model training. [3–5] The retained derivations and their initialization limitations are in [Appendix E](../appendices/rl-pretraining-research.md). A claim that such an objective improves a continued-training experiment must be separated from a claim that it replaces next-token pretraining from random initialization.
+
+## 20.6 A disclosed end-to-end case: DeepSeek-R1
+
+Why alternate supervised and reinforcement updates if both can improve answers? A disclosed pipeline lets us track which model supplies data and which checkpoint receives each update. DeepSeek-R1 provides such a case; the following is a compact reconstruction of its reported dependencies, not a universal stage order. [8, Section 3 and Appendix B.3]
+
+| Stage | Starting point and data source | Update and feedback | Link to the mathematical development |
+|---|---|---|---|
+| Cold start | DeepSeek-V3-Base and curated long-reasoning demonstrations | Supervised token likelihood | 11.4: data targets and action masks |
+| Reasoning RL | Cold-start checkpoint and sampled responses to verifiable tasks | GRPO with rule-based correctness/format feedback and stated auxiliary rewards | 15–17: relative rewards, sampling, and verifier limits |
+| Rejection sampling and SFT | Useful reasoning outputs from the RL checkpoint, combined with non-reasoning data | Curate demonstrations, then train the base model on the combined data | 20.2: acceptance changes response and task distributions |
+| Final RL | The resulting SFT checkpoint and a broader task mixture | Verifiable feedback for reasoning; learned feedback for general helpfulness and safety | 12, 15, 17: different rewards can share a policy-update interface |
+| Distilled smaller models | Selected R1-generated responses and smaller base models | Supervised fine-tuning in the reported distillation experiments | 20.4.1: the teacher's RL does not imply student RL |
+
+The third row matters: it is possible to collect data with one checkpoint and initialize the next supervised model from another. Continuing to optimize the RL checkpoint and retraining a base checkpoint on its selected outputs are different procedures.
+
+### A grid calculation of the phase transition
+
+Suppose a reasoning expert generates the three routes with probabilities $(0.5,0.25,0.25)$ and binary correctness $(1,1,0)$. Rejection sampling yields $(2/3,1/3,0)$, as in Example 20.1. A different checkpoint trained on these outputs can acquire that preference between observed routes without executing a reward-gradient update. If the final RL stage gives successful routes scores $(1,0.8)$ because the second has an extra cost, the on-policy gradient at probabilities $(2/3,1/3)$ is
 
 $$
-\mathbb E_c\log p_\omega(v\mid u,c)
-\leq\log\widetilde p(v\mid u).
+g=\left(\frac23\left(1-\frac{14}{15}\right),
+\frac13\left(\frac45-\frac{14}{15}\right)\right)
+=\left(\frac{2}{45},-\frac{2}{45}\right).
+\tag{20.28}
 $$
 
-Equality holds when all thoughts with positive probability assign the same probability to this $v$. Optimizing the expected sampled-thought log score can therefore be viewed as optimizing a lower bound on the marginal log score. An increase of a lower bound does not by itself imply that every finite update increases its upper-bounded quantity, especially when the scorer also changes.
+This calculation uses a two-route policy after ideal filtering and ignores KL to isolate the reward effect. Success-only imitation preserves the sampled $2:1$ ratio; subsequent cost-sensitive RL can change it. It does not prove that the real pipeline needs every stage or that every final RL update improves held-out quality.
 
-</details>
+### What would establish a stage's contribution?
+
+A model report establishes which stages its authors used. It does not, by itself, identify the causal contribution of each stage. A controlled comparison should fix the initial checkpoint, task pool, generation budget, verifier, and final evaluation, then compare filtered SFT, direct RL, and their combination. If task difficulty is re-filtered separately for each starting model, the intervention changes both initialization and data. If a stronger teacher supplies new demonstrations, their generation cost belongs to the pipeline budget.
+
+Other important models use different dependencies. Qwen3 documents long-CoT cold start, reasoning RL, thinking-mode fusion, and general RL, with separate teacher-transfer paths for smaller models. [15, Sections 4–5] DeepSeek-V4 replaces its predecessor's final mixed-RL consolidation with multi-teacher OPD after specialist training; Kimi K3 and MiniMax M4 also disclose specialist-to-generalist OPD. [11–13] Section 20.4 explains the distribution-matching principle behind that change. These cases justify teaching a set of composable operations rather than prescribing “SFT, then DPO, then RL” for every model.
 
 ## 20.7 Connecting training computation and inference computation
 
@@ -431,9 +391,9 @@ Filtering and weighted imitation have support and data-weighting restrictions. P
 
 Additional human preference annotations may be unnecessary, but the original text still supplies target information. Future text used for scoring must remain hidden from the acting policy. Corpus quality, leakage, and domain bias still matter.
 
-**Have RPT or RLP established that ordinary pretraining can always be removed?**
+**Does specialist consolidation require a smaller student?**
 
-The cited work studies particular initial models, data, and budgets. Its results do not establish replacement at every scale or on every corpus. Full-pipeline comparisons must also count the computation already invested in the starting model.
+No. Its purpose can be to combine domain or effort specialists in one general model. The key distinction is whether teacher outputs supply fixed demonstrations or teacher probabilities supervise prefixes visited by the student. Either procedure still inherits limits of teacher competence and data coverage.
 
 **Can a model trained with thoughts omit them at deployment and retain the gains?**
 
@@ -449,13 +409,13 @@ That depends on transfer to no-thought inputs, any additional distillation, and 
 
 **Solution.** The unnormalized masses are $(0.4,0.1)$, hence proportions $(0.8,0.2)$. Filtering changes the task marginal too.
 
-**Exercise 20.3.** Thought-conditioned log scores are $(-1,-2,-3)$. Compare centered advantages when the common no-thought baseline is $-1.5$ versus $-2.5$.
+**Exercise 20.3.** At one fixed prefix, two equally weighted teachers have distributions $(0.8,0.2)$ and $(0.2,0.8)$. Find the student minimizing their average reverse KL. Does this justify querying every domain expert for every task?
 
-**Solution.** Both give $(1,0,-1)$. Absolute improvements differ while within-group differences agree. Filtering for positive absolute improvement would produce different retained data.
+**Solution.** The unnormalized geometric combination is $(0.4,0.4)$, hence the optimum is $(0.5,0.5)$. The teachers disagree and consolidation at this prefix removes each one's preference. Domain routing instead uses the expert appropriate to the task; it is a separate objective, not a consequence of this calculation.
 
-**Exercise 20.4.** Two equally likely thoughts assign probabilities $0.8$ and $0.2$ to a target. Compute expected log probability and the logarithm of marginal probability.
+**Exercise 20.4.** In Example 20.3, clip each distillation coefficient to $[-0.5,0.5]$. Does the expected binary-logit update still equal the negative local reverse-KL gradient?
 
-**Solution.** The former is $\tfrac12\log0.8+\tfrac12\log0.2=\log0.4\approx-0.9163$. The latter is $\log0.5\approx-0.6931$, as required by Jensen's inequality.
+**Solution.** The coefficients become approximately $(0.4700,-0.5)$, giving $0.25(0.4700+0.5)=0.2425$, rather than $0.3466$. Clipping preserves the direction in this example but changes the gradient. A shared direction here is not a general unbiasedness result.
 
 **Exercise 20.5.** Someone calls on-policy distillation “full gradient descent on KL averaged over the visited-state distribution.” What must be checked?
 
@@ -463,7 +423,7 @@ That depends on transfer to no-thought inputs, any additional distillation, and 
 
 ## References
 
-The conditional-acceptance derivations, task-weighting counterexample, grid calculations, gradient-path analysis, and common-baseline cancellation are independent teaching analyses. The explicit RLP method is read from its v2 Section 2.4 and Algorithm 1; the conflicting introductory wording is retained as an unresolved source limitation. Sources were checked on 2026-12-13.
+The conditional-acceptance derivations, task-weighting counterexample, local distillation gradients, and grid calculations are independent teaching analyses. Model reports support only the disclosed training dependencies; exact production objectives may include additional mechanisms. The RPT/Quiet-STaR/RLP derivations and their source limitations are retained in Appendix E. Adoption evidence was checked on 2026-12-14 (Australia/Sydney).
 
 1. Eric Zelikman, Yuhuai Wu, Jesse Mu, and Noah D. Goodman. **STaR: Bootstrapping Reasoning With Reasoning.** NeurIPS 2022; arXiv:2203.14465v2, 20 May 2022. Generation, rationalization using known answers, and filtered fine-tuning. [Paper](https://arxiv.org/abs/2203.14465v2).
 2. Avi Singh et al. **Beyond Human Data: Scaling Self-Training for Problem-Solving with Language Models.** TMLR 2024; arXiv:2312.06585v4, 18 April 2024. Section 3 and Algorithm 1 define ReST$^{\mathrm{EM}}$; its improvement rounds initialize from the base model. [Paper](https://arxiv.org/html/2312.06585v4).
@@ -475,6 +435,12 @@ The conditional-acceptance derivations, task-weighting counterexample, grid calc
 8. DeepSeek-AI et al. **DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning.** arXiv:2501.12948v2, 4 January 2026. Distillation and Appendix B.4.3 distinguish student supervised training from teacher RL. [Paper](https://arxiv.org/html/2501.12948v2).
 9. Yoon Kim and Alexander M. Rush. **Sequence-Level Knowledge Distillation.** EMNLP 2016, pp. 1317–1327. Section 3.2 gives the sequence-distribution objective and its beam-search-mode approximation. [Proceedings](https://aclanthology.org/D16-1139/); [paper](https://aclanthology.org/D16-1139.pdf).
 10. Caglar Gulcehre et al. **Reinforced Self-Training (ReST) for Language Modeling.** arXiv:2308.08998v2, 21 August 2023. The original generation/improvement framework. [Paper](https://arxiv.org/abs/2308.08998v2).
+
+11. DeepSeek-AI. **DeepSeek-V4: Towards Highly Efficient Million-Token Context Intelligence.** Official technical report, arXiv:2606.19348v1. Sections 5.1.1–5.1.2 disclose specialist SFT/GRPO and multi-teacher reverse-KL OPD; Section 5.2.2 describes full-vocabulary teacher scoring. [Report](https://arxiv.org/html/2606.19348v1).
+12. Kimi Team. **Kimi K3: Open Frontier Intelligence.** Official technical report, arXiv:2607.24653v2. Sections 4.1.2–4.1.3 and equation (15) disclose domain/effort experts and detached, clipped sampled-token distillation feedback. [Report](https://arxiv.org/html/2607.24653v2).
+13. MiniMax. **Forge V2.0: Cluster-Scale Agentic RL Systems and Algorithms Behind MiniMax M4.** Official engineering article, 4 December 2026. “RL and MOPD,” “Expert RL,” and “MOPD Consolidation” distinguish expert training from student consolidation and give the sampled-token feedback. [Article](https://www.minimax.io/blog/forge-v2).
+14. Long Ouyang et al. **Training Language Models to Follow Instructions with Human Feedback.** NeurIPS 2022. Section 3.1 describes PPO and the auxiliary pretraining-gradient PPO-ptx variant. [Proceedings](https://proceedings.neurips.cc/paper_files/paper/2022/hash/b1efde53be364a73914f58805a001731-Abstract.html).
+15. Qwen Team. **Qwen3 Technical Report.** arXiv:2505.09388v1. Sections 4–5 distinguish the four-stage flagship recipe from strong-to-weak distillation. [Report](https://arxiv.org/html/2505.09388v1).
 
 ---
 

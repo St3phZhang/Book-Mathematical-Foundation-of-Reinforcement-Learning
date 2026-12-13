@@ -417,6 +417,10 @@ Because this example is enumerable, we can additionally inspect the true regular
 
 ## 13.8 Combining the components in RLHF
 
+PPO is included because of both its role in understanding controlled policy updates and its documented use in important models. InstructGPT uses it after demonstration and reward-model training.[4] Llama 2-Chat later combines PPO with rejection-sampling fine-tuning.[5] The latter first selects high-reward responses for supervised updates, then improves the resulting policy with PPO; Chapter 20 explains the selected-data distribution. A complete training recipe therefore contains more than the optimizer in this chapter.
+
+GAE and the short TRPO derivation supply the estimator and local-update reasoning needed to understand PPO. Their inclusion does not assert that every modern language model trains with a learned critic or a TRPO solver. Conversely, a report that discloses reasoning RL without an update equation does not establish that it uses PPO. OpenAI's o1 announcement is one such high-level disclosure.[6]
+
 The following five roles should be distinguished. They need not correspond to five separate large models resident in memory at the same time.
 
 | Role | Updated within this round? | Purpose |
@@ -548,6 +552,8 @@ A model changes little relative to the preceding round but has moved far from it
 2. Schulman et al. *Trust Region Policy Optimization*. ICML 2015; checked version: arXiv v5, 20 April 2017. Sections 3–6 and Appendix C: performance bounds, surrogates, practical constraints, and approximate updates. [Paper](https://arxiv.org/html/1502.05477v5).
 3. Schulman et al. *Proximal Policy Optimization Algorithms*. 2017; checked version: arXiv v2, 28 August 2017. Sections 2–5, equations (6)–(9), and Algorithm 1. The PDF is the usable full-text source; this version's experimental HTML does not contain the main paper. [Paper](https://arxiv.org/pdf/1707.06347v2).
 4. Ouyang et al. *Training language models to follow instructions with human feedback*. NeurIPS 2022; checked version: arXiv v1. Section 3.5, equation (2), and Appendix C.4: PPO-based language model training and PPO-ptx. [Paper](https://arxiv.org/html/2203.02155v1).
+5. Touvron et al. *Llama 2: Open Foundation and Fine-Tuned Chat Models*. 2023; checked version: arXiv v2. Section 3.2.3 documents iterative rejection-sampling fine-tuning and its later combination with PPO. [Report](https://arxiv.org/html/2307.09288v2).
+6. OpenAI. *Learning to reason with LLMs*. 12 September 2024. Documents large-scale reasoning RL for o1 without identifying the policy optimizer. [Official article](https://openai.com/index/learning-to-reason-with-llms/).
 
 The finite-horizon GAE expansion, value-error decomposition, Bernoulli trust-region calculation, and three-response PPO example are worked derivations for this supplement. Their numerical values are teaching choices, not reported large-model experiments.
 

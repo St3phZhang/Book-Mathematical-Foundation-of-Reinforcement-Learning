@@ -79,6 +79,7 @@ def main() -> None:
         sections += [
             (edition / "appendices/source-guide.md", "sources"),
             (edition / "appendices/validation-and-reproducibility.md", "validation"),
+            (edition / "appendices/rl-pretraining-research.md", "research-extension"),
         ]
     anchors = {p.resolve(): anchor for p, anchor in sections}
     anchors[(edition / "README.md").resolve()] = "contents"

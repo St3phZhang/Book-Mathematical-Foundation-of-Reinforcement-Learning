@@ -34,7 +34,9 @@ Verification is always relative to a stated criterion. Its scope should therefor
 | A simulator or rule executor | Whether executed instructions satisfy the environmental goal | The transition rules and goal define the meaning of success |
 | A learned reward model | A prediction of a label or preference score | Prediction errors remain; the score is generally not a certificate |
 
-We begin with a fully executable grid task, where a reward mismatch can be calculated exactly, and then consider settings that require statistical prediction.
+The important model recipes combine these sources according to the task. DeepSeek-R1 uses checkable reasoning rewards and later broad alignment feedback [1]; QwQ-32B similarly moves from mathematics/code verification to a general RL stage [9]. Qwen3's general RL combines rule-based checks with model-based feedback, with or without reference answers [10]. A learned judge used to score an open answer remains a prediction system even when the training code calls its output a reward.
+
+This chapter therefore gives most attention to reward validity, sparse success and the supply of learnable tasks. Process rewards and search explain important alternatives and failure modes; their presence here does not assert that flagship reasoning models universally use a PRM or MCTS during training. We begin with a fully executable grid task, where a reward mismatch can be calculated exactly, and then consider settings that require statistical prediction.
 
 ## 17.2 A verifier error can reverse the gradient
 
@@ -159,7 +161,28 @@ A product has a probability interpretation only under an appropriate conditional
 
 Alternatively, set $r_{t_m}=p_{\psi,m}$ at each step boundary and zero elsewhere, then calculate reward-to-go. This provides denser feedback, but its task objective is now the accumulated step score. Agreement with final task success must be assessed separately.
 
+### 17.3.4 Using a generative verifier
+
+A generative verifier produces an analysis before a score. Its output can contain a rubric assessment, a proof criticism or a comparison of answers. DeepSeekMath-V2 trains a proof generator with a learned verifier and separately checks the quality of the verifier's criticism [11]. DeepSeek-V4 also documents rubric-guided generative reward modeling for hard-to-verify tasks [12]. Chapter 12 explains the feedback-model training; here we ask how the resulting signal enters a reasoning loop.
+
+Write the verifier's analysis as $z_j\sim g_\psi(\cdot\mid x,y,\mathcal I)$, where $\mathcal I$ is the evaluation rubric, and let $s(z_j)$ extract its score. With $M$ analyses one possible terminal reward is
+
+$$
+\widehat R_\psi(x,y)=\frac1M\sum_{j=1}^M s(z_j).
+$$
+
+This is an illustrative aggregation rule, not a reconstruction of either model's exact scoring code. Independent draws from the same fixed verifier reduce Monte Carlo variance by a factor of $M$ relative to one draw. They do not remove a shared misconception. A longer criticism also does not prove that the stated error exists.
+
+For example, a critic may reject **D R STOP** because it incorrectly requires R to precede D. Repeating that criticism consistently produces a confident wrong reward; executing the grid supplies the corrective evidence. For natural-language proofs the analogous check is harder, motivating independent assessment of both the proof and the criticism. Reward-model calibration and downstream policy evaluation are separate tasks in Chapter 21.
+
+A textual criticism can additionally become an observation for the next agent turn, or information available to a teacher during distillation. Those uses change the information flow, and require the explicit learning objectives of Chapters 18 and 20. Merely saving a criticism alongside a scalar reward does not give the policy token-level supervision.
+
 ## 17.4 Constructing process labels by sampling continuations
+
+This optional derivation explains why a continuation-success label estimates the value of a prefix under a specified policy. It is useful for reading process-supervision research; it is not a required ingredient of outcome-reward training.
+
+<details>
+<summary>Derivation: Soft and hard labels from a fixed continuation policy</summary>
 
 Human review of every reasoning step can be expensive. Suppose final outcomes are automatically verifiable. Fix a continuation policy $\mu$, independently generate $m$ continuations from prefix $s$, and record terminal success indicators
 
@@ -214,6 +237,8 @@ The hard label's distribution depends on both the continuation policy and the sa
 Math-Shepherd uses these soft and hard estimation ideas [3]. In RL terms, a soft label estimates the value of the prefix under a particular continuation policy. With binary terminal rewards and $\gamma=1$, $q^\mu(s)=V^\mu(s)$. It does not directly certify the logical validity of the latest step: a weak continuation policy may fail from a correct prefix, while a stronger policy may repair an incorrect one.
 
 As the policy changes, old process labels continue to describe the continuation policy that generated them. They may remain useful training data, but are not exact values of the new policy. Recording the completer version, refreshing data when appropriate, and checking labels against independently assessed steps make their meaning clearer.
+
+</details>
 
 ## 17.5 When does dense feedback preserve the objective?
 
@@ -327,9 +352,45 @@ High entropy measures dispersion, not the usefulness of the actions receiving pr
 
 ### 17.6.3 Curricula and task coverage
 
-A curriculum may begin with prompts on which success is already possible and gradually increase difficulty, while continuing to evaluate the intended target distribution. This can make early learning signals easier to obtain. The resulting training-distribution changes should be recorded.
+The prompt distribution determines whether a group contains a useful comparison. The initial Qwen3 report selects reasoning tasks that are learnable, difficult and diverse [10]. Seed1.5-Thinking uses configurable logic-task generators and adjusts difficulty during training [13]. DeepSeek-V3.2 expands agent training through synthetic tasks and environments [14]. These reports motivate teaching task supply as a training decision alongside the optimizer; no particular curriculum acronym is required.
 
-Permanently discarding all currently unsuccessful tasks leaves their eventual learnability unmeasured. Dynamic sampling increases the fraction of mixed groups in an update batch, as analyzed in Chapter 16, but does not solve the absence of successes for prompts that remain consistently unsuccessful. Those prompts require a different exploration distribution, additional feedback, or a more effective decomposition.
+Consider extending the grid exercises to three difficulty bands: a one-move goal, the original two-move goal, and a larger grid with detours. Keep a fixed target evaluation set with all three bands. Suppose pilot rollouts estimate the current success probabilities as follows. For four independent responses per prompt, equation (17.12) gives:
+
+| Band | Estimated success probability | Estimated mixed-group probability | Immediate teaching use |
+|---|---:|---:|---|
+| One-move goal | $0.80$ | $0.5888$ | Retain some tasks to preserve basic behavior |
+| Two-move goal | $0.30$ | $0.7518$ | Many opportunities to compare success and failure |
+| Larger grid with detours | $0.01$ | $0.0394$ | Most groups fail; explore, simplify or supply better initialization |
+
+These are illustrative estimates, not properties of grid size. A curriculum can give the middle band more training probability while retaining coverage of the others. Let $d_k$ be an adaptive distribution after pilot round $k$, let $d_{\mathrm{target}}$ be the fixed target distribution, and choose $0<\eta<1$. Sample training tasks from
+
+$$
+q_k=(1-\eta)d_k+\eta d_{\mathrm{target}}.
+$$
+
+The mixture gives every target task with nonzero target probability continued sampling opportunity. It does not make the gradient under $q_k$ equal to the target-distribution gradient. If optimizing that fixed target expectation is essential, importance weighting would additionally require known probabilities, common support and manageable variance. In many curricula the changing training distribution is intentional; fixed evaluation then measures whether the training choice transfers.
+
+### Algorithm 17.1. A budgeted task curriculum
+
+~~~text
+Input: validated task generators by difficulty, fixed evaluation distribution,
+       per-round generation budget, coverage mixture weight η
+
+Repeat:
+    Freeze the rollout policy for this round.
+    Spend a bounded pilot budget on each difficulty band.
+    Estimate success, mixed-group rate, invalid outputs, and evaluation cost.
+    Increase adaptive mass on learnable bands with useful reward variation.
+    Keep an explicit coverage floor through the target-distribution mixture.
+    Generate and validate new tasks within the remaining budget.
+    Collect complete response groups and apply the chosen RL update.
+    Log task probabilities, difficulty, all rollout cost, and policy version.
+    Evaluate the unchanged target set at fixed decoding budgets.
+~~~
+
+The thresholds and mixture above are a teaching construction, not a vendor's undisclosed scheduler. Pilot estimates can be noisy, so a single empty group should not cause permanent exclusion. Task validity, diversity and held-out evaluation are needed to detect a generator that makes easier but less useful problems. Costs include unsuccessful pilots and rejected tasks.
+
+Dynamic sampling in Chapter 16 retains mixed groups from the current task source; a curriculum changes that source or its difficulty. Neither creates a successful trajectory for a task with genuinely zero success probability under the behavior policy. In that case, a stronger base policy, cold-start examples, a useful decomposition or richer feedback is needed. Chapter 20 explains how verified demonstrations and teacher trajectories provide such initialization, while Chapter 18 extends the task distribution to interactive environments.
 
 ## 17.7 Inference-time selection and tree search
 
@@ -516,16 +577,23 @@ Run MCTS twice on the same fixed model, using more simulations in the second run
 
 ## References
 
-1. DeepSeek-AI et al. *DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning*. arXiv:2501.12948v2, 4 January 2026. Sections 2–3 describe rewards and training stages; Appendices B.5 and G.2 discuss reward hacking and unsuccessful attempts. [Versioned paper](https://arxiv.org/html/2501.12948v2).
-2. Lightman et al. *Let's Verify Step by Step*. arXiv:2305.20050v1, 31 May 2023. Section 2.1 specifies the fixed-generator scope; Sections 2.5–2.6 and Appendix F describe reward-model supervision. [Versioned paper](https://arxiv.org/html/2305.20050v1).
+1. DeepSeek-AI et al. *DeepSeek-R1 incentivizes reasoning in LLMs through reinforcement learning*. Nature, 2025, “DeepSeek-R1” and Methods “Reward design”. Rule-based reasoning rewards, broad alignment and staged training. [Published paper](https://www.nature.com/articles/s41586-025-09422-z).
+2. Lightman et al. *Let's Verify Step by Step*. ICLR 2024. The fixed-generator, reward-model comparison is distinct from policy RL. [Published paper](https://openreview.net/forum?id=v8L0pN6EOi); [versioned technical text](https://arxiv.org/html/2305.20050v1).
 3. Wang et al. *Math-Shepherd: Verify and Reinforce LLMs Step-by-step without Human Annotations*. ACL 2024, pp. 9426–9439, DOI: 10.18653/v1/2024.acl-long.510. [Published paper](https://aclanthology.org/2024.acl-long.510/). The automatic-label definitions and the separate reranking and process-PPO procedures were also checked against arXiv:2312.08935v2, 28 December 2023, Sections 3.3–3.5: [versioned preprint](https://arxiv.org/html/2312.08935v2). These links identify versions of the same work.
 4. Ng, A. Y., Harada, D., and Russell, S. *Policy Invariance under Reward Transformations: Theory and Application to Reward Shaping*. ICML, 1999. [Author-hosted paper](https://aima.cs.berkeley.edu/~russell/papers/icml99-shaping.pdf). The finite-horizon calculation here explicitly supplies the terminal conditions.
 5. Silver et al. *Mastering the Game of Go without Human Knowledge*. Nature **550**, 354–359, 2017. [DOI](https://doi.org/10.1038/nature24270) and [accessible paper copy](https://ai6034.mit.edu/wiki/images/Nature24270_AlphaGoZero.pdf). The Methods section describes PUCT and backup. Our text-prefix example is a single-agent adaptation, not the complete Go training procedure.
 6. Chen et al. *Evaluating Large Language Models Trained on Code*. arXiv:2107.03374v2, 2021, Section 2.1 and Appendix A. Source of the pass@$k$ estimator developed in Chapter 21. [Versioned paper](https://arxiv.org/html/2107.03374v2).
-7. Gao, L., Schulman, J., and Hilton, J. *Scaling Laws for Reward Model Overoptimization*. arXiv:2210.10760v1, 19 October 2022. Controlled proxy- and reference-model experiments using PPO and best-of-$N$. [Versioned paper](https://arxiv.org/html/2210.10760v1).
+7. Gao, L., Schulman, J., and Hilton, J. *Scaling Laws for Reward Model Overoptimization*. ICML 2023. Controlled proxy- and reference-model experiments using PPO and best-of-$N$. [Published paper](https://proceedings.mlr.press/v202/gao23h.html).
 8. Yue et al. *Does Reinforcement Learning Really Incentivize Reasoning Capacity in LLMs Beyond the Base Model?*. arXiv:2504.13837v4, 23 October 2025. Empirical comparisons of reasoning coverage at different sampling budgets. [Versioned paper](https://arxiv.org/html/2504.13837v4).
 
-The four-cell verifier counterexample, process-label probability calculations, shaping example, and PUCT arithmetic are independent teaching examples. Binary ORM/PRM losses and the single-agent search procedure are explicitly simplified models. The cited sources were checked on 13 December 2026.
+9. Qwen Team. *QwQ-32B: Embracing the Power of Reinforcement Learning*. 6 March 2025, “Reinforcement Learning”. Verifiable reasoning feedback followed by general RL; the article does not specify its optimizer. [Official article](https://qwenlm.github.io/blog/qwq-32b/).
+10. Qwen Team. *Qwen3 Technical Report*. arXiv:2505.09388v1, 2025, Sections 4.1–4.4. Learnable reasoning-task selection and general reward sources. [Official technical report](https://arxiv.org/html/2505.09388v1).
+11. Shao et al. *DeepSeekMath-V2: Towards Self-Verifiable Mathematical Reasoning*. arXiv:2511.22570v1, 2025, Sections 2.1–2.3. Verifier, meta-verification and proof-generation training. [Original paper](https://arxiv.org/html/2511.22570v1).
+12. DeepSeek-AI. *DeepSeek-V4: Towards Highly Efficient Million-Token Context Intelligence*. arXiv:2606.19348v1, 2026, Section 5.1.1, “Generative Reward Model”. Actual rubric-guided generative-feedback use. [Official technical report](https://arxiv.org/html/2606.19348v1).
+13. ByteDance Seed. *Seed1.5-Thinking: Advancing Superb Reasoning Models with Reinforcement Learning*. arXiv:2504.13914v3, 2025, Section 2.1.1, “Logical Puzzle Data”. Configurable tasks and difficulty adjustment. [Official technical report](https://arxiv.org/html/2504.13914v3).
+14. DeepSeek-AI. *DeepSeek-V3.2: Pushing the Frontier of Open Large Language Models*. arXiv:2512.02556v1, 2025, Section 3.2.3. Agent-task synthesis as a source of RL experience. [Official technical report](https://arxiv.org/html/2512.02556v1).
+
+The four-cell verifier counterexample, process-label probability calculations, shaping example, and PUCT arithmetic are independent teaching examples. Binary ORM/PRM losses and the single-agent search procedure are explicitly simplified models. The curriculum, mixture and generative-verifier averaging example are also teaching constructions, with their assumptions stated explicitly. The cited sources were checked on 14 December 2026 (Australia/Sydney).
 
 ---
 

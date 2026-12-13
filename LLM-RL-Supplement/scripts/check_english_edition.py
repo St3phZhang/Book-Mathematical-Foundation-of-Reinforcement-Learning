@@ -47,6 +47,19 @@ def main() -> None:
         errors.append("The English edition must contain exactly Chapters 11–21.")
     for path in paths:
         text = path.read_text(encoding="utf-8")
+        # The adoption-led English revision moves the optional Chapter 20
+        # research derivations to a named appendix. Preserve their inventory
+        # without requiring them to remain compulsory chapter material.
+        migrations = []
+        if path.name.startswith("20-"):
+            migrations = [en / "appendices/rl-pretraining-research.md"]
+        migrated_tags = set()
+        for moved in migrations:
+            migrated_tags.update(re.findall(r"\\tag\{([^}]+)\}", moved.read_text(encoding="utf-8")))
+        # Chapter 14 deliberately replaces its long research-variant catalogue
+        # with an adopted DPO recipe. The remaining equations are renumbered;
+        # this explicit retirement is documented in the adoption audit.
+        retired_tags = {f"14.{i}" for i in range(15, 19)} if path.name.startswith("14-") else set()
         source = (SUPPLEMENT / "cn/chapters" / path.name).read_text(encoding="utf-8")
         expected_exercises = set(re.findall(r"习题\s*(\d+\.\d+)", source))
         exercises = set(re.findall(r"(?i)Exercise\s+(\d+\.\d+)", text))
@@ -54,12 +67,13 @@ def main() -> None:
             errors.append(f"{path.name}: missing exercise IDs {sorted(expected_exercises-exercises)}")
         expected_algorithms = set(re.findall(r"算法\s*(\d+\.\d+)", source))
         algorithms = set(re.findall(r"(?i)Algorithm\s+(\d+\.\d+)", text))
-        if expected_algorithms - algorithms:
-            errors.append(f"{path.name}: missing algorithm IDs {sorted(expected_algorithms-algorithms)}")
+        retired_algorithms = {"14.4"} if path.name.startswith("14-") else set()
+        if expected_algorithms - algorithms - retired_algorithms:
+            errors.append(f"{path.name}: missing algorithm IDs {sorted(expected_algorithms-algorithms-retired_algorithms)}")
         source_tags = set(re.findall(r"\\tag\{([^}]+)\}", source))
         tags = re.findall(r"\\tag\{([^}]+)\}", text)
-        if source_tags - set(tags):
-            errors.append(f"{path.name}: missing source equation tags {sorted(source_tags-set(tags))}")
+        if source_tags - set(tags) - migrated_tags - retired_tags:
+            errors.append(f"{path.name}: missing source equation tags {sorted(source_tags-set(tags)-migrated_tags-retired_tags)}")
         if len(tags) != len(set(tags)):
             errors.append(f"{path.name}: repeated equation tags")
         parts = re.split(r"(?mi)^##\s+(?:Chapter\s+)?References\s*$", text, maxsplit=1)
@@ -78,9 +92,23 @@ def main() -> None:
         chapters.append({"chapter": int(path.name[:2]), "file": str(path.relative_to(REPO)),
                          "whitespace_tokens": len(text.split()),
                          "equation_tags": len(tags), "exercises": sorted(exercises),
+                         "migrated_equation_tags": sorted(migrated_tags),
+                         "retired_equation_tags": sorted(retired_tags),
                          "algorithms": sorted(algorithms),
+                         "retired_algorithm_ids": sorted(retired_algorithms),
                          "references": len(bibliography),
                          "uncited_reference_numbers": sorted(bibliography-cited)})
+    for path in sorted((en / "appendices").glob("*.md")):
+        body = path.read_text(encoding="utf-8")
+        tags = re.findall(r"\\tag\{([^}]+)\}", body)
+        if len(tags) != len(set(tags)):
+            errors.append(f"{path.name}: repeated equation tags")
+        parts = re.split(r"(?mi)^##\s+(?:Chapter\s+)?References\s*$", body, maxsplit=1)
+        if len(parts) == 2:
+            bibliography = {int(n) for n in re.findall(r"(?m)^\s*(\d+)\.\s", parts[1])}
+            undefined = citation_numbers(prose(parts[0])) - bibliography
+            if undefined:
+                errors.append(f"{path.name}: undefined citations {sorted(undefined)}")
     files_checked = 0
     links_checked = 0
     for path in [SUPPLEMENT / "README.md", REPO / "Readme.md", *en.rglob("*.md"),

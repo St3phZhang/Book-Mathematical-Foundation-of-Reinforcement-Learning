@@ -8,7 +8,9 @@ Chapter 13 used a value function $V_\phi(s_t)$ to estimate the return available 
 
 The answer follows from REINFORCE, introduced in Chapter 9 of the original book. The log probability of a response is the sum of its token log probabilities. Consequently, a response-level reward can supply a policy-gradient estimate for every generated action. A value network is one way to estimate future returns and reduce variance; its existence is not a requirement of the policy-gradient identity. The original REINFORCE paper provides the historical foundation [6].
 
-Removing the value network leaves two questions. First, how can we reduce the variance of an update when responses to the same prompt receive very different rewards? Second, how can a relative comparison provide a learning signal when all sampled responses receive the same reward? RLOO, GRPO, and REINFORCE++ make different choices about baselines, scaling, and sample reuse [1, 2, 4]. We will derive these choices before comparing their implications.
+Removing the value network leaves two questions. First, how can we reduce the variance of an update when responses to the same prompt receive very different rewards? Second, how can a relative comparison provide a learning signal when all sampled responses receive the same reward? We use the leave-one-out baseline to establish the estimation principle, then develop the group-relative update used in important model-training pipelines [1, 2].
+
+GRPO is a central example because DeepSeek-R1, Qwen2.5 and the initial Qwen3 report explicitly identify it as a training method [3, 9, 10]. Their data, reward mixtures and training stages differ. A shared optimizer name therefore does not specify a complete recipe. RLOO also has a documented connection to deployed-model training: Command A reports using CoPG offline and online on-policy, and identifies the on-policy case as equivalent to RLOO [12]. We retain the baseline derivation for this connection and for understanding why a within-group mean changes a finite-sample estimate. Additional baseline and batch-normalization variants are optional examples.
 
 Throughout the initial derivations, the reward function $R(x,y)$ is fixed during sampling and updating, $\gamma=1$, and no KL term is included. We restore KL regularization explicitly when it is needed. Responses obey the finite generation budget and termination convention of Chapter 11, so the sample space includes both normally terminated responses and explicitly marked truncated outcomes.
 
@@ -192,20 +194,21 @@ Equation (15.8) is derived here for a response-level estimator. The broader theo
 
 </details>
 
-### 15.3.1 ReMax: A greedily decoded response as the baseline
+### 15.3.1 Optional example: A greedy-response baseline
 
-ReMax obtains a separate greedy response $y_{\mathrm{greedy}}$ for the same prompt and uses
+<details>
+<summary>ReMax illustrates an action-independent baseline</summary>
+
+ReMax [5] uses a separately decoded greedy response:
 
 $$
 b(x)=R(x,y_{\mathrm{greedy}}).
 \tag{15.9}
 $$
 
-The randomly generated response supplies the policy-gradient sample; the greedy response supplies its baseline [5]. At fixed parameters and with a fixed tie-breaking rule, greedy decoding is a deterministic function of the prompt.
+At fixed parameters and with deterministic tie breaking, this baseline is independent of the random response used for the score gradient. It therefore satisfies (15.6) when its gradient is stopped. A successful greedy response gives a failed sampled response a negative coefficient; a failed greedy response leaves a sampled success with a positive coefficient. The extra generation has a cost and does not guarantee variance reduction. It is not an additional on-policy sample. This optional research example teaches the baseline condition; no important-model adoption is assumed.
 
-If the greedy response succeeds, another successful response has zero task advantage and an unsuccessful sampled response has negative task advantage. If greedy decoding fails, a successful random response still receives a positive coefficient. An additional generation therefore provides a prompt-dependent reference.
-
-This choice does not guarantee a lower variance than every other baseline. The greedy response also cannot be added to an ordinary on-policy Monte Carlo average as though it were an independent sample from $\pi_\theta$.
+</details>
 
 ## 15.4 RLOO: Other responses provide the baseline
 
@@ -299,7 +302,7 @@ Multiple updates on the same generated batch use old-policy data after the first
 
 ## 15.5 GRPO: Group-relative coefficients and a clipped objective
 
-GRPO samples several responses to each prompt and replaces the value network by group centering and standardization [2]. For unambiguous calculations, we use the population standard deviation:
+The original GRPO formulation samples several responses to each prompt and replaces the value network by group centering and standardization [2]. Later recipes can change these components: DeepSeek-V3.2 explicitly uses centered rewards without the group standard-deviation factor [11]. We first analyze the original formula, so that such changes can be understood rather than hidden by the common name. For unambiguous calculations, we use the population standard deviation:
 
 $$
 \bar R=\frac1K\sum_iR_i,\qquad
@@ -418,6 +421,8 @@ These identities are derived here to distinguish the estimated value from the im
 
 For a small vocabulary, an educational implementation can calculate the conditional KL exactly. A reproduction of a paper must instead check its actual sample expression, weights, and stopped gradients. Exact conditional KL at old prefixes also does not automatically correct the distribution of prefixes.
 
+DeepSeek-V3.2 addresses this concrete implementation issue by multiplying the sampled KL expression by the current-to-behavior token ratio before differentiating it [11]. At a fixed recorded prefix, this recovers the required action-distribution weighting under common support; it does not by itself correct how that prefix was sampled. Chapter 19 develops the distinction.
+
 Finally, $\pi_{\mathrm{old}}$ and $\pi_{\mathrm{ref}}$ have different roles. The former identifies the sampling snapshot. The latter specifies the policy toward which regularization is applied. Chapters 12 and 19 discuss these objectives and distribution corrections in greater detail.
 
 ### Algorithm 15.2. A basic terminal-reward GRPO loop
@@ -462,9 +467,12 @@ For $p=0.1$ and $K=4$, this probability is $0.3438$. Increasing $K$ to $8$ raise
 
 An all-success group can still contain meaningful differences in length or tool cost. These differences disappear only if the chosen reward maps them to the same value. Introducing a new reward component should correspond to a stated task requirement.
 
-## 15.7 REINFORCE++: Normalizing over a global batch
+## 15.7 Optional comparison: Batch-level normalization
 
-One basic version of REINFORCE++ generates one response per prompt, uses no critic, constructs token returns from the terminal reward and remaining KL penalties, and normalizes them over valid tokens in the global batch [4]. In our notation,
+<details>
+<summary>REINFORCE++ as an example of choosing the normalization domain</summary>
+
+A basic REINFORCE++ version [4] constructs returns and standardizes over valid tokens in a global batch:
 
 $$
 \widetilde G_{i,t}=R_i-\beta\sum_{u=t}^{T_i}
@@ -477,11 +485,9 @@ $$
 \tag{15.22}
 $$
 
-Here $m_{\mathrm{batch}}$ and $s_{\mathrm{batch}}$ are the mean and standard deviation of the stated set of valid token returns. The resulting coefficients are used with a PPO-style clipped surrogate.
+It uses a PPO-style clipped surrogate without a critic. The baseline variant additionally centers rewards within prompts. Batch statistics couple prompts, and token statistics give longer responses more entries; neither guarantees an unbiased estimate. The general lesson is to specify the normalization population and sampling budget. The named variant is research reading, with no representative-model adoption established by the sources used here.
 
-Sharing batch statistics changes the allocation between sampling many responses to one prompt and covering more prompts. The same paper also describes REINFORCE++-baseline, which retains a within-prompt mean baseline but uses batch-level standard-deviation scaling. The label REINFORCE++ therefore does not always imply exactly one response per prompt.
-
-Global normalization still introduces finite-sample dependence. When statistics are computed over tokens, longer responses contribute more entries. Moving normalization across prompts does not automatically produce an unbiased gradient or establish stability for every reward scale. Group size, prompt coverage, and the normalization domain remain separate design choices.
+</details>
 
 ## 15.8 Questions and answers
 
@@ -543,16 +549,21 @@ The second term is $-\beta\mathbb E_{\pi_\theta}[\nabla\log\pi_\theta]=0$. Thus 
 
 ## References
 
-1. Ahmadian et al. *Back to Basics: Revisiting REINFORCE Style Optimization for Learning from Human Feedback in LLMs*. arXiv:2402.14740v2, 26 February 2024, Sections 2.2–2.3. The LLM application of response-level REINFORCE and RLOO. [Versioned paper](https://arxiv.org/html/2402.14740v2).
+1. Ahmadian et al. *Back to Basics: Revisiting REINFORCE Style Optimization for Learning from Human Feedback in LLMs*. ACL 2024, Sections 2.2–2.3. The LLM application of response-level REINFORCE and RLOO. [Published paper](https://aclanthology.org/2024.acl-long.662/).
 2. Shao et al. *DeepSeekMath: Pushing the Limits of Mathematical Reasoning in Open Language Models*. arXiv:2402.03300v3, 27 April 2024, Section 4.1, especially Equations (3)–(4). Source of GRPO and its outcome- and process-reward variants. [Versioned paper](https://arxiv.org/html/2402.03300v3).
-3. DeepSeek-AI et al. *DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning*. arXiv:2501.12948v2, 4 January 2026, Sections 2–3. R1-Zero and the multistage R1 training procedure. [Versioned paper](https://arxiv.org/html/2501.12948v2).
+3. DeepSeek-AI et al. *DeepSeek-R1 incentivizes reasoning in LLMs through reinforcement learning*. Nature, 2025. “DeepSeek-R1” and Methods “GRPO” describe R1-Zero and the multistage training procedure. [Published paper](https://www.nature.com/articles/s41586-025-09422-z).
 4. Hu, Liu, and Wei. *REINFORCE++: An Efficient RLHF Algorithm with Robustness to Both Prompt and Reward Models*. arXiv:2501.03262v2, 3 April 2025, Section 3 and Appendix A. The basic and baseline variants are distinguished here; the title and content differ from v1. [Versioned paper](https://arxiv.org/html/2501.03262v2).
 5. Li et al. *ReMax: A Simple, Effective, and Efficient Reinforcement Learning Method for Aligning Large Language Models*. arXiv:2310.10505v4, 16 May 2024, Section 4.2. Source of the greedy-response baseline. [Versioned paper](https://arxiv.org/html/2310.10505v4).
 6. Williams, R. J. *Simple Statistical Gradient-Following Algorithms for Connectionist Reinforcement Learning*. Machine Learning **8**, 229–256, 1992. Original REINFORCE algorithms. [Publisher and DOI](https://doi.org/10.1007/BF00992696).
 7. Kool, W., van Hoof, H., and Welling, M. *Buy 4 REINFORCE Samples, Get a Baseline for Free!*. ICLR 2019 Workshop on Deep Reinforcement Learning Meets Structured Prediction, May 2019. Earlier multi-sample baseline work, distinguished from the 2024 LLM application. [Author's publication page](https://wouterkool.github.io/publication/buy-4-samples-free-baseline/).
 8. Greensmith, E., Bartlett, P. L., and Baxter, J. *Variance Reduction Techniques for Gradient Estimates in Reinforcement Learning*. Journal of Machine Learning Research **5**, 1471–1530, 2004. Foundational analysis of baselines and variance reduction. [Journal paper](https://jmlr.org/papers/volume5/greensmith04a/greensmith04a.pdf).
 
-The finite-response calculations, four-cell examples, exercises, and explicit KL differentiation in this chapter are pedagogical derivations. They do not reproduce large-model performance experiments. Source identities and the cited versions were checked on 13 December 2026.
+9. Qwen Team. *Qwen2.5 Technical Report*. arXiv:2412.15115v1, 2024, Sections 4.1–4.3. Explicit SFT, offline DPO and online GRPO pipeline. [Official technical report](https://arxiv.org/html/2412.15115v1).
+10. Qwen Team. *Qwen3 Technical Report*. arXiv:2505.09388v1, 2025, Section 4.2. The initial reasoning stage explicitly uses GRPO. [Official technical report](https://arxiv.org/html/2505.09388v1).
+11. DeepSeek-AI. *DeepSeek-V3.2: Pushing the Frontier of Open Large Language Models*. arXiv:2512.02556v1, 2025, Section 3.1. Group centering and the importance-corrected KL estimator are separately specified. [Official technical report](https://arxiv.org/html/2512.02556v1).
+12. Cohere. *Command A: An Enterprise-Ready Large Language Model*. arXiv:2504.00698, 2025, Section 3.2.2.2. Reports offline and online on-policy CoPG and its on-policy equivalence to RLOO. [Official technical report](https://arxiv.org/pdf/2504.00698).
+
+The finite-response calculations, four-cell examples, exercises, and explicit KL differentiation in this chapter are pedagogical derivations. They do not reproduce large-model performance experiments. Source identities and the cited versions were checked on 14 December 2026 (Australia/Sydney).
 
 ---
 

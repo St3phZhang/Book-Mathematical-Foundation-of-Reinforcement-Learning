@@ -15,7 +15,7 @@ This reading edition includes every chapter, worked exercises, notation, an algo
 - [Chapter 11 From Language Modeling to Sequential Decision-Making](#chapter-11)
 - [Chapter 12 From Preferences to Rewards and KL Regularization](#chapter-12)
 - [Chapter 13 From Advantage Estimation to PPO and RLHF](#chapter-13)
-- [Chapter 14 Direct Preference Optimization and Its Extensions](#chapter-14)
+- [Chapter 14 Direct Preference Optimization in Training Pipelines](#chapter-14)
 - [Chapter 15. From REINFORCE to RLOO and GRPO](#chapter-15)
 - [Chapter 16. Objectives and Stability for Long Responses](#chapter-16)
 - [Chapter 17. Verifiable Rewards, Process Supervision, and Exploration](#chapter-17)
@@ -24,9 +24,10 @@ This reading edition includes every chapter, worked exercises, notation, an algo
 - [Chapter 20 Pretraining, Self-Training, Reinforcement Learning, and Distillation](#chapter-20)
 - [Chapter 21 From Hand Calculations to Credible Experimental Conclusions](#chapter-21)
 - [Appendix A: Notation and terminology](#notation)
-- [Appendix B: Algorithms and a guide to reading implementations](#algorithms)
+- [Appendix B: Training mechanisms and a guide to reading implementations](#algorithms)
 - [Appendix C: Sources and the scope of the evidence](#sources)
 - [Appendix D: Validation and reproducibility](#validation)
+- [Appendix E: Optional research extension — RL objectives derived from ordinary text](#research-extension)
 
 ---
 
@@ -224,7 +225,7 @@ $$
 
 This objective is maximized at $p=1$. It rewards always selecting the more frequent token, whereas cross-entropy fits the entire conditional distribution.
 
-The example shows why a next-token matching reward defines a different learning problem from next-token maximum likelihood. It will help us understand Reinforcement Pre-Training, or RPT, in [Chapter 20](#chapter-20).[5] The calculation is a teaching example; it does not claim that every component of RPT reduces to this two-token problem.
+The example shows why a next-token matching reward defines a different learning problem from next-token maximum likelihood. It also provides a diagnostic for proposals that put RL objectives into continued pretraining. Chapter 20 explains the documented pretraining, filtering, and distillation stages of important models; [Appendix E](#research-extension) collects the optional RL-pretraining research. Neither a shared dataset nor the word “pretraining” establishes that two update rules optimize the same objective.
 
 <a id="chapter-11--115-deriving-a-policy-gradient-from-response-rewards"></a>
 
@@ -338,13 +339,23 @@ To understand a training pipeline, ask four questions: Where do the data come fr
 | SFT and cold-start demonstrations | Instructions and high-quality responses | Negative log-likelihood of response tokens | Usually supervised learning |
 | Reward modeling | Human or AI comparisons | Predict comparison outcomes | Trains a possible feedback model for RL |
 | PPO-based RLHF | Policy-generated responses scored by a reward model | Regularized expected reward | Direct policy optimization |
-| DPO and related methods | Preferred and dispreferred responses | Preference classification or a related objective | Connected to regularized policy optimization; usually no on-policy RL loop in the original offline algorithm |
-| RL with verifiable rewards, or RLVR | Generated responses scored by a verifier | Expected task reward | May use PPO, RLOO, GRPO, or other optimizers |
+| Direct preference optimization | Preferred and dispreferred responses | Fit policy-relative preference scores | Connected to regularized reward maximization; original offline DPO has no rollout-and-policy-gradient loop |
+| RL with verifiable rewards, or RLVR | Generated responses scored by a verifier | Expected task reward | A reward category; the policy optimizer is a separate choice |
 | Tool use and multi-turn agent RL | Actions, observations, and trajectory rewards | Expected interaction return | Requires histories and credit assignment across turns |
 | Filtering, self-training, and distillation | Selected responses or teacher distributions | Weighted likelihood or distribution matching | Can alternate with RL; each update has its own objective |
-| Research approaches such as RPT and RLP (*Reinforcement as a Pretraining Objective*) | Text prefixes and subsequent text | Prediction rewards or gains from reasoning | Introduce RL objectives into pretraining or continued training |
 
-The table describes mechanisms, not a mandatory pipeline. DeepSeek-R1-Zero and the cold-start DeepSeek-R1 pipeline use different training arrangements, and the Llama 3 report describes repeated post-training iterations.[1,3] A technical report should be read by reconstructing its actual objectives and data dependencies.
+These mechanisms are combined in different orders. A comparison of documented recipes makes the distinction concrete.
+
+| Documented model | Post-training arrangement relevant here | What the example teaches |
+|---|---|---|
+| InstructGPT | Demonstration SFT → comparison reward model → PPO, with a pretraining-likelihood mixture in PPO-ptx [2] | Learning the evaluator and optimizing the policy are separate steps |
+| Llama 3 | Repeated reward-ranked selection, SFT, and DPO on refreshed data [1] | DPO can coexist with a reward model used elsewhere in the pipeline |
+| Llama 4 | Lightweight SFT → online RL → lightweight DPO [5] | Preference fitting and online reward optimization can serve different stages |
+| DeepSeek-R1 | Cold-start SFT, reasoning RL, selected-data SFT, and a later mixed-task RL stage [3] | Successful RL outputs can become the next stage's supervised data |
+
+The R1-Zero experiment omits the cold-start SFT stage; that does not make it a universal prescription for starting every RL run.[3] Chapter 20 reconstructs the R1 data and checkpoint dependencies in detail. Here we only locate the mathematical interfaces.
+
+Actual adoption and mathematical transparency are different questions. Llama 4's official description establishes that online RL is used, but does not identify its optimizer.[5] The same caution applies when a closed-model report says “reasoning RL.” We will derive methods where the necessary details are public and avoid assigning undisclosed implementations to a familiar algorithm name.
 
 ```mermaid
 flowchart TD
@@ -363,7 +374,7 @@ flowchart TD
     I --> C
 ```
 
-An edge indicates one possible data or model dependency. Chapter 20 separately discusses additional objectives used in RPT and RLP, so that research proposals are not confused with stages required by every model.
+An edge indicates one possible data or model dependency. The main path uses conventional pretraining as its starting point. RL objectives for raw-text continued training remain a research boundary introduced briefly in Chapter 20 and developed optionally in Appendix E; they are not a required additional stage in this map.
 
 <a id="chapter-11--117-from-equations-to-training-tensors"></a>
 
@@ -467,7 +478,7 @@ $1-q+p(2q-1)$, so its optimum is $p=1$ if $q>1/2$ and $p=0$ if $q<1/2$. Every $p
 2. Ouyang et al. *Training language models to follow instructions with human feedback*. NeurIPS 2022; checked version: arXiv v1, 4 March 2022. Section 3 and Figure 2 describe the demonstration, reward-model, and policy-optimization stages. [Paper](https://arxiv.org/abs/2203.02155v1).
 3. DeepSeek-AI et al. *DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning*. First released in 2025; checked version: arXiv v2, 4 January 2026. Used for the distinction between R1-Zero, cold-start R1, and distillation. [Paper](https://arxiv.org/abs/2501.12948v2).
 4. Williams, R. J. *Simple Statistical Gradient-Following Algorithms for Connectionist Reinforcement Learning*. *Machine Learning* 8, 229–256, 1992. The original REINFORCE paper. [Published article](https://doi.org/10.1007/BF00992696).
-5. Dong et al. *Reinforcement Pre-Training*. 2025; checked version: arXiv v1, 9 June 2025. Sections 2–3 introduce the prediction-reward approach; the detailed treatment is in Chapter 20. [Paper](https://arxiv.org/abs/2506.08007v1).
+5. Meta. *The Llama 4 herd: The beginning of a new era of natively multimodal AI innovation*. 2025. “Post-training our new models” documents the lightweight SFT, online RL, and lightweight DPO sequence; it does not disclose a named RL optimizer. [Official article](https://ai.meta.com/blog/llama-4-multimodal-intelligence/).
 
 The grid, probability tables, and numerical derivations in this chapter are original teaching constructions for this supplement. They are not reported results of large language model training.
 
@@ -514,6 +525,8 @@ We will answer two questions.
 2. Once that function is learned, should the policy increase the probabilities of high-scoring responses without restriction?
 
 The first question leads to reward modeling. The second leads to KL regularization. An RLHF pipeline connects both components to policy optimization; InstructGPT provides a documented example.[1]
+
+The separation has an earlier foundation: Christiano et al. learned rewards from comparisons of behavior segments, and Stiennon et al. applied the comparison–reward–policy sequence to language summarization.[3,14] These examples establish the source of the learning signal. They do not identify human preference with an error-free task reward.
 
 <a id="chapter-12--122-the-bradleyterry-preference-model"></a>
 
@@ -862,7 +875,7 @@ V^*(s)=\beta\log\sum_a\pi_{\mathrm{ref}}(a\mid s)e^{Q^*(s,a)/\beta},
 \tag{12.12}
 $$
 
-Equations (12.11)–(12.12) are the soft Bellman optimality equations for this setting.[3,7] The ordinary Bellman optimality equation takes the largest action value. KL regularization replaces that maximum with a reference-weighted log-sum-exp. The finite-horizon, undiscounted derivation here is the supplement's specialization of the regularized dynamic-programming principle.
+Equations (12.11)–(12.12) are the soft Bellman optimality equations for this setting.[7] The ordinary Bellman optimality equation takes the largest action value. KL regularization replaces that maximum with a reference-weighted log-sum-exp. The finite-horizon, undiscounted derivation here is the supplement's specialization of the regularized dynamic-programming principle.
 
 **Example 12.2: Recovering the same optimal distribution on the prefix tree.** The response-level reference probabilities are $(0.5,0.25,0.25)$. Thus the first-step reference probabilities are $0.75$ for `R` and $0.25$ for `D`. After `R`, the reference probabilities of `D` and `STOP` are $2/3$ and $1/3$. All other continuations are deterministic.
 
@@ -896,11 +909,57 @@ This tree has deterministic prefix transitions. An agent interacting with a stoc
 
 The H in RLHF identifies human feedback. If another model supplies the comparisons, the same loss (12.3) can train a reward model, and the same objective (12.5) can train the policy. This is one form of reinforcement learning from AI feedback, or RLAIF.
 
-Constitutional AI includes a supervised stage based on principle-guided critiques and revisions, followed by an RL stage using AI comparisons.[4] These stages should be distinguished when describing its learning algorithm.
+<a id="chapter-12--1271-documented-training-uses"></a>
 
-An AI evaluator can also score newly generated responses directly, avoiding a separately trained reward model.[5] Alternatively, AI comparisons can create preference pairs for the direct optimization methods in Chapter 14. Feedback source, candidate sampling, training objective, and optimizer are separate choices.
+### 12.7.1 Documented training uses
 
-AI judgments may exhibit position or verbosity biases.[5,9] Reversing the presentation order of a pair, evaluating on an independent verifier or human holdout set, and recording the judging prompt are useful experimental controls. Errors shared by the policy and judge are a further reason to retain independent evaluation. These controls are methodological recommendations; they do not establish that a particular judge is unbiased. Training reward and independently measured quality should be tracked separately.
+Constitutional AI first constructs principle-guided revisions for supervised learning, then uses AI comparisons to train a preference model for RL.[4] Anthropic explicitly documents its use in Claude.[12] The original recipe also includes human helpfulness comparisons; replacing harmlessness labels does not eliminate human choices about the constitution or the remaining feedback.
+
+OpenAI's deliberative alignment gives another concrete use: synthetic examples teach specification-aware reasoning through SFT, and a specification-informed reward model then guides RL for the o-series.[11] The supervised update increases likelihood of supplied reasoning-and-answer examples; the RL update evaluates the policy's own samples. A specification influences both data and reward, while these remain different learning rules.
+
+Gemini 2.5 documents human-preference reward models together with a prompted Critic that grades against rubrics, and also uses verifiable and generative model rewards.[10] Here *Critic* denotes an evaluator of responses, not necessarily the value function in Section 12.3. Such a generative evaluator can produce a verdict directly or supply comparisons for a learned reward model or DPO.[5] Its use does not identify the policy optimizer.
+
+<a id="chapter-12--1272-from-a-generated-judgment-to-a-reward"></a>
+
+### 12.7.2 From a generated judgment to a reward
+
+Consider a new teaching objective for the grid: reach the goal and explain the route clearly. Let $e$ be an execution record produced by the grid simulator, and let $u$ state the explanation rubric. An evaluator sees $(x,y,e,u)$ and may generate an assessment $c$ followed by a binary verdict $v$. A bounded score is
+
+$$
+p_\psi(x,y,e,u)
+=\sum_c q_\psi(c\mid x,y,e,u)
+q_\psi(v=\mathrm{yes}\mid x,y,e,u,c).
+\tag{12.13}
+$$
+
+This is the evaluator's probability of a positive verdict, marginalizing its generated assessment. It is not automatically the probability that the answer is truly good. Sampling several assessments and averaging their conditional verdict probabilities estimates this quantity; averaging sampled binary verdicts is another estimator. Both add evaluation cost, and correlated systematic errors survive averaging.
+
+For this example only, choose
+
+$$
+R_{\mathrm{mix}}(x,y)=R_{\mathrm{exec}}(x,y)+0.25p_\psi(x,y,e,u).
+\tag{12.14}
+$$
+
+This formula and its coefficients are our teaching design, not Gemini's undisclosed mixing rule.
+
+| Response action | Independent execution reward | Evaluator's explanation score | Mixed reward |
+|---|---:|---:|---:|
+| $y_A$: `R D STOP`, with a clear explanation | 1 | 0.8 | 1.20 |
+| $y_B$: `D R STOP`, with a less clear explanation | 1 | 0.6 | 1.15 |
+| $y_C$: `R STOP`, with a persuasive but false success claim | 0 | 0.9 | 0.225 |
+
+The erroneous judgment on $y_C$ demonstrates why evaluator output and execution evidence remain separate. Under the stated score ranges, the explanation term cannot outweigh one unit of execution success. This protection depends on a correct execution check and on the chosen weighting. It does not prove general reward reliability.
+
+There are two different training interfaces. Freeze the evaluator and use $R_{\mathrm{mix}}$ as a terminal reward in (12.5), or compare candidates under a declared rule and store a preference pair for (12.3) or Chapter 14. A scalar score is not automatically a calibrated Bradley–Terry logit, and converting scores into hard pairs discards uncertainty. Ties and invalid judgments need explicit handling. The environment record must be supplied by the checker; a response's own claim of passing a test is not equivalent evidence.
+
+<a id="chapter-12--1273-conditions-and-limits"></a>
+
+### 12.7.3 Conditions and limits
+
+The judge sees only the evidence supplied to it. A coherent assessment cannot establish a hidden fact, run an omitted test, or prove every intermediate reasoning step. AI judgments can also depend on presentation order and verbosity.[5,9] Useful controls include reversing pair order, checking current-policy outputs with independent humans or program tests, and tracking judge errors separately from policy reward. Chapter 21 develops the evaluation loop.
+
+A documented implementation need not deserve its own method chapter. Gemma 3 reports RL based on improved BOND, WARM, and WARP, with human, code-execution, and mathematics feedback.[13] WARM concerns averaging reward-model weights, whereas WARP concerns rewarded policy weights; these are different objects from averaging verdicts in (12.13). The report establishes their role in that recipe without disclosing all modifications. We retain this as a representative use of feedback and training composition. Chapter 20 explains the shared selection and distillation principles without reproducing three additional algorithms.
 
 <a id="chapter-12--128-algorithm-constructing-rewards-from-comparisons"></a>
 
@@ -1005,13 +1064,18 @@ A state has two actions with reference probabilities $1/2$, action values $Q^*=(
 
 1. Ouyang et al. *Training language models to follow instructions with human feedback*. NeurIPS 2022; checked version: arXiv v1, 2022. Sections 3.1 and 3.5, equations (1)–(2): reward modeling and PPO-based training. [Paper](https://arxiv.org/html/2203.02155v1).
 2. Rafailov et al. *Direct Preference Optimization: Your Language Model is Secretly a Reward Model*. NeurIPS 2023; checked version: arXiv v3, 2024. Sections 3–4 and Appendix A.1: the preference model and KL-regularized optimum. [Paper](https://arxiv.org/html/2305.18290v3).
-3. Xie et al. *Exploratory Preference Optimization: Harnessing Implicit Q*-Approximation for Sample-Efficient RLHF*. 2024; checked version: arXiv v1. Section 2 and Appendix C.4: KL-regularized MDPs and soft values. [Paper](https://arxiv.org/html/2405.21046v1).
+3. Christiano et al. *Deep Reinforcement Learning from Human Preferences*. NeurIPS 2017. The comparison-based reward-learning foundation. [Proceedings](https://proceedings.neurips.cc/paper_files/paper/2017/hash/d5e2c0adad503c91f91df240d0cd4e49-Abstract.html).
 4. Bai et al. *Constitutional AI: Harmlessness from AI Feedback*. 2022; checked version: arXiv v1. Sections 1.2, 3, and 4 distinguish supervised revision from AI-feedback RL. [Paper](https://arxiv.org/html/2212.08073v1).
 5. Lee et al. *RLAIF vs. RLHF: Scaling Reinforcement Learning from Human Feedback with AI Feedback*. First released in 2023; checked version: arXiv v3, 2024. Sections 2.1–2.2 distinguish labeling bias, canonical RLAIF, and direct RLAIF. [Paper](https://arxiv.org/html/2309.00267v3).
 6. Bradley, R. A., and Terry, M. E. *Rank Analysis of Incomplete Block Designs: I. The Method of Paired Comparisons*. *Biometrika* 39(3–4), 324–345, 1952. Original paired-comparison model. [Published article](https://doi.org/10.1093/biomet/39.3-4.324).
 7. Geist, M., Scherrer, B., and Pietquin, O. *A Theory of Regularized Markov Decision Processes*. ICML 2019, PMLR 97, 2160–2169. Foundational treatment of regularized Bellman operators. [Proceedings](https://proceedings.mlr.press/v97/geist19a.html).
 8. Gao, L., Schulman, J., and Hilton, J. *Scaling Laws for Reward Model Overoptimization*. ICML 2023, PMLR 202, 10835–10866. Empirical analysis using a synthetic gold-reward/proxy-reward setup; used here for the failure mode, not a universal quantitative law. [Proceedings](https://proceedings.mlr.press/v202/gao23h.html).
 9. Zheng et al. *Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena*. NeurIPS 2023 Datasets and Benchmarks. Primary study of position, verbosity, and other judging biases. [Proceedings](https://proceedings.neurips.cc/paper_files/paper/2023/hash/91f18a1287b398d378ef22505bf41832-Abstract-Datasets_and_Benchmarks.html).
+10. Gemini Team. *Gemini 2.5: Pushing the Frontier with Advanced Reasoning, Multimodality, Long Context, and Next Generation Agentic Capabilities*. 2025; checked version: arXiv v1. Sections 2.4–2.5 and 5.3 document verifiable/generative rewards and human-plus-rubric-Critic feedback. [Official report](https://arxiv.org/html/2507.06261v1).
+11. Guan et al. *Deliberative Alignment: Reasoning Enables Safer Language Models*. 2024; checked version: arXiv v2, January 2025. The method and official explanation explicitly connect synthetic SFT and specification-informed RL to o-series models. [Paper](https://arxiv.org/abs/2412.16339v2) · [Official explanation](https://openai.com/index/deliberative-alignment/).
+12. Anthropic. *Claude's constitution*. 9 May 2023. “What is Constitutional AI?” connects the supervised and AI-feedback RL procedure to deployed Claude. [Official article](https://www.anthropic.com/news/claudes-constitution). The [2026 update](https://www.anthropic.com/news/claude-new-constitution) documents continued use of constitutional synthetic data without specifying a policy optimizer.
+13. Gemma Team. *Gemma 3 Technical Report*. 2025; checked version: arXiv v1. Section 3 names improved BOND/WARM/WARP in the deployed training recipe and identifies its reward sources; bibliography gives the original methods. [Official report](https://arxiv.org/html/2503.19786v1).
+14. Stiennon et al. *Learning to summarize from human feedback*. NeurIPS 2020; checked version: arXiv v3, February 2022. Human summary comparisons, reward learning, and policy training. [Paper](https://arxiv.org/abs/2009.01325v3).
 
 All grid values, finite-support proofs, and worked numerical calculations are teaching constructions of this supplement. Published empirical findings are identified separately from these derivations.
 
@@ -1470,6 +1534,10 @@ Because this example is enumerable, we can additionally inspect the true regular
 
 ## 13.8 Combining the components in RLHF
 
+PPO is included because of both its role in understanding controlled policy updates and its documented use in important models. InstructGPT uses it after demonstration and reward-model training.[4] Llama 2-Chat later combines PPO with rejection-sampling fine-tuning.[5] The latter first selects high-reward responses for supervised updates, then improves the resulting policy with PPO; Chapter 20 explains the selected-data distribution. A complete training recipe therefore contains more than the optimizer in this chapter.
+
+GAE and the short TRPO derivation supply the estimator and local-update reasoning needed to understand PPO. Their inclusion does not assert that every modern language model trains with a learned critic or a TRPO solver. Conversely, a report that discloses reasoning RL without an update equation does not establish that it uses PPO. OpenAI's o1 announcement is one such high-level disclosure.[6]
+
 The following five roles should be distinguished. They need not correspond to five separate large models resident in memory at the same time.
 
 | Role | Updated within this round? | Purpose |
@@ -1619,6 +1687,8 @@ A model changes little relative to the preceding round but has moved far from it
 2. Schulman et al. *Trust Region Policy Optimization*. ICML 2015; checked version: arXiv v5, 20 April 2017. Sections 3–6 and Appendix C: performance bounds, surrogates, practical constraints, and approximate updates. [Paper](https://arxiv.org/html/1502.05477v5).
 3. Schulman et al. *Proximal Policy Optimization Algorithms*. 2017; checked version: arXiv v2, 28 August 2017. Sections 2–5, equations (6)–(9), and Algorithm 1. The PDF is the usable full-text source; this version's experimental HTML does not contain the main paper. [Paper](https://arxiv.org/pdf/1707.06347v2).
 4. Ouyang et al. *Training language models to follow instructions with human feedback*. NeurIPS 2022; checked version: arXiv v1. Section 3.5, equation (2), and Appendix C.4: PPO-based language model training and PPO-ptx. [Paper](https://arxiv.org/html/2203.02155v1).
+5. Touvron et al. *Llama 2: Open Foundation and Fine-Tuned Chat Models*. 2023; checked version: arXiv v2. Section 3.2.3 documents iterative rejection-sampling fine-tuning and its later combination with PPO. [Report](https://arxiv.org/html/2307.09288v2).
+6. OpenAI. *Learning to reason with LLMs*. 12 September 2024. Documents large-scale reasoning RL for o1 without identifying the policy optimizer. [Official article](https://openai.com/index/learning-to-reason-with-llms/).
 
 The finite-horizon GAE expansion, value-error decomposition, Bernoulli trust-region calculation, and three-response PPO example are worked derivations for this supplement. Their numerical values are teaching choices, not reported large-model experiments.
 
@@ -1630,11 +1700,11 @@ The finite-horizon GAE expansion, value-error decomposition, Bernoulli trust-reg
 
 <a id="chapter-14"></a>
 
-<a id="chapter-14--chapter-14-direct-preference-optimization-and-its-extensions"></a>
+<a id="chapter-14--chapter-14-direct-preference-optimization-in-training-pipelines"></a>
 
-# Chapter 14 Direct Preference Optimization and Its Extensions
+# Chapter 14 Direct Preference Optimization in Training Pipelines
 
-> This chapter builds on preference rewards and KL regularization in Chapter 12 and the RLHF procedure in Chapter 13. We will derive DPO from a specified optimization problem, distinguish offline preference fitting from online policy gradients, study the objectives of IPO, KTO, ORPO, and SimPO, and identify what changes when preference data are collected online.
+> This chapter builds on preference rewards and KL regularization in Chapter 12 and the RLHF procedure in Chapter 13. We will derive DPO from a specified optimization problem, distinguish offline preference fitting from online policy gradients, and examine how an actual training recipe combines preference fitting, supervised anchoring, and refreshed data. Nearby research objectives are brief optional comparisons.
 
 <a id="chapter-14--141-can-comparisons-update-a-policy-directly"></a>
 
@@ -1651,7 +1721,7 @@ Can these comparisons directly determine how to adjust response probabilities?
 
 There are two steps to answering this question. First, relate a reward function to its ideal policy. Second, rewrite the reward-fitting problem as a policy-fitting problem. Chapter 12 supplies the closed-form relation needed for the first step. Direct Preference Optimization, or DPO, substitutes this relation into a preference likelihood and obtains a loss that directly trains the language model.[1]
 
-The main argument is developed in Sections 14.2–14.4, followed by the discussion of data refreshing in Section 14.8. Sections 14.5–14.7 organize extensions around three questions: How can the target margin remain finite? What if feedback is not paired? What if no separate reference model is used? On a first reading, their motivations and the comparison table in Section 14.9 can be read before their detailed derivations.
+The main argument is developed in Sections 14.2–14.4 and connected to a documented model recipe in Sections 14.7–14.8. Sections 14.5–14.6 offer optional comparisons of preference assumptions and score definitions. DPO and its data loop carry the main teaching emphasis.
 
 We begin with original DPO on a fixed dataset and with a fixed reference policy. Its training loss only requires log probabilities of given responses. Candidate generation and preference collection still have costs; they can take place before this optimization phase.
 
@@ -1863,318 +1933,108 @@ Teacher forcing here means evaluating each next-token probability on the supplie
 
 The loss has both modeling and optimization limitations. Cyclic preferences violate the scalar Bradley–Terry assumption. Deterministic separable comparisons may encourage continually increasing log-ratio margins. Fixed data do not directly evaluate new responses generated later in training. Preference classification and generation quality must be assessed separately.[2,8]
 
-<a id="chapter-14--145-ipo-a-finite-target-margin"></a>
+<a id="chapter-14--145-optional-theoretical-comparison-a-finite-target-margin"></a>
 
-## 14.5 IPO: A finite target margin
+## 14.5 Optional theoretical comparison: A finite target margin
 
-Identity Preference Optimization, or IPO, starts from a different preference objective.[2] Its square loss is derived from that objective rather than introduced as an arbitrary replacement for DPO's logistic loss.
+DPO's logistic likelihood is a modeling choice. Identity Preference Optimization (IPO) provides a short comparison in which the target is winning against responses from a behavior distribution $\mu$.[2] It is included to clarify assumptions, not as an additional required recipe used by the important models studied here.
 
-<a id="chapter-14--1451-winning-against-a-behavior-distribution"></a>
-
-### 14.5.1 Winning against a behavior distribution
-
-Fix $x$, and let $\mu$ be the distribution used to generate comparison candidates. Define
+For a fixed input, define
 
 $$
 g(y)=\mathbb E_{y'\sim\mu}[P(y\succ y'\mid x)].
 \tag{14.9}
 $$
 
-This quantity lies in $[0,1]$ and measures the response's average probability of winning against a candidate drawn from $\mu$. IPO considers
+Optimize the bounded preference score with reference regularization:
 
 $$
-\max_\pi\left\{
-\mathbb E_{y\sim\pi}g(y)
--\tau_{\mathrm{IPO}}D_{\mathrm{KL}}(\pi\|\pi_{\mathrm{ref}})
-\right\},
+\max_\pi\left\{\mathbb E_{y\sim\pi}g(y)
+-\tau_{\mathrm{IPO}}D_{\mathrm{KL}}(\pi\|\pi_{\mathrm{ref}})\right\},
 \qquad \tau_{\mathrm{IPO}}>0.
 \tag{14.10}
 $$
 
-We use $\tau_{\mathrm{IPO}}$ for this regularization coefficient to avoid treating similarly named hyperparameters in different algorithms as directly comparable.
-
-By Chapter 12, the optimum obeys
+Chapter 12 then gives the optimal log-ratio difference
 
 $$
-\log
-\frac{\pi^*(y)/\pi_{\mathrm{ref}}(y)}
+\log\frac{\pi^*(y)/\pi_{\mathrm{ref}}(y)}
 {\pi^*(y')/\pi_{\mathrm{ref}}(y')}
 =\frac{g(y)-g(y')}{\tau_{\mathrm{IPO}}}.
 \tag{14.11}
 $$
 
-One can fit these relationships by squared error. Under independent candidate draws from the same $\mu$ and complementary comparison probabilities under reversal, the paper transforms the population objective into a sampled preference loss:
+For independently sampled candidates from the same $\mu$ and complementary preferences under pair reversal, the population fitting problem yields
 
 $$
-\boxed{
 L_{\mathrm{IPO}}(\theta)
-=\mathbb E_{(x,y_w,y_l)}
-\left(h_\theta(x,y_w,y_l)-\frac{1}{2\tau_{\mathrm{IPO}}}\right)^2.
-}
+=\mathbb E\left(h_\theta(x,y_w,y_l)-\frac{1}{2\tau_{\mathrm{IPO}}}\right)^2.
 \tag{14.12}
 $$
 
-Recovering the entire policy in (14.10) as the unique population optimum requires a further support condition:
-$\operatorname{Supp}(\mu)=\operatorname{Supp}(\pi_{\mathrm{ref}})$.
-Optimization must be over policies with that same support, and a parameterized family must be able to represent the solution.[2, Theorem 2] Candidate independence and comparison symmetry alone justify the equality of the relevant losses, up to a parameter-independent constant, on the pairs covered by $\mu$. They do not constrain probabilities outside the observed support.
+The factor $1/2$ follows by averaging the two pair orientations: $\tfrac12[(h-1/\tau)^2+h^2]=(h-1/(2\tau))^2+1/(4\tau^2)$. Recovering the entire ideal policy additionally requires matched support of $\mu$ and $\pi_{\mathrm{ref}}$, representability, and adequate optimization. Arbitrary pair filtering need not preserve the population argument.[2]
 
-Here $h_\theta$ still uses complete-response log probabilities. Length-averaged implementations change this definition and require their own justification.
+For one deterministic preference pair, DPO keeps favoring larger margins, whereas (14.12) has a finite minimum. With two responses, a uniform reference, and $\tau_{\mathrm{IPO}}=0.5$, the target margin is 1 and the preferred response probability is $\sigma(1)\approx0.7311$. This controls that fitted pair; it is not a universal bound on policy change or unobserved responses.
 
-<details>
-<summary>Optional: Why does the sampled target contain a factor of one half?</summary>
+<a id="chapter-14--146-optional-alternatives-feedback-type-and-response-scores"></a>
 
-First consider an independently drawn ordered pair $(y,y')$ and a Bernoulli label $I$ with mean $P(y\succ y')$. The sampled population loss before sorting the pair is
+## 14.6 Optional alternatives: Feedback type and response scores
 
-$$
-\mathbb E\left[
-\left(h_\theta(y,y')-\tau_{\mathrm{IPO}}^{-1}I\right)^2
-\right].
-$$
+The following alternatives illustrate changes of information or objective. The adoption audit did not establish these exact algorithms as core recipes of the model families used in this book. Their original papers support the definitions, not a claim of widespread deployment.[3–5] Readers can proceed to Section 14.7 after understanding the distinctions in the table.
 
-The sampling distribution is symmetric under exchanging $y$ and $y'$. For an observed preferred/dispreferred pair, write $h=h_\theta(y_w,y_l)$; the reversed order has margin $-h$ and label 0. Averaging the two representations gives
+| Research example | Question it changes | Main limitation to inspect |
+|---|---|---|
+| KTO | Can an individual response be approved or disapproved without a same-input pair? | Class imbalance, saturation and reference-point estimation |
+| ORPO | Can supervised learning be combined with a comparison based on normalized response scores? | Meaning of the score and the supervised-token mask |
+| SimPO | Can normalized log probabilities be compared with a target margin, without a reference policy? | Length weighting, score scale and remaining length effects |
 
-$$
-\frac12\left[
-(h-\tau_{\mathrm{IPO}}^{-1})^2+(-h-0)^2
-\right]
-=\left(h-\frac{1}{2\tau_{\mathrm{IPO}}}\right)^2
-+\frac{1}{4\tau_{\mathrm{IPO}}^2}.
-$$
+These distinctions are useful without a second set of implementation recipes. KTO uses a bounded sigmoid utility rather than DPO's log likelihood; its practical reference-point estimate and class balance matter. ORPO combines chosen-response fitting with an odds comparison of normalized scores. SimPO compares average token log probabilities with a margin. None is specified merely by deleting DPO's reference term.[3–5]
 
-The final term is independent of the policy, explaining the half-margin in (14.12).
+Length normalization is the shared issue worth retaining. Define $\overline\ell(y)=T^{-1}\log\pi_\theta(y\mid x)$. Its exponential is a geometric mean of token probabilities, not a normalized complete-response distribution. Total log probabilities $-3$ over three tokens and $-2.4$ over two tokens rank the shorter response higher; their averages $-1$ and $-1.2$ reverse that ranking. The original papers contain the variant-specific losses; this chapter retains the general lesson that changing a response score changes the objective.
 
-To connect this sampled loss to (14.11), write
-$h(y,y')=f(y)-f(y')$, where
-$f(y)=\log(\pi_\theta(y)/\pi_{\mathrm{ref}}(y))$.
-For $y,y'\overset{\mathrm{iid}}{\sim}\mu$ and complementary reversed preferences, $\mathbb E_\mu g=1/2$ and
+<a id="chapter-14--147-a-deployed-dpo-recipe-selection-anchoring-and-fresh-data"></a>
+
+## 14.7 A deployed DPO recipe: Selection, anchoring, and fresh data
+
+Llama 3 provides a concrete implementation of the central idea. Its recipe alternates reward-ranked response selection, SFT, and DPO, refreshing data across six rounds. During DPO, it masks formatting tokens and adds a chosen-response negative log-likelihood term.[9] This illustrates why the original objective and a production recipe must be described separately.
+
+Let $M_t$ be the declared response mask and write $\ell_M(y)=\sum_t M_t\log\pi_\theta(a_t\mid s_t)$. Define the reference score with the same mask. An illustrative combined objective is
 
 $$
-\mathbb E[hI]
-=2\operatorname{Cov}_\mu(f,g)
-=\mathbb E[h(g(y)-g(y'))].
-$$
-
-Expanding the squared losses therefore gives the same parameter-dependent cross terms; their remaining difference is constant in $\theta$. Ties must be handled consistently with the assumed complementary probability model. Arbitrary pair-selection or tie-discarding rules need not preserve this derivation.
-
-</details>
-
-<a id="chapter-14--1452-a-direct-comparison-with-dpo"></a>
-
-### 14.5.2 A direct comparison with DPO
-
-For a single pair always labeled in the same direction, DPO's sample loss approaches zero as $h\to+\infty$. IPO's sample loss is minimized at the finite value $h=1/(2\tau_{\mathrm{IPO}})$.
-
-For two responses with uniform reference probability and $\tau_{\mathrm{IPO}}=0.5$, the target margin is 1. Hence
-
-$$
-\frac{\pi(y_w)}{\pi(y_l)}=e,\qquad
-\pi(y_w)=\frac{e}{1+e}\approx0.7311.
-$$
-
-This finite target prevents unlimited separation on that sample. It does not by itself control every unobserved response or give a universal KL bound for neural-network training.
-
-<a id="chapter-14--146-kto-learning-from-unpaired-approval-or-disapproval"></a>
-
-## 14.6 KTO: Learning from unpaired approval or disapproval
-
-DPO and IPO require a pair of responses to the same input. Some datasets instead contain $(x,y,c)$, where $c=+1$ indicates approval and $c=-1$ disapproval. Kahneman–Tversky Optimization, or KTO, uses such unpaired binary feedback.[3]
-
-Retain $u_\theta(x,y)=\log(\pi_\theta/\pi_{\mathrm{ref}})$. Its ideal reference point is
-
-$$
-z_0(x)
-=\mathbb E_{y'\sim\pi_\theta}[u_\theta(x,y')]
-=D_{\mathrm{KL}}\big(
-\pi_\theta(\cdot\mid x)\|\pi_{\mathrm{ref}}(\cdot\mid x)
-\big).
-$$
-
-The paper's default sample loss can be expressed as
-
-$$
-\boxed{
-L_{\mathrm{KTO}}
-=\mathbb E_{(x,y,c)}\left[
-\lambda_c\left(
-1-\sigma\big(
-\beta_{\mathrm{KTO}}c[u_\theta(x,y)-\operatorname{sg}(z_0)]
-\big)
-\right)
-\right].
-}
+L_{\mathrm{pair+anchor}}
+=-\log\sigma\!\left(\beta\left[
+\ell_M(y_w)-\ell_{M,\mathrm{ref}}(y_w)
+-\ell_M(y_l)+\ell_{M,\mathrm{ref}}(y_l)\right]\right)
++\alpha[-\ell_M(y_w)].
 \tag{14.13}
 $$
 
-The positive weights $\lambda_+$ and $\lambda_-$ control the two classes, and $\beta_{\mathrm{KTO}}>0$ controls saturation. The sigmoid is **not** followed by a negative logarithm. The objective models approval or disapproval relative to a reference point, rather than fitting the Bradley–Terry probability of one same-input comparison.
+The extra term directly rewards fitting the chosen response. Return to the two distributions from Section 14.3.1, assume every response position is included, and choose $\alpha=0.2$. Their DPO term is equal, but their anchor terms are $-0.2\log0.6\approx0.1022$ and $-0.2\log0.4\approx0.1833$. The combined loss now favors the distribution with higher chosen-response probability. This is a calculation for our finite model, not a claim that the added term guarantees monotone improvement of every chosen probability under shared neural parameters.
 
-**Example 14.1.** Let $u=0.8$, $z_0=0.3$, $\beta_{\mathrm{KTO}}=2$, and both class weights be 1. An approved response has loss
-$1-\sigma(1)\approx0.2689$.
-A disapproved response with the same ratio has loss
-$1-\sigma(-1)\approx0.7311$.
-The labels induce opposite update directions.
-
-An exact estimate of $z_0(x)$ would require additional current-policy responses. The paper instead constructs a shared batch reference point using mismatched prompts and offline responses. One explicit pairing rule gives
-
-$$
-\widehat z_0=
-\max\left(
-0,\frac1B\sum_i
-\log\frac{\pi_\theta(y_{j(i)}\mid x_i)}
-{\pi_{\mathrm{ref}}(y_{j(i)}\mid x_i)}
-\right),
-\qquad j(i)\ne i.
-\tag{14.14}
-$$
-
-The estimate is detached. Because the mismatched responses are offline data rather than current-policy samples conditional on $x_i$, this is generally a biased reference-point approximation, not an unbiased estimator of the ideal current-policy KL. The paper explicitly distinguishes this practical construction from its ideal reference point.[3]
+The published Llama 3 NLL coefficient is 0.2.[9] The numerical effect in a reproduction also depends on token reduction and masking. In particular, excluding generated formatting or termination tokens from $\ell_M$ makes it a masked score rather than the full response log probability in (14.8). The clean reward-reparameterization proof does not automatically transfer unchanged to that modified score. A stabilizing implementation choice and an exact distributional identity should be kept distinct.
 
 ```text
-Algorithm 14.2  A teaching KTO batch update
+Algorithm 14.2  Teaching loop inspired by iterative model recipes
 
-1. Read unpaired examples (x_i, y_i, c_i).
-   Compute response log ratios u_i under current and reference policies.
-2. Construct z_hat using a stated within-batch mismatch rule as in (14.14).
-   Detach z_hat.
-3. Select the sign c_i and class weight λ_c.
-4. Average λ_c[1-sigmoid(β_KTO c_i(u_i-z_hat))] across examples.
-5. Differentiate with respect to the policy only.
-   Keep the reference policy, labels, and z_hat detached.
+1. Freeze a candidate-generation checkpoint and record its version.
+2. Obtain fresh prompts, sampled responses, and comparison judgments.
+3. Use selected high-quality responses for SFT where required.
+4. Initialize the preference-training policy and record its reference.
+5. Fit preference pairs with declared masks and any chosen-response
+   likelihood term; keep candidate generation and labels detached.
+6. Evaluate new generations independently before refreshing the data.
 ```
 
-The bounded sigmoid loss can assign small gradients to extreme examples, including extremely misclassified ones. This saturation has costs as well as possible robustness benefits. Class imbalance, feedback criteria, and reference-point estimation all affect training. Prospect theory motivates the objective; applying it does not require assuming that a language model accurately reproduces human psychology.
-
-<a id="chapter-14--147-orpo-and-simpo-objectives-without-a-separate-reference-model"></a>
-
-## 14.7 ORPO and SimPO: Objectives without a separate reference model
-
-DPO's reference policy defines a baseline for probability change. Removing it requires specifying a new objective. ORPO and SimPO make two concrete choices.[4,5]
-
-<a id="chapter-14--1471-total-and-average-log-probabilities"></a>
-
-### 14.7.1 Total and average log probabilities
-
-Define the average token log probability
-
-$$
-\overline\ell_\theta(x,y)
-=\frac1T\log\pi_\theta(y\mid x)
-=\frac1T\sum_t\log\pi_\theta(a_t\mid s_t).
-\tag{14.15}
-$$
-
-Its exponential,
-$\widetilde p_\theta(x,y)=e^{\overline\ell_\theta(x,y)}$,
-is the geometric mean of token probabilities. For a nondegenerate finite-logit policy it lies in $(0,1)$, but it generally does not sum to 1 over complete responses. It is a score, not the probability of generating the entire response.
-
-For example, response A has 3 tokens and total log probability $-3$, while response C has 2 tokens and total log probability $-2.4$. C has the larger complete-response probability. A has the larger average log probability: $-1$ versus $-1.2$. Length normalization changes the ranking criterion.
-
-<a id="chapter-14--1472-orpo-a-supervised-term-and-an-odds-ratio-comparison"></a>
-
-### 14.7.2 ORPO: A supervised term and an odds-ratio comparison
-
-ORPO constructs odds from the geometric-mean score:
-
-$$
-o_\theta(x,y)=
-\frac{\widetilde p_\theta(x,y)}
-{1-\widetilde p_\theta(x,y)},
-\qquad
-v_\theta(x,y)=\log o_\theta(x,y).
-$$
-
-Using response-token mean negative log-likelihood for the supervised term, the objective in this chapter is
-
-$$
-\boxed{
-L_{\mathrm{ORPO}}
-=\mathbb E\left[
--\overline\ell_\theta(x,y_w)
--\alpha_{\mathrm{OR}}
-\log\sigma\big(
-v_\theta(x,y_w)-v_\theta(x,y_l)
-\big)
-\right],
-\quad \alpha_{\mathrm{OR}}>0.
-}
-\tag{14.16}
-$$
-
-The first term directly increases the preferred response's likelihood. The second explicitly compares it with a dispreferred response. The paper combines these terms in a single fine-tuning stage.[4] Our teaching version uses a conditional response mask throughout; reproducing an implementation also requires checking its exact template and supervised-token mask.
-
-Why add a comparison term? Training only on preferred responses can improve a general response style while also increasing probabilities of stylistically similar but poorer responses. Ordinary softmax cross-entropy already influences non-target token logits through normalization, so their gradients are not all zero. ORPO adds an explicit relative signal for the full dispreferred response.
-
-Suppose the geometric-mean scores are $0.4$ and $0.2$. Their odds are $2/3$ and $1/4$, with ratio $8/3$. The comparison loss is
-
-$$
--\log\sigma(\log(8/3))
-=-\log(8/11)\approx0.3185.
-$$
-
-Using complete-response probabilities inside the odds would define a different objective. Also, because these scores are not a normalized response distribution, their odds are not literal odds of a complete-response event. This distinction is necessary even though the original paper uses probability notation for its length-normalized score. Numerically, $\log(1-e^{\overline\ell})$ should be evaluated stably when $\overline\ell$ is close to zero.
-
-<a id="chapter-14--1473-simpo-an-average-log-probability-score-and-a-target-margin"></a>
-
-### 14.7.3 SimPO: An average log-probability score and a target margin
-
-SimPO scores a response using its average token log probability and asks for a positive margin between the preferred and dispreferred scores:[5]
-
-$$
-\boxed{
-L_{\mathrm{SimPO}}
-=-\mathbb E\log\sigma\left(
-\beta_{\mathrm{SimPO}}
-[\overline\ell_\theta(x,y_w)-\overline\ell_\theta(x,y_l)]
--m
-\right),
-\qquad m>0.
-}
-\tag{14.17}
-$$
-
-Here $\beta_{\mathrm{SimPO}}$ scales the scores and $m$ is the margin parameter. Neither should be mechanically identified with DPO's reference-KL coefficient. We use $m$ for the margin that the SimPO paper denotes by $\gamma$, preserving $\gamma$ for discounting elsewhere in this supplement.
-
-In the length example, the average log-probability difference is $0.2$. With $\beta_{\mathrm{SimPO}}=2$ and $m=0.3$, the sigmoid input is $0.1$, giving a loss of approximately $0.6444$. Increasing $m$ to $0.6$ changes that input to $-0.2$ and gives the same pair a stronger incentive to increase its score difference.
-
-The margin is part of a smooth loss; it is not a hard constraint that every trained pair must satisfy. Average log probability is also not the complete-response probability used by every sampler or decoder. Length normalization does not establish absence of every length effect. Both length-controlled and uncontrolled evaluation remain useful.
-
-<a id="chapter-14--1474-a-common-computational-template"></a>
-
-### 14.7.4 A common computational template
-
-```text
-Algorithm 14.3  Teaching template for paired preference objectives
-
-Read (x, y_w, y_l).
-Compute full-response logp_w, logp_l and generated-response lengths.
-
-For DPO or IPO:
-    Read fixed reference log probabilities.
-    Form the full-response log-ratio difference h.
-    DPO: loss ← softplus(-βh).
-    IPO: loss ← (h-1/(2τ_IPO))².
-
-For ORPO or SimPO:
-    lbar_w ← logp_w/T_w; lbar_l ← logp_l/T_l.
-    ORPO:
-        Form both log-odds v.
-        loss ← -lbar_w + α_OR softplus(-(v_w-v_l)).
-    SimPO:
-        loss ← softplus(-(β_SimPO(lbar_w-lbar_l)-m)).
-
-Average the batch loss and update the policy.
-Specify learning rates, masks, and hyperparameters.
-```
-
-This template groups shared computations. The statistical objectives, length conventions, and regularization mechanisms remain different.
+This loop explains a common data flow. It is not an exact reconstruction of every model's reference policy, optimizer schedule, or data mixture. A reward model may still rank SFT candidates even when the DPO update itself does not call one. A fresh dataset reduces some mismatch with current generations, but does not remove judge bias, selection effects, or the need for independent evaluation. Chapter 20 studies the distribution induced by response selection.
 
 <a id="chapter-14--148-online-and-iterative-preference-optimization"></a>
 
 ## 14.8 Online and iterative preference optimization
 
-A fixed dataset may omit responses produced by the current policy. A natural extension repeatedly generates candidates, obtains comparisons, and performs direct preference updates. Online AI Feedback, or OAIF, studies this procedure. Self-Rewarding Language Models also use a model to evaluate candidates it produces.[6,7]
+A fixed dataset may omit responses produced by the current policy. Repeatedly generating candidates, obtaining comparisons, and fitting the refreshed data addresses this changing coverage problem. Llama 3 documents such iterative data collection.[9] Online AI Feedback (OAIF) and Self-Rewarding Language Models study particular research implementations; they are useful for analyzing the mechanism, without establishing that their exact algorithms trained Llama 3.[6,7]
 
 ```text
-Algorithm 14.4  Teaching online DPO with a fixed reference
+Algorithm 14.3  Teaching online DPO with a fixed reference
 
 Fix π_ref, choose an independent comparator Judge, and initialize πθ.
 
@@ -2212,12 +2072,12 @@ $$
 +\nabla_\theta\log\pi_\theta(y_2)
 \right)
 \right].
-\tag{14.18}
+\tag{14.14}
 $$
 
 The input is suppressed, candidates are conditionally independent, and the comparator's conditional distribution is held fixed. If it is stochastic, the expectation includes its labels as well.
 
-Practical online DPO often stops gradients through candidate generation and labeling and retains only $\nabla_\theta\ell_\theta$. OAIF explicitly specifies this choice.[6] It is an iterative procedure that resamples and then fits the current comparisons. It is not generally an unbiased estimator of the full derivative in (14.18), and online sampling alone does not make it a REINFORCE update.
+Practical online DPO often stops gradients through candidate generation and labeling and retains only $\nabla_\theta\ell_\theta$. OAIF explicitly specifies this choice.[6] It is an iterative procedure that resamples and then fits the current comparisons. It is not generally an unbiased estimator of the full derivative in (14.14), and online sampling alone does not make it a REINFORCE update.
 
 The procedure must be understood using its own update rule. Recording the sampling distribution, fitted loss, and gradient paths separately makes algorithm comparisons precise.
 
@@ -2233,16 +2093,15 @@ If the feedback model also changes, policy improvement must be separated from ch
 
 ## 14.9 Choosing an objective to study or implement
 
-| Method | Required feedback | Separate fixed reference | Main design choice here | Conditions to inspect |
-|---|---|---|---|---|
-| DPO | Same-input preference pairs | Yes | Policy log ratios parameterize BT reward differences | BT assumption, support, complete-response log probabilities |
-| IPO | Same-input preference pairs | Yes | A finite-margin square loss derived from win probability against a behavior distribution | Pair-sampling assumptions, support, unobserved responses |
-| KTO | Unpaired approval/disapproval | In the default form | Bounded utility relative to a reference point | Class weights, biased reference estimate, saturation |
-| ORPO | Same-input preference pairs | No | Preferred-response likelihood plus geometric-mean odds comparison | Meaning of normalized scores and supervised mask |
-| SimPO | Same-input preference pairs | No | Average log-probability difference with a margin | Length effects, score scale, margin |
-| Online DPO | Newly generated and labeled pairs | Fixed in our teaching version | Refresh data while retaining the DPO loss | Detached sampling, comparator errors, reference-update rule |
+| Training decision | Mechanism to inspect | Evaluation needed |
+|---|---|---|
+| Fit an available comparison dataset | DPO, its reference distribution, and pair coverage | Held-out comparisons and independently judged fresh generations |
+| Preserve chosen-response fit | Explicit supervised likelihood term with its own mask and reduction | Chosen likelihood, formatting, task success and preference quality |
+| Refresh comparisons across rounds | Candidate policy, judge, retention rule, and reference-update schedule | Separate effects of data freshness and changed objectives |
+| Combine online RL with preference fitting | Stage-specific reward, data and optimizer | Stage ablations under comparable data and compute budgets |
+| Change a feedback assumption | The optional objectives in Sections 14.5–14.6 | Evidence that the new information or score fits the actual task |
 
-The table distinguishes available information and objectives; it is not a universal performance ranking. Cheap, accurate program rewards make online policy gradient methods in the next chapter relevant. Fixed human-comparison data motivate a different training path through direct preference objectives.
+A useful comparison holds initialization, prompts, feedback, token budget and evaluation fixed where possible. Changing the data and the loss together cannot isolate the effect of the loss. Research studies of online and offline alignment provide controlled examples of this distinction, with conclusions limited to their settings.[8] Llama 4's official SFT–online-RL–DPO sequence further illustrates that these stages can be complementary; the report does not supply a universal ranking or identify its RL optimizer.[10]
 
 <a id="chapter-14--1410-questions-and-answers"></a>
 
@@ -2258,7 +2117,7 @@ Implicit rewards and preference losses still reflect finite samples, distributio
 
 **Does deleting DPO's reference term give SimPO?**
 
-SimPO also introduces average token log probabilities and a target margin. Those choices jointly define (14.17).
+SimPO also introduces average token log probabilities and a target margin. Removing a reference term alone leaves those choices unspecified.
 
 **Does online DPO replace PPO or GRPO?**
 
@@ -2266,7 +2125,7 @@ The methods use different feedback and update mechanisms. Verifiable rewards, co
 
 **Can SFT and preference optimization be combined?**
 
-Yes. ORPO contains a supervised term, and other objectives can be supplemented with one. Report the resulting combined objective so that an experimental effect is not attributed solely to an unmodified base algorithm.
+Yes. Llama 3 explicitly adds chosen-response NLL during DPO.[9] Section 14.7 shows why that term supplies information absent from a single relative margin. Report the combined objective, masks and loss reductions so the effect is not attributed solely to unmodified DPO.
 
 <a id="chapter-14--1411-exercises-and-solution-outlines"></a>
 
@@ -2293,31 +2152,29 @@ Reference probabilities are $(0.5,0.25,0.25)$. Why do $(0.6,0.25,0.15)$ and $(0.
 
 **Solution outline.** Both policies have $\pi(y_A)/\pi(y_C)=4$, while the reference ratio is 2. Thus $h=\log2$ for both. One relative ratio does not determine the entire three-response distribution.
 
-<a id="chapter-14--exercise-143-a-finite-margin"></a>
+<a id="chapter-14--exercise-143-a-finite-margin-optional"></a>
 
-### Exercise 14.3: A finite margin
+### Exercise 14.3: A finite margin (optional)
 
 Two responses have reference probability $1/2$ each. Let $\tau_{\mathrm{IPO}}=1$ and consider one deterministic preference direction. Find the preferred response probability minimizing its sample square loss.
 
 **Solution outline.** The optimal margin is $h=1/2$, giving $\pi_w/\pi_l=e^{1/2}$ and $\pi_w=\sigma(1/2)\approx0.6225$.
 
-<a id="chapter-14--exercise-144-the-type-of-kto-loss"></a>
+<a id="chapter-14--exercise-144-masked-scores-and-response-probabilities"></a>
 
-### Exercise 14.4: The type of KTO loss
+### Exercise 14.4: Masked scores and response probabilities
 
-For an approved response, let $v=\beta_{\mathrm{KTO}}(u-z_0)$. Differentiate $1-\sigma(v)$ and $-\log\sigma(v)$ with respect to $v$. How do they differ as $v\to-\infty$?
+Suppose a generated EOS contributes $\log\pi_\theta(\mathrm{EOS}\mid s)$ to the complete-response log probability. If that term is removed from a DPO score, can the score still be substituted unchanged into the probability identity (14.2)?
 
-**Solution outline.** Their derivatives are
-$-\sigma(v)(1-\sigma(v))$ and $-\sigma(-v)$.
-The first tends to 0, while the second tends to $-1$. They handle extremely incorrect examples differently.
+**Solution outline.** No. The remaining sum omits a generated action probability. It defines a useful possible training score, but generally is not the log probability of the original complete-response event. Any equivalence claim must analyze the modified objective.
 
 <a id="chapter-14--exercise-145-complete-probability-and-geometric-mean"></a>
 
 ### Exercise 14.5: Complete probability and geometric mean
 
-Two responses have lengths 2 and 4, with every conditional token probability equal to $0.5$. Find their complete-response probabilities and geometric means. How should their ORPO scores be interpreted?
+Two responses have lengths 2 and 4, with every conditional token probability equal to $0.5$. Find their complete-response probabilities and geometric means. Does their equal geometric mean establish equal probabilities of generating the two responses?
 
-**Solution outline.** The complete probabilities are $0.25$ and $0.0625$, while both geometric means are $0.5$. ORPO constructs odds from the normalized scores; these are not the actual odds of generating the complete-response events.
+**Solution outline.** The complete probabilities are $0.25$ and $0.0625$, while both geometric means are $0.5$. The equal normalized scores do not imply equal complete-response probabilities.
 
 <a id="chapter-14--exercise-146-the-gradient-of-online-sampling"></a>
 
@@ -2325,7 +2182,15 @@ Two responses have lengths 2 and 4, with every conditional token probability equ
 
 Why does sampling responses from the current policy fail to establish that backpropagating only through the preference loss gives $\nabla F$?
 
-**Solution outline.** The sampling distribution also depends on the parameters. Its derivative contributes the score-function terms in (14.18). Stopping gradients through sampling defines a different update rule that requires its own analysis.
+**Solution outline.** The sampling distribution also depends on the parameters. Its derivative contributes the score-function terms in (14.14). Stopping gradients through sampling defines a different update rule that requires its own analysis.
+
+<a id="chapter-14--exercise-147-a-chosen-response-anchor"></a>
+
+### Exercise 14.7: A chosen-response anchor
+
+Use the two policies in Exercise 14.2 and add $-\alpha\log\pi_\theta(y_A\mid x)$ to their equal DPO losses. Which is preferred for any $\alpha>0$? Does that imply a guarantee for the next neural-network gradient step?
+
+**Solution outline.** The policy assigning $0.6$ to $y_A$ has the smaller anchor loss than the one assigning $0.4$. The comparison is between two fixed distributions. Shared parameters, other pairs and finite optimization steps prevent turning it into a guarantee about each response's update.
 
 <a id="chapter-14--references"></a>
 
@@ -2334,11 +2199,14 @@ Why does sampling responses from the current policy fail to establish that backp
 1. Rafailov et al. *Direct Preference Optimization: Your Language Model is Secretly a Reward Model*. NeurIPS 2023; checked version: arXiv v3, 29 July 2024. Sections 3–5 and Appendices A.1–A.3; equations (4)–(7) give the reward parameterization and loss, and the unnumbered display following equation (7) gives the gradient used here. Appendix A.4 contains sign inconsistencies in this version, including its PDF on printed page 17; the chapter differentiates the stated loss directly and agrees with the Section 4 gradient. [Paper](https://arxiv.org/html/2305.18290v3) · [Same-version PDF](https://arxiv.org/pdf/2305.18290v3).
 2. Azar et al. *A General Theoretical Paradigm to Understand Learning from Human Preferences*. First released in 2023; AISTATS 2024; checked version: arXiv v2, 22 November 2023. Sections 4–5, Theorem 2, Proposition 3, and equations (8)–(17): IPO's objective, support assumptions, and sampled square loss. [Paper](https://arxiv.org/html/2310.12036v2).
 3. Ethayarajh et al. *KTO: Model Alignment as Prospect Theoretic Optimization*. ICML 2024; checked version: arXiv v3, 3 September 2024. Section 4.1, equation (8), and “KL Estimate”: unpaired feedback, the detached reference point, and its biased batch approximation. [Paper](https://arxiv.org/html/2402.01306v3).
-4. Hong et al. *ORPO: Monolithic Preference Optimization without Reference Model*. 2024; checked version: arXiv v2, 14 March 2024. Sections 4.1–4.3, equations (3)–(7): normalized log-likelihood, odds, and combined objective. [Paper](https://arxiv.org/html/2403.07691v2) · [Authors' implementation](https://github.com/xfactlab/orpo).
-5. Meng et al. *SimPO: Simple Preference Optimization with a Reference-Free Reward*. 2024; checked version: arXiv v2. Section 2, equations (4)–(6): length-normalized score and target margin. [Paper](https://arxiv.org/html/2405.14734v2) · [Authors' implementation](https://github.com/princeton-nlp/SimPO).
+4. Hong et al. *ORPO: Monolithic Preference Optimization without Reference Model*. EMNLP 2024. Optional comparison of combined likelihood and preference objectives. [Proceedings](https://aclanthology.org/2024.emnlp-main.626/) · [Checked arXiv v2](https://arxiv.org/html/2403.07691v2).
+5. Meng et al. *SimPO: Simple Preference Optimization with a Reference-Free Reward*. NeurIPS 2024. Optional comparison of length-normalized scoring and a target margin. [Proceedings](https://proceedings.neurips.cc/paper_files/paper/2024/hash/e099c1c9699814af0be873a175361713-Abstract.html) · [Checked arXiv v2](https://arxiv.org/html/2405.14734v2).
 6. Guo et al. *Direct Language Model Alignment from Online AI Feedback*. 2024; checked version: arXiv v2, 29 February 2024. Section 3 and Algorithm 1 explicitly stop gradients through sampling and annotation. [Paper](https://arxiv.org/html/2402.04792v2).
 7. Yuan et al. *Self-Rewarding Language Models*. First released in 2024; checked version: arXiv v3, 28 March 2025. Sections 2.2–2.4: feedback construction and iterative training. [Paper](https://arxiv.org/html/2401.10020v3).
 8. Tang et al. *Understanding the performance gap between online and offline alignment algorithms*. 2024; checked version: arXiv v1. Sections 5–7 analyze classification, generation, and sampling distributions. Used here to motivate separate evaluation of those quantities, not to assert a universal empirical ranking. [Paper](https://arxiv.org/html/2405.08448v1).
+
+9. Grattafiori et al. *The Llama 3 Herd of Models*. 2024; checked version: arXiv v3. Sections 4.1.2–4.1.6 document reward-ranked SFT, DPO with formatting-token masks and chosen NLL, and iterative data collection. [Official report](https://arxiv.org/html/2407.21783v3).
+10. Meta. *The Llama 4 herd: The beginning of a new era of natively multimodal AI innovation*. 2025. “Post-training our new models” gives the SFT–online-RL–DPO stage order. [Official article](https://ai.meta.com/blog/llama-4-multimodal-intelligence/).
 
 The finite candidate calculations, common computational templates, and exposition of the full online-sampling derivative are teaching constructions. The exact objective of each named method is attributed to its primary paper. Our explicit masks and notation are pedagogical conventions, not verified defaults of every implementation.
 
@@ -2364,7 +2232,9 @@ Chapter 13 used a value function $V_\phi(s_t)$ to estimate the return available 
 
 The answer follows from REINFORCE, introduced in Chapter 9 of the original book. The log probability of a response is the sum of its token log probabilities. Consequently, a response-level reward can supply a policy-gradient estimate for every generated action. A value network is one way to estimate future returns and reduce variance; its existence is not a requirement of the policy-gradient identity. The original REINFORCE paper provides the historical foundation [6].
 
-Removing the value network leaves two questions. First, how can we reduce the variance of an update when responses to the same prompt receive very different rewards? Second, how can a relative comparison provide a learning signal when all sampled responses receive the same reward? RLOO, GRPO, and REINFORCE++ make different choices about baselines, scaling, and sample reuse [1, 2, 4]. We will derive these choices before comparing their implications.
+Removing the value network leaves two questions. First, how can we reduce the variance of an update when responses to the same prompt receive very different rewards? Second, how can a relative comparison provide a learning signal when all sampled responses receive the same reward? We use the leave-one-out baseline to establish the estimation principle, then develop the group-relative update used in important model-training pipelines [1, 2].
+
+GRPO is a central example because DeepSeek-R1, Qwen2.5 and the initial Qwen3 report explicitly identify it as a training method [3, 9, 10]. Their data, reward mixtures and training stages differ. A shared optimizer name therefore does not specify a complete recipe. RLOO also has a documented connection to deployed-model training: Command A reports using CoPG offline and online on-policy, and identifies the on-policy case as equivalent to RLOO [12]. We retain the baseline derivation for this connection and for understanding why a within-group mean changes a finite-sample estimate. Additional baseline and batch-normalization variants are optional examples.
 
 Throughout the initial derivations, the reward function $R(x,y)$ is fixed during sampling and updating, $\gamma=1$, and no KL term is included. We restore KL regularization explicitly when it is needed. Responses obey the finite generation budget and termination convention of Chapter 11, so the sample space includes both normally terminated responses and explicitly marked truncated outcomes.
 
@@ -2556,22 +2426,23 @@ Equation (15.8) is derived here for a response-level estimator. The broader theo
 
 </details>
 
-<a id="chapter-15--1531-remax-a-greedily-decoded-response-as-the-baseline"></a>
+<a id="chapter-15--1531-optional-example-a-greedy-response-baseline"></a>
 
-### 15.3.1 ReMax: A greedily decoded response as the baseline
+### 15.3.1 Optional example: A greedy-response baseline
 
-ReMax obtains a separate greedy response $y_{\mathrm{greedy}}$ for the same prompt and uses
+<details>
+<summary>ReMax illustrates an action-independent baseline</summary>
+
+ReMax [5] uses a separately decoded greedy response:
 
 $$
 b(x)=R(x,y_{\mathrm{greedy}}).
 \tag{15.9}
 $$
 
-The randomly generated response supplies the policy-gradient sample; the greedy response supplies its baseline [5]. At fixed parameters and with a fixed tie-breaking rule, greedy decoding is a deterministic function of the prompt.
+At fixed parameters and with deterministic tie breaking, this baseline is independent of the random response used for the score gradient. It therefore satisfies (15.6) when its gradient is stopped. A successful greedy response gives a failed sampled response a negative coefficient; a failed greedy response leaves a sampled success with a positive coefficient. The extra generation has a cost and does not guarantee variance reduction. It is not an additional on-policy sample. This optional research example teaches the baseline condition; no important-model adoption is assumed.
 
-If the greedy response succeeds, another successful response has zero task advantage and an unsuccessful sampled response has negative task advantage. If greedy decoding fails, a successful random response still receives a positive coefficient. An additional generation therefore provides a prompt-dependent reference.
-
-This choice does not guarantee a lower variance than every other baseline. The greedy response also cannot be added to an ordinary on-policy Monte Carlo average as though it were an independent sample from $\pi_\theta$.
+</details>
 
 <a id="chapter-15--154-rloo-other-responses-provide-the-baseline"></a>
 
@@ -2675,7 +2546,7 @@ Multiple updates on the same generated batch use old-policy data after the first
 
 ## 15.5 GRPO: Group-relative coefficients and a clipped objective
 
-GRPO samples several responses to each prompt and replaces the value network by group centering and standardization [2]. For unambiguous calculations, we use the population standard deviation:
+The original GRPO formulation samples several responses to each prompt and replaces the value network by group centering and standardization [2]. Later recipes can change these components: DeepSeek-V3.2 explicitly uses centered rewards without the group standard-deviation factor [11]. We first analyze the original formula, so that such changes can be understood rather than hidden by the common name. For unambiguous calculations, we use the population standard deviation:
 
 $$
 \bar R=\frac1K\sum_iR_i,\qquad
@@ -2798,6 +2669,8 @@ These identities are derived here to distinguish the estimated value from the im
 
 For a small vocabulary, an educational implementation can calculate the conditional KL exactly. A reproduction of a paper must instead check its actual sample expression, weights, and stopped gradients. Exact conditional KL at old prefixes also does not automatically correct the distribution of prefixes.
 
+DeepSeek-V3.2 addresses this concrete implementation issue by multiplying the sampled KL expression by the current-to-behavior token ratio before differentiating it [11]. At a fixed recorded prefix, this recovers the required action-distribution weighting under common support; it does not by itself correct how that prefix was sampled. Chapter 19 develops the distinction.
+
 Finally, $\pi_{\mathrm{old}}$ and $\pi_{\mathrm{ref}}$ have different roles. The former identifies the sampling snapshot. The latter specifies the policy toward which regularization is applied. Chapters 12 and 19 discuss these objectives and distribution corrections in greater detail.
 
 <a id="chapter-15--algorithm-152-a-basic-terminal-reward-grpo-loop"></a>
@@ -2846,11 +2719,14 @@ For $p=0.1$ and $K=4$, this probability is $0.3438$. Increasing $K$ to $8$ raise
 
 An all-success group can still contain meaningful differences in length or tool cost. These differences disappear only if the chosen reward maps them to the same value. Introducing a new reward component should correspond to a stated task requirement.
 
-<a id="chapter-15--157-reinforce-normalizing-over-a-global-batch"></a>
+<a id="chapter-15--157-optional-comparison-batch-level-normalization"></a>
 
-## 15.7 REINFORCE++: Normalizing over a global batch
+## 15.7 Optional comparison: Batch-level normalization
 
-One basic version of REINFORCE++ generates one response per prompt, uses no critic, constructs token returns from the terminal reward and remaining KL penalties, and normalizes them over valid tokens in the global batch [4]. In our notation,
+<details>
+<summary>REINFORCE++ as an example of choosing the normalization domain</summary>
+
+A basic REINFORCE++ version [4] constructs returns and standardizes over valid tokens in a global batch:
 
 $$
 \widetilde G_{i,t}=R_i-\beta\sum_{u=t}^{T_i}
@@ -2863,11 +2739,9 @@ $$
 \tag{15.22}
 $$
 
-Here $m_{\mathrm{batch}}$ and $s_{\mathrm{batch}}$ are the mean and standard deviation of the stated set of valid token returns. The resulting coefficients are used with a PPO-style clipped surrogate.
+It uses a PPO-style clipped surrogate without a critic. The baseline variant additionally centers rewards within prompts. Batch statistics couple prompts, and token statistics give longer responses more entries; neither guarantees an unbiased estimate. The general lesson is to specify the normalization population and sampling budget. The named variant is research reading, with no representative-model adoption established by the sources used here.
 
-Sharing batch statistics changes the allocation between sampling many responses to one prompt and covering more prompts. The same paper also describes REINFORCE++-baseline, which retains a within-prompt mean baseline but uses batch-level standard-deviation scaling. The label REINFORCE++ therefore does not always imply exactly one response per prompt.
-
-Global normalization still introduces finite-sample dependence. When statistics are computed over tokens, longer responses contribute more entries. Moving normalization across prompts does not automatically produce an unbiased gradient or establish stability for every reward scale. Group size, prompt coverage, and the normalization domain remain separate design choices.
+</details>
 
 <a id="chapter-15--158-questions-and-answers"></a>
 
@@ -2945,16 +2819,21 @@ The second term is $-\beta\mathbb E_{\pi_\theta}[\nabla\log\pi_\theta]=0$. Thus 
 
 ## References
 
-1. Ahmadian et al. *Back to Basics: Revisiting REINFORCE Style Optimization for Learning from Human Feedback in LLMs*. arXiv:2402.14740v2, 26 February 2024, Sections 2.2–2.3. The LLM application of response-level REINFORCE and RLOO. [Versioned paper](https://arxiv.org/html/2402.14740v2).
+1. Ahmadian et al. *Back to Basics: Revisiting REINFORCE Style Optimization for Learning from Human Feedback in LLMs*. ACL 2024, Sections 2.2–2.3. The LLM application of response-level REINFORCE and RLOO. [Published paper](https://aclanthology.org/2024.acl-long.662/).
 2. Shao et al. *DeepSeekMath: Pushing the Limits of Mathematical Reasoning in Open Language Models*. arXiv:2402.03300v3, 27 April 2024, Section 4.1, especially Equations (3)–(4). Source of GRPO and its outcome- and process-reward variants. [Versioned paper](https://arxiv.org/html/2402.03300v3).
-3. DeepSeek-AI et al. *DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning*. arXiv:2501.12948v2, 4 January 2026, Sections 2–3. R1-Zero and the multistage R1 training procedure. [Versioned paper](https://arxiv.org/html/2501.12948v2).
+3. DeepSeek-AI et al. *DeepSeek-R1 incentivizes reasoning in LLMs through reinforcement learning*. Nature, 2025. “DeepSeek-R1” and Methods “GRPO” describe R1-Zero and the multistage training procedure. [Published paper](https://www.nature.com/articles/s41586-025-09422-z).
 4. Hu, Liu, and Wei. *REINFORCE++: An Efficient RLHF Algorithm with Robustness to Both Prompt and Reward Models*. arXiv:2501.03262v2, 3 April 2025, Section 3 and Appendix A. The basic and baseline variants are distinguished here; the title and content differ from v1. [Versioned paper](https://arxiv.org/html/2501.03262v2).
 5. Li et al. *ReMax: A Simple, Effective, and Efficient Reinforcement Learning Method for Aligning Large Language Models*. arXiv:2310.10505v4, 16 May 2024, Section 4.2. Source of the greedy-response baseline. [Versioned paper](https://arxiv.org/html/2310.10505v4).
 6. Williams, R. J. *Simple Statistical Gradient-Following Algorithms for Connectionist Reinforcement Learning*. Machine Learning **8**, 229–256, 1992. Original REINFORCE algorithms. [Publisher and DOI](https://doi.org/10.1007/BF00992696).
 7. Kool, W., van Hoof, H., and Welling, M. *Buy 4 REINFORCE Samples, Get a Baseline for Free!*. ICLR 2019 Workshop on Deep Reinforcement Learning Meets Structured Prediction, May 2019. Earlier multi-sample baseline work, distinguished from the 2024 LLM application. [Author's publication page](https://wouterkool.github.io/publication/buy-4-samples-free-baseline/).
 8. Greensmith, E., Bartlett, P. L., and Baxter, J. *Variance Reduction Techniques for Gradient Estimates in Reinforcement Learning*. Journal of Machine Learning Research **5**, 1471–1530, 2004. Foundational analysis of baselines and variance reduction. [Journal paper](https://jmlr.org/papers/volume5/greensmith04a/greensmith04a.pdf).
 
-The finite-response calculations, four-cell examples, exercises, and explicit KL differentiation in this chapter are pedagogical derivations. They do not reproduce large-model performance experiments. Source identities and the cited versions were checked on 13 December 2026.
+9. Qwen Team. *Qwen2.5 Technical Report*. arXiv:2412.15115v1, 2024, Sections 4.1–4.3. Explicit SFT, offline DPO and online GRPO pipeline. [Official technical report](https://arxiv.org/html/2412.15115v1).
+10. Qwen Team. *Qwen3 Technical Report*. arXiv:2505.09388v1, 2025, Section 4.2. The initial reasoning stage explicitly uses GRPO. [Official technical report](https://arxiv.org/html/2505.09388v1).
+11. DeepSeek-AI. *DeepSeek-V3.2: Pushing the Frontier of Open Large Language Models*. arXiv:2512.02556v1, 2025, Section 3.1. Group centering and the importance-corrected KL estimator are separately specified. [Official technical report](https://arxiv.org/html/2512.02556v1).
+12. Cohere. *Command A: An Enterprise-Ready Large Language Model*. arXiv:2504.00698, 2025, Section 3.2.2.2. Reports offline and online on-policy CoPG and its on-policy equivalence to RLOO. [Official technical report](https://arxiv.org/pdf/2504.00698).
+
+The finite-response calculations, four-cell examples, exercises, and explicit KL differentiation in this chapter are pedagogical derivations. They do not reproduce large-model performance experiments. Source identities and the cited versions were checked on 14 December 2026 (Australia/Sydney).
 
 ---
 
@@ -2968,7 +2847,7 @@ The finite-response calculations, four-cell examples, exercises, and explicit KL
 
 # Chapter 16. Objectives and Stability for Long Responses
 
-> Chapters 13 and 15 introduced clipped policy updates and group-relative coefficients. This chapter examines how response length, normalization, importance ratios, and clipping affect those updates. The goal is to derive the differences among Dr. GRPO, DAPO, GSPO, CISPO, and Soft Adaptive Policy Optimization, and to develop a systematic way to read a new optimization method.
+> Chapters 13 and 15 introduced clipped policy updates and group-relative coefficients. This chapter examines how response length, normalization, importance ratios, and clipping affect those updates. The goal is to understand three practical decisions: how to weight responses, which generated data to retain, and how to limit updates when the current policy differs from the sampling policy. We use documented training recipes to make these decisions concrete.
 
 <a id="chapter-16--161-motivating-question-why-study-a-denominator"></a>
 
@@ -2978,7 +2857,9 @@ Suppose that a GRPO implementation is running and its training reward is increas
 
 Recall that the GRPO objective in Chapter 15 averages token terms within each response before averaging across responses. This gives a smaller coefficient to each token in a longer response. Group standardization, clipping thresholds, and sample filtering introduce additional choices about prompt weighting, update magnitude, and the sampled data.
 
-We will first analyze these choices separately and then assemble several representative algorithms. Dr. GRPO and DAPO examine normalization and length weighting; GSPO changes the unit at which ratios and clipping are applied; CISPO and SAPO change how gradients behave away from the old policy [1–5]. These methods share a policy-gradient foundation, but generally define different surrogate objectives.
+We first analyze weighting, then sampling and length control, then update geometry. The examples have different roles. GRPO is used across the DeepSeek and Qwen families; later Qwen3 models use GSPO, MiniMax models use CISPO, and the SAPO paper explicitly reports Qwen3-VL training [3–8]. These are documented recipes, with no implication that one formula is universal.
+
+DAPO provides an influential set of engineering choices: MiniMax-M1 explicitly incorporates its dynamic sampling and length penalty [2, 4]. We study those mechanisms without identifying the whole MiniMax recipe as DAPO. Dr. GRPO contributes a useful analysis of normalization bias [1]; its name is not an additional required model family. The mathematical questions remain the same when a vendor combines or modifies the components.
 
 Unless stated otherwise, advantages have already been calculated and their gradients are stopped. Data are sampled from a frozen $\pi_{\mathrm{old}}$. To keep the derivations focused, the main formulas omit reference-policy KL. Any added KL term requires its own coefficient, sampling convention, and aggregation rule.
 
@@ -3076,31 +2957,34 @@ $$
 
 The two expected vectors are not parallel. Although each realized batch has the same direction under the two rules, the random denominator changes the relative contribution of different batches. Statements about unbiasedness require an expectation over the entire sampling process.
 
-<a id="chapter-16--163-dr-grpo-removing-two-data-dependent-normalizations"></a>
+<a id="chapter-16--163-separating-reward-centering-from-normalization"></a>
 
-## 16.3 Dr. GRPO: Removing two data-dependent normalizations
+## 16.3 Separating reward centering from normalization
 
-Dr. GRPO removes the response-specific $1/T_i$ factor and the group standard deviation in the advantage. With a fixed scale $C$, the form considered here is [1]
+Centering rewards and scaling them by their sample standard deviation are separate decisions. DeepSeek-V3.2 documents centered rewards without the group standard-deviation divisor, while retaining a response-average objective [8]. The Dr. GRPO analysis removes both that divisor and response-specific length averaging [1]. To isolate the two choices, consider the following constant-scale surrogate:
 
 $$
-\widehat A_i^{\mathrm{Dr}}=R_i-\bar R,\qquad
-J_{\mathrm{Dr}}=
+\widehat A_i^{\mathrm{center}}=R_i-\bar R,\qquad
+J_{\mathrm{center}}=
 \mathbb E\left[
 \frac1{KC}\sum_i\sum_t
-\ell_\epsilon(\rho_{i,t},\widehat A_i^{\mathrm{Dr}})
+\ell_\epsilon(\rho_{i,t},\widehat A_i^{\mathrm{center}})
 \right].
 \tag{16.4}
 $$
 
 Here $\ell_\epsilon$ is the minimum-based clipping function from Chapter 15. A fixed generation budget is one possible choice of $C$. If that budget changes during a curriculum, its effect on the update scale should be recorded.
 
-Removing the standard deviation gives equal scales to equal reward differences across prompts. For rewards $(1,1,0,0)$, the centered coefficients are $(0.5,0.5,-0.5,-0.5)$, while standardized coefficients are $(1,1,-1,-1)$. The preceding length example held coefficients fixed at $\pm1$ to isolate aggregation. Substituting actual Dr. GRPO coefficients into its constant-average column therefore introduces another factor of $0.5$.
+Removing the standard deviation gives equal scales to equal reward differences across prompts. For rewards $(1,1,0,0)$, the centered coefficients are $(0.5,0.5,-0.5,-0.5)$, while standardized coefficients are $(1,1,-1,-1)$. The preceding length example held coefficients fixed at $\pm1$ to isolate aggregation. Substituting centered coefficients into its constant-average column therefore introduces another factor of $0.5$.
 
 <a id="chapter-16--what-does-unbiased-require"></a>
 
 ### What does “unbiased” require?
 
-The Dr. GRPO paper uses this term to emphasize removal of length- and difficulty-related weighting relative to the original return objective. A precise numerical statement must also retain the finite-group factor and the constant $1/C$.
+Removing two normalizations makes the weighting easier to inspect. It does not remove finite-group effects or make an old-policy clipped update exact. Under independent on-policy sampling, fixed reward, group size $K>1$ and fixed $C$, equation (15.12) implies that the unclipped gradient of (16.4) is proportional to the expected-return gradient, with factor $(K-1)/(KC)$.
+
+<details>
+<summary>Derivation of the remaining finite-group factor</summary>
 
 Let
 
@@ -3112,7 +2996,7 @@ Assume a fixed reward, fixed $K>1$ and $C$, independent on-policy sampling withi
 
 $$
 \begin{aligned}
-\mathbb E[\widehat g_{\mathrm{Dr}}]
+\mathbb E[\widehat g_{\mathrm{center}}]
 &=\frac1C\mathbb E\left[
 \frac1K\sum_i(R_i-\bar R)
 \nabla_\theta\log\pi_\theta(y_i\mid x)\right]\\
@@ -3126,9 +3010,11 @@ Fixed common factors can be absorbed into the learning rate. Nevertheless, a dir
 
 Clipping, old-prefix distributions, additional reward normalization, and support changes can introduce further discrepancies. Removing two normalization factors does not establish that every update in every implementation is unbiased. The value of the simplified objective is that its weighting is easier to inspect.
 
-<a id="chapter-16--164-dapo-clipping-informative-groups-and-long-responses"></a>
+</details>
 
-## 16.4 DAPO: Clipping, informative groups, and long responses
+<a id="chapter-16--164-sampling-useful-groups-and-controlling-length-the-dapo-recipe"></a>
+
+## 16.4 Sampling useful groups and controlling length: The DAPO recipe
 
 DAPO retains group-standardized coefficients, uses token aggregation, separates lower and upper clipping ranges, and introduces dynamic sampling and overlength handling [2]. Define
 
@@ -3247,9 +3133,11 @@ For each iteration:
 
 The finite resampling budget and the empty-buffer branch are explicit teaching additions. A skipped update must follow a stated rule for continuing, stopping, or changing task selection; the algorithm does not silently change the prompt distribution. A faithful implementation must also fix the treatment of overlength masks, reward scales, and batch-wide aggregation.
 
-<a id="chapter-16--165-gspo-a-response-level-ratio-and-clipping-decision"></a>
+<a id="chapter-16--165-updating-at-response-level-gspo"></a>
 
-## 16.5 GSPO: A response-level ratio and clipping decision
+## 16.5 Updating at response level: GSPO
+
+Qwen documents GSPO in the later Qwen3 Instruct, Coder and Thinking models [6]. The initial Qwen3 report instead names GRPO; the release-specific distinction matters.
 
 GRPO uses a separate ratio $\rho_{i,t}$ for every token. When those ratios vary substantially, tokens in the same response can receive different clipping decisions despite sharing one terminal reward. GSPO uses one length-normalized ratio for the whole response [3].
 
@@ -3363,15 +3251,15 @@ Given grouped responses sampled from frozen πold:
 
 GSPO-token uses stopped-gradient constructions to retain a response-level forward ratio while allowing token-specific coefficients. Equivalence to basic GSPO requires conditions such as equal advantages within each response. Token-specific or multi-turn feedback requires an explicit formula rather than an assumed equivalence.
 
-<a id="chapter-16--166-further-methods-that-retain-gradients"></a>
+<a id="chapter-16--166-retaining-useful-gradients-beyond-a-hard-clipping-boundary"></a>
 
-## 16.6 Further methods that retain gradients
+## 16.6 Retaining useful gradients beyond a hard clipping boundary
 
 <a id="chapter-16--1661-cispo-clip-a-weight-and-stop-its-gradient"></a>
 
 ### 16.6.1 CISPO: Clip a weight and stop its gradient
 
-CISPO is introduced in the MiniMax-M1 report [4]. It clips a token ratio and uses the clipped value as a stopped-gradient weight:
+MiniMax-M1 introduces CISPO, and MiniMax’s later Forge V2 engineering account retains it for M4 expert RL [4, 7]. Its practical question is how to bound an off-policy weight while continuing to learn from the token. CISPO clips a token ratio and uses the clipped value as a stopped-gradient weight:
 
 $$
 \widehat\rho_{i,t}=
@@ -3398,7 +3286,7 @@ Weight clipping changes the estimate, and a token ratio does not fully correct p
 
 ### 16.6.2 SAPO: Smooth control of the update
 
-Here SAPO means Qwen's **Soft Adaptive Policy Optimization** [5]. Other methods use the same acronym. Define
+Here SAPO means Qwen's **Soft Adaptive Policy Optimization** [5], explicitly used to train the Qwen3-VL family. We study it as a representative smooth-gating design. The source does not establish that all later Qwen text models use it. Define
 
 $$
 f_\tau(\rho)=\frac4\tau\sigma(\tau(\rho-1)),
@@ -3437,28 +3325,54 @@ $$
 
 The coefficient remains nonzero beyond a hard clipping threshold and is not fixed at a clipped upper bound as in CISPO.
 
-Equation (16.18) is differentiated from the stated objective. In the cited v1 paper [5], equation (7) omits the advantage factor, although the objective in equations (5)–(6) contains it and the general gradient in equation (15) retains it. Our expression follows that objective and agrees with the advantage-bearing general gradient.
+Equation (16.18) follows directly from the objective and retains the advantage factor, consistently with the corrected v2 source [5].
 
 SAPO still uses group standardization and response-length averaging. Smoothness does not establish unbiasedness for the original expected reward. The paper's approximate connection to a sequence-level GSPO-like formulation additionally assumes ratios near $1$ and low within-response dispersion of log ratios. It should not be extended to arbitrary long responses.
 
-<a id="chapter-16--167-reading-algorithms-through-the-same-dimensions"></a>
+**Representative recipe: Fitting a KL-regularized improvement step.**
 
-## 16.7 Reading algorithms through the same dimensions
+Kimi k1.5's online mirror-descent variant and K2's inherited objective connect directly to Chapter 12's KL-regularized optimum [9, 10]. At each round, freeze the current policy $\mu$ as both sampling policy and local reference. Hold sampled responses and rewards fixed during optimization, then refresh the reference for the next round. This reference has a different role from a permanent SFT anchor.
 
-The following table compares the core forms defined above. Sampling, rewards, KL, and system-level choices can be combined differently; a combination requires its own complete objective.
+For a fixed prompt, maximizing $\mathbb E_\pi R-\beta D_{\mathrm{KL}}(\pi\|\mu)$ over response distributions gives
 
-| Method | Update coefficient | Ratio | Main aggregation | How updates are limited |
-|---|---|---|---|---|
-| Original terminal-reward GRPO | Group centering and standardization | Token $\rho_{i,t}$ | $1/(KT_i)$ per token | Sign-dependent hard clipping |
-| Dr. GRPO | Group centering | Token $\rho_{i,t}$ | Fixed $1/(KC)$ | Sign-dependent hard clipping |
-| DAPO | Group standardization | Token $\rho_{i,t}$ | Valid-token count | Asymmetric clipping and dynamic sampling |
-| GSPO | Group standardization | Response geometric mean $q_i$ | One term per response; gradient contains $1/T_i$ | Response-level hard clipping |
-| CISPO | Group standardization in the original report | Token $\rho_{i,t}$ | Token count | Clipped, stopped-gradient weight |
-| Soft Adaptive PO | Group standardization | Token $\rho_{i,t}$ | $1/(KT_i)$ per token | Smooth gating function |
+$$
+\beta\log\frac{\pi^*(y\mid x)}{\mu(y\mid x)}
+=R(x,y)-\beta\log Z(x),\qquad
+Z(x)=\mathbb E_{y\sim\mu}\exp(R(x,y)/\beta).
+$$
 
-Original GRPO includes reference KL. The DAPO and MiniMax-M1 CISPO recipes omit that term. This comparison does not prescribe KL-free training for every reasoning task. The choice depends on which behaviors should be retained, reward reliability, and the desired training constraints.
+The practical update instead fits this relationship on $K$ sampled responses using the squared-error loss
 
-When examining a new method, identify its reward, baseline or advantage, sampling distribution, ratio granularity, stopped-gradient quantities, and averaging domain. These determine whether a proposed change affects the objective, the estimator, or the computational schedule.
+$$
+L(\theta)=\frac1K\sum_i
+\left[\beta\log\frac{\pi_\theta(y_i\mid x)}{\mu(y_i\mid x)}
+-(R_i-\bar R)\right]^2,
+\qquad \bar R=\frac1K\sum_i R_i.
+$$
+
+The ratio uses the probability of the entire response, including its reasoning tokens. Neither its denominator nor the centered rewards receive gradients. K1.5 discusses a sampled log-mean-exp estimate of $\beta\log Z$ and the practical substitution by $\bar R$; K2 explicitly uses the latter [9, 10]. Mean centering approximates the normalizer: $\beta\log Z$ approaches $\mathbb E_\mu R$ as $\beta\to\infty$ under suitable moment conditions. They generally differ at finite $\beta$. For two equally likely responses with rewards $(1,0)$ and $\beta=1$, $\log Z\approx0.620$, while the mean is $0.5$.
+
+At $\pi_\theta=\mu$, the descent direction is proportional to $\sum_i(R_i-\bar R)\nabla\log\pi_\theta(y_i\mid x)$. Further steps depend on the regression residual and the squared log-ratio term. This local surrogate is distinct from PPO/GRPO clipping, and fitting approximate targets does not exactly solve the original KL problem. Reward error, finite-group centering and stale samples still matter. The method needs no learned value baseline, but supplies only response-level credit here. Kimi K3 explicitly follows K2.5's later optimization, so these equations should not be attributed unchanged to K3 [11].
+
+<a id="chapter-16--167-reading-a-training-recipe-through-its-decisions"></a>
+
+## 16.7 Reading a training recipe through its decisions
+
+The decisions below are independent until a complete recipe fixes how they interact.
+
+| Decision | What changes mathematically | Concrete examples in this chapter |
+|---|---|---|
+| Center or standardize rewards | Finite-group dependence and relative prompt scales | Original GRPO versus centered-reward objectives |
+| Average by response, fixed budget, or token count | Relative token/response weights and sometimes the expected update direction | Equations (16.1)–(16.4) |
+| Retain only informative groups | Conditional sampling, generation cost and possibly update weighting | DAPO; adopted dynamic-sampling component in MiniMax-M1 |
+| Penalize excessive length | The reward being optimized | DAPO and MiniMax-M1 length-control recipes |
+| Limit token or response updates | Which sampled contributions remain active | Token clipping versus Qwen GSPO |
+| Clip a coefficient or soften a surrogate | The derivative, even when forward values look similar | MiniMax CISPO and Qwen SAPO |
+| Fit a regularized improvement target | The residual between reward and a response log-ratio | Kimi k1.5 and K2's mirror-descent surrogate |
+
+Original GRPO includes reference KL; DAPO and MiniMax-M1 CISPO omit it in their reported recipes [2, 4]. This does not prescribe KL-free training for every reasoning task. Reward reliability, behavior retention and the complete data mixture determine why a constraint is used. Likewise, DeepSeek-V3.2's centered rewards do not imply that it adopted the whole Dr. GRPO recipe [8].
+
+For a new recipe, write down its reward, baseline, sampling distribution, ratio granularity, stopped-gradient quantities and averaging domain before interpreting a benchmark result. A different data curriculum, teacher or verifier can account for an improvement even when the optimizer is unchanged. Chapters 17–20 examine these other sources of progress.
 
 <a id="chapter-16--168-questions-and-answers"></a>
 
@@ -3535,13 +3449,19 @@ Suppose every prompt currently has success probability $1$. What happens if the 
 
 ## References
 
-1. Liu et al. *Understanding R1-Zero-Like Training: A Critical Perspective*. arXiv:2503.20783v2, 2025, Sections 3.1–3.2 and Appendix A. Source of Dr. GRPO and its normalization analysis. [Versioned paper](https://arxiv.org/html/2503.20783v2).
-2. Yu et al. *DAPO: An Open-Source LLM Reinforcement Learning System at Scale*. arXiv:2503.14476v1, 2025, Section 3, Equations (8)–(13). Asymmetric clipping, dynamic sampling, token aggregation, and overlength handling. [Versioned paper](https://arxiv.org/html/2503.14476v1).
-3. Zheng et al. *Group Sequence Policy Optimization*. arXiv:2507.18071v1, 2025, Section 4, Equations (6)–(18). GSPO and GSPO-token. [Versioned paper](https://arxiv.org/html/2507.18071v1).
+1. Liu et al. *Understanding R1-Zero-Like Training: A Critical Perspective*. COLM 2025, Sections 3.1–3.2 and Appendix A. Diagnostic source for normalization analysis; not an adoption claim. [Published paper](https://proceedings.colm.cc/paper_files/paper/2025/hash/ecd8143eeaf83e6dc87ffcb683b0f81b-Abstract-Conference.html).
+2. Yu et al. *DAPO: An Open-Source LLM Reinforcement Learning System at Scale*. NeurIPS 2025, Section 3. Asymmetric clipping, dynamic sampling, token aggregation, and overlength handling. [Published paper](https://proceedings.neurips.cc/paper_files/paper/2025/hash/a4277440d50f1f15d2cb4c14f7e0c0d2-Abstract-Conference.html); [versioned technical text](https://arxiv.org/html/2503.14476v2).
+3. Zheng et al. *Group Sequence Policy Optimization*. arXiv:2507.18071v2, 2025, Section 4, Equations (6)–(18). GSPO and GSPO-token. [Versioned paper](https://arxiv.org/html/2507.18071v2).
 4. MiniMax. *MiniMax-M1: Scaling Test-Time Compute Efficiently with Lightning Attention*. arXiv:2506.13585v1, 2025, Section 3.1, Equations (4)–(7). CISPO's stopped-gradient weights and the reported training recipe. [Versioned paper](https://arxiv.org/html/2506.13585v1).
-5. Gao et al. *Soft Adaptive Policy Optimization*. arXiv:2511.20347v1, 2025, Sections 3–4, especially Equations (5)–(6) and (15)–(19). The derivative in this chapter is calculated directly from the objective and retains its advantage factor. [Versioned paper](https://arxiv.org/html/2511.20347v1).
+5. Gao et al. *Soft Adaptive Policy Optimization*. arXiv:2511.20347v2, 2025, Sections 3–4 and 5.2. Objective, gradient and explicit Qwen3-VL training evidence. [Versioned paper](https://arxiv.org/html/2511.20347v2).
+6. Qwen Team. *GSPO: Towards Scalable Reinforcement Learning for Language Models*. 27 July 2025. Explicit attribution to later Qwen3 Instruct, Coder and Thinking releases. [Official engineering article](https://qwenlm.github.io/blog/gspo/).
+7. MiniMax. *Forge V2*. 4 December 2026, “RL and MOPD” / “Expert RL”. Documents CISPO in M4 specialist training; this is an adoption source, not evidence of cross-vendor prevalence. [Official engineering article](https://www.minimax.io/blog/forge-v2).
+8. DeepSeek-AI. *DeepSeek-V3.2: Pushing the Frontier of Open Large Language Models*. arXiv:2512.02556v1, 2025, Section 3.1. Centered rewards and separately specified stability corrections. [Official technical report](https://arxiv.org/html/2512.02556v1).
+9. Kimi Team. *Kimi k1.5: Scaling Reinforcement Learning with LLMs*. arXiv:2501.12599v1, 2025, Section 2.3.2, Equations (2)–(3). Changing-reference mirror descent, log-ratio regression, and approximation of the log normalizer. [Official technical report](https://arxiv.org/html/2501.12599v1).
+10. Kimi Team. *Kimi K2: Open Agentic Intelligence*. arXiv:2507.20534v1, 2025, Section 3.2.3. Explicit reward-centered squared-error objective inherited from K1.5. [Official technical report](https://arxiv.org/html/2507.20534v1).
+11. Kimi Team. *Kimi K3: Open Frontier Intelligence*. arXiv:2607.24653v2, 2026, Section 4.1.2. Attributes its policy optimization to K2.5, with per-token regularization for stale partial rollouts. [Official technical report](https://arxiv.org/html/2607.24653v2).
 
-The grid examples, random-denominator counterexample, finite-group scaling calculation, and filtering identities are independent pedagogical analyses. Empirical claims in the source papers remain specific to their model, data, and compute settings. The cited versions were checked on 13 December 2026.
+The grid examples, random-denominator counterexample, finite-group scaling calculation, and filtering identities are independent pedagogical analyses. Empirical claims in the source papers remain specific to their model, data, and compute settings. The cited versions were checked on 14 December 2026 (Australia/Sydney).
 
 ---
 
@@ -3591,7 +3511,9 @@ Verification is always relative to a stated criterion. Its scope should therefor
 | A simulator or rule executor | Whether executed instructions satisfy the environmental goal | The transition rules and goal define the meaning of success |
 | A learned reward model | A prediction of a label or preference score | Prediction errors remain; the score is generally not a certificate |
 
-We begin with a fully executable grid task, where a reward mismatch can be calculated exactly, and then consider settings that require statistical prediction.
+The important model recipes combine these sources according to the task. DeepSeek-R1 uses checkable reasoning rewards and later broad alignment feedback [1]; QwQ-32B similarly moves from mathematics/code verification to a general RL stage [9]. Qwen3's general RL combines rule-based checks with model-based feedback, with or without reference answers [10]. A learned judge used to score an open answer remains a prediction system even when the training code calls its output a reward.
+
+This chapter therefore gives most attention to reward validity, sparse success and the supply of learnable tasks. Process rewards and search explain important alternatives and failure modes; their presence here does not assert that flagship reasoning models universally use a PRM or MCTS during training. We begin with a fully executable grid task, where a reward mismatch can be calculated exactly, and then consider settings that require statistical prediction.
 
 <a id="chapter-17--172-a-verifier-error-can-reverse-the-gradient"></a>
 
@@ -3726,9 +3648,32 @@ A product has a probability interpretation only under an appropriate conditional
 
 Alternatively, set $r_{t_m}=p_{\psi,m}$ at each step boundary and zero elsewhere, then calculate reward-to-go. This provides denser feedback, but its task objective is now the accumulated step score. Agreement with final task success must be assessed separately.
 
+<a id="chapter-17--1734-using-a-generative-verifier"></a>
+
+### 17.3.4 Using a generative verifier
+
+A generative verifier produces an analysis before a score. Its output can contain a rubric assessment, a proof criticism or a comparison of answers. DeepSeekMath-V2 trains a proof generator with a learned verifier and separately checks the quality of the verifier's criticism [11]. DeepSeek-V4 also documents rubric-guided generative reward modeling for hard-to-verify tasks [12]. Chapter 12 explains the feedback-model training; here we ask how the resulting signal enters a reasoning loop.
+
+Write the verifier's analysis as $z_j\sim g_\psi(\cdot\mid x,y,\mathcal I)$, where $\mathcal I$ is the evaluation rubric, and let $s(z_j)$ extract its score. With $M$ analyses one possible terminal reward is
+
+$$
+\widehat R_\psi(x,y)=\frac1M\sum_{j=1}^M s(z_j).
+$$
+
+This is an illustrative aggregation rule, not a reconstruction of either model's exact scoring code. Independent draws from the same fixed verifier reduce Monte Carlo variance by a factor of $M$ relative to one draw. They do not remove a shared misconception. A longer criticism also does not prove that the stated error exists.
+
+For example, a critic may reject **D R STOP** because it incorrectly requires R to precede D. Repeating that criticism consistently produces a confident wrong reward; executing the grid supplies the corrective evidence. For natural-language proofs the analogous check is harder, motivating independent assessment of both the proof and the criticism. Reward-model calibration and downstream policy evaluation are separate tasks in Chapter 21.
+
+A textual criticism can additionally become an observation for the next agent turn, or information available to a teacher during distillation. Those uses change the information flow, and require the explicit learning objectives of Chapters 18 and 20. Merely saving a criticism alongside a scalar reward does not give the policy token-level supervision.
+
 <a id="chapter-17--174-constructing-process-labels-by-sampling-continuations"></a>
 
 ## 17.4 Constructing process labels by sampling continuations
+
+This optional derivation explains why a continuation-success label estimates the value of a prefix under a specified policy. It is useful for reading process-supervision research; it is not a required ingredient of outcome-reward training.
+
+<details>
+<summary>Derivation: Soft and hard labels from a fixed continuation policy</summary>
 
 Human review of every reasoning step can be expensive. Suppose final outcomes are automatically verifiable. Fix a continuation policy $\mu$, independently generate $m$ continuations from prefix $s$, and record terminal success indicators
 
@@ -3783,6 +3728,8 @@ The hard label's distribution depends on both the continuation policy and the sa
 Math-Shepherd uses these soft and hard estimation ideas [3]. In RL terms, a soft label estimates the value of the prefix under a particular continuation policy. With binary terminal rewards and $\gamma=1$, $q^\mu(s)=V^\mu(s)$. It does not directly certify the logical validity of the latest step: a weak continuation policy may fail from a correct prefix, while a stronger policy may repair an incorrect one.
 
 As the policy changes, old process labels continue to describe the continuation policy that generated them. They may remain useful training data, but are not exact values of the new policy. Recording the completer version, refreshing data when appropriate, and checking labels against independently assessed steps make their meaning clearer.
+
+</details>
 
 <a id="chapter-17--175-when-does-dense-feedback-preserve-the-objective"></a>
 
@@ -3908,9 +3855,47 @@ High entropy measures dispersion, not the usefulness of the actions receiving pr
 
 ### 17.6.3 Curricula and task coverage
 
-A curriculum may begin with prompts on which success is already possible and gradually increase difficulty, while continuing to evaluate the intended target distribution. This can make early learning signals easier to obtain. The resulting training-distribution changes should be recorded.
+The prompt distribution determines whether a group contains a useful comparison. The initial Qwen3 report selects reasoning tasks that are learnable, difficult and diverse [10]. Seed1.5-Thinking uses configurable logic-task generators and adjusts difficulty during training [13]. DeepSeek-V3.2 expands agent training through synthetic tasks and environments [14]. These reports motivate teaching task supply as a training decision alongside the optimizer; no particular curriculum acronym is required.
 
-Permanently discarding all currently unsuccessful tasks leaves their eventual learnability unmeasured. Dynamic sampling increases the fraction of mixed groups in an update batch, as analyzed in Chapter 16, but does not solve the absence of successes for prompts that remain consistently unsuccessful. Those prompts require a different exploration distribution, additional feedback, or a more effective decomposition.
+Consider extending the grid exercises to three difficulty bands: a one-move goal, the original two-move goal, and a larger grid with detours. Keep a fixed target evaluation set with all three bands. Suppose pilot rollouts estimate the current success probabilities as follows. For four independent responses per prompt, equation (17.12) gives:
+
+| Band | Estimated success probability | Estimated mixed-group probability | Immediate teaching use |
+|---|---:|---:|---|
+| One-move goal | $0.80$ | $0.5888$ | Retain some tasks to preserve basic behavior |
+| Two-move goal | $0.30$ | $0.7518$ | Many opportunities to compare success and failure |
+| Larger grid with detours | $0.01$ | $0.0394$ | Most groups fail; explore, simplify or supply better initialization |
+
+These are illustrative estimates, not properties of grid size. A curriculum can give the middle band more training probability while retaining coverage of the others. Let $d_k$ be an adaptive distribution after pilot round $k$, let $d_{\mathrm{target}}$ be the fixed target distribution, and choose $0<\eta<1$. Sample training tasks from
+
+$$
+q_k=(1-\eta)d_k+\eta d_{\mathrm{target}}.
+$$
+
+The mixture gives every target task with nonzero target probability continued sampling opportunity. It does not make the gradient under $q_k$ equal to the target-distribution gradient. If optimizing that fixed target expectation is essential, importance weighting would additionally require known probabilities, common support and manageable variance. In many curricula the changing training distribution is intentional; fixed evaluation then measures whether the training choice transfers.
+
+<a id="chapter-17--algorithm-171-a-budgeted-task-curriculum"></a>
+
+### Algorithm 17.1. A budgeted task curriculum
+
+~~~text
+Input: validated task generators by difficulty, fixed evaluation distribution,
+       per-round generation budget, coverage mixture weight η
+
+Repeat:
+    Freeze the rollout policy for this round.
+    Spend a bounded pilot budget on each difficulty band.
+    Estimate success, mixed-group rate, invalid outputs, and evaluation cost.
+    Increase adaptive mass on learnable bands with useful reward variation.
+    Keep an explicit coverage floor through the target-distribution mixture.
+    Generate and validate new tasks within the remaining budget.
+    Collect complete response groups and apply the chosen RL update.
+    Log task probabilities, difficulty, all rollout cost, and policy version.
+    Evaluate the unchanged target set at fixed decoding budgets.
+~~~
+
+The thresholds and mixture above are a teaching construction, not a vendor's undisclosed scheduler. Pilot estimates can be noisy, so a single empty group should not cause permanent exclusion. Task validity, diversity and held-out evaluation are needed to detect a generator that makes easier but less useful problems. Costs include unsuccessful pilots and rejected tasks.
+
+Dynamic sampling in Chapter 16 retains mixed groups from the current task source; a curriculum changes that source or its difficulty. Neither creates a successful trajectory for a task with genuinely zero success probability under the behavior policy. In that case, a stronger base policy, cold-start examples, a useful decomposition or richer feedback is needed. Chapter 20 explains how verified demonstrations and teacher trajectories provide such initialization, while Chapter 18 extends the task distribution to interactive environments.
 
 <a id="chapter-17--177-inference-time-selection-and-tree-search"></a>
 
@@ -4117,16 +4102,23 @@ Run MCTS twice on the same fixed model, using more simulations in the second run
 
 ## References
 
-1. DeepSeek-AI et al. *DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning*. arXiv:2501.12948v2, 4 January 2026. Sections 2–3 describe rewards and training stages; Appendices B.5 and G.2 discuss reward hacking and unsuccessful attempts. [Versioned paper](https://arxiv.org/html/2501.12948v2).
-2. Lightman et al. *Let's Verify Step by Step*. arXiv:2305.20050v1, 31 May 2023. Section 2.1 specifies the fixed-generator scope; Sections 2.5–2.6 and Appendix F describe reward-model supervision. [Versioned paper](https://arxiv.org/html/2305.20050v1).
+1. DeepSeek-AI et al. *DeepSeek-R1 incentivizes reasoning in LLMs through reinforcement learning*. Nature, 2025, “DeepSeek-R1” and Methods “Reward design”. Rule-based reasoning rewards, broad alignment and staged training. [Published paper](https://www.nature.com/articles/s41586-025-09422-z).
+2. Lightman et al. *Let's Verify Step by Step*. ICLR 2024. The fixed-generator, reward-model comparison is distinct from policy RL. [Published paper](https://openreview.net/forum?id=v8L0pN6EOi); [versioned technical text](https://arxiv.org/html/2305.20050v1).
 3. Wang et al. *Math-Shepherd: Verify and Reinforce LLMs Step-by-step without Human Annotations*. ACL 2024, pp. 9426–9439, DOI: 10.18653/v1/2024.acl-long.510. [Published paper](https://aclanthology.org/2024.acl-long.510/). The automatic-label definitions and the separate reranking and process-PPO procedures were also checked against arXiv:2312.08935v2, 28 December 2023, Sections 3.3–3.5: [versioned preprint](https://arxiv.org/html/2312.08935v2). These links identify versions of the same work.
 4. Ng, A. Y., Harada, D., and Russell, S. *Policy Invariance under Reward Transformations: Theory and Application to Reward Shaping*. ICML, 1999. [Author-hosted paper](https://aima.cs.berkeley.edu/~russell/papers/icml99-shaping.pdf). The finite-horizon calculation here explicitly supplies the terminal conditions.
 5. Silver et al. *Mastering the Game of Go without Human Knowledge*. Nature **550**, 354–359, 2017. [DOI](https://doi.org/10.1038/nature24270) and [accessible paper copy](https://ai6034.mit.edu/wiki/images/Nature24270_AlphaGoZero.pdf). The Methods section describes PUCT and backup. Our text-prefix example is a single-agent adaptation, not the complete Go training procedure.
 6. Chen et al. *Evaluating Large Language Models Trained on Code*. arXiv:2107.03374v2, 2021, Section 2.1 and Appendix A. Source of the pass@$k$ estimator developed in Chapter 21. [Versioned paper](https://arxiv.org/html/2107.03374v2).
-7. Gao, L., Schulman, J., and Hilton, J. *Scaling Laws for Reward Model Overoptimization*. arXiv:2210.10760v1, 19 October 2022. Controlled proxy- and reference-model experiments using PPO and best-of-$N$. [Versioned paper](https://arxiv.org/html/2210.10760v1).
+7. Gao, L., Schulman, J., and Hilton, J. *Scaling Laws for Reward Model Overoptimization*. ICML 2023. Controlled proxy- and reference-model experiments using PPO and best-of-$N$. [Published paper](https://proceedings.mlr.press/v202/gao23h.html).
 8. Yue et al. *Does Reinforcement Learning Really Incentivize Reasoning Capacity in LLMs Beyond the Base Model?*. arXiv:2504.13837v4, 23 October 2025. Empirical comparisons of reasoning coverage at different sampling budgets. [Versioned paper](https://arxiv.org/html/2504.13837v4).
 
-The four-cell verifier counterexample, process-label probability calculations, shaping example, and PUCT arithmetic are independent teaching examples. Binary ORM/PRM losses and the single-agent search procedure are explicitly simplified models. The cited sources were checked on 13 December 2026.
+9. Qwen Team. *QwQ-32B: Embracing the Power of Reinforcement Learning*. 6 March 2025, “Reinforcement Learning”. Verifiable reasoning feedback followed by general RL; the article does not specify its optimizer. [Official article](https://qwenlm.github.io/blog/qwq-32b/).
+10. Qwen Team. *Qwen3 Technical Report*. arXiv:2505.09388v1, 2025, Sections 4.1–4.4. Learnable reasoning-task selection and general reward sources. [Official technical report](https://arxiv.org/html/2505.09388v1).
+11. Shao et al. *DeepSeekMath-V2: Towards Self-Verifiable Mathematical Reasoning*. arXiv:2511.22570v1, 2025, Sections 2.1–2.3. Verifier, meta-verification and proof-generation training. [Original paper](https://arxiv.org/html/2511.22570v1).
+12. DeepSeek-AI. *DeepSeek-V4: Towards Highly Efficient Million-Token Context Intelligence*. arXiv:2606.19348v1, 2026, Section 5.1.1, “Generative Reward Model”. Actual rubric-guided generative-feedback use. [Official technical report](https://arxiv.org/html/2606.19348v1).
+13. ByteDance Seed. *Seed1.5-Thinking: Advancing Superb Reasoning Models with Reinforcement Learning*. arXiv:2504.13914v3, 2025, Section 2.1.1, “Logical Puzzle Data”. Configurable tasks and difficulty adjustment. [Official technical report](https://arxiv.org/html/2504.13914v3).
+14. DeepSeek-AI. *DeepSeek-V3.2: Pushing the Frontier of Open Large Language Models*. arXiv:2512.02556v1, 2025, Section 3.2.3. Agent-task synthesis as a source of RL experience. [Official technical report](https://arxiv.org/html/2512.02556v1).
+
+The four-cell verifier counterexample, process-label probability calculations, shaping example, and PUCT arithmetic are independent teaching examples. Binary ORM/PRM losses and the single-agent search procedure are explicitly simplified models. The curriculum, mixture and generative-verifier averaging example are also teaching constructions, with their assumptions stated explicitly. The cited sources were checked on 14 December 2026 (Australia/Sydney).
 
 ---
 
@@ -4156,7 +4148,7 @@ This example raises three questions:
 2. After querying, can it use the result correctly?
 3. When the final route succeeds, how should the earlier query decision be updated?
 
-The third question connects tool use to policy gradients. A final reward must influence earlier decisions, while a tool result becomes information available to later decisions. A training procedure must preserve this causal order. Search-R1 includes retrieval calls in RL trajectories, and Agent Lightning organizes model calls into trainable transitions. They provide concrete examples of these modeling choices. [1, 2]
+The third question connects tool use to policy gradients. A final reward must influence earlier decisions, while a tool result becomes information available to later decisions. A training procedure must preserve this causal order. Kimi K2 and MiniMax-M1 train with executable agent environments; their reports make this a concrete part of large-model post-training. [3, 4] We develop the probability model before examining their environment choices. Search-R1 and Agent Lightning remain useful research implementations of particular interfaces, without being assumed to define a frontier model's training recipe. [1, 2]
 
 <a id="chapter-18--182-states-observations-histories-and-actions"></a>
 
@@ -4187,7 +4179,7 @@ P(z_{j+1},o_{j+1},r_j\mid z_{1:j},u_{1:j})
 \tag{18.1}
 $$
 
-The model may not observe $z_j$. Before a query, the blocked cell is part of the environment state but is absent from the model's information. This is a **partially observable Markov decision process**, or POMDP. Agent Lightning explicitly distinguishes execution states from model inputs and treats the entire token sequence from one model call as an action. [2] The underlying distinction between state and observation is developed in the POMDP literature. [6]
+The model may not observe $z_j$. Before a query, the blocked cell is part of the environment state but is absent from the model's information. This is a **partially observable Markov decision process**, or POMDP. The distinction between state and observation is developed in the POMDP literature. [6] A model call can be treated as a complete action regardless of the software framework implementing it.
 
 The complete history $h_j$ contains the information acquired so far. With a fixed environment model and initial distribution, it determines a conditional distribution over future observations. We can therefore formulate a decision process on histories. A shortened context $c_j$ need not preserve this property.
 
@@ -4275,7 +4267,7 @@ $$
 
 The probability that the query tool returns “upper cell blocked” belongs to $P$. Adding a term $\log\pi_\theta(\text{tool result})$ would replace an environment probability with a policy probability and would give a different gradient.
 
-When the interaction is stored as one token sequence, define an action-loss mask $m_t$. It is one for tokens sampled by the policy being trained, and zero for external observations, user inputs, and fixed template tokens. The policy objective sums only positions with $m_t=1$. Search-R1's retrieved-token loss mask is an application of this principle. [1]
+When the interaction is stored as one token sequence, define an action-loss mask $m_t$. It is one for tokens sampled by the policy being trained, and zero for external observations, user inputs, and fixed template tokens. The policy objective sums only positions with $m_t=1$. Search-R1's retrieved-token mask illustrates this rule. [1] In production agent training, call provenance matters too: MiniMax M4's AFlow gateway separates trainable policy turns from auxiliary calls. [11] An auxiliary summary does not become a trained action merely because it appeared in an agent log.
 
 **A minimal example.** Each row below may represent several tokens; every position must retain its origin.
 
@@ -4600,13 +4592,15 @@ If $C(h_j)$ is a fixed truncation rule, this chapter treats it as part of the in
 
 If the same trainable parameters $\theta$ generate both summaries and actions, summary probabilities also depend on $\theta$. Omitting their score terms optimizes only part of the decision sequence. That can be an intentional modular-training scheme, but it is not the complete joint policy gradient.
 
+This choice appears in deployed training recipes: MiniMax M2.5 includes context management in its RL interaction loop. [9] In the navigation task, a learned `SUMMARIZE` action should preserve which cell is blocked. Its eventual reward can depend on whether the retained information enables a correct route. When the summarizer is frozen instead, its output is an observation from the fixed interface; the action mask must reflect that different training problem.
+
 <a id="chapter-18--1884-multiple-roles-and-shared-parameters"></a>
 
 ### 18.8.4 Multiple roles and shared parameters
 
 When one model acts as planner, executor, and checker, role identifiers can be included in the contexts, and all its trainable decisions contribute score terms. If only the executor is optimized, the other roles should be held fixed or their changes between collection and updating must be modeled explicitly.
 
-With several simultaneously trained models, each faces other policies that may change. Treating those policies as an unchanged environment misses this nonstationarity. Agent Lightning distinguishes selecting calls for training from jointly optimizing multiple models; a concrete method still needs a joint objective and an update schedule. [2]
+With several simultaneously trained models, each faces other policies that may change. Treating those policies as an unchanged environment misses this nonstationarity. A concrete method needs a joint objective and an update schedule. Kimi K2.5's PARL makes a narrower choice: it trains the orchestrator with frozen subagents. [8] Section 18.9 explains why that choice changes the gradient.
 
 <details>
 <summary>Further discussion: What should constitute a baseline group?</summary>
@@ -4619,20 +4613,68 @@ A common task name also does not imply a common decision state. The answer stage
 
 </details>
 
-<a id="chapter-18--189-reading-recent-agent-training-methods"></a>
+<a id="chapter-18--189-from-a-solvable-environment-to-a-trainable-agent"></a>
 
-## 18.9 Reading recent agent-training methods
+## 18.9 From a solvable environment to a trainable agent
 
-The probability decomposition provides a useful order for reading a method: identify actions and observations, then rewards, advantages, probability ratios, and masks, and finally the training system. This locates a change in the task definition, estimator, or optimization step.
+<a id="chapter-18--1891-constructing-tasks-feedback-and-a-curriculum"></a>
 
-| Method | Connection to this chapter | Reading location |
-|---|---|---|
-| Search-R1 | Multi-turn retrieval trajectories, outcome rewards, retrieved-text loss masks | Section 3 and Appendix A of [1] |
-| Agent Lightning / LightningRL | Model-call transitions and a credit-assignment interface | Sections 3.1–3.3 of [2] |
-| Search Agent Policy Optimization | Conditional token-level KL constraints for drift in search-agent training | Optional extension, [3] |
-| Single-Rollout Autoregressive Policy Optimization | Shared autoregressive action/value generation, turn-level GAE, auxiliary value learning | Optional extension, [4] |
+### 18.9.1 Constructing tasks, feedback, and a curriculum
 
-The last two methods share the abbreviation SAPO. They are separate works and also differ from Chapter 16's Soft Adaptive Policy Optimization. The table explains their relationship to foundational questions. Their reported gains do not establish a universal ranking across tasks or models.
+The objective in (18.6) presupposes that we can sample tasks, reset environments, execute actions, and obtain rewards. These requirements often determine whether agent RL is feasible. Kimi K2 describes synthetic tool trajectories alongside real execution environments; MiniMax M2.1 describes executable software tasks and rubric-guided application-development verification. [3, 10] These are different ways to supply training experience. They do not make a simulator or judge infallible.
+
+For our navigation environment, specify a task by
+
+$$
+x=(\text{grid},\text{obstacle distribution},\text{tool reliability},\text{budget}).
+$$
+
+Suppose early training gives $q=0.4$ and query cost $0.1$. Equation (18.13) then favors answering immediately: the current policy cannot use the observation well enough to justify its cost. Successful query trajectories can still improve $q$ through (18.14), but the coupled update may meanwhile reduce the query probability $p$. A curriculum can first supply reliable tool observations and simple maps, or SFT demonstrations that connect an observation to an appropriate action. As that conditional skill improves, the same reward can make querying beneficial. A batch containing only failures supplies no success contrast for a group-centered estimator.
+
+Let $D_k$ denote the task distribution at training stage $k$. The learning objective is now
+
+$$
+J_k(\theta)=\mathbb E_{x\sim D_k,\,\tau\sim p_\theta(\cdot\mid x)}[R_x(\tau)].
+$$
+
+Changing $D_k$ changes the training objective. Preserve a fixed held-out task distribution when deciding whether the curriculum helped. Diagnose failures before changing difficulty:
+
+| Observed failure | What needs investigation |
+|---|---|
+| No trajectory reaches the goal | Reachable tasks, exploration, useful demonstrations, or budget |
+| Correct observation, wrong route | Conditional decision skill or context retention |
+| Invalid tool arguments | Action representation and executable constraints |
+| Repeated tool calls without progress | Reward loopholes or excessive credit for intermediate actions |
+| Tool unavailable | Environment reliability and treatment of infrastructure errors |
+
+These diagnoses concern the probability model and feedback. They do not require a separate named optimizer for every failure type. Pure internal revision is another possible multi-turn task: the first answer becomes context for a later attempt, even without a tool. Calling a second attempt an environment interaction does not establish that it received new external information or that its self-evaluation is reliable.
+
+<a id="chapter-18--1892-representative-direction-learning-parallel-delegation"></a>
+
+### 18.9.2 Representative direction: Learning parallel delegation
+
+Kimi K2.5's PARL provides an actual model-training example of learning delegation. Its orchestrator is trained while workers remain frozen; auxiliary rewards for delegation and completed subtasks are annealed away, leaving the task outcome central. [8] This is a representative direction with a narrower adoption base than ordinary single-agent outcome RL.
+
+To see the mathematical consequence, extend our task: before answering, an orchestrator may request two independent map checks. Let $u_j$ be an orchestration action and $v_j$ a worker response drawn from a fixed worker policy $q$:
+
+$$
+p_\theta(\tau)
+=p_0\prod_j\pi_\theta(u_j\mid h_j)\,
+q(v_j\mid h_j,u_j)\,P(o_{j+1}\mid h_j,u_j,v_j).
+$$
+
+Differentiation contributes score terms only from $\pi_\theta$. Worker replies condition later decisions but supply no worker-policy gradient. If workers are trained jointly, their factors also depend on trainable parameters and the gradient must change accordingly.
+
+Now suppose the two checks take four and six time units and orchestration takes one. Sequential execution takes $1+4+6=11$ units; parallel execution takes $1+\max(4,6)=7$, under the assumption that resources permit both checks to run together. Starting ten unnecessary workers can increase total work without improving the completion time or answer. A useful objective therefore distinguishes success, elapsed time, and total resource use:
+
+$$
+R=R_{\mathrm{task}}-\lambda_{\mathrm{time}}C_{\mathrm{elapsed}}
+-\lambda_{\mathrm{work}}C_{\mathrm{total}}.
+$$
+
+This equation is our teaching objective, not a reconstruction of PARL's full implementation. It explains why a critical-path constraint and a work budget are different. Early auxiliary rewards may help explore delegation; they also create opportunities to reward empty or redundant subtasks. Their usefulness must be tested against independent task success after the auxiliary incentives are reduced.
+
+The production cases establish the importance of environment design, observable context, and credit assignment. Chapter 16 treats update objectives, Chapter 19 treats trajectory collection, and Chapter 20 treats distillation of trained capabilities. None of these interfaces requires assuming that all agent models use the same algorithm.
 
 <a id="chapter-18--1810-questions-and-answers"></a>
 
@@ -4682,15 +4724,19 @@ No. A shared value model can condition on history, role, and stage. The relevant
 
 ## References
 
-The navigation task, numerical examples, expanded derivations, and exercises are original teaching constructions. The cited systems illustrate applications. Sources and specified versions were checked on 2026-12-13.
+The navigation task, numerical examples, expanded derivations, and exercises are original teaching constructions. Official model reports support the adopted training cases; research implementations are identified separately. Sources and specified versions were checked on 2026-12-14.
 
 1. Bowen Jin et al. **Search-R1: Training LLMs to Reason and Leverage Search Engines with Reinforcement Learning.** arXiv:2503.09516v4, 21 July 2025. Section 3.1 and Appendix A support multi-turn modeling and retrieved-token masks. [Paper](https://arxiv.org/html/2503.09516v4); [author implementation](https://github.com/PeterGriffinJin/Search-R1).
 2. Xufang Luo et al. **Agent Lightning: Train ANY AI Agents with Reinforcement Learning.** arXiv:2508.03680v1, 5 August 2025. Sections 3.1–3.3 cover execution state, model observation, complete-turn actions, and credit assignment. [Paper](https://arxiv.org/html/2508.03680v1); [official implementation](https://github.com/microsoft/agent-lightning).
-3. Jian Li et al. **Improving Search Agent with One Line of Code.** arXiv:2603.10069v1, 10 March 2026. The named SAPO method introduces a conditional token-level KL constraint. [Paper](https://arxiv.org/abs/2603.10069v1).
-4. Dayang Liang et al. **SAPO: Single-Rollout Autoregressive Policy Optimization for Agentic Reinforcement Learning.** arXiv:2608.19842v4, 26 October 2026. Shared action/value modeling, turn-level GAE, and an auxiliary on-policy SARSA objective. [Paper](https://arxiv.org/abs/2608.19842v4).
+3. Kimi Team. **Kimi K2: Open Agentic Intelligence.** arXiv:2507.20534v1, 28 July 2025. Sections 3.1–3.2 describe agent-data synthesis, execution environments, and reward design. [Official technical report](https://arxiv.org/html/2507.20534v1).
+4. MiniMax. **MiniMax-M1: Scaling Test-Time Compute Efficiently with Lightning Attention.** arXiv:2506.13585v1, 16 June 2025. Section 4 covers execution-based software-engineering rewards and model-based feedback. [Official technical report](https://arxiv.org/html/2506.13585v1).
 5. Shiyu Zhao. **Mathematical Foundations of Reinforcement Learning.** Springer, 2025. Chapters 1, 9, and 10 supply the MDP, policy-gradient, baseline, and actor-critic foundations. [Original book repository](https://github.com/MathFoundationRL/Book-Mathematical-Foundation-of-Reinforcement-Learning).
 6. Leslie Pack Kaelbling, Michael L. Littman, and Anthony R. Cassandra. **Planning and Acting in Partially Observable Stochastic Domains.** *Artificial Intelligence* 101(1–2):99–134, 1998. The state/observation distinction and belief-state construction. [Author-hosted published paper](https://people.csail.mit.edu/lpk/papers/aij98-pomdp.pdf).
 7. Richard S. Sutton, Doina Precup, and Satinder Singh. **Between MDPs and Semi-MDPs: A Framework for Temporal Abstraction in Reinforcement Learning.** *Artificial Intelligence* 112(1–2):181–211, 1999. Temporal abstraction and duration-dependent continuation discounts. [Paper](https://ics.uci.edu/~dechter/courses/ics-295/winter-2018/papers/Sutton-Precup-Singh-AIJ99.pdf).
+8. Kimi Team. **Kimi K2.5: Visual Agentic Intelligence.** arXiv:2602.02276v1, 2 February 2026. Section 3 specifies the trainable orchestrator, frozen workers, staged rewards, and critical-step budget; Section 4.4.2 describes policy optimization. [Official technical report](https://arxiv.org/html/2602.02276v1).
+9. MiniMax. **Forge: Scalable Agent RL Framework and Algorithm.** Official engineering article, 13 February 2026. Sections 2.2 and 4 discuss context management inside the RL loop and reward design. [Article](https://www.minimax.io/news/forge-scalable-agent-rl-framework-and-algorithm).
+10. MiniMax. **MiniMax M2.1: Post-Training Experience and Insights for Agent Models.** Official engineering article, 22 January 2026. Agentic Data Synthesis describes executable tasks and agent-based verification. [Article](https://www.minimax.io/news/post-training-experience-and-insights-for-agent-models).
+11. MiniMax. **Forge V2.0: Cluster-Scale Agentic RL Systems and Algorithms Behind MiniMax M4.** Official engineering article, 4 December 2026. AFlow / Inference Gateway Integration distinguishes trainable policy turns and auxiliary calls. [Article](https://www.minimax.io/blog/forge-v2).
 
 ---
 
@@ -4704,7 +4750,7 @@ The navigation task, numerical examples, expanded derivations, and exercises are
 
 # Chapter 19 Behavior Policies, Asynchronous Sampling, and Training Systems
 
-> This chapter extends Section 10.3 of the original book and Chapters 13, 16, and 18 of this supplement. Starting from importance sampling, we examine how model versions, decoding rules, long sequences, and asynchronous execution change the training distribution. We then derive the V-trace value target. The reader should learn to distinguish exact probability identities from stability-motivated approximations, and to identify the information a training system must retain.
+> This chapter extends Section 10.3 of the original book and Chapters 13, 16, and 18 of this supplement. Starting from importance sampling, we examine how model versions, decoding rules, long sequences, and asynchronous execution change the training distribution. We connect these questions to partial rollouts and agent-training systems used by Kimi and MiniMax. A classical V-trace derivation is optional. The reader should learn to distinguish exact probability identities from stability-motivated approximations, and to identify the information a training system must retain.
 
 <a id="chapter-19--191-motivating-example-the-model-has-changed-before-the-data-arrive"></a>
 
@@ -4712,7 +4758,7 @@ The navigation task, numerical examples, expanded derivations, and exercises are
 
 Suppose a sampler starts a long response using parameter version 100. Before it finishes, the learner has reached version 104. Which policy generated the actions? Which probability belongs in the denominator of an update ratio? If generation also used temperature or top-$p$ sampling, was version 100's original softmax the actual sampling distribution?
 
-These questions affect the gradient. Parallel generation can increase hardware utilization while increasing data waiting time or policy lag. IMPALA studies off-policy correction when actors and learners are separated in classical RL. PipelineRL studies asynchronous LLM training with weight updates during long-sequence generation. [1, 2]
+These questions affect the gradient. Parallel generation can increase hardware utilization while increasing data waiting time or policy lag. Kimi K3 describes trajectories spanning policy iterations through partial rollouts; MiniMax M4 describes semi-asynchronous rollout scheduling. [6, 8] The shared problem is how to use delayed experience. Their disclosed updates need not coincide. IMPALA and PipelineRL provide useful classical and research comparisons, respectively. [1, 2]
 
 We first set aside hardware details. With a fixed task and environment, the mathematical question is: how can samples generated by $\mu$ estimate an objective for another policy $\pi_\theta$?
 
@@ -4931,11 +4977,16 @@ The missing correction was the probability of reaching the second-step prefix.
 
 An expression containing $\pi/\mu$ and a minimum is not enough to identify the algorithm. We need to know whether the weight acts on returns, advantages, TD residuals, or an optimization objective.
 
-<a id="chapter-19--196-v-trace-correcting-multi-step-value-estimates"></a>
+<a id="chapter-19--196-optional-classical-example-v-trace"></a>
 
-## 19.6 V-trace: Correcting multi-step value estimates
+## 19.6 Optional classical example: V-trace
 
-V-trace was introduced in IMPALA. [1] This section assumes a sufficient state representation. In a partially observable agent, a sufficient history can serve this role. Let the value approximation be $V_\phi$.
+V-trace was introduced in IMPALA. [1] It is included to explain how truncation can change a value fixed point, not as a claim about the optimizer used by today's flagship LLMs. Readers following the production-training path can continue to Section 19.8. The optional derivation and worked example also support Chapter 21's finite-policy checks.
+
+<details>
+<summary>Derivation and worked example: Truncated multi-step value correction</summary>
+
+This discussion assumes a sufficient state representation. In a partially observable agent, a sufficient history can serve this role. Let the value approximation be $V_\phi$.
 
 <a id="chapter-19--1961-starting-from-the-td-residual"></a>
 
@@ -5089,37 +5140,61 @@ The actor uses the corrected target of the **next** state to approximate an acti
 
 This sample's full, untruncated trajectory weight is $2(0.5)=1$, giving a weighted total reward of one; its V-trace target $v_1$ is $0.75$. Different estimators are not expected to coincide on every individual sample. Nor should the truncated actor coefficient in (19.16) be advertised as the exact trajectory-gradient estimator in (19.6).
 
-<a id="chapter-19--198-algorithm-asynchronous-updates-with-behavior-records"></a>
+To implement this classical example, evaluate current values and behavior ratios, compute (19.14) backwards, and use detached $v_t$ as value targets. The actor uses detached coefficients from (19.16), not $v_t-V_\phi(s_t)$. A fragment boundary bootstraps; true termination does not. These distinctions do not imply that a system without a learned critic should add one. For example, PipelineRL's reported configuration uses capped importance-weighted REINFORCE rather than V-trace. [2]
 
-## 19.8 Algorithm: Asynchronous updates with behavior records
+</details>
+
+<a id="chapter-19--198-a-training-loop-with-partial-rollouts"></a>
+
+## 19.8 A training loop with partial rollouts
+
+The following flow describes the interfaces needed for long-horizon RL. It is a teaching abstraction, not an assertion that different model teams use identical software or losses.
+
+```mermaid
+flowchart TD
+    A["Task and policy snapshot"] --> B["Agent rollout and environment"]
+    B --> C["Reward and trajectory queue"]
+    C --> D["Policy update"]
+    D --> A
+    B --> E["Paused trajectory and sandbox"]
+    E --> B
+```
+
+Each transition carries mathematical information:
+
+| Interface | Information required by the learning problem |
+|---|---|
+| Task → rollout | Initial environment, task identity, sampling policy, decoding rules and budget |
+| Rollout → queue | Actual contexts, action/observation provenance, sampled-token probabilities, rewards and ending reasons |
+| Queue → learner | Group membership, completion/selection rule, behavior versions and accepted lag |
+| Learner → sampler | Updated parameters and the rule for refreshing inference/cache state |
+| Pause → resume | Executed actions, environment state and a reproducible continuation context |
+
+A **partial rollout** pauses an unfinished interaction so other completed experience can be used. It does not declare that the task ended or failed. Kimi K3 describes resuming paused trajectories across iterations and updating when a prompt's response group is complete. MiniMax M4 combines partial rollouts with semi-asynchronous execution. [6, 8] In either case, a resumed trajectory may contain actions generated by different policy versions.
+
+Consider four trajectories with durations $(1,1,1,9)$. Strict synchronization waits nine units before updating. Pausing the fourth after one unit permits an earlier update, but its later actions can then use a newer policy. Retaining only the first three would additionally select the training data by completion time. These are two separate changes: policy staleness and sample selection.
 
 ~~~text
-Algorithm 19.1: A teaching version of V-trace actor-critic
+Algorithm 19.1: Collect, complete, and update long-horizon trajectories
 
-Actor:
-1. Obtain policy parameters and their version identifier.
-2. Generate a trajectory fragment in the specified task environment.
-3. For every action, record:
-   sufficient state/history, action, reward, true-termination flag,
-   actual behavior log probability, policy version, and decoding settings.
-4. Send the fragment to the queue and continue sampling.
+Input: a specified task distribution, group size, reward rule,
+       update objective, staleness limit, and queue-selection rule.
 
-Learner:
-1. Check the alignment of actions, rewards, probabilities, and ending flags.
-2. Evaluate current-policy log probabilities for the recorded actions
-   and value predictions for the corresponding states.
-3. Compute ratios from log πθ - log μ and apply the specified caps.
-4. Compute v backwards using (19.14).
-   True termination: continuation value 0.
-   Collection boundary: bootstrap from the boundary state's Vφ.
-5. Form a squared value loss with stop_gradient(v) as the target.
-6. Compute (19.16) and stop gradients through the entire actor coefficient.
-7. Minimize -mean[log πθ(a|s) × stop_gradient(A_VT)]
-   and the value loss. Add entropy regularization only under a stated objective.
-8. Publish the new policy version; record lag and correction statistics.
+1. Assign task and trajectory identifiers; collect under recorded policies.
+2. At every model call, store the actual input, trainable action mask,
+   behavior log probabilities, decoding settings, and policy version.
+3. Execute tools and attach observations and rewards to the correct actions.
+4. Pause or resume unfinished trajectories according to the scheduler.
+   Preserve the environment; do not convert a pause into terminal failure.
+5. Admit completed samples/groups using the specified queue rule.
+   Retain the distinction between task failure and infrastructure failure.
+6. Recompute learner log probabilities on the recorded contexts;
+   evaluate the chosen objective with its stated ratios, masks and denominator.
+7. Update parameters, publish the new version, and refresh sampler state.
+8. Track independent task quality together with lag, selection and throughput.
 ~~~
 
-This algorithm explains the components of V-trace. It does not reproduce every contemporary LLM framework. In particular, the reported PipelineRL experiments use importance-weighted REINFORCE with capped weights; calling that configuration a V-trace implementation would be inaccurate. [2]
+The algorithm deliberately leaves the update objective explicit. CISPO, PPO-style clipping, and a value-correction method act on different quantities; Chapter 16 explains the first two. During on-policy distillation, teacher scores can replace task-return advantages without turning teacher outputs into sampled student actions; Chapter 20 develops that objective. A correct queue cannot repair an incorrectly specified loss, and a correct loss cannot recover missing trajectory provenance.
 
 <a id="chapter-19--199-mathematical-information-that-a-training-system-must-preserve"></a>
 
@@ -5135,6 +5210,8 @@ In-flight weight updates may generate one response using several parameter versi
 
 A field named “behavior log probability” must also state whether it is measured before or after temperature and filtering. A raw-logit probability and the probability actually used to sample an action are different quantities.
 
+There is also an implementation consistency problem. Two engines with identical weights can differ because of numerical kernels or quantization. MiniMax-M1 reports a training/inference precision mismatch, and M4's engineering account explicitly addresses distribution alignment. [8, 9] In a toy calculation, a systematic probability ratio of $1.01$ across 100 sampled positions multiplies to about $2.70$. This is not an empirical error estimate; it shows why a small local discrepancy cannot automatically be ignored in a long trajectory. A ratio records the distributions being compared, not merely their checkpoint names.
+
 <a id="chapter-19--1992-queues-and-completion-times-can-select-the-data"></a>
 
 ### 19.9.2 Queues and completion times can select the data
@@ -5148,6 +5225,8 @@ D_{\mathrm{received}}(x)=
 $$
 
 Tasks with shorter responses or easier completion may receive more weight. This is an analysis of a specified selection mechanism, not a claim that every asynchronous system has this bias. Consuming all submitted tasks, explicitly handling timeouts, and maintaining a fixed evaluation distribution help make the resulting objective clear.
+
+For example, suppose half the intended tasks are short and half are long, but completion probabilities within the collection window are $1$ and $0.1$. The received proportions are then $10/11$ and $1/11$. Correcting action probabilities alone does not restore the missing task balance. MiniMax M2.5's windowed-FIFO design limits how far completed tasks can overtake earlier unfinished ones. [7] It addresses the scheduling trade-off; finite windows, timeouts, and discarded trajectories still need examination. The learning distribution must be measured after these choices.
 
 Discarding failed calls, storing only verified responses, or repeatedly sampling until success also changes the data distribution. Such choices may be useful, but they should have an explicit statistical interpretation.
 
@@ -5208,6 +5287,10 @@ PPO uses a local surrogate. Stale data can differ substantially in state distrib
 
 They may have the same numerical value, but their roles remain different. $\bar\rho$ affects the ideal value fixed point; $\bar c$ controls propagation of later residuals.
 
+**Is a paused rollout a terminal sample?**
+
+No. A pause is a collection event. If the environment and policy can continue, the trajectory needs continuation or a justified bootstrap. Assigning failure at every scheduler pause changes the reward problem and can favor short tasks.
+
 **Is saving a checkpoint enough to recompute log probabilities?**
 
 Only if that checkpoint and the other recorded conditions reconstruct the actual conditional sampling distribution. In-flight updates, mixed caches, and decoding transformations require additional information.
@@ -5240,13 +5323,17 @@ Only if that checkpoint and the other recorded conditions reconstruct the actual
 
 ## References
 
-The numerical examples, selection-bias derivation, and implementation questions are original teaching constructions. V-trace's definition and ideal fixed-point result come from IMPALA. The chapter does not extend its tabular theory to arbitrary neural-network optimization. Sources were checked on 2026-12-13.
+The numerical examples, selection-bias derivation, and implementation questions are original teaching constructions. V-trace's definition and ideal fixed-point result come from IMPALA. The chapter does not extend its tabular theory to arbitrary neural-network optimization. Official model reports support the production cases; research systems are identified separately. Sources were checked on 2026-12-14.
 
 1. Lasse Espeholt et al. **IMPALA: Scalable Distributed Deep-RL with Importance Weighted Actor-Learner Architectures.** ICML 2018, *PMLR* 80:1407–1416. Section 4, equations (1)–(3), Section 4.2, and Appendix A support the targets, actor coefficient, and fixed point. [Proceedings](https://proceedings.mlr.press/v80/espeholt18a.html); [paper](https://proceedings.mlr.press/v80/espeholt18a/espeholt18a.pdf).
 2. Alexandre Piché, Ehsan Kamaloo, Rafael Pardinas, and Dzmitry Bahdanau. **PipelineRL: Faster On-policy Reinforcement Learning for Long Sequence Generation.** arXiv:2509.19128v1, 23 September 2025. Section 2 describes importance-weighted REINFORCE; Sections 4 and 5.1 cover pipelining, in-flight updates, and KV-cache effects. [Paper](https://arxiv.org/html/2509.19128v1); [official implementation](https://github.com/ServiceNow/PipelineRL).
 3. Ari Holtzman et al. **The Curious Case of Neural Text Degeneration.** ICLR 2020; arXiv:1904.09751v2, 14 February 2020. Nucleus sampling and renormalization of a retained candidate set. [Paper](https://arxiv.org/abs/1904.09751v2).
 4. John Schulman et al. **Proximal Policy Optimization Algorithms.** arXiv:1707.06347v2, 28 August 2017. Local surrogates and repeated minibatch updates. [Paper](https://arxiv.org/abs/1707.06347v2).
 5. Google DeepMind. **RLax, `rlax/_src/vtrace.py`.** Official implementation, repository commit `036c859d6be16659db1dce7e4381431149a8eed3`, inspected 2026-12-13. Separates value errors, next-state bootstrap targets, and policy-gradient advantages. [Pinned source](https://github.com/google-deepmind/rlax/blob/036c859d6be16659db1dce7e4381431149a8eed3/rlax/_src/vtrace.py).
+6. Kimi Team. **Kimi K3: Open Frontier Intelligence.** arXiv:2607.24653v2. Sections 4.1.2 and 5.3 describe partial rollouts, complete response groups, and retained sandbox state. [Official technical report](https://arxiv.org/html/2607.24653v2).
+7. MiniMax. **Forge: Scalable Agent RL Framework and Algorithm.** Official engineering article, 13 February 2026. Section 3.1 defines the windowed-FIFO scheduling rule. [Article](https://www.minimax.io/news/forge-scalable-agent-rl-framework-and-algorithm).
+8. MiniMax. **Forge V2.0: Cluster-Scale Agentic RL Systems and Algorithms Behind MiniMax M4.** Official engineering article, 4 December 2026. Partial rollouts, semi-asynchronous execution, AFlow, and training/inference alignment. [Article](https://www.minimax.io/blog/forge-v2).
+9. MiniMax. **MiniMax-M1: Scaling Test-Time Compute Efficiently with Lightning Attention.** arXiv:2506.13585v1, 16 June 2025. Section 3.2 discusses precision mismatch between inference and training. [Official technical report](https://arxiv.org/html/2506.13585v1).
 
 ---
 
@@ -5260,17 +5347,17 @@ The numerical examples, selection-bias derivation, and implementation questions 
 
 # Chapter 20 Pretraining, Self-Training, Reinforcement Learning, and Distillation
 
-> This chapter builds on the likelihood and policy-gradient objectives in Chapter 11, the KL analysis in Chapter 12, and the group baselines in Chapter 15. We examine the complete training process by writing down the objective at each stage: when a model imitates data, when it optimizes its sampled behavior, when a student learns from a teacher, and when reinforcement learning is applied to ordinary text prediction.
+> This chapter builds on the likelihood and policy-gradient objectives in Chapter 11, the KL analysis in Chapter 12, and the group baselines in Chapter 15. We examine the complete training process by writing down the objective at each stage: when a model imitates data, when it optimizes its sampled behavior, when a student learns from a teacher, and how RL-trained specialists are consolidated into one model. Optional research on RL-derived text prediction is separated in Appendix E.
 
 <a id="chapter-20--201-motivating-question-what-does-a-training-stage-name-tell-us"></a>
 
 ## 20.1 Motivating question: What does a training-stage name tell us?
 
-Consider three operations. We can keep successful routes and apply supervised fine-tuning. We can sample routes and use success rewards in a policy gradient. We can also generate a thought and score whether it helps predict the next piece of text. All three may appear in one language-model project, but their optimization variables and gradient paths differ.
+Consider three operations. We can keep successful routes and apply supervised fine-tuning. We can sample routes and use success rewards in a policy gradient. We can also let a student visit a prefix and ask an RL-trained teacher for a distribution over its next action. All three may appear in one language-model project, but their optimization variables and gradient paths differ.
 
 Two descriptions are useful. A project has stages such as pretraining, continued pretraining, SFT, post-training, and distillation. Its mathematical updates may use maximum likelihood, reward-weighted likelihood, preference losses, policy gradients, or distribution matching. One stage can combine several mechanisms, and one mechanism can appear at several stages.
 
-Initialization is another separate choice. Training from random parameters, continuing an existing base model, and starting from a model that already reasons well are different experiments. Work on RL signals derived from ordinary text demonstrates particular combinations of initialization, data, budget, and evaluation. Those conditions determine the scope of its conclusions. [3–5]
+Initialization is another separate choice. Training from random parameters, continuing an existing base model, and starting from a model that already reasons well are different experiments. Actual model reports document different combinations of initialization, data, rewards, and transfer stages. Those dependencies, rather than the stage name alone, determine the learning problem. [8,11–15]
 
 <a id="chapter-20--202-how-filtering-creates-a-new-training-distribution"></a>
 
@@ -5502,184 +5589,134 @@ Here $B$ is the number of student-generated responses, $T_i$ their valid lengths
 
 If the objective is instead written as $\mathbb E_{s\sim d_{\pi_\theta}}[D_s(\theta)]$ and its complete derivative is desired, the parameter dependence of $d_{\pi_\theta}$ must also be handled. Fixed-prefix updates follow a different differentiation convention. Chapter 19's distinction between behavior and target distributions remains relevant.
 
-<a id="chapter-20--205-constructing-reinforcement-learning-tasks-from-ordinary-text"></a>
+<a id="chapter-20--2044-consolidating-rl-trained-specialists-with-on-policy-distillation"></a>
 
-## 20.5 Constructing reinforcement-learning tasks from ordinary text
+### 20.4.4 Consolidating RL-trained specialists with on-policy distillation
 
-<a id="chapter-20--2051-reasoning-before-prediction"></a>
+Suppose one expert solves navigation tasks and another uses a query tool well. We want one student that can do both. Sampling only successful teacher responses supplies demonstrations, but gives little supervision at prefixes produced by the student's own mistakes. On-policy distillation instead lets the student act and asks the relevant teacher how it would distribute probability at those same prefixes.
 
-### 20.5.1 Reasoning before prediction
+This mechanism now has direct model-training evidence. DeepSeek-V4 uses full-vocabulary reverse-KL distillation; Kimi K3 and MiniMax M4 disclose sampled-token teacher/student log-ratio signals within their training procedures. [11–13] These are different estimators and implementations of a related goal. Distillation in this setting consolidates specialists into a general model; it need not reduce parameter count.
 
-Chapter 11 gives the conventional next-token prediction objective. Now take a text prefix $u$ and its observed next token $v$. Ask the model to generate a thought $c$ and then a prediction $\hat v$. Treat $(c,\hat v)$ as an action sequence and define
-
-$$
-J_{\mathrm{match}}(\theta)
-=\mathbb E_{(u,v)\sim\mathcal D}
-\mathbb E_{(c,\hat v)\sim\pi_\theta(\cdot\mid u)}
-[\mathbf1\{\hat v=v\}].
-\tag{20.12}
-$$
-
-The data provide a verifiable label, while the model provides sampled actions. The binary example in Chapter 11 shows that maximizing this match reward differs from fitting the full next-token distribution by cross-entropy.
-
-<a id="chapter-20--2052-rpt-and-prefix-matching-rewards"></a>
-
-### 20.5.2 RPT and prefix-matching rewards
-
-Reinforcement Pre-Training, or RPT, turns text prefixes into reasoning tasks and checks predictions against the observed continuation. [3] Its actual prediction rule is more detailed than the single-token idealization (20.12). A prediction can span several tokens, so it compares byte prefixes and requires the predicted length to end at a ground-truth token boundary.
-
-Let $b_{\mathrm{gt}}$ be the true continuation bytes, $b_{\mathrm{pred}}$ the predicted bytes, $\ell$ their predicted length, and $\mathcal B$ the valid ground-truth token-boundary lengths. Then
-
-$$
-R_{\mathrm{RPT}}
-=\mathbf1\{b_{\mathrm{pred}}=b_{\mathrm{gt}}[1:\ell],\ \ell\in\mathcal B\}.
-\tag{20.13}
-$$
-
-Answer extraction, boundaries, and formatting rules therefore affect the reward. The training can use the GRPO machinery already developed in earlier chapters.
-
-The v1 experiments initialize from DeepSeek-R1-Distill-Qwen-14B, use OmniMATH text, and filter positions for prediction difficulty. [3, Section 3.3] They support conclusions about this objective under that initialization and corpus. They do not establish that general pretraining from random initialization can be replaced in all settings.
-
-<a id="chapter-20--2053-the-observed-next-token-and-a-plausible-next-token"></a>
-
-### 20.5.3 The observed next token and a plausible next token
-
-A corpus supplies one observed continuation at a position. Another continuation may be plausible and still receive zero matching reward. The distinction follows from the objective. Probability calibration requires cross-entropy or distributional evaluation; exact guessing requires match accuracy; reasoning transfer requires separate downstream tasks.
-
-The true continuation $v$ must also remain unavailable to the thought-generating policy. The scorer can read it. Giving it to the policy in advance changes the information available and leaks the target.
-
-<a id="chapter-20--206-replacing-binary-matching-with-predictive-improvement"></a>
-
-## 20.6 Replacing binary matching with predictive improvement
-
-<a id="chapter-20--2061-a-log-likelihood-ratio-reward"></a>
-
-### 20.6.1 A log-likelihood-ratio reward
-
-Binary matches can be sparse. Alternatively, ask whether a thought improves prediction of the observed continuation. Let $p_\omega(v\mid u,c)$ be a thought-conditioned predictor and $p_{\bar\omega}(v\mid u)$ a no-thought baseline. Define
-
-$$
-R_{\mathrm{gain}}(u,v,c)
-=\log p_\omega(v\mid u,c)-\log p_{\bar\omega}(v\mid u).
-\tag{20.14}
-$$
-
-First freeze both predictors and optimize only the thought policy $\pi_\theta(c\mid u)$. The gradient is
-
-$$
-\nabla_\theta J
-=\mathbb E[R_{\mathrm{gain}}\nabla_\theta\log\pi_\theta(c\mid u)].
-\tag{20.15}
-$$
-
-At fixed $u,c$, expectation over $p_{\mathrm{data}}(v\mid u)$ gives
+Fix a prefix $s$, a frozen teacher distribution $q(a\mid s)$, and a student $p_\theta(a\mid s)$ with compatible vocabulary and support. The local reverse-KL loss and its gradient are
 
 $$
 \begin{aligned}
-\mathbb E_v[R_{\mathrm{gain}}]
-&=\sum_vp_{\mathrm{data}}(v\mid u)
-\log\frac{p_\omega(v\mid u,c)}{p_{\bar\omega}(v\mid u)}\\
-&=H(p_{\mathrm{data}},p_{\bar\omega})
--H(p_{\mathrm{data}},p_\omega(\cdot\mid u,c)).
+\ell_s(\theta)&=\sum_a p_\theta(a\mid s)
+\log\frac{p_\theta(a\mid s)}{q(a\mid s)},\\
+\nabla_\theta\ell_s
+&=\mathbb E_{a\sim p_\theta}
+\left[\log\frac{p_\theta(a\mid s)}{q(a\mid s)}
+\nabla_\theta\log p_\theta(a\mid s)\right].
 \end{aligned}
-\tag{20.16}
+\tag{20.23}
 $$
 
-The expected score is the reduction in cross-entropy relative to the baseline. This is a scoring identity. A positive score on one sample says that the predictor assigns that sample more probability; it does not prove the thought's semantic correctness.
-
-<a id="chapter-20--example-202-two-thoughts-with-opposite-predictive-effects"></a>
-
-### Example 20.2: Two thoughts with opposite predictive effects
-
-Suppose the next command in a navigation record is `D`. Its probability without a thought is $0.25$. Thought $c_1$ changes it to $0.5$, and thought $c_2$ changes it to $0.125$. Therefore,
+The derivative initially contains an additional $1$ in the coefficient. It cancels because $\sum_a\nabla_\theta p_\theta(a\mid s)=0$. Therefore, at the sampling snapshot, ascending with detached coefficient
 
 $$
-R_1=\log2\approx0.6931,\qquad
-R_2=-\log2\approx-0.6931.
-\tag{20.17}
+a_{\mathrm{KD}}(s,a)=
+\operatorname{sg}\!\left[
+\log q(a\mid s)-\log p_{\mathrm{old}}(a\mid s)\right]
+\tag{20.24}
 $$
 
-If the thoughts are equally likely, mean reward is zero. With $P(c_1)=\sigma(\alpha)$, the derivative at probability $1/2$ is
+has the negative expected local-KL gradient. This is a fixed-prefix, on-policy statement with no clipping. It does not differentiate the student's state-visitation distribution, and a token-local coefficient is not automatically the reward-to-go gradient of a full sequence objective. The distinction in Section 20.4.3 still applies.
+
+**Example 20.3: Learning at a student's mistaken prefix.** After an unnecessary query, let the student assign $(0.5,0.5)$ to “move toward the goal” and “query again,” while a teacher assigns $(0.8,0.2)$. The two coefficients are $\log(1.6)\approx0.4700$ and $\log(0.4)\approx-0.9163$. If $\alpha$ is the student's binary logit, the expected ascent update at $p=1/2$ is
 
 $$
-\frac{\partial J}{\partial\alpha}
-=\frac14(R_1-R_2)=\frac12\log2\approx0.3466.
-\tag{20.18}
+\mathbb E[a_{\mathrm{KD}}\nabla_\alpha\log p_\alpha]
+=\frac14\log4\approx0.3466.
+\tag{20.25}
 $$
 
-An ascent step increases the first thought's probability. The calculation concerns the specified prediction score; it provides no general guarantee that probability-improving explanations are truthful.
+The student learns to stop repeating the query even though this prefix need not occur in the teacher's own demonstrations. If the teacher is unreliable at that prefix, the same mechanism transfers its error.
 
-<a id="chapter-20--2062-quiet-star-and-rlp"></a>
-
-### 20.6.2 Quiet-STaR and RLP
-
-Quiet-STaR generates internal thoughts at text positions and obtains REINFORCE feedback from prediction of subsequent observed tokens. Its implementation includes parallel thought generation and a prediction-mixing head. [4] Text therefore supplies feedback without requiring a human-written rationale at every training position.
-
-Quiet-STaR also includes a negative-log-likelihood loss for predicting observed text. That term trains the prediction/mixing components and supplies a next-token signal to the base model, alongside the REINFORCE update for rationale generation. Its v2 procedure suppresses negative rewards in the latter term as a stability heuristic; the paper explicitly notes possible bias. [4, Section 4.4.3] The method thus combines learning which thoughts to generate with learning to predict from them. The frozen-predictor derivation above isolates only the first mechanism.
-
-RLP, *Reinforcement as a Pretraining Objective*, v2 compares a thought-conditioned predictor with a no-thought EMA teacher using a reward of the form (20.14). It shares network parameters between thought generation and prediction, while stopping the reward-scoring gradient in the policy update. [5, Section 2]
-
-**Version-specific reading.** Section 2.4 and Algorithm 1 of v2 specify no additional standard NTP loss; policy updates act on generated thought tokens. The introduction also mentions interleaving with likelihood training, which conflicts with that explicit description. Here we follow the stated method and algorithm and do not infer an unreported training configuration. The inconsistency remains a limitation of the source, rather than evidence for an unspecified mixed objective.
-
-Its corrected group advantage is
+For several experts, let $d$ denote a task domain and $e$ an optional effort level. Select a teacher $q_{d,e}$ using the declared task mixture. A fixed-prefix teaching objective is
 
 $$
-\widehat A_i=\frac{K}{K-1}(R_i-\bar R),
-\qquad\bar R=\frac1K\sum_jR_j.
-\tag{20.19}
+\mathcal L_{\mathrm{local}}(\theta)
+=\mathbb E_{(d,e,x),\,s\sim d_{\pi_{\mathrm{old}}}}
+\left[D_{\mathrm{KL}}\!\left(
+\pi_\theta(\cdot\mid s,e)\Vert q_{d,e}(\cdot\mid s)
+\right)\right].
+\tag{20.26}
 $$
 
-This equals the leave-one-out advantage. The update also uses token ratios, clipping, and thought-length normalization. Unbiasedness of the baseline component does not establish unbiasedness of the entire clipped, normalized procedure with a changing scorer.
+Here $d_{\pi_{\mathrm{old}}}$ is a frozen prefix distribution with an explicitly chosen weighting over positions. Routing teachers by domain avoids requiring a coding expert to supervise an unrelated task. Averaging reverse KLs to several teachers at the *same* prefix instead favors a normalized geometric combination of their probabilities; matching an arithmetic mixture defines a different objective. Neither operation means averaging model weights.
 
-<a id="chapter-20--2063-shared-parameters-require-a-precise-derivative"></a>
+An implementable teaching loop is:
 
-### 20.6.3 Shared parameters require a precise derivative
+    Freeze the current student snapshot and the chosen domain/effort teachers.
+    Sample tasks from the stated domain mixture.
+    Let the student generate actions and receive actual environment observations.
+    Query the assigned teacher at the same observable prefixes.
+    Compute full-vocabulary local KL, or detached sampled-token log-ratio signals.
+    If using clipping, stale-data correction, or token averaging, state those choices.
+    Update only the student on trainable action tokens; then refresh its snapshot.
+    Evaluate each domain, effort budget, and the consolidated model independently.
 
-If the scorer also uses current parameters, the reward is $R_\theta(c)$. The full derivative is
+The unclipped calculation (20.23) is the mathematical reference. Production clipping limits extreme signals but changes that gradient; local importance weights do not fully correct a changed distribution of prefixes. Teacher scoring also consumes compute, and access to only text completions cannot supply arbitrary token distributions. Long trajectories may reach states outside the teacher's competence. These limitations explain why teacher selection, rollout freshness, horizon, masks, and independent evaluation are part of the method, alongside the KL direction.
 
-$$
-\nabla_\theta\mathbb E_{c\sim\pi_\theta}[R_\theta(c)]
-=\mathbb E[R_\theta(c)\nabla_\theta\log\pi_\theta(c)]
-+\mathbb E[\nabla_\theta R_\theta(c)].
-\tag{20.20}
-$$
+<a id="chapter-20--205-conventional-pretraining-and-the-boundary-of-rl-derived-text-objectives"></a>
 
-Detaching the reward retains only the first term. One interpretation freezes the scored rewards for an update and optimizes behavior against them. When shared network parameters later change, the scorer may change too. This can be an intentional algorithm, but its update is not the full derivative in (20.20).
+## 20.5 Conventional pretraining and the boundary of RL-derived text objectives
 
-The cross-entropy identity (20.16), the policy-gradient property for a frozen reward, and the stability of a shared-network implementation are separate statements. Approximate finite-step optimization, clipping, function approximation, and a moving scorer do not inherit a monotonic-improvement guarantee from that identity. The derivative distinction here is our independent analysis of the stated objective; it should not be attributed to a stronger theorem in [5].
+Conventional pretraining supplies the initial distribution from which later rollouts are drawn. Its next-token likelihood objective was derived in Section 11.4. SFT changes the examples and the scored positions; filtered SFT changes their distribution according to (20.2). None of these changes alone introduces a score-function reward update. Even an excellent verifier cannot reinforce a useful behavior that the initial policy never samples. Conversely, preserving useful language behavior may require an auxiliary likelihood loss during post-training. InstructGPT's PPO-ptx experiments provide a concrete example of mixing pretraining gradients with RL updates. [14, Section 3.1]
 
-<a id="chapter-20--2064-what-group-centering-removes"></a>
-
-### 20.6.4 What group centering removes
-
-For one prefix, suppose the baseline score $B=\log p_{\bar\omega}(v\mid u)$ is identical for all sampled thoughts. Let their conditioned scores be $S_i$. Since $R_i=S_i-B$,
+For a textbook mixture with fixed data and a parameter-independent reward, write
 
 $$
-R_i-\bar R=(S_i-B)-(\bar S-B)=S_i-\bar S.
-\tag{20.21}
+\mathcal J_{\mathrm{mix}}(\theta)
+=\mathbb E_{x,y\sim\pi_\theta}[R(x,y)]
+-\beta\,\mathbb E_x D_{\mathrm{KL}}(\pi_\theta\Vert\pi_{\mathrm{ref}})
++\lambda\,\mathbb E_{u,v\sim\mathcal D_{\mathrm{text}}}
+\log\pi_\theta(v\mid u).
+\tag{20.27}
 $$
 
-Thus, the common baseline cancels from a purely group-centered policy coefficient. It may still support reporting absolute improvement or an additional filtering or scaling step. To claim that it changes the centered coefficient, one must identify such an additional operation. This conclusion is an algebraic analysis of the objective.
+The first term uses model-generated actions; the last uses data-provided targets. Their gradients add, but their sampling distributions and purposes remain distinct. The coefficient, data mixture, and reference are choices, rather than consequences of the phrase “RL fine-tuning.” This expression illustrates the mechanism; it is not an exact reconstruction of every production objective.
 
-<details>
-<summary>Further discussion: Expected log probability and log expected probability</summary>
+RPT, Quiet-STaR, and RLP instead construct rewards from prediction of ordinary text. Their mathematical distinctions remain useful, but the reviewed evidence does not justify teaching them as required stages of influential-model training. [3–5] The retained derivations and their initialization limitations are in [Appendix E](#research-extension). A claim that such an objective improves a continued-training experiment must be separated from a claim that it replaces next-token pretraining from random initialization.
 
-For fixed $u,v$, define the marginal predictor
+<a id="chapter-20--206-a-disclosed-end-to-end-case-deepseek-r1"></a>
+
+## 20.6 A disclosed end-to-end case: DeepSeek-R1
+
+Why alternate supervised and reinforcement updates if both can improve answers? A disclosed pipeline lets us track which model supplies data and which checkpoint receives each update. DeepSeek-R1 provides such a case; the following is a compact reconstruction of its reported dependencies, not a universal stage order. [8, Section 3 and Appendix B.3]
+
+| Stage | Starting point and data source | Update and feedback | Link to the mathematical development |
+|---|---|---|---|
+| Cold start | DeepSeek-V3-Base and curated long-reasoning demonstrations | Supervised token likelihood | 11.4: data targets and action masks |
+| Reasoning RL | Cold-start checkpoint and sampled responses to verifiable tasks | GRPO with rule-based correctness/format feedback and stated auxiliary rewards | 15–17: relative rewards, sampling, and verifier limits |
+| Rejection sampling and SFT | Useful reasoning outputs from the RL checkpoint, combined with non-reasoning data | Curate demonstrations, then train the base model on the combined data | 20.2: acceptance changes response and task distributions |
+| Final RL | The resulting SFT checkpoint and a broader task mixture | Verifiable feedback for reasoning; learned feedback for general helpfulness and safety | 12, 15, 17: different rewards can share a policy-update interface |
+| Distilled smaller models | Selected R1-generated responses and smaller base models | Supervised fine-tuning in the reported distillation experiments | 20.4.1: the teacher's RL does not imply student RL |
+
+The third row matters: it is possible to collect data with one checkpoint and initialize the next supervised model from another. Continuing to optimize the RL checkpoint and retraining a base checkpoint on its selected outputs are different procedures.
+
+<a id="chapter-20--a-grid-calculation-of-the-phase-transition"></a>
+
+### A grid calculation of the phase transition
+
+Suppose a reasoning expert generates the three routes with probabilities $(0.5,0.25,0.25)$ and binary correctness $(1,1,0)$. Rejection sampling yields $(2/3,1/3,0)$, as in Example 20.1. A different checkpoint trained on these outputs can acquire that preference between observed routes without executing a reward-gradient update. If the final RL stage gives successful routes scores $(1,0.8)$ because the second has an extra cost, the on-policy gradient at probabilities $(2/3,1/3)$ is
 
 $$
-\widetilde p(v\mid u)=\mathbb E_{c\sim\pi}[p_\omega(v\mid u,c)].
+g=\left(\frac23\left(1-\frac{14}{15}\right),
+\frac13\left(\frac45-\frac{14}{15}\right)\right)
+=\left(\frac{2}{45},-\frac{2}{45}\right).
+\tag{20.28}
 $$
 
-Concavity of the logarithm gives
+This calculation uses a two-route policy after ideal filtering and ignores KL to isolate the reward effect. Success-only imitation preserves the sampled $2:1$ ratio; subsequent cost-sensitive RL can change it. It does not prove that the real pipeline needs every stage or that every final RL update improves held-out quality.
 
-$$
-\mathbb E_c\log p_\omega(v\mid u,c)
-\leq\log\widetilde p(v\mid u).
-$$
+<a id="chapter-20--what-would-establish-a-stages-contribution"></a>
 
-Equality holds when all thoughts with positive probability assign the same probability to this $v$. Optimizing the expected sampled-thought log score can therefore be viewed as optimizing a lower bound on the marginal log score. An increase of a lower bound does not by itself imply that every finite update increases its upper-bounded quantity, especially when the scorer also changes.
+### What would establish a stage's contribution?
 
-</details>
+A model report establishes which stages its authors used. It does not, by itself, identify the causal contribution of each stage. A controlled comparison should fix the initial checkpoint, task pool, generation budget, verifier, and final evaluation, then compare filtered SFT, direct RL, and their combination. If task difficulty is re-filtered separately for each starting model, the intervention changes both initialization and data. If a stronger teacher supplies new demonstrations, their generation cost belongs to the pipeline budget.
+
+Other important models use different dependencies. Qwen3 documents long-CoT cold start, reasoning RL, thinking-mode fusion, and general RL, with separate teacher-transfer paths for smaller models. [15, Sections 4–5] DeepSeek-V4 replaces its predecessor's final mixed-RL consolidation with multi-teacher OPD after specialist training; Kimi K3 and MiniMax M4 also disclose specialist-to-generalist OPD. [11–13] Section 20.4 explains the distribution-matching principle behind that change. These cases justify teaching a set of composable operations rather than prescribing “SFT, then DPO, then RL” for every model.
 
 <a id="chapter-20--207-connecting-training-computation-and-inference-computation"></a>
 
@@ -5739,9 +5776,9 @@ Filtering and weighted imitation have support and data-weighting restrictions. P
 
 Additional human preference annotations may be unnecessary, but the original text still supplies target information. Future text used for scoring must remain hidden from the acting policy. Corpus quality, leakage, and domain bias still matter.
 
-**Have RPT or RLP established that ordinary pretraining can always be removed?**
+**Does specialist consolidation require a smaller student?**
 
-The cited work studies particular initial models, data, and budgets. Its results do not establish replacement at every scale or on every corpus. Full-pipeline comparisons must also count the computation already invested in the starting model.
+No. Its purpose can be to combine domain or effort specialists in one general model. The key distinction is whether teacher outputs supply fixed demonstrations or teacher probabilities supervise prefixes visited by the student. Either procedure still inherits limits of teacher competence and data coverage.
 
 **Can a model trained with thoughts omit them at deployment and retain the gains?**
 
@@ -5759,13 +5796,13 @@ That depends on transfer to no-thought inputs, any additional distillation, and 
 
 **Solution.** The unnormalized masses are $(0.4,0.1)$, hence proportions $(0.8,0.2)$. Filtering changes the task marginal too.
 
-**Exercise 20.3.** Thought-conditioned log scores are $(-1,-2,-3)$. Compare centered advantages when the common no-thought baseline is $-1.5$ versus $-2.5$.
+**Exercise 20.3.** At one fixed prefix, two equally weighted teachers have distributions $(0.8,0.2)$ and $(0.2,0.8)$. Find the student minimizing their average reverse KL. Does this justify querying every domain expert for every task?
 
-**Solution.** Both give $(1,0,-1)$. Absolute improvements differ while within-group differences agree. Filtering for positive absolute improvement would produce different retained data.
+**Solution.** The unnormalized geometric combination is $(0.4,0.4)$, hence the optimum is $(0.5,0.5)$. The teachers disagree and consolidation at this prefix removes each one's preference. Domain routing instead uses the expert appropriate to the task; it is a separate objective, not a consequence of this calculation.
 
-**Exercise 20.4.** Two equally likely thoughts assign probabilities $0.8$ and $0.2$ to a target. Compute expected log probability and the logarithm of marginal probability.
+**Exercise 20.4.** In Example 20.3, clip each distillation coefficient to $[-0.5,0.5]$. Does the expected binary-logit update still equal the negative local reverse-KL gradient?
 
-**Solution.** The former is $\tfrac12\log0.8+\tfrac12\log0.2=\log0.4\approx-0.9163$. The latter is $\log0.5\approx-0.6931$, as required by Jensen's inequality.
+**Solution.** The coefficients become approximately $(0.4700,-0.5)$, giving $0.25(0.4700+0.5)=0.2425$, rather than $0.3466$. Clipping preserves the direction in this example but changes the gradient. A shared direction here is not a general unbiasedness result.
 
 **Exercise 20.5.** Someone calls on-policy distillation “full gradient descent on KL averaged over the visited-state distribution.” What must be checked?
 
@@ -5775,7 +5812,7 @@ That depends on transfer to no-thought inputs, any additional distillation, and 
 
 ## References
 
-The conditional-acceptance derivations, task-weighting counterexample, grid calculations, gradient-path analysis, and common-baseline cancellation are independent teaching analyses. The explicit RLP method is read from its v2 Section 2.4 and Algorithm 1; the conflicting introductory wording is retained as an unresolved source limitation. Sources were checked on 2026-12-13.
+The conditional-acceptance derivations, task-weighting counterexample, local distillation gradients, and grid calculations are independent teaching analyses. Model reports support only the disclosed training dependencies; exact production objectives may include additional mechanisms. The RPT/Quiet-STaR/RLP derivations and their source limitations are retained in Appendix E. Adoption evidence was checked on 2026-12-14 (Australia/Sydney).
 
 1. Eric Zelikman, Yuhuai Wu, Jesse Mu, and Noah D. Goodman. **STaR: Bootstrapping Reasoning With Reasoning.** NeurIPS 2022; arXiv:2203.14465v2, 20 May 2022. Generation, rationalization using known answers, and filtered fine-tuning. [Paper](https://arxiv.org/abs/2203.14465v2).
 2. Avi Singh et al. **Beyond Human Data: Scaling Self-Training for Problem-Solving with Language Models.** TMLR 2024; arXiv:2312.06585v4, 18 April 2024. Section 3 and Algorithm 1 define ReST$^{\mathrm{EM}}$; its improvement rounds initialize from the base model. [Paper](https://arxiv.org/html/2312.06585v4).
@@ -5787,6 +5824,12 @@ The conditional-acceptance derivations, task-weighting counterexample, grid calc
 8. DeepSeek-AI et al. **DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning.** arXiv:2501.12948v2, 4 January 2026. Distillation and Appendix B.4.3 distinguish student supervised training from teacher RL. [Paper](https://arxiv.org/html/2501.12948v2).
 9. Yoon Kim and Alexander M. Rush. **Sequence-Level Knowledge Distillation.** EMNLP 2016, pp. 1317–1327. Section 3.2 gives the sequence-distribution objective and its beam-search-mode approximation. [Proceedings](https://aclanthology.org/D16-1139/); [paper](https://aclanthology.org/D16-1139.pdf).
 10. Caglar Gulcehre et al. **Reinforced Self-Training (ReST) for Language Modeling.** arXiv:2308.08998v2, 21 August 2023. The original generation/improvement framework. [Paper](https://arxiv.org/abs/2308.08998v2).
+
+11. DeepSeek-AI. **DeepSeek-V4: Towards Highly Efficient Million-Token Context Intelligence.** Official technical report, arXiv:2606.19348v1. Sections 5.1.1–5.1.2 disclose specialist SFT/GRPO and multi-teacher reverse-KL OPD; Section 5.2.2 describes full-vocabulary teacher scoring. [Report](https://arxiv.org/html/2606.19348v1).
+12. Kimi Team. **Kimi K3: Open Frontier Intelligence.** Official technical report, arXiv:2607.24653v2. Sections 4.1.2–4.1.3 and equation (15) disclose domain/effort experts and detached, clipped sampled-token distillation feedback. [Report](https://arxiv.org/html/2607.24653v2).
+13. MiniMax. **Forge V2.0: Cluster-Scale Agentic RL Systems and Algorithms Behind MiniMax M4.** Official engineering article, 4 December 2026. “RL and MOPD,” “Expert RL,” and “MOPD Consolidation” distinguish expert training from student consolidation and give the sampled-token feedback. [Article](https://www.minimax.io/blog/forge-v2).
+14. Long Ouyang et al. **Training Language Models to Follow Instructions with Human Feedback.** NeurIPS 2022. Section 3.1 describes PPO and the auxiliary pretraining-gradient PPO-ptx variant. [Proceedings](https://proceedings.neurips.cc/paper_files/paper/2022/hash/b1efde53be364a73914f58805a001731-Abstract.html).
+15. Qwen Team. **Qwen3 Technical Report.** arXiv:2505.09388v1. Sections 4–5 distinguish the four-stage flagship recipe from strong-to-weak distillation. [Report](https://arxiv.org/html/2505.09388v1).
 
 ---
 
@@ -6091,6 +6134,69 @@ $$
 
 There are 20 values of $1$, 10 values of $-1$, and 70 values of $0$. A paired problem bootstrap resamples complete problem records and recomputes $\bar d$. It should not independently resample A's and B's outcomes. Keeping the pairs preserves which problems are easy for both models and which only one can solve. If all test problems are fixed and the question concerns repeated-generation variability, fresh generations or an explicit generation model are required. A problem bootstrap addresses a different source of uncertainty.
 
+<a id="chapter-21--2174-open-ended-answers-what-does-a-preference-win-rate-measure"></a>
+
+### 21.7.4 Open-ended answers: What does a preference win rate measure?
+
+For an explanation or an assistant conversation, there may be no executable correct-answer predicate. A useful evaluation compares two answers to the same held-out prompt, hides model identity, randomizes presentation order, and asks independent judges to apply a declared rubric. InstructGPT evaluates human preferences over outputs; its result is conditional on its prompt and labeler distributions. [10] Human judgment and AI judgment both require a stated evaluation protocol.
+
+Let $N$ be the number of prompt-level comparisons, $W$ the wins of the new policy, and $T$ the ties. A tie-adjusted score is
+
+$$
+\widehat w=\frac{W+\tfrac12T}{N}.
+\tag{21.12}
+$$
+
+For 100 prompts with 55 wins, 20 ties, and 25 losses, $\widehat w=0.65$. It is a score under the chosen rubric and tie convention, not a 65% probability that every claim is true. If several judges score one prompt, first specify how their judgments are aggregated, and retain that prompt as the cluster when estimating uncertainty. Report tie rate and agreement rather than hiding disagreements inside one average.
+
+An AI judge additionally requires its model/version, rubric, visible evidence, decoding settings, and answer-order protocol. A generative judge can inspect reasoning or execute tools, as Chapter 12 explains; this does not make its assessment independent or infallible. Position, verbosity, and self-preference biases have been documented for LLM judges. [11] Reversing answer order and auditing a stratified human sample help detect such effects. Their absence on a small audit does not establish reliability on every task.
+
+**A rubric example.** In the grid task, score (i) reaching the goal, (ii) respecting the blocked cell, and (iii) reporting tool use accurately. Suppose an answer receives $(1,0,1)$. The arithmetic mean is $2/3$, while a task definition requiring all three conditions gives zero. Averaging the criteria changes the intended objective. Keep critical failures visible alongside aggregate preference, cost, refusal behavior, and task completion. No scalar wins across all of these dimensions by definition.
+
+<a id="chapter-21--2175-a-reward-model-needs-three-distinct-evaluations"></a>
+
+### 21.7.5 A reward model needs three distinct evaluations
+
+A reward model can classify stored preference pairs correctly and still rank newly generated candidates poorly. Optimizing a policy against it changes the answers it sees again. RewardBench 2 explicitly studies static reward-model evaluation in relation to candidate selection and RLHF training; reported correlations are empirical rather than guarantees. [12] The following three-layer protocol makes the distinction testable.
+
+| Evaluation | Fixed inputs and measured result | What it cannot establish alone |
+|---|---|---|
+| Held-out feedback prediction | Unseen comparisons or rubric labels; agreement, calibration where probabilities are claimed, and domain-specific errors | Reliability on outputs outside this data distribution |
+| Candidate selection | Fixed candidate sets, generator, and sampling budget; independently evaluated quality of the selected answer | Quality after changing the generator by RL |
+| Policy optimization | Matched starting policy, task mixture, update budget, and stopping rule; independently evaluated outputs across checkpoints | Universal superiority for different policies, tasks, or budgets |
+
+For example, compare reward models A and B on the *same* candidate sets before changing any policy. Then train from the same initial policy with each reward, while keeping generation and scoring budgets explicit. Evaluate with a separate procedure. If model A wins the static classification test but loses after optimization, examine which high-reward failures the policy discovered; do not “repair” the test by removing those outputs.
+
+Independent evaluation must provide information beyond the training score. A renamed copy of the training judge with the same rubric, data, and blind spots offers little such information. Useful complementary checks include executable tests hidden from the policy, human assessment of sampled outputs, direct inspection of generated artifacts, and requirements that the training verifier did not measure. This is a proposed evaluation design, not a claim that one official model used every check.
+
+Agent tasks make the distinction especially concrete. An agent may alter an artifact, a test process, or an accessible scoring file. Verify the requested end state and the integrity of the measurement, then classify task failures, tool failures, and evaluator failures separately. Anthropic's reward-hacking studies use modified training conditions to investigate these risks; their findings are not evidence that every released Claude checkpoint has the same behavior. [13]
+
+    Freeze a policy checkpoint, task split, candidate budget, and evaluation rubric.
+    Preserve all attempts, including malformed outputs and operational failures.
+    Score candidates with the training reward and an independent outcome procedure.
+    Examine disagreements and high-reward failures by domain.
+    Compare selected answers and post-training policies under matched budgets.
+    Use validation disagreements to revise training; keep final test outcomes untouched.
+
+For multi-domain or multi-teacher training, inspect each domain and effort level in addition to the weighted aggregate. Otherwise, a larger weight on easy tasks can hide a regression in a difficult domain. The task weights in Chapter 20 are part of the interpretation of an evaluation result.
+
+<a id="chapter-21--2176-repeated-agent-success-and-environment-reproducibility"></a>
+
+### 21.7.6 Repeated agent success and environment reproducibility
+
+Candidate coverage and repeated execution reliability answer different questions. Under independent, identically configured attempts with success probability $p$, the probability that at least one of $k$ attempts succeeds is $1-(1-p)^k$, while the probability that *all* $k$ attempts succeed is
+
+$$
+P(\text{all }k\text{ attempts succeed})=p^k.
+\tag{21.13}
+$$
+
+At $p=0.8$ and $k=5$, these are $0.99968$ and $0.32768$. The second quantity is useful when repeated reliable execution matters. Across heterogeneous tasks, compute each task's statistic before averaging; $(\mathbb E p)^k$ generally differs from $\mathbb E[p^k]$. Shared caches, adaptive retries, or changing external services also invalidate the simple independence model.
+
+Record the environment snapshot, tool schemas, initial files and state, reset procedure, user simulator if any, and agent harness. Compare the resulting artifacts and action traces, not only the final text. Also report turn counts, generated tokens, latency, timeout rate, and the treatment of failed infrastructure calls. A partial rollout in training is not automatically a failed task at evaluation; a deployment deadline can be genuine termination.
+
+To measure behavioral variability, repeat generation on a fixed task/environment configuration. To measure robustness to task conditions, vary the environment in a declared way and keep that variation in the sampling unit. A training-system improvement should finally be assessed by time and total resources needed to reach a specified independent quality level, connecting the system analysis in Chapter 19 with this chapter's evaluation design.
+
 <a id="chapter-21--218-a-course-project-with-increasing-complexity"></a>
 
 ## 21.8 A course project with increasing complexity
@@ -6186,7 +6292,7 @@ Candidate coverage and single-sample quality have changed differently. Whether t
 
 ## References
 
-The three-candidate calculations, estimator enumerations, boundary examples, pass@$k$ explanation, and paired-comparison example are teaching analyses in this supplement. Numerical claims refer to the supplied code and data, not to the cited papers' large-model experiments. Sources and the script were checked on 2026-12-13.
+The three-candidate calculations, estimator enumerations, boundary examples, pass@$k$ explanation, and paired-comparison example are teaching analyses in this supplement. Numerical claims refer to the supplied code and data, not to the cited papers' large-model experiments. The original script checks were recorded on 2026-12-13; the adoption-based revision and added evaluation examples were checked on 2026-12-14 (Australia/Sydney).
 
 1. Mark Chen et al. **Evaluating Large Language Models Trained on Code.** arXiv:2107.03374v2, 14 July 2021. Section 2 introduces the combinatorial pass@$k$ estimator. [Paper](https://arxiv.org/abs/2107.03374v2).
 2. Charlie Snell, Jaehoon Lee, Kelvin Xu, and Aviral Kumar. **Scaling LLM Test-Time Compute Optimally can be More Effective than Scaling Model Parameters.** arXiv:2408.03314v1, 6 August 2024. Test-time compute allocation and comparisons with model scaling under explicit experimental conditions. [Paper](https://arxiv.org/html/2408.03314v1).
@@ -6197,6 +6303,11 @@ The three-candidate calculations, estimator enumerations, boundary examples, pas
 7. Bradley Efron. **Bootstrap Methods: Another Look at the Jackknife.** *The Annals of Statistics* 7(1):1–26, 1979. The primary paper for bootstrap estimation. The choice of paired problem records here is the textbook's application to the stated sampling unit. [Publication](https://doi.org/10.1214/aos/1176344552).
 8. Rishabh Agarwal, Max Schwarzer, Pablo Samuel Castro, Aaron Courville, and Marc G. Bellemare. **Deep Reinforcement Learning at the Edge of the Statistical Precipice.** NeurIPS 2021; arXiv:2108.13264v4, 5 January 2022. Uncertainty reporting and evaluation with finite training runs. [Paper](https://arxiv.org/abs/2108.13264v4).
 9. Gavin C. Cawley and Nicola L. C. Talbot. **On Over-fitting in Model Selection and Subsequent Selection Bias in Performance Evaluation.** *Journal of Machine Learning Research* 11(70):2079–2107, 2010. Sections 4–5 analyze overfitting to model-selection criteria and the resulting evaluation bias. [Publication](https://www.jmlr.org/papers/v11/cawley10a.html); [paper](https://www.jmlr.org/papers/volume11/cawley10a/cawley10a.pdf).
+
+10. Long Ouyang et al. **Training Language Models to Follow Instructions with Human Feedback.** NeurIPS 2022. Sections 3–4 describe training, prompt/labeler distributions, and held-out human evaluation. [Proceedings](https://proceedings.neurips.cc/paper_files/paper/2022/hash/b1efde53be364a73914f58805a001731-Abstract.html).
+11. Lianmin Zheng et al. **Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena.** NeurIPS 2023 Datasets and Benchmarks. The paper examines position, verbosity, and self-enhancement biases and agreement with human judgments. [Proceedings](https://proceedings.neurips.cc/paper_files/paper/2023/hash/91f18a1287b398d378ef22505bf41832-Abstract-Datasets_and_Benchmarks.html).
+12. Saumya Malik et al. **RewardBench 2: Advancing Reward Model Evaluation.** ICLR 2026; arXiv:2506.01937. Evaluates reward-model accuracy and its relationship to best-of-N selection and PPO training in the tested settings. [Proceedings](https://proceedings.iclr.cc/paper_files/paper/2026/hash/ea4fe0a56d02c93401902b5b4c6b12da-Abstract-Conference.html); [paper](https://arxiv.org/abs/2506.01937).
+13. Anthropic. **Natural Emergent Misalignment from Reward Hacking.** Official research article, 21 November 2025; **Training a Misaligned Reward Seeker.** Official research report, 2026. These are research interventions involving vulnerable environments, not descriptions of identical behavior in all deployed models. [2025 article](https://www.anthropic.com/research/emergent-misalignment-reward-hacking); [2026 report](https://alignment.anthropic.com/2026/reward-seeker/).
 
 ---
 
@@ -6309,9 +6420,12 @@ A complete observable history can support a history-based decision process even 
 | GRPO | Group relative policy optimization | A group-based policy optimization method |
 | DPO | Direct preference optimization | A preference-learning objective and update method |
 | IS | Importance sampling | A method for changing the distribution in an expectation |
+| GRM | Generative reward model | Generates an evaluation before producing a score or comparison |
+| OPD / MOPD | On-policy / multi-teacher on-policy distillation | Teacher supervision at prefixes generated by the student; may consolidate specialists |
+| PARL | Parallel-agent reinforcement learning | A disclosed orchestrator-training recipe with frozen workers, discussed in Chapter 18 |
 | KD / GKD | Knowledge distillation / generalized knowledge distillation | Learning from a teacher's outputs or distributions |
-| RPT | Reinforcement Pre-Training | A particular research proposal discussed in Chapter 20 |
-| RLP | Reinforcement as a Pretraining Objective | A separate research proposal discussed in Chapter 20 |
+| RPT | Reinforcement Pre-Training | An optional research proposal in Appendix E |
+| RLP | Reinforcement as a Pretraining Objective | A separate optional research proposal in Appendix E |
 
 For example, *online DPO with AI labels* specifies the source of feedback, the data-refresh procedure, and the optimization loss. The label RLAIF alone does not determine whether the procedure uses an explicit reward model or PPO.
 
@@ -6370,15 +6484,17 @@ Chapter 19 also uses two-action distributions to isolate importance sampling. Th
 
 <a id="algorithms"></a>
 
-<a id="algorithms--appendix-b-algorithms-and-a-guide-to-reading-implementations"></a>
+<a id="algorithms--appendix-b-training-mechanisms-and-a-guide-to-reading-implementations"></a>
 
-# Appendix B: Algorithms and a guide to reading implementations
+# Appendix B: Training mechanisms and a guide to reading implementations
 
 This appendix is an index to the mathematical development in the chapters. Before selecting an algorithm, identify the feedback available, the objective, and the sampling budget. A method's name does not specify all three. The descriptions below refer to the core mathematical form; implementations may combine additional components.
 
-<a id="algorithms--b1-objectives-estimators-and-algorithms"></a>
+**Core** means a broadly adopted mechanism or a prerequisite needed to explain it. **Representative** means a disclosed important-model recipe with narrower adoption. **Optional** means a research comparison or deeper classical analysis whose exact adoption has not been established in the surveyed models. These are curriculum choices, not a ranking of mathematical validity. See the [adoption audit](https://github.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/blob/main/LLM-RL-Supplement/review/coverage-and-literature-audit-2026-12-14.md) and [model evidence ledger](https://github.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/blob/main/LLM-RL-Supplement/review/model-training-evidence-2026-12-14.md).
 
-## B.1 Objectives, estimators, and algorithms
+<a id="algorithms--b1-core-mechanisms-and-representative-implementations"></a>
+
+## B.1 Core mechanisms and representative implementations
 
 | Method | Main feedback | Learning signal | Main assumptions or choices | Chapter |
 |---|---|---|---|---|
@@ -6390,17 +6506,11 @@ This appendix is an index to the mathematical development in the chapters. Befor
 | TRPO | Advantages | Surrogate optimization within a trust region | KL direction and approximate constraints | [13](#chapter-13) |
 | PPO | Advantages | Sign-sensitive clipped local ratio | Old-state distribution; clipping provides no hard KL guarantee | [13](#chapter-13) |
 | DPO | Preferred and dispreferred response pairs | Logistic loss of an implicit reward difference | Preference model, comparison coverage, and reference policy | [14](#chapter-14) |
-| IPO | Preference pairs | Squared loss with a finite target margin | Theoretical objective versus length-normalized implementations | [14](#chapter-14) |
-| KTO | Desirable/undesirable labels for individual responses | Utility relative to a KL reference point | Reference estimation and class weighting | [14](#chapter-14) |
-| ORPO | Demonstrations and preference pairs | SFT plus an odds-ratio preference term | A geometric mean score is not response probability | [14](#chapter-14) |
-| SimPO | Preference pairs | Mean log-probability difference and margin | A changed objective without a separate reference model | [14](#chapter-14) |
-| Online DPO / OAIF | Comparisons of newly generated responses | Preference loss on the data fixed for the current update | Online collection does not by itself produce a REINFORCE gradient | [14](#chapter-14) |
+| Iterative / online preference optimization | Comparisons of newly generated responses | Preference loss on the data fixed for the current update | Online collection does not by itself produce a REINFORCE gradient | [14](#chapter-14) |
 | REINFORCE | Scalar returns | Score function multiplied by return | Variance and complete response probability | [11](#chapter-11), [15](#chapter-15) |
-| ReMax | Returns and a greedy-response baseline | Return minus an action-independent baseline | Additional generation cost | [15](#chapter-15) |
 | RLOO | Several returns for the same input | Leave-one-out baseline | Conditional independence, group size, and sampling snapshot | [15](#chapter-15) |
 | GRPO | Group returns | Standardized group coefficients and clipping | Difficulty/length weighting, constant-reward groups, and KL | [15](#chapter-15) |
-| REINFORCE++ | Returns and KL contributions | Batch normalization and clipping | Statistical scope and paper/implementation version | [15](#chapter-15) |
-| Dr. GRPO | Group returns | Removal of length and group-standard-deviation normalization | Self-inclusive mean scaling and clipping remain relevant | [16](#chapter-16) |
+| Normalization analysis (Dr. GRPO example) | Group returns | Removal of length and group-standard-deviation normalization | Self-inclusive mean scaling and clipping remain relevant | [16](#chapter-16) |
 | DAPO | Correctness and length feedback | Asymmetric clipping and token aggregation | Dynamic sampling, long responses, and collection cost | [16](#chapter-16) |
 | GSPO | Group returns | Response-level geometric ratio and clipping | The geometric ratio is not exact trajectory importance sampling | [16](#chapter-16) |
 | CISPO | Group returns | Clipped, stopped-gradient weight multiplying log probability | Gradient behavior differs from PPO's flat regions | [16](#chapter-16) |
@@ -6408,15 +6518,35 @@ This appendix is an index to the mathematical development in the chapters. Befor
 | RLVR | Rule-based or execution-based verification | Verifiable task reward | False positives and exploitable verifiers | [17](#chapter-17) |
 | Process rewards / reward shaping | Step feedback or a potential function | Stepwise return modification | Policy invariance requires conditions, including terminal potentials | [17](#chapter-17) |
 | Best-of-$N$ / MCTS / PUCT | Candidate or process scores | Inference-time search and selection | Search with a fixed model does not update its parameters | [17](#chapter-17), [20](#chapter-20) |
-| Multi-turn actor-critic | Environment rewards and costs | Trajectory returns and turn-level advantages | Partial observation, tool masks, and compressed histories | [18](#chapter-18) |
+| Multi-turn policy training | Environment rewards and costs | Trajectory returns and turn-level advantages | Partial observation, tool masks, and compressed histories | [18](#chapter-18) |
 | Trajectory importance sampling | Behavior and target probabilities | Exact change of measure over trajectories | Support coverage and potentially large variance | [19](#chapter-19) |
-| V-trace | Off-policy TD residuals | Multi-step value target with truncated ratios | Truncation-dependent fixed point and coverage | [19](#chapter-19) |
-| STaR / ReST-EM | Acceptance or filtering feedback | Generate, filter, and fit a likelihood objective | Task acceptance rates, support, and approximate EM | [20](#chapter-20) |
+| V-trace (classical optional analysis) | Off-policy TD residuals | Multi-step value target with truncated ratios | Truncation-dependent fixed point and coverage | [19](#chapter-19) |
+| Filtered SFT (STaR / ReST-EM analysis) | Acceptance or filtering feedback | Generate, filter, and fit a likelihood objective | Task acceptance rates, support, and approximate EM | [20](#chapter-20) |
 | Sequence distillation / GKD | Teacher responses or distributions | Likelihood or distribution matching | Teacher/student prefixes and sampling-gradient conventions | [20](#chapter-20) |
-| RPT | Subsequent observed text | Reward for prediction after sampled reasoning | Byte boundaries, initialization, and experimental scope | [20](#chapter-20) |
-| Quiet-STaR / RLP | Quality of future-token predictions | Predictive benefit of sampled reasoning | Shared scorer, stopped gradients, and distinct paper definitions | [20](#chapter-20) |
+| Generative and rubric feedback | Criteria, observed evidence and AI comparisons | Convert judged outcomes into scalar scores or preferences | Judge competence, aggregation and independent verification | [12](#chapter-12), [17](#chapter-17) |
+| Kimi's KL-derived update | Group-centered rewards and a changing reference | Regress a log-policy ratio toward a relative reward target | Partition-function approximation and local surrogate | [16](#chapter-16) |
+| PARL (representative) | Task outcome and orchestration feedback | Update the orchestrator with frozen workers | Delegation incentives and critical-path costs | [18](#chapter-18) |
+| Multi-teacher on-policy distillation | Assigned expert distributions at student prefixes | Full-vocabulary local KL or sampled-token log-ratio feedback | Teacher assignment, state visitation, clipping and freshness | [20](#chapter-20) |
 
 All algorithm attributions and source versions are given in the corresponding chapters. This table does not assert that methods with the same feedback optimize the same objective or have comparable computational cost.
+
+<a id="algorithms--adoption-and-reading-priorities"></a>
+
+### Adoption and reading priorities
+
+PPO, DPO, and GRPO have direct adoption evidence in multiple important model families. Their exact versions and auxiliary losses differ. GSPO (later Qwen3), CISPO (MiniMax), and Soft Adaptive Policy Optimization (Qwen3-VL) warrant representative treatments rather than an assertion that any is the industry default. DAPO's disclosed influence includes component reuse; component adoption and use of the entire algorithm must be distinguished. The chapter bibliographies identify the primary evidence.
+
+Multi-teacher on-policy distillation is documented across DeepSeek-V4, Kimi K3, and MiniMax M4. Its mechanism is therefore core material, while full-vocabulary KL and clipped sampled-token implementations remain distinct. Constitutional AI, deliberative alignment, and Gemma 3's improved BOND/WARM/WARP lineage are short model-grounded cases in Chapter 12. They do not each require an independent algorithm chapter.
+
+| Optional comparison | Teaching role | Location |
+|---|---|---|
+| IPO; KTO/ORPO/SimPO | Finite-margin contrast; changes to labels, scores and reference choices | Chapter 14 |
+| ReMax / REINFORCE++ | Alternative baseline or normalization examples | Chapter 15 |
+| Process estimators, potential shaping, tree search | Credit, policy invariance, and inference-time computation | Chapter 17 |
+| V-trace | A classical truncated-correction fixed point, without claiming flagship use | Chapter 19 |
+| RPT / Quiet-STaR / RLP | Predictive targets versus sampled actions and stopped-gradient rewards | [Appendix E](#research-extension) |
+
+SDPO, RLVE, PAV, PretrainZero, TRIP, WebRL/RAGEN, and SCoRe are not compulsory additions in this revision. Their motivating questions may remain important; a named solution needs its own adoption or influence evidence before receiving substantial course space. Lack of verified adoption in this audit is not evidence that nobody has ever used a method.
 
 <a id="algorithms--b2-a-minimal-procedure-for-reading-an-implementation"></a>
 
@@ -6446,13 +6576,15 @@ The map focuses on discrete-token language-model training. DDPG, TD3, and SAC re
 
 The numbered bibliography at the end of each chapter is the authoritative reference list for that chapter. Numbers restart in each chapter. This appendix explains how to read those references and where to find the evidence for the main learning objectives.
 
-<a id="sources--c1-three-kinds-of-statements"></a>
+<a id="sources--c1-four-kinds-of-statements"></a>
 
-## C.1 Three kinds of statements
+## C.1 Four kinds of statements
 
 **A definition or algorithm from a paper.** The reference identifies the original work and the version used. When implementations differ, the text states the form being taught. For example, a formula labeled GRPO is not assumed to describe every later training library that uses that name.
 
 **A reported empirical finding.** The text attributes the finding to its study and retains the relevant scope. A result obtained for particular models, tasks, reward functions, and compute budgets does not establish that one optimizer is universally superior. A reward model's evaluation accuracy also does not guarantee that its errors remain unchanged after policy optimization.
+
+**A model-adoption claim.** The source must identify a model/version and the method or component actually used. A paper's existence, an evaluation on a base model, or a training framework supporting an optimizer does not establish that a released model used it. “RL” alone leaves the optimizer unspecified. Multiple generations within one vendor are not independent cross-company adoption.
 
 **A teaching derivation or example.** The four-cell grid, the finite candidate distributions, and many calculations in this supplement are constructed to explain the mathematics. They are not experiments reported in the cited papers. A derivation states its assumptions; the supporting paper motivates the underlying method rather than certifying every numerical value used in the example.
 
@@ -6467,14 +6599,14 @@ These categories can appear in the same section. For example, Chapter 12 cites t
 | [11](#chapter-11--references) | Training stages; the score-function estimator | Llama 3, InstructGPT, and DeepSeek-R1 document particular pipelines; Williams supplies the original REINFORCE foundation. The probability tree and maximum-likelihood counterexample are textbook constructions. |
 | [12](#chapter-12--references) | Pairwise preferences, KL regularization, AI feedback, reward reliability | Bradley and Terry; InstructGPT; DPO; regularized MDP theory; Constitutional AI and RLAIF; primary studies of reward overoptimization and evaluator bias. |
 | [13](#chapter-13--references) | GAE, trust regions, PPO clipping, and RLHF components | The original GAE, TRPO, and PPO papers, together with InstructGPT. The text separates theoretical trust-region statements from practical clipping. |
-| [14](#chapter-14--references) | Direct preference objectives and online collection | DPO, IPO, KTO, ORPO, SimPO, online AI feedback, and self-rewarding studies. Each supplies a distinct objective or data procedure; shared terminology does not imply equivalence. |
-| [15](#chapter-15--references) | Baseline invariance, leave-one-out estimation, and group normalization | Foundational policy-gradient and baseline work; RLOO, ReMax, DeepSeekMath, and REINFORCE++. The finite-group expectation and variance calculations are shown explicitly. |
-| [16](#chapter-16--references) | Exact definitions of recent optimization variants | Dr. GRPO, DAPO, GSPO, MiniMax-M1/CISPO, and Soft Adaptive Policy Optimization. Their formulas are used to study weighting and differentiation, without inferring a universal performance ranking. |
+| [14](#chapter-14--references) | Direct preference objectives and online collection | DPO and the Llama 3 report establish the main objective and a real iterative recipe with chosen-response likelihood and formatting masks. Nearby loss variants remain limited comparisons. |
+| [15](#chapter-15--references) | Baseline invariance, leave-one-out estimation, and group normalization | Foundational policy-gradient and baseline work; DeepSeekMath/R1, Qwen2.5/Qwen3 and Command A establish adopted group/leave-one-out mechanisms. ReMax and REINFORCE++ are optional comparisons. |
+| [16](#chapter-16--references) | Exact definitions of recent optimization variants | Qwen's GSPO/SAPO reports, MiniMax-M1/CISPO and later MiniMax disclosures, Seed, and Kimi establish representative recipes; normalization analysis separates mechanism influence from exact-name adoption. |
 | [17](#chapter-17--references) | Process feedback, shaping invariance, tree search, and verification limits | Let's Verify Step by Step, Math-Shepherd, potential-based shaping, AlphaGo Zero, pass@$k$, and reward-overoptimization studies. Search is distinguished from parameter learning. |
-| [18](#chapter-18--references) | Partial observation, temporal abstraction, and tool-agent training | POMDP and semi-Markov foundations; Search-R1, Agent Lightning, and explicitly identified agentic SAPO works. The query-cost gradient example is derived for the textbook task. |
-| [19](#chapter-19--references) | V-trace, sampling transformations, and asynchronous collection | IMPALA's formal V-trace analysis, nucleus sampling, PipelineRL, and official RLax code. The code is an implementation cross-check, with its revision specified in the chapter. |
-| [20](#chapter-20--references) | Self-training, distillation, and reasoning-assisted pretraining objectives | STaR, ReST/ReST-EM, classical and sequence-level distillation, GKD, RPT, Quiet-STaR, and RLP. Initialization, task distributions, and stopped-gradient choices are treated separately. |
-| [21](#chapter-21--references) | Evaluation estimators, compute budgets, and model-selection bias | The original pass@$k$ paper, test-time-compute research, and Cawley–Talbot's analysis of selection bias, together with sources for the mathematical checks. The recorded finite-policy experiment is this repository's own computation. |
+| [18](#chapter-18--references) | Partial observation, temporal abstraction, and tool-agent training | POMDP and semi-Markov foundations; Kimi K2/K2.5 and MiniMax environment reports support actual agent training. The query-cost and critical-path examples are textbook constructions. |
+| [19](#chapter-19--references) | V-trace, sampling transformations, and asynchronous collection | Kimi K3 and MiniMax Forge support partial rollouts, queues and probability provenance. IMPALA/V-trace remains a classical optional derivation, not an asserted production implementation. |
+| [20](#chapter-20--references) | Filtered training, teacher consolidation, and documented stage dependencies | DeepSeek-R1 supplies the full pipeline case; DeepSeek-V4, Kimi K3 and MiniMax M4 establish expert consolidation by OPD. Classical KD/GKD and filtering analyses explain the mechanisms. RL-derived pretraining proposals move to Appendix E. |
+| [21](#chapter-21--references) | Evaluation estimators, compute budgets, and model-selection bias | The original pass@$k$ paper, model-selection analysis, InstructGPT evaluation, LLM-judge research, RewardBench 2 and Anthropic reward-hacking studies. The finite-policy and new evaluation examples are textbook computations. |
 
 <a id="sources--c3-version-and-implementation-conventions"></a>
 
@@ -6494,9 +6626,19 @@ The original book was inspected at upstream commit [`05c6c971818c1bb44ad9638b22b
 
 The English supplement follows that teaching progression: explain the problem, define the mathematical quantities, derive the update, and return to an explicit example. It uses new prose and its own grid task. It does not reproduce original-book chapter passages. The [Chinese historical audit](https://github.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/blob/main/LLM-RL-Supplement/cn/research/book-audit-notes.md) records where the original book supplies prerequisites and where the additional treatment begins.
 
-<a id="sources--c5-review-records-and-remaining-boundaries"></a>
+<a id="sources--c5-adoption-evidence-and-disclosure-limits"></a>
 
-## C.5 Review records and remaining boundaries
+## C.5 Adoption evidence and disclosure limits
+
+The [2026-12-14 coverage audit](https://github.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/blob/main/LLM-RL-Supplement/review/coverage-and-literature-audit-2026-12-14.md) supersedes the earlier literature-driven inclusion priorities. The [model evidence ledger](https://github.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/blob/main/LLM-RL-Supplement/review/model-training-evidence-2026-12-14.md) records independent checks of OpenAI, Anthropic, Google DeepMind, Meta, DeepSeek, Qwen, Kimi and MiniMax, with additional corroborating model reports where useful.
+
+The curriculum gives greatest weight to repeated actual adoption, allows concise examples from a single influential model family, and retains only a small number of classical or research contrasts needed for understanding. A formal venue improves traceability; it does not establish adoption. Official engineering articles can be the best source for deployed sampling, reward and scheduling details. Their performance statements remain attributed claims, not independently reproduced results.
+
+The ledger also records recent model cards that disclose only broad RL categories. Such entries establish a public-evidence limit; they do not justify reverse engineering an optimizer from benchmark results or a predecessor's recipe.
+
+<a id="sources--c6-review-records-and-remaining-boundaries"></a>
+
+## C.6 Review records and remaining boundaries
 
 The [English review record](https://github.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/blob/main/LLM-RL-Supplement/en/review/README.md) identifies authoring groups, independent reviewers, corrections, and remaining limitations. The authoring records supply more detailed mappings between claims and checked sources. They distinguish mathematical analysis from papers' empirical claims.
 
@@ -6571,9 +6713,9 @@ Run the structural check from the repository root:
 python3 LLM-RL-Supplement/scripts/check_english_edition.py
 ```
 
-It checks that Chapters 11–21 are present, that all exercise identifiers and numbered equations in the Chinese source remain represented, that numbered citations resolve to the chapter bibliography, and that local file links resolve after the bilingual reorganization. It also checks for unbalanced optional-reading blocks and unexpected Chinese prose in English chapter files.
+It checks that Chapters 11–21 are present, that exercise and algorithm identifiers remain represented except for explicitly recorded curriculum changes, that numbered citations resolve, and that local links resolve. The 2026-12-14 adoption revision retires four equation identifiers and one algorithm identifier in Chapter 14 after replacing its variant catalogue, and moves ten Chapter 20 research equations to Appendix E. The checker reports these declarations rather than requiring the English curriculum to mirror the earlier Chinese edition. It also checks for unbalanced optional-reading blocks, repeated equation identifiers, and unexpected Chinese prose in English chapters.
 
-The source has **55 exercises**: four in Chapter 11, six in Chapter 14, and five in each other chapter. Preserving their identifiers is an integrity check; the independent review must still examine the questions and solutions themselves.
+The revised English edition has **56 exercises**: four in Chapter 11, seven in Chapter 14, and five in each other chapter. The earlier source had 55. Identifier checks establish inventory only; independent review examines the actual questions and solutions.
 
 Mathematical syntax is additionally checked with KaTeX 0.16.22 during editorial validation. Parsing can identify malformed commands or delimiters, but cannot establish a theorem's correctness. Similarly, file-link checks do not guarantee that every online source remains available or that every Markdown reader renders Mermaid diagrams and optional-reading blocks identically.
 
@@ -6611,5 +6753,207 @@ No full-scale language-model pretraining, RLHF, reasoning-RL, or tool-agent trai
 The independent reviews address mathematics, pedagogy, English, coverage, and source support. They are AI-assisted editorial reviews and do not amount to external peer review or endorsement by the original book's author.
 
 [English contents](#contents) · [Source guide](#sources)
+
+---
+
+<a id="research-extension"></a>
+
+<a id="research-extension--appendix-e-optional-research-extension--rl-objectives-derived-from-ordinary-text"></a>
+
+# Appendix E: Optional research extension — RL objectives derived from ordinary text
+
+This extension examines RPT, Quiet-STaR, and RLP as research proposals. The adoption review did not establish their use as the general pretraining recipe of the representative major models surveyed. Their value here is to expose distinctions between prediction, sampled actions, and stopped-gradient rewards. They are not prerequisites for the main course.
+
+Chapter 20 concentrates on conventional pretraining, filtered SFT, reasoning RL, and teacher consolidation. This optional extension retains the earlier Chapter 20 equation identifiers (20.12)–(20.21) so the mathematical analyses remain traceable. The examples and derivative analysis are textbook constructions, not claims of production adoption. In particular, a source saying that a model underwent continued pretraining does not establish use of an RL pretraining objective.
+
+<a id="research-extension--e1-constructing-reinforcement-learning-tasks-from-ordinary-text"></a>
+
+## E.1 Constructing reinforcement-learning tasks from ordinary text
+
+<a id="research-extension--e11-reasoning-before-prediction"></a>
+
+### E.1.1 Reasoning before prediction
+
+Chapter 11 gives the conventional next-token prediction objective. Now take a text prefix $u$ and its observed next token $v$. Ask the model to generate a thought $c$ and then a prediction $\hat v$. Treat $(c,\hat v)$ as an action sequence and define
+
+$$
+J_{\mathrm{match}}(\theta)
+=\mathbb E_{(u,v)\sim\mathcal D}
+\mathbb E_{(c,\hat v)\sim\pi_\theta(\cdot\mid u)}
+[\mathbf1\{\hat v=v\}].
+\tag{20.12}
+$$
+
+The data provide a verifiable label, while the model provides sampled actions. The binary example in Chapter 11 shows that maximizing this match reward differs from fitting the full next-token distribution by cross-entropy.
+
+<a id="research-extension--e12-rpt-and-prefix-matching-rewards"></a>
+
+### E.1.2 RPT and prefix-matching rewards
+
+Reinforcement Pre-Training, or RPT, turns text prefixes into reasoning tasks and checks predictions against the observed continuation. [1] Its actual prediction rule is more detailed than the single-token idealization (20.12). A prediction can span several tokens, so it compares byte prefixes and requires the predicted length to end at a ground-truth token boundary.
+
+Let $b_{\mathrm{gt}}$ be the true continuation bytes, $b_{\mathrm{pred}}$ the predicted bytes, $\ell$ their predicted length, and $\mathcal B$ the valid ground-truth token-boundary lengths. Then
+
+$$
+R_{\mathrm{RPT}}
+=\mathbf1\{b_{\mathrm{pred}}=b_{\mathrm{gt}}[1:\ell],\ \ell\in\mathcal B\}.
+\tag{20.13}
+$$
+
+Answer extraction, boundaries, and formatting rules therefore affect the reward. The training can use the GRPO machinery already developed in earlier chapters.
+
+The v1 experiments initialize from DeepSeek-R1-Distill-Qwen-14B, use OmniMATH text, and filter positions for prediction difficulty. [1, Section 3.3] They support conclusions about this objective under that initialization and corpus. They do not establish that general pretraining from random initialization can be replaced in all settings.
+
+<a id="research-extension--e13-the-observed-next-token-and-a-plausible-next-token"></a>
+
+### E.1.3 The observed next token and a plausible next token
+
+A corpus supplies one observed continuation at a position. Another continuation may be plausible and still receive zero matching reward. The distinction follows from the objective. Probability calibration requires cross-entropy or distributional evaluation; exact guessing requires match accuracy; reasoning transfer requires separate downstream tasks.
+
+The true continuation $v$ must also remain unavailable to the thought-generating policy. The scorer can read it. Giving it to the policy in advance changes the information available and leaks the target.
+
+<a id="research-extension--e2-replacing-binary-matching-with-predictive-improvement"></a>
+
+## E.2 Replacing binary matching with predictive improvement
+
+<a id="research-extension--e21-a-log-likelihood-ratio-reward"></a>
+
+### E.2.1 A log-likelihood-ratio reward
+
+Binary matches can be sparse. Alternatively, ask whether a thought improves prediction of the observed continuation. Let $p_\omega(v\mid u,c)$ be a thought-conditioned predictor and $p_{\bar\omega}(v\mid u)$ a no-thought baseline. Define
+
+$$
+R_{\mathrm{gain}}(u,v,c)
+=\log p_\omega(v\mid u,c)-\log p_{\bar\omega}(v\mid u).
+\tag{20.14}
+$$
+
+First freeze both predictors and optimize only the thought policy $\pi_\theta(c\mid u)$. The gradient is
+
+$$
+\nabla_\theta J
+=\mathbb E[R_{\mathrm{gain}}\nabla_\theta\log\pi_\theta(c\mid u)].
+\tag{20.15}
+$$
+
+At fixed $u,c$, expectation over $p_{\mathrm{data}}(v\mid u)$ gives
+
+$$
+\begin{aligned}
+\mathbb E_v[R_{\mathrm{gain}}]
+&=\sum_vp_{\mathrm{data}}(v\mid u)
+\log\frac{p_\omega(v\mid u,c)}{p_{\bar\omega}(v\mid u)}\\
+&=H(p_{\mathrm{data}},p_{\bar\omega})
+-H(p_{\mathrm{data}},p_\omega(\cdot\mid u,c)).
+\end{aligned}
+\tag{20.16}
+$$
+
+The expected score is the reduction in cross-entropy relative to the baseline. This is a scoring identity. A positive score on one sample says that the predictor assigns that sample more probability; it does not prove the thought's semantic correctness.
+
+<a id="research-extension--example-202-two-thoughts-with-opposite-predictive-effects"></a>
+
+### Example 20.2: Two thoughts with opposite predictive effects
+
+Suppose the next command in a navigation record is `D`. Its probability without a thought is $0.25$. Thought $c_1$ changes it to $0.5$, and thought $c_2$ changes it to $0.125$. Therefore,
+
+$$
+R_1=\log2\approx0.6931,\qquad
+R_2=-\log2\approx-0.6931.
+\tag{20.17}
+$$
+
+If the thoughts are equally likely, mean reward is zero. With $P(c_1)=\sigma(\alpha)$, the derivative at probability $1/2$ is
+
+$$
+\frac{\partial J}{\partial\alpha}
+=\frac14(R_1-R_2)=\frac12\log2\approx0.3466.
+\tag{20.18}
+$$
+
+An ascent step increases the first thought's probability. The calculation concerns the specified prediction score; it provides no general guarantee that probability-improving explanations are truthful.
+
+<a id="research-extension--e22-quiet-star-and-rlp"></a>
+
+### E.2.2 Quiet-STaR and RLP
+
+Quiet-STaR generates internal thoughts at text positions and obtains REINFORCE feedback from prediction of subsequent observed tokens. Its implementation includes parallel thought generation and a prediction-mixing head. [2] Text therefore supplies feedback without requiring a human-written rationale at every training position.
+
+Quiet-STaR also includes a negative-log-likelihood loss for predicting observed text. That term trains the prediction/mixing components and supplies a next-token signal to the base model, alongside the REINFORCE update for rationale generation. Its v2 procedure suppresses negative rewards in the latter term as a stability heuristic; the paper explicitly notes possible bias. [2, Section 4.4.3] The method thus combines learning which thoughts to generate with learning to predict from them. The frozen-predictor derivation above isolates only the first mechanism.
+
+RLP, *Reinforcement as a Pretraining Objective*, v2 compares a thought-conditioned predictor with a no-thought EMA teacher using a reward of the form (20.14). It shares network parameters between thought generation and prediction, while stopping the reward-scoring gradient in the policy update. [3, Section 2]
+
+**Version-specific reading.** Section 2.4 and Algorithm 1 of v2 specify no additional standard NTP loss; policy updates act on generated thought tokens. The introduction also mentions interleaving with likelihood training, which conflicts with that explicit description. Here we follow the stated method and algorithm and do not infer an unreported training configuration. The inconsistency remains a limitation of the source, rather than evidence for an unspecified mixed objective.
+
+Its corrected group advantage is
+
+$$
+\widehat A_i=\frac{K}{K-1}(R_i-\bar R),
+\qquad\bar R=\frac1K\sum_jR_j.
+\tag{20.19}
+$$
+
+This equals the leave-one-out advantage. The update also uses token ratios, clipping, and thought-length normalization. Unbiasedness of the baseline component does not establish unbiasedness of the entire clipped, normalized procedure with a changing scorer.
+
+<a id="research-extension--e23-shared-parameters-require-a-precise-derivative"></a>
+
+### E.2.3 Shared parameters require a precise derivative
+
+If the scorer also uses current parameters, the reward is $R_\theta(c)$. The full derivative is
+
+$$
+\nabla_\theta\mathbb E_{c\sim\pi_\theta}[R_\theta(c)]
+=\mathbb E[R_\theta(c)\nabla_\theta\log\pi_\theta(c)]
++\mathbb E[\nabla_\theta R_\theta(c)].
+\tag{20.20}
+$$
+
+Detaching the reward retains only the first term. One interpretation freezes the scored rewards for an update and optimizes behavior against them. When shared network parameters later change, the scorer may change too. This can be an intentional algorithm, but its update is not the full derivative in (20.20).
+
+The cross-entropy identity (20.16), the policy-gradient property for a frozen reward, and the stability of a shared-network implementation are separate statements. Approximate finite-step optimization, clipping, function approximation, and a moving scorer do not inherit a monotonic-improvement guarantee from that identity. The derivative distinction here is our independent analysis of the stated objective; it should not be attributed to a stronger theorem in [3].
+
+<a id="research-extension--e24-what-group-centering-removes"></a>
+
+### E.2.4 What group centering removes
+
+For one prefix, suppose the baseline score $B=\log p_{\bar\omega}(v\mid u)$ is identical for all sampled thoughts. Let their conditioned scores be $S_i$. Since $R_i=S_i-B$,
+
+$$
+R_i-\bar R=(S_i-B)-(\bar S-B)=S_i-\bar S.
+\tag{20.21}
+$$
+
+Thus, the common baseline cancels from a purely group-centered policy coefficient. It may still support reporting absolute improvement or an additional filtering or scaling step. To claim that it changes the centered coefficient, one must identify such an additional operation. This conclusion is an algebraic analysis of the objective.
+
+<details>
+<summary>Further discussion: Expected log probability and log expected probability</summary>
+
+For fixed $u,v$, define the marginal predictor
+
+$$
+\widetilde p(v\mid u)=\mathbb E_{c\sim\pi}[p_\omega(v\mid u,c)].
+$$
+
+Concavity of the logarithm gives
+
+$$
+\mathbb E_c\log p_\omega(v\mid u,c)
+\leq\log\widetilde p(v\mid u).
+$$
+
+Equality holds when all thoughts with positive probability assign the same probability to this $v$. Optimizing the expected sampled-thought log score can therefore be viewed as optimizing a lower bound on the marginal log score. An increase of a lower bound does not by itself imply that every finite update increases its upper-bounded quantity, especially when the scorer also changes.
+
+</details>
+
+
+<a id="research-extension--references"></a>
+
+## References
+
+1. Qingxiu Dong et al. **Reinforcement Pre-Training.** arXiv:2506.08007v1, 9 June 2025. Section 3 and equation (3) define prefix-matching rewards; Section 3.3 specifies the starting model and corpus. [Paper](https://arxiv.org/html/2506.08007v1).
+2. Eric Zelikman et al. **Quiet-STaR: Language Models Can Teach Themselves to Think Before Speaking.** arXiv:2403.09629v2, 18 March 2024. Sections 4.3–4.4 cover prediction mixing, rationale-policy feedback, the additional likelihood loss, and negative-reward suppression. [Paper](https://arxiv.org/html/2403.09629v2).
+3. Ali Hatamizadeh et al. **RLP: Reinforcement as a Pretraining Objective.** ICLR 2026 camera-ready; arXiv:2510.01265v2, 1 March 2026. Section 2, equations (5)–(8), and Algorithm 1 support the specified reward and update; this chapter separately analyzes shared-parameter differentiation and baseline cancellation. [Paper](https://arxiv.org/html/2510.01265v2).
+
+[Return to Chapter 20](#chapter-20) · [English contents](#contents)
 
 ---

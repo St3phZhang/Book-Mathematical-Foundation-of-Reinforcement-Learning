@@ -1,6 +1,6 @@
-# Chapter 14 Direct Preference Optimization and Its Extensions
+# Chapter 14 Direct Preference Optimization in Training Pipelines
 
-> This chapter builds on preference rewards and KL regularization in Chapter 12 and the RLHF procedure in Chapter 13. We will derive DPO from a specified optimization problem, distinguish offline preference fitting from online policy gradients, study the objectives of IPO, KTO, ORPO, and SimPO, and identify what changes when preference data are collected online.
+> This chapter builds on preference rewards and KL regularization in Chapter 12 and the RLHF procedure in Chapter 13. We will derive DPO from a specified optimization problem, distinguish offline preference fitting from online policy gradients, and examine how an actual training recipe combines preference fitting, supervised anchoring, and refreshed data. Nearby research objectives are brief optional comparisons.
 
 ## 14.1 Can comparisons update a policy directly?
 
@@ -15,7 +15,7 @@ Can these comparisons directly determine how to adjust response probabilities?
 
 There are two steps to answering this question. First, relate a reward function to its ideal policy. Second, rewrite the reward-fitting problem as a policy-fitting problem. Chapter 12 supplies the closed-form relation needed for the first step. Direct Preference Optimization, or DPO, substitutes this relation into a preference likelihood and obtains a loss that directly trains the language model.[1]
 
-The main argument is developed in Sections 14.2–14.4, followed by the discussion of data refreshing in Section 14.8. Sections 14.5–14.7 organize extensions around three questions: How can the target margin remain finite? What if feedback is not paired? What if no separate reference model is used? On a first reading, their motivations and the comparison table in Section 14.9 can be read before their detailed derivations.
+The main argument is developed in Sections 14.2–14.4 and connected to a documented model recipe in Sections 14.7–14.8. Sections 14.5–14.6 offer optional comparisons of preference assumptions and score definitions. DPO and its data loop carry the main teaching emphasis.
 
 We begin with original DPO on a fixed dataset and with a fixed reference policy. Its training loss only requires log probabilities of given responses. Candidate generation and preference collection still have costs; they can take place before this optimization phase.
 
@@ -211,298 +211,100 @@ Teacher forcing here means evaluating each next-token probability on the supplie
 
 The loss has both modeling and optimization limitations. Cyclic preferences violate the scalar Bradley–Terry assumption. Deterministic separable comparisons may encourage continually increasing log-ratio margins. Fixed data do not directly evaluate new responses generated later in training. Preference classification and generation quality must be assessed separately.[2,8]
 
-## 14.5 IPO: A finite target margin
+## 14.5 Optional theoretical comparison: A finite target margin
 
-Identity Preference Optimization, or IPO, starts from a different preference objective.[2] Its square loss is derived from that objective rather than introduced as an arbitrary replacement for DPO's logistic loss.
+DPO's logistic likelihood is a modeling choice. Identity Preference Optimization (IPO) provides a short comparison in which the target is winning against responses from a behavior distribution $\mu$.[2] It is included to clarify assumptions, not as an additional required recipe used by the important models studied here.
 
-### 14.5.1 Winning against a behavior distribution
-
-Fix $x$, and let $\mu$ be the distribution used to generate comparison candidates. Define
+For a fixed input, define
 
 $$
 g(y)=\mathbb E_{y'\sim\mu}[P(y\succ y'\mid x)].
 \tag{14.9}
 $$
 
-This quantity lies in $[0,1]$ and measures the response's average probability of winning against a candidate drawn from $\mu$. IPO considers
+Optimize the bounded preference score with reference regularization:
 
 $$
-\max_\pi\left\{
-\mathbb E_{y\sim\pi}g(y)
--\tau_{\mathrm{IPO}}D_{\mathrm{KL}}(\pi\|\pi_{\mathrm{ref}})
-\right\},
+\max_\pi\left\{\mathbb E_{y\sim\pi}g(y)
+-\tau_{\mathrm{IPO}}D_{\mathrm{KL}}(\pi\|\pi_{\mathrm{ref}})\right\},
 \qquad \tau_{\mathrm{IPO}}>0.
 \tag{14.10}
 $$
 
-We use $\tau_{\mathrm{IPO}}$ for this regularization coefficient to avoid treating similarly named hyperparameters in different algorithms as directly comparable.
-
-By Chapter 12, the optimum obeys
+Chapter 12 then gives the optimal log-ratio difference
 
 $$
-\log
-\frac{\pi^*(y)/\pi_{\mathrm{ref}}(y)}
+\log\frac{\pi^*(y)/\pi_{\mathrm{ref}}(y)}
 {\pi^*(y')/\pi_{\mathrm{ref}}(y')}
 =\frac{g(y)-g(y')}{\tau_{\mathrm{IPO}}}.
 \tag{14.11}
 $$
 
-One can fit these relationships by squared error. Under independent candidate draws from the same $\mu$ and complementary comparison probabilities under reversal, the paper transforms the population objective into a sampled preference loss:
+For independently sampled candidates from the same $\mu$ and complementary preferences under pair reversal, the population fitting problem yields
 
 $$
-\boxed{
 L_{\mathrm{IPO}}(\theta)
-=\mathbb E_{(x,y_w,y_l)}
-\left(h_\theta(x,y_w,y_l)-\frac{1}{2\tau_{\mathrm{IPO}}}\right)^2.
-}
+=\mathbb E\left(h_\theta(x,y_w,y_l)-\frac{1}{2\tau_{\mathrm{IPO}}}\right)^2.
 \tag{14.12}
 $$
 
-Recovering the entire policy in (14.10) as the unique population optimum requires a further support condition:
-$\operatorname{Supp}(\mu)=\operatorname{Supp}(\pi_{\mathrm{ref}})$.
-Optimization must be over policies with that same support, and a parameterized family must be able to represent the solution.[2, Theorem 2] Candidate independence and comparison symmetry alone justify the equality of the relevant losses, up to a parameter-independent constant, on the pairs covered by $\mu$. They do not constrain probabilities outside the observed support.
+The factor $1/2$ follows by averaging the two pair orientations: $\tfrac12[(h-1/\tau)^2+h^2]=(h-1/(2\tau))^2+1/(4\tau^2)$. Recovering the entire ideal policy additionally requires matched support of $\mu$ and $\pi_{\mathrm{ref}}$, representability, and adequate optimization. Arbitrary pair filtering need not preserve the population argument.[2]
 
-Here $h_\theta$ still uses complete-response log probabilities. Length-averaged implementations change this definition and require their own justification.
+For one deterministic preference pair, DPO keeps favoring larger margins, whereas (14.12) has a finite minimum. With two responses, a uniform reference, and $\tau_{\mathrm{IPO}}=0.5$, the target margin is 1 and the preferred response probability is $\sigma(1)\approx0.7311$. This controls that fitted pair; it is not a universal bound on policy change or unobserved responses.
 
-<details>
-<summary>Optional: Why does the sampled target contain a factor of one half?</summary>
+## 14.6 Optional alternatives: Feedback type and response scores
 
-First consider an independently drawn ordered pair $(y,y')$ and a Bernoulli label $I$ with mean $P(y\succ y')$. The sampled population loss before sorting the pair is
+The following alternatives illustrate changes of information or objective. The adoption audit did not establish these exact algorithms as core recipes of the model families used in this book. Their original papers support the definitions, not a claim of widespread deployment.[3–5] Readers can proceed to Section 14.7 after understanding the distinctions in the table.
 
-$$
-\mathbb E\left[
-\left(h_\theta(y,y')-\tau_{\mathrm{IPO}}^{-1}I\right)^2
-\right].
-$$
+| Research example | Question it changes | Main limitation to inspect |
+|---|---|---|
+| KTO | Can an individual response be approved or disapproved without a same-input pair? | Class imbalance, saturation and reference-point estimation |
+| ORPO | Can supervised learning be combined with a comparison based on normalized response scores? | Meaning of the score and the supervised-token mask |
+| SimPO | Can normalized log probabilities be compared with a target margin, without a reference policy? | Length weighting, score scale and remaining length effects |
 
-The sampling distribution is symmetric under exchanging $y$ and $y'$. For an observed preferred/dispreferred pair, write $h=h_\theta(y_w,y_l)$; the reversed order has margin $-h$ and label 0. Averaging the two representations gives
+These distinctions are useful without a second set of implementation recipes. KTO uses a bounded sigmoid utility rather than DPO's log likelihood; its practical reference-point estimate and class balance matter. ORPO combines chosen-response fitting with an odds comparison of normalized scores. SimPO compares average token log probabilities with a margin. None is specified merely by deleting DPO's reference term.[3–5]
 
-$$
-\frac12\left[
-(h-\tau_{\mathrm{IPO}}^{-1})^2+(-h-0)^2
-\right]
-=\left(h-\frac{1}{2\tau_{\mathrm{IPO}}}\right)^2
-+\frac{1}{4\tau_{\mathrm{IPO}}^2}.
-$$
+Length normalization is the shared issue worth retaining. Define $\overline\ell(y)=T^{-1}\log\pi_\theta(y\mid x)$. Its exponential is a geometric mean of token probabilities, not a normalized complete-response distribution. Total log probabilities $-3$ over three tokens and $-2.4$ over two tokens rank the shorter response higher; their averages $-1$ and $-1.2$ reverse that ranking. The original papers contain the variant-specific losses; this chapter retains the general lesson that changing a response score changes the objective.
 
-The final term is independent of the policy, explaining the half-margin in (14.12).
+## 14.7 A deployed DPO recipe: Selection, anchoring, and fresh data
 
-To connect this sampled loss to (14.11), write
-$h(y,y')=f(y)-f(y')$, where
-$f(y)=\log(\pi_\theta(y)/\pi_{\mathrm{ref}}(y))$.
-For $y,y'\overset{\mathrm{iid}}{\sim}\mu$ and complementary reversed preferences, $\mathbb E_\mu g=1/2$ and
+Llama 3 provides a concrete implementation of the central idea. Its recipe alternates reward-ranked response selection, SFT, and DPO, refreshing data across six rounds. During DPO, it masks formatting tokens and adds a chosen-response negative log-likelihood term.[9] This illustrates why the original objective and a production recipe must be described separately.
+
+Let $M_t$ be the declared response mask and write $\ell_M(y)=\sum_t M_t\log\pi_\theta(a_t\mid s_t)$. Define the reference score with the same mask. An illustrative combined objective is
 
 $$
-\mathbb E[hI]
-=2\operatorname{Cov}_\mu(f,g)
-=\mathbb E[h(g(y)-g(y'))].
-$$
-
-Expanding the squared losses therefore gives the same parameter-dependent cross terms; their remaining difference is constant in $\theta$. Ties must be handled consistently with the assumed complementary probability model. Arbitrary pair-selection or tie-discarding rules need not preserve this derivation.
-
-</details>
-
-### 14.5.2 A direct comparison with DPO
-
-For a single pair always labeled in the same direction, DPO's sample loss approaches zero as $h\to+\infty$. IPO's sample loss is minimized at the finite value $h=1/(2\tau_{\mathrm{IPO}})$.
-
-For two responses with uniform reference probability and $\tau_{\mathrm{IPO}}=0.5$, the target margin is 1. Hence
-
-$$
-\frac{\pi(y_w)}{\pi(y_l)}=e,\qquad
-\pi(y_w)=\frac{e}{1+e}\approx0.7311.
-$$
-
-This finite target prevents unlimited separation on that sample. It does not by itself control every unobserved response or give a universal KL bound for neural-network training.
-
-## 14.6 KTO: Learning from unpaired approval or disapproval
-
-DPO and IPO require a pair of responses to the same input. Some datasets instead contain $(x,y,c)$, where $c=+1$ indicates approval and $c=-1$ disapproval. Kahneman–Tversky Optimization, or KTO, uses such unpaired binary feedback.[3]
-
-Retain $u_\theta(x,y)=\log(\pi_\theta/\pi_{\mathrm{ref}})$. Its ideal reference point is
-
-$$
-z_0(x)
-=\mathbb E_{y'\sim\pi_\theta}[u_\theta(x,y')]
-=D_{\mathrm{KL}}\big(
-\pi_\theta(\cdot\mid x)\|\pi_{\mathrm{ref}}(\cdot\mid x)
-\big).
-$$
-
-The paper's default sample loss can be expressed as
-
-$$
-\boxed{
-L_{\mathrm{KTO}}
-=\mathbb E_{(x,y,c)}\left[
-\lambda_c\left(
-1-\sigma\big(
-\beta_{\mathrm{KTO}}c[u_\theta(x,y)-\operatorname{sg}(z_0)]
-\big)
-\right)
-\right].
-}
+L_{\mathrm{pair+anchor}}
+=-\log\sigma\!\left(\beta\left[
+\ell_M(y_w)-\ell_{M,\mathrm{ref}}(y_w)
+-\ell_M(y_l)+\ell_{M,\mathrm{ref}}(y_l)\right]\right)
++\alpha[-\ell_M(y_w)].
 \tag{14.13}
 $$
 
-The positive weights $\lambda_+$ and $\lambda_-$ control the two classes, and $\beta_{\mathrm{KTO}}>0$ controls saturation. The sigmoid is **not** followed by a negative logarithm. The objective models approval or disapproval relative to a reference point, rather than fitting the Bradley–Terry probability of one same-input comparison.
+The extra term directly rewards fitting the chosen response. Return to the two distributions from Section 14.3.1, assume every response position is included, and choose $\alpha=0.2$. Their DPO term is equal, but their anchor terms are $-0.2\log0.6\approx0.1022$ and $-0.2\log0.4\approx0.1833$. The combined loss now favors the distribution with higher chosen-response probability. This is a calculation for our finite model, not a claim that the added term guarantees monotone improvement of every chosen probability under shared neural parameters.
 
-**Example 14.1.** Let $u=0.8$, $z_0=0.3$, $\beta_{\mathrm{KTO}}=2$, and both class weights be 1. An approved response has loss
-$1-\sigma(1)\approx0.2689$.
-A disapproved response with the same ratio has loss
-$1-\sigma(-1)\approx0.7311$.
-The labels induce opposite update directions.
-
-An exact estimate of $z_0(x)$ would require additional current-policy responses. The paper instead constructs a shared batch reference point using mismatched prompts and offline responses. One explicit pairing rule gives
-
-$$
-\widehat z_0=
-\max\left(
-0,\frac1B\sum_i
-\log\frac{\pi_\theta(y_{j(i)}\mid x_i)}
-{\pi_{\mathrm{ref}}(y_{j(i)}\mid x_i)}
-\right),
-\qquad j(i)\ne i.
-\tag{14.14}
-$$
-
-The estimate is detached. Because the mismatched responses are offline data rather than current-policy samples conditional on $x_i$, this is generally a biased reference-point approximation, not an unbiased estimator of the ideal current-policy KL. The paper explicitly distinguishes this practical construction from its ideal reference point.[3]
+The published Llama 3 NLL coefficient is 0.2.[9] The numerical effect in a reproduction also depends on token reduction and masking. In particular, excluding generated formatting or termination tokens from $\ell_M$ makes it a masked score rather than the full response log probability in (14.8). The clean reward-reparameterization proof does not automatically transfer unchanged to that modified score. A stabilizing implementation choice and an exact distributional identity should be kept distinct.
 
 ```text
-Algorithm 14.2  A teaching KTO batch update
+Algorithm 14.2  Teaching loop inspired by iterative model recipes
 
-1. Read unpaired examples (x_i, y_i, c_i).
-   Compute response log ratios u_i under current and reference policies.
-2. Construct z_hat using a stated within-batch mismatch rule as in (14.14).
-   Detach z_hat.
-3. Select the sign c_i and class weight λ_c.
-4. Average λ_c[1-sigmoid(β_KTO c_i(u_i-z_hat))] across examples.
-5. Differentiate with respect to the policy only.
-   Keep the reference policy, labels, and z_hat detached.
+1. Freeze a candidate-generation checkpoint and record its version.
+2. Obtain fresh prompts, sampled responses, and comparison judgments.
+3. Use selected high-quality responses for SFT where required.
+4. Initialize the preference-training policy and record its reference.
+5. Fit preference pairs with declared masks and any chosen-response
+   likelihood term; keep candidate generation and labels detached.
+6. Evaluate new generations independently before refreshing the data.
 ```
 
-The bounded sigmoid loss can assign small gradients to extreme examples, including extremely misclassified ones. This saturation has costs as well as possible robustness benefits. Class imbalance, feedback criteria, and reference-point estimation all affect training. Prospect theory motivates the objective; applying it does not require assuming that a language model accurately reproduces human psychology.
-
-## 14.7 ORPO and SimPO: Objectives without a separate reference model
-
-DPO's reference policy defines a baseline for probability change. Removing it requires specifying a new objective. ORPO and SimPO make two concrete choices.[4,5]
-
-### 14.7.1 Total and average log probabilities
-
-Define the average token log probability
-
-$$
-\overline\ell_\theta(x,y)
-=\frac1T\log\pi_\theta(y\mid x)
-=\frac1T\sum_t\log\pi_\theta(a_t\mid s_t).
-\tag{14.15}
-$$
-
-Its exponential,
-$\widetilde p_\theta(x,y)=e^{\overline\ell_\theta(x,y)}$,
-is the geometric mean of token probabilities. For a nondegenerate finite-logit policy it lies in $(0,1)$, but it generally does not sum to 1 over complete responses. It is a score, not the probability of generating the entire response.
-
-For example, response A has 3 tokens and total log probability $-3$, while response C has 2 tokens and total log probability $-2.4$. C has the larger complete-response probability. A has the larger average log probability: $-1$ versus $-1.2$. Length normalization changes the ranking criterion.
-
-### 14.7.2 ORPO: A supervised term and an odds-ratio comparison
-
-ORPO constructs odds from the geometric-mean score:
-
-$$
-o_\theta(x,y)=
-\frac{\widetilde p_\theta(x,y)}
-{1-\widetilde p_\theta(x,y)},
-\qquad
-v_\theta(x,y)=\log o_\theta(x,y).
-$$
-
-Using response-token mean negative log-likelihood for the supervised term, the objective in this chapter is
-
-$$
-\boxed{
-L_{\mathrm{ORPO}}
-=\mathbb E\left[
--\overline\ell_\theta(x,y_w)
--\alpha_{\mathrm{OR}}
-\log\sigma\big(
-v_\theta(x,y_w)-v_\theta(x,y_l)
-\big)
-\right],
-\quad \alpha_{\mathrm{OR}}>0.
-}
-\tag{14.16}
-$$
-
-The first term directly increases the preferred response's likelihood. The second explicitly compares it with a dispreferred response. The paper combines these terms in a single fine-tuning stage.[4] Our teaching version uses a conditional response mask throughout; reproducing an implementation also requires checking its exact template and supervised-token mask.
-
-Why add a comparison term? Training only on preferred responses can improve a general response style while also increasing probabilities of stylistically similar but poorer responses. Ordinary softmax cross-entropy already influences non-target token logits through normalization, so their gradients are not all zero. ORPO adds an explicit relative signal for the full dispreferred response.
-
-Suppose the geometric-mean scores are $0.4$ and $0.2$. Their odds are $2/3$ and $1/4$, with ratio $8/3$. The comparison loss is
-
-$$
--\log\sigma(\log(8/3))
-=-\log(8/11)\approx0.3185.
-$$
-
-Using complete-response probabilities inside the odds would define a different objective. Also, because these scores are not a normalized response distribution, their odds are not literal odds of a complete-response event. This distinction is necessary even though the original paper uses probability notation for its length-normalized score. Numerically, $\log(1-e^{\overline\ell})$ should be evaluated stably when $\overline\ell$ is close to zero.
-
-### 14.7.3 SimPO: An average log-probability score and a target margin
-
-SimPO scores a response using its average token log probability and asks for a positive margin between the preferred and dispreferred scores:[5]
-
-$$
-\boxed{
-L_{\mathrm{SimPO}}
-=-\mathbb E\log\sigma\left(
-\beta_{\mathrm{SimPO}}
-[\overline\ell_\theta(x,y_w)-\overline\ell_\theta(x,y_l)]
--m
-\right),
-\qquad m>0.
-}
-\tag{14.17}
-$$
-
-Here $\beta_{\mathrm{SimPO}}$ scales the scores and $m$ is the margin parameter. Neither should be mechanically identified with DPO's reference-KL coefficient. We use $m$ for the margin that the SimPO paper denotes by $\gamma$, preserving $\gamma$ for discounting elsewhere in this supplement.
-
-In the length example, the average log-probability difference is $0.2$. With $\beta_{\mathrm{SimPO}}=2$ and $m=0.3$, the sigmoid input is $0.1$, giving a loss of approximately $0.6444$. Increasing $m$ to $0.6$ changes that input to $-0.2$ and gives the same pair a stronger incentive to increase its score difference.
-
-The margin is part of a smooth loss; it is not a hard constraint that every trained pair must satisfy. Average log probability is also not the complete-response probability used by every sampler or decoder. Length normalization does not establish absence of every length effect. Both length-controlled and uncontrolled evaluation remain useful.
-
-### 14.7.4 A common computational template
-
-```text
-Algorithm 14.3  Teaching template for paired preference objectives
-
-Read (x, y_w, y_l).
-Compute full-response logp_w, logp_l and generated-response lengths.
-
-For DPO or IPO:
-    Read fixed reference log probabilities.
-    Form the full-response log-ratio difference h.
-    DPO: loss ← softplus(-βh).
-    IPO: loss ← (h-1/(2τ_IPO))².
-
-For ORPO or SimPO:
-    lbar_w ← logp_w/T_w; lbar_l ← logp_l/T_l.
-    ORPO:
-        Form both log-odds v.
-        loss ← -lbar_w + α_OR softplus(-(v_w-v_l)).
-    SimPO:
-        loss ← softplus(-(β_SimPO(lbar_w-lbar_l)-m)).
-
-Average the batch loss and update the policy.
-Specify learning rates, masks, and hyperparameters.
-```
-
-This template groups shared computations. The statistical objectives, length conventions, and regularization mechanisms remain different.
+This loop explains a common data flow. It is not an exact reconstruction of every model's reference policy, optimizer schedule, or data mixture. A reward model may still rank SFT candidates even when the DPO update itself does not call one. A fresh dataset reduces some mismatch with current generations, but does not remove judge bias, selection effects, or the need for independent evaluation. Chapter 20 studies the distribution induced by response selection.
 
 ## 14.8 Online and iterative preference optimization
 
-A fixed dataset may omit responses produced by the current policy. A natural extension repeatedly generates candidates, obtains comparisons, and performs direct preference updates. Online AI Feedback, or OAIF, studies this procedure. Self-Rewarding Language Models also use a model to evaluate candidates it produces.[6,7]
+A fixed dataset may omit responses produced by the current policy. Repeatedly generating candidates, obtaining comparisons, and fitting the refreshed data addresses this changing coverage problem. Llama 3 documents such iterative data collection.[9] Online AI Feedback (OAIF) and Self-Rewarding Language Models study particular research implementations; they are useful for analyzing the mechanism, without establishing that their exact algorithms trained Llama 3.[6,7]
 
 ```text
-Algorithm 14.4  Teaching online DPO with a fixed reference
+Algorithm 14.3  Teaching online DPO with a fixed reference
 
 Fix π_ref, choose an independent comparator Judge, and initialize πθ.
 
@@ -538,12 +340,12 @@ $$
 +\nabla_\theta\log\pi_\theta(y_2)
 \right)
 \right].
-\tag{14.18}
+\tag{14.14}
 $$
 
 The input is suppressed, candidates are conditionally independent, and the comparator's conditional distribution is held fixed. If it is stochastic, the expectation includes its labels as well.
 
-Practical online DPO often stops gradients through candidate generation and labeling and retains only $\nabla_\theta\ell_\theta$. OAIF explicitly specifies this choice.[6] It is an iterative procedure that resamples and then fits the current comparisons. It is not generally an unbiased estimator of the full derivative in (14.18), and online sampling alone does not make it a REINFORCE update.
+Practical online DPO often stops gradients through candidate generation and labeling and retains only $\nabla_\theta\ell_\theta$. OAIF explicitly specifies this choice.[6] It is an iterative procedure that resamples and then fits the current comparisons. It is not generally an unbiased estimator of the full derivative in (14.14), and online sampling alone does not make it a REINFORCE update.
 
 The procedure must be understood using its own update rule. Recording the sampling distribution, fitted loss, and gradient paths separately makes algorithm comparisons precise.
 
@@ -555,16 +357,15 @@ If the feedback model also changes, policy improvement must be separated from ch
 
 ## 14.9 Choosing an objective to study or implement
 
-| Method | Required feedback | Separate fixed reference | Main design choice here | Conditions to inspect |
-|---|---|---|---|---|
-| DPO | Same-input preference pairs | Yes | Policy log ratios parameterize BT reward differences | BT assumption, support, complete-response log probabilities |
-| IPO | Same-input preference pairs | Yes | A finite-margin square loss derived from win probability against a behavior distribution | Pair-sampling assumptions, support, unobserved responses |
-| KTO | Unpaired approval/disapproval | In the default form | Bounded utility relative to a reference point | Class weights, biased reference estimate, saturation |
-| ORPO | Same-input preference pairs | No | Preferred-response likelihood plus geometric-mean odds comparison | Meaning of normalized scores and supervised mask |
-| SimPO | Same-input preference pairs | No | Average log-probability difference with a margin | Length effects, score scale, margin |
-| Online DPO | Newly generated and labeled pairs | Fixed in our teaching version | Refresh data while retaining the DPO loss | Detached sampling, comparator errors, reference-update rule |
+| Training decision | Mechanism to inspect | Evaluation needed |
+|---|---|---|
+| Fit an available comparison dataset | DPO, its reference distribution, and pair coverage | Held-out comparisons and independently judged fresh generations |
+| Preserve chosen-response fit | Explicit supervised likelihood term with its own mask and reduction | Chosen likelihood, formatting, task success and preference quality |
+| Refresh comparisons across rounds | Candidate policy, judge, retention rule, and reference-update schedule | Separate effects of data freshness and changed objectives |
+| Combine online RL with preference fitting | Stage-specific reward, data and optimizer | Stage ablations under comparable data and compute budgets |
+| Change a feedback assumption | The optional objectives in Sections 14.5–14.6 | Evidence that the new information or score fits the actual task |
 
-The table distinguishes available information and objectives; it is not a universal performance ranking. Cheap, accurate program rewards make online policy gradient methods in the next chapter relevant. Fixed human-comparison data motivate a different training path through direct preference objectives.
+A useful comparison holds initialization, prompts, feedback, token budget and evaluation fixed where possible. Changing the data and the loss together cannot isolate the effect of the loss. Research studies of online and offline alignment provide controlled examples of this distinction, with conclusions limited to their settings.[8] Llama 4's official SFT–online-RL–DPO sequence further illustrates that these stages can be complementary; the report does not supply a universal ranking or identify its RL optimizer.[10]
 
 ## 14.10 Questions and answers
 
@@ -578,7 +379,7 @@ Implicit rewards and preference losses still reflect finite samples, distributio
 
 **Does deleting DPO's reference term give SimPO?**
 
-SimPO also introduces average token log probabilities and a target margin. Those choices jointly define (14.17).
+SimPO also introduces average token log probabilities and a target margin. Removing a reference term alone leaves those choices unspecified.
 
 **Does online DPO replace PPO or GRPO?**
 
@@ -586,7 +387,7 @@ The methods use different feedback and update mechanisms. Verifiable rewards, co
 
 **Can SFT and preference optimization be combined?**
 
-Yes. ORPO contains a supervised term, and other objectives can be supplemented with one. Report the resulting combined objective so that an experimental effect is not attributed solely to an unmodified base algorithm.
+Yes. Llama 3 explicitly adds chosen-response NLL during DPO.[9] Section 14.7 shows why that term supplies information absent from a single relative margin. Report the combined objective, masks and loss reductions so the effect is not attributed solely to unmodified DPO.
 
 ## 14.11 Exercises and solution outlines
 
@@ -607,42 +408,49 @@ Reference probabilities are $(0.5,0.25,0.25)$. Why do $(0.6,0.25,0.15)$ and $(0.
 
 **Solution outline.** Both policies have $\pi(y_A)/\pi(y_C)=4$, while the reference ratio is 2. Thus $h=\log2$ for both. One relative ratio does not determine the entire three-response distribution.
 
-### Exercise 14.3: A finite margin
+### Exercise 14.3: A finite margin (optional)
 
 Two responses have reference probability $1/2$ each. Let $\tau_{\mathrm{IPO}}=1$ and consider one deterministic preference direction. Find the preferred response probability minimizing its sample square loss.
 
 **Solution outline.** The optimal margin is $h=1/2$, giving $\pi_w/\pi_l=e^{1/2}$ and $\pi_w=\sigma(1/2)\approx0.6225$.
 
-### Exercise 14.4: The type of KTO loss
+### Exercise 14.4: Masked scores and response probabilities
 
-For an approved response, let $v=\beta_{\mathrm{KTO}}(u-z_0)$. Differentiate $1-\sigma(v)$ and $-\log\sigma(v)$ with respect to $v$. How do they differ as $v\to-\infty$?
+Suppose a generated EOS contributes $\log\pi_\theta(\mathrm{EOS}\mid s)$ to the complete-response log probability. If that term is removed from a DPO score, can the score still be substituted unchanged into the probability identity (14.2)?
 
-**Solution outline.** Their derivatives are
-$-\sigma(v)(1-\sigma(v))$ and $-\sigma(-v)$.
-The first tends to 0, while the second tends to $-1$. They handle extremely incorrect examples differently.
+**Solution outline.** No. The remaining sum omits a generated action probability. It defines a useful possible training score, but generally is not the log probability of the original complete-response event. Any equivalence claim must analyze the modified objective.
 
 ### Exercise 14.5: Complete probability and geometric mean
 
-Two responses have lengths 2 and 4, with every conditional token probability equal to $0.5$. Find their complete-response probabilities and geometric means. How should their ORPO scores be interpreted?
+Two responses have lengths 2 and 4, with every conditional token probability equal to $0.5$. Find their complete-response probabilities and geometric means. Does their equal geometric mean establish equal probabilities of generating the two responses?
 
-**Solution outline.** The complete probabilities are $0.25$ and $0.0625$, while both geometric means are $0.5$. ORPO constructs odds from the normalized scores; these are not the actual odds of generating the complete-response events.
+**Solution outline.** The complete probabilities are $0.25$ and $0.0625$, while both geometric means are $0.5$. The equal normalized scores do not imply equal complete-response probabilities.
 
 ### Exercise 14.6: The gradient of online sampling
 
 Why does sampling responses from the current policy fail to establish that backpropagating only through the preference loss gives $\nabla F$?
 
-**Solution outline.** The sampling distribution also depends on the parameters. Its derivative contributes the score-function terms in (14.18). Stopping gradients through sampling defines a different update rule that requires its own analysis.
+**Solution outline.** The sampling distribution also depends on the parameters. Its derivative contributes the score-function terms in (14.14). Stopping gradients through sampling defines a different update rule that requires its own analysis.
+
+### Exercise 14.7: A chosen-response anchor
+
+Use the two policies in Exercise 14.2 and add $-\alpha\log\pi_\theta(y_A\mid x)$ to their equal DPO losses. Which is preferred for any $\alpha>0$? Does that imply a guarantee for the next neural-network gradient step?
+
+**Solution outline.** The policy assigning $0.6$ to $y_A$ has the smaller anchor loss than the one assigning $0.4$. The comparison is between two fixed distributions. Shared parameters, other pairs and finite optimization steps prevent turning it into a guarantee about each response's update.
 
 ## References
 
 1. Rafailov et al. *Direct Preference Optimization: Your Language Model is Secretly a Reward Model*. NeurIPS 2023; checked version: arXiv v3, 29 July 2024. Sections 3–5 and Appendices A.1–A.3; equations (4)–(7) give the reward parameterization and loss, and the unnumbered display following equation (7) gives the gradient used here. Appendix A.4 contains sign inconsistencies in this version, including its PDF on printed page 17; the chapter differentiates the stated loss directly and agrees with the Section 4 gradient. [Paper](https://arxiv.org/html/2305.18290v3) · [Same-version PDF](https://arxiv.org/pdf/2305.18290v3).
 2. Azar et al. *A General Theoretical Paradigm to Understand Learning from Human Preferences*. First released in 2023; AISTATS 2024; checked version: arXiv v2, 22 November 2023. Sections 4–5, Theorem 2, Proposition 3, and equations (8)–(17): IPO's objective, support assumptions, and sampled square loss. [Paper](https://arxiv.org/html/2310.12036v2).
 3. Ethayarajh et al. *KTO: Model Alignment as Prospect Theoretic Optimization*. ICML 2024; checked version: arXiv v3, 3 September 2024. Section 4.1, equation (8), and “KL Estimate”: unpaired feedback, the detached reference point, and its biased batch approximation. [Paper](https://arxiv.org/html/2402.01306v3).
-4. Hong et al. *ORPO: Monolithic Preference Optimization without Reference Model*. 2024; checked version: arXiv v2, 14 March 2024. Sections 4.1–4.3, equations (3)–(7): normalized log-likelihood, odds, and combined objective. [Paper](https://arxiv.org/html/2403.07691v2) · [Authors' implementation](https://github.com/xfactlab/orpo).
-5. Meng et al. *SimPO: Simple Preference Optimization with a Reference-Free Reward*. 2024; checked version: arXiv v2. Section 2, equations (4)–(6): length-normalized score and target margin. [Paper](https://arxiv.org/html/2405.14734v2) · [Authors' implementation](https://github.com/princeton-nlp/SimPO).
+4. Hong et al. *ORPO: Monolithic Preference Optimization without Reference Model*. EMNLP 2024. Optional comparison of combined likelihood and preference objectives. [Proceedings](https://aclanthology.org/2024.emnlp-main.626/) · [Checked arXiv v2](https://arxiv.org/html/2403.07691v2).
+5. Meng et al. *SimPO: Simple Preference Optimization with a Reference-Free Reward*. NeurIPS 2024. Optional comparison of length-normalized scoring and a target margin. [Proceedings](https://proceedings.neurips.cc/paper_files/paper/2024/hash/e099c1c9699814af0be873a175361713-Abstract.html) · [Checked arXiv v2](https://arxiv.org/html/2405.14734v2).
 6. Guo et al. *Direct Language Model Alignment from Online AI Feedback*. 2024; checked version: arXiv v2, 29 February 2024. Section 3 and Algorithm 1 explicitly stop gradients through sampling and annotation. [Paper](https://arxiv.org/html/2402.04792v2).
 7. Yuan et al. *Self-Rewarding Language Models*. First released in 2024; checked version: arXiv v3, 28 March 2025. Sections 2.2–2.4: feedback construction and iterative training. [Paper](https://arxiv.org/html/2401.10020v3).
 8. Tang et al. *Understanding the performance gap between online and offline alignment algorithms*. 2024; checked version: arXiv v1. Sections 5–7 analyze classification, generation, and sampling distributions. Used here to motivate separate evaluation of those quantities, not to assert a universal empirical ranking. [Paper](https://arxiv.org/html/2405.08448v1).
+
+9. Grattafiori et al. *The Llama 3 Herd of Models*. 2024; checked version: arXiv v3. Sections 4.1.2–4.1.6 document reward-ranked SFT, DPO with formatting-token masks and chosen NLL, and iterative data collection. [Official report](https://arxiv.org/html/2407.21783v3).
+10. Meta. *The Llama 4 herd: The beginning of a new era of natively multimodal AI innovation*. 2025. “Post-training our new models” gives the SFT–online-RL–DPO stage order. [Official article](https://ai.meta.com/blog/llama-4-multimodal-intelligence/).
 
 The finite candidate calculations, common computational templates, and exposition of the full online-sampling derivative are teaching constructions. The exact objective of each named method is attributed to its primary paper. Our explicit masks and notation are pedagogical conventions, not verified defaults of every implementation.
 
