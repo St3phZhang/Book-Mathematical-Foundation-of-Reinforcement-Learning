@@ -116,7 +116,7 @@ For example, *online DPO with AI labels* specifies the source of feedback, the d
 
 **Termination and truncation.** At true task termination, the value of a successor is zero. At a collection-window boundary, there may still be future return. If a budget limit is itself part of the task's termination rule, use that task definition consistently.
 
-**SAPO.** Soft Adaptive Policy Optimization in Chapter 16, Search Agent Policy Optimization, and Single-Rollout Autoregressive Policy Optimization in Chapter 18 are distinct works. Use the full title when the abbreviation could be ambiguous.
+**SAPO.** In this edition the abbreviation refers to Soft Adaptive Policy Optimization in Chapter 16. Other papers reuse the acronym for different methods; match the full title and source before interpreting an algorithm.
 
 ## A.5 How the running grid example changes
 

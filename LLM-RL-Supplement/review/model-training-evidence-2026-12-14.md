@@ -15,7 +15,7 @@ Checked 2026-12-14 (Australia/Sydney). This is a source record for the adoption-
 
 | Model/version | Directly supported training practice | Primary source and locator | Classification / disclosure boundary |
 |---|---|---|---|
-| OpenAI InstructGPT (2022) | Demonstration SFT; pairwise human preference RM; PPO with reference KL; PPO-ptx adds likelihood updates on pretraining text. | [NeurIPS paper](https://proceedings.nips.cc/paper_files/paper/2022/file/b1efde53be364a73914f58805a001731-Paper-Conference.pdf), §3.4–3.5 and Eq.2; [official explanation](https://openai.com/index/instruction-following/). | A for SFT/RM/PPO; PPO-ptx is a documented retention mechanism, not the universally deployed PPO objective. |
+| OpenAI InstructGPT (2022) | Demonstration SFT; pairwise human preference RM; PPO with reference KL; PPO-ptx adds likelihood updates on pretraining text. | [NeurIPS paper](https://proceedings.nips.cc/paper_files/paper/2022/file/b1efde53be364a73914f58805a001731-Paper-Conference.pdf), §3.1 and Eq.2; [official explanation](https://openai.com/index/instruction-following/). | A for SFT/RM/PPO; PPO-ptx is a documented retention mechanism, not the universally deployed PPO objective. |
 | OpenAI o1 (2024) | Large-scale RL trains extended reasoning; deliberative alignment teaches specifications through synthetic supervised reasoning examples followed by reward-guided optimization. | [Learning to reason](https://openai.com/index/learning-to-reason-with-llms/), introduction; [deliberative alignment](https://openai.com/index/deliberative-alignment/), Method; [o1 system card](https://openai.com/index/openai-o1-system-card/), Introduction. | A for reasoning RL across vendors; B for the specific deliberative-alignment recipe. No optimizer identification. |
 | OpenAI o3/o4-mini (2025) | RL on chains of thought; tool use occurs within reasoning trajectories; deliberative alignment retained. | [System card landing page](https://openai.com/index/o3-o4-mini-system-card/), introduction. | A for reasoning/tool-integrated optimization; not evidence that o3 uses GRPO or PPO. |
 | OpenAI codex-1 and GPT-5-Codex (2025) | RL on real software tasks in executable environments, with iterative testing and human coding preferences. | [Codex system-card addendum](https://openai.com/index/o3-o4-mini-codex-system-card-addendum/), introduction; [GPT-5-Codex addendum](https://openai.com/index/gpt-5-system-card-addendum-gpt-5-codex/), introduction. | A for environment-based agent training when combined with other vendors' evidence; exact loss undisclosed. |
@@ -80,7 +80,7 @@ Checked: 2026-12-14 Australia/Sydney. This is a source record for the textbook r
 
 ### 3. Implications for the original coverage audit
 
-1. Preserve its mathematical audit and chapter boundaries. Its requirement to favor newly published names is insufficient for this user's scope.
+1. Preserve its mathematical audit and chapter boundaries. Some mandatory additions rely on research novelty without establishing important-model adoption.
 2. Re-anchor mandatory feedback improvements in DeepSeek V4 / Math-V2 and deployed rubric/judge practice; GenRM can be supporting reading, not a required named module.
 3. Replace mandatory SDPO with a substantial OPD treatment grounded in Qwen3 and DeepSeek V4. A feedback-conditioned self-teacher is an optional extension until corresponding important-model use is documented.
 4. Teach task difficulty and environment supply using Qwen3 §4.2, Seed1.5 logical-task curricula, and DeepSeek V3.2 task synthesis. The RLVE name is not a required learning outcome.
@@ -88,25 +88,6 @@ Checked: 2026-12-14 Australia/Sydney. This is a source record for the textbook r
 6. Use at least one major-model pipeline (R1/Qwen3/DeepSeek V4) as the central cross-chapter worked case. Transparent Tülu/Olmo pipelines remain valuable reproducibility examples but should not displace the strongest adoption evidence.
 7. Distinguish public disclosure from universal absence. QwQ/V4.1 or a generic RL claim cannot identify the optimizer. GSPO after July does not retroactively describe initial Qwen3.
 
-### 4. Proposed edits for Chapters 15–17
-
-- **15:** retain exact REINFORCE/baseline/RLOO/GRPO derivations and worked groups. Add a brief actual-adoption orientation. Demote ReMax and REINFORCE++ to optional notes; keep the conceptual relevance of batch statistics. Add Command A's on-policy equivalence and current GRPO examples.
-- **16:** organize around length/difficulty weighting, sampling/length-control and update geometry. Keep GSPO/CISPO/SAPO as documented model recipes with explicit limits. Use Dr. GRPO as diagnostic evidence, DAPO as transferable recipe evidence; do not imply all six labels have equal prevalence.
-- **17:** keep verifier error, ORM/PRM, continuation labels, shaping and sparse-reward math. Add a compact deployed reward table, generative-verifier interface (Chapter 12 owns training), and an implementable curriculum with a four-cell extension. Link teacher transfer to Chapter 20 and agent environments to Chapter 18. Search remains optional and is not attributed to undisclosed reasoning-model training.
-
-### 5. Retrieval references for the parent
-
-- Qwen2.5: `turn982504084view0` / `turn193307693view5`.
-- Qwen3: `turn982504084view1` / `turn156085970view0` / `turn193307693view4`.
-- DeepSeek-V3: `turn982504084view2`.
-- DeepSeek-R1 formal publication: `turn695997476search0`.
-- DeepSeek-V3.2: `turn982504084view4` / `turn193307693view6`.
-- DeepSeek-V4: `turn193307693view0` / `turn564408752view1` / `turn156085970view1`.
-- GSPO: `turn982504084view3` / `turn536423258view1`.
-- SAPO: `turn124191792view0` / `turn156085970view3`.
-- Seed1.5-Thinking: `turn362932823view0`.
-- Command A: `turn124191792view1` / `turn156085970view2`.
-- DeepSeekMath-V2: `turn362932823view2`.
 
 ## Kimi and MiniMax
 
@@ -136,13 +117,23 @@ $$J(\theta)=\mathbb E\left[\frac1{\sum_i T_i}\sum_{i,t}\operatorname{sg}[\min(\r
 
 The weight cap introduces bias and changes update magnitude; it does not zero the sampled token's gradient merely because the ratio exceeds the cap. This is not exact full-trajectory importance correction.
 
-#### MOPD
+#### MOPD: distinguish the disclosed scoring distributions
 
-Sources: K3 §4.1.3 Eq. 15 and Forge V2 “MOPD Consolidation”. Route prompt domain (and, for K3, requested effort) to a fixed expert. Generate with the student/rollout policy, then score that same token/prefix with the expert. A local reward or advantage is a detached, clipped log ratio:
+Kimi K3 §4.1.3, equation (15), routes the task domain and effort level to a teacher and writes its sampled-token signal as
 
-$$a_t^{(d)}=\operatorname{clip}\left(\log\pi_{E_d}(a_t\mid h_t)-\log\pi_{\mathrm{roll}}(a_t\mid h_t),-c_-,c_+\right).$$
+$$
+r_{\mathrm{K3},t}=\operatorname{clip}\!\left(\operatorname{sg}\!\left[\log\pi_{E_{d,e}}(a_t\mid x,a_{<t})-\log\pi_\theta(a_t\mid e,x,a_{<t})\right],-R_{\max},R_{\max}\right).
+$$
 
-Teacher distributions and behavior probabilities are frozen for the update. One sampled-token signal is sufficient for the reported implementations; this differs from full-vocabulary KL matching and teacher-generated hard-label SFT. Under idealized on-policy sampling the log ratio links to reverse KL; clipping, stale trajectories, token averaging and state-distribution handling need explicit boundaries in any derivation.
+The source denotes the student scorer by current-parameter notation inside stop-gradient. Because K3 also permits partial rollouts spanning iterations, this notation alone does not establish that its denominator is each token's recorded behavior probability. The exact scorer timing should not be inferred beyond the disclosure.
+
+MiniMax M4's Forge V2 “MOPD Consolidation” instead explicitly uses the rollout-policy denominator and allows asymmetric thresholds:
+
+$$
+A^{(d)}_t=\operatorname{clip}\!\left[\log\pi_{E_d}(a_t\mid h_t)-\log\pi_{\mathrm{roll}}(a_t\mid h_t),-c_A^-,c_A^+\right].
+$$
+
+It substitutes this frozen expert–rollout signal into its CISPO objective. These disclosures support sampled-token distillation, not identity of the two algorithms. DeepSeek-V4 separately discloses full-vocabulary reverse-KL OPD. Chapter 20 derives an ideal fixed-prefix, on-policy log-ratio update and explicitly distinguishes clipping, stale sampling, and the full sequence-gradient question.
 
 ### Decisions against literature-driven over-expansion
 

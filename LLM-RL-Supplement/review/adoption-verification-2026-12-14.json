@@ -1,0 +1,774 @@
+{
+  "date": "2026-12-14",
+  "timezone": "Australia/Sydney",
+  "baseline_commit": "7648a555538a8f60c07734e14244b797d001ee46",
+  "first_revision_commit": "71c45f9370c2bd095cec3406c705676a49e3122b",
+  "scope": "English Chapters 11–21, appendices, continuous edition and current adoption audit/review files; no LLM training or vendor performance reproduction",
+  "structural_check": {
+    "scope": "English canonical chapters plus bilingual local-file navigation",
+    "chapters": [
+      {
+        "chapter": 11,
+        "file": "LLM-RL-Supplement/en/chapters/11-language-model-as-policy.md",
+        "whitespace_tokens": 3675,
+        "equation_tags": 18,
+        "exercises": [
+          "11.1",
+          "11.2",
+          "11.3",
+          "11.4"
+        ],
+        "migrated_equation_tags": [],
+        "retired_equation_tags": [],
+        "algorithms": [
+          "11.1"
+        ],
+        "retired_algorithm_ids": [],
+        "references": 5,
+        "uncited_reference_numbers": []
+      },
+      {
+        "chapter": 12,
+        "file": "LLM-RL-Supplement/en/chapters/12-reward-and-kl.md",
+        "whitespace_tokens": 4233,
+        "equation_tags": 14,
+        "exercises": [
+          "12.1",
+          "12.2",
+          "12.3",
+          "12.4",
+          "12.5"
+        ],
+        "migrated_equation_tags": [],
+        "retired_equation_tags": [],
+        "algorithms": [
+          "12.1"
+        ],
+        "retired_algorithm_ids": [],
+        "references": 14,
+        "uncited_reference_numbers": []
+      },
+      {
+        "chapter": 13,
+        "file": "LLM-RL-Supplement/en/chapters/13-ppo-rlhf.md",
+        "whitespace_tokens": 3747,
+        "equation_tags": 20,
+        "exercises": [
+          "13.1",
+          "13.2",
+          "13.3",
+          "13.4",
+          "13.5"
+        ],
+        "migrated_equation_tags": [],
+        "retired_equation_tags": [],
+        "algorithms": [
+          "13.1"
+        ],
+        "retired_algorithm_ids": [],
+        "references": 6,
+        "uncited_reference_numbers": []
+      },
+      {
+        "chapter": 14,
+        "file": "LLM-RL-Supplement/en/chapters/14-direct-preference-optimization.md",
+        "whitespace_tokens": 3952,
+        "equation_tags": 14,
+        "exercises": [
+          "14.1",
+          "14.2",
+          "14.3",
+          "14.4",
+          "14.5",
+          "14.6",
+          "14.7"
+        ],
+        "migrated_equation_tags": [],
+        "retired_equation_tags": [
+          "14.15",
+          "14.16",
+          "14.17",
+          "14.18"
+        ],
+        "algorithms": [
+          "14.1",
+          "14.2",
+          "14.3"
+        ],
+        "retired_algorithm_ids": [
+          "14.4"
+        ],
+        "references": 10,
+        "uncited_reference_numbers": []
+      },
+      {
+        "chapter": 15,
+        "file": "LLM-RL-Supplement/en/chapters/15-reinforce-rloo-grpo.md",
+        "whitespace_tokens": 4281,
+        "equation_tags": 22,
+        "exercises": [
+          "15.1",
+          "15.2",
+          "15.3",
+          "15.4",
+          "15.5"
+        ],
+        "migrated_equation_tags": [],
+        "retired_equation_tags": [],
+        "algorithms": [
+          "15.1",
+          "15.2"
+        ],
+        "retired_algorithm_ids": [],
+        "references": 12,
+        "uncited_reference_numbers": []
+      },
+      {
+        "chapter": 16,
+        "file": "LLM-RL-Supplement/en/chapters/16-stable-reasoning-optimization.md",
+        "whitespace_tokens": 4713,
+        "equation_tags": 18,
+        "exercises": [
+          "16.1",
+          "16.2",
+          "16.3",
+          "16.4",
+          "16.5"
+        ],
+        "migrated_equation_tags": [],
+        "retired_equation_tags": [],
+        "algorithms": [
+          "16.1",
+          "16.2"
+        ],
+        "retired_algorithm_ids": [],
+        "references": 11,
+        "uncited_reference_numbers": []
+      },
+      {
+        "chapter": 17,
+        "file": "LLM-RL-Supplement/en/chapters/17-verifiable-rewards-and-exploration.md",
+        "whitespace_tokens": 5418,
+        "equation_tags": 15,
+        "exercises": [
+          "17.1",
+          "17.2",
+          "17.3",
+          "17.4",
+          "17.5"
+        ],
+        "migrated_equation_tags": [],
+        "retired_equation_tags": [],
+        "algorithms": [
+          "17.1"
+        ],
+        "retired_algorithm_ids": [],
+        "references": 14,
+        "uncited_reference_numbers": []
+      },
+      {
+        "chapter": 18,
+        "file": "LLM-RL-Supplement/en/chapters/18-multiturn-agent-rl.md",
+        "whitespace_tokens": 5110,
+        "equation_tags": 17,
+        "exercises": [
+          "18.1",
+          "18.2",
+          "18.3",
+          "18.4",
+          "18.5"
+        ],
+        "migrated_equation_tags": [],
+        "retired_equation_tags": [],
+        "algorithms": [
+          "18.1"
+        ],
+        "retired_algorithm_ids": [],
+        "references": 11,
+        "uncited_reference_numbers": []
+      },
+      {
+        "chapter": 19,
+        "file": "LLM-RL-Supplement/en/chapters/19-offpolicy-and-systems.md",
+        "whitespace_tokens": 4627,
+        "equation_tags": 18,
+        "exercises": [
+          "19.1",
+          "19.2",
+          "19.3",
+          "19.4",
+          "19.5"
+        ],
+        "migrated_equation_tags": [],
+        "retired_equation_tags": [],
+        "algorithms": [
+          "19.1"
+        ],
+        "retired_algorithm_ids": [],
+        "references": 9,
+        "uncited_reference_numbers": []
+      },
+      {
+        "chapter": 20,
+        "file": "LLM-RL-Supplement/en/chapters/20-pretraining-distillation.md",
+        "whitespace_tokens": 4689,
+        "equation_tags": 19,
+        "exercises": [
+          "20.1",
+          "20.2",
+          "20.3",
+          "20.4",
+          "20.5"
+        ],
+        "migrated_equation_tags": [
+          "20.12",
+          "20.13",
+          "20.14",
+          "20.15",
+          "20.16",
+          "20.17",
+          "20.18",
+          "20.19",
+          "20.20",
+          "20.21"
+        ],
+        "retired_equation_tags": [],
+        "algorithms": [
+          "20.1",
+          "20.2"
+        ],
+        "retired_algorithm_ids": [],
+        "references": 15,
+        "uncited_reference_numbers": []
+      },
+      {
+        "chapter": 21,
+        "file": "LLM-RL-Supplement/en/chapters/21-experiments-and-evaluation.md",
+        "whitespace_tokens": 4846,
+        "equation_tags": 13,
+        "exercises": [
+          "21.1",
+          "21.2",
+          "21.3",
+          "21.4",
+          "21.5"
+        ],
+        "migrated_equation_tags": [],
+        "retired_equation_tags": [],
+        "algorithms": [
+          "21.1"
+        ],
+        "retired_algorithm_ids": [],
+        "references": 13,
+        "uncited_reference_numbers": []
+      }
+    ],
+    "chapter_count": 11,
+    "exercise_count": 56,
+    "files_checked": 56,
+    "local_links_checked": 266,
+    "errors": [],
+    "passed": true
+  },
+  "mathematical_syntax": {
+    "tool": "KaTeX",
+    "version": "0.16.22",
+    "scope": "Canonical English chapters, appendices, and contents; no duplicated BOOK.md",
+    "files": [
+      {
+        "file": "README.md",
+        "display": 0,
+        "inline": 4
+      },
+      {
+        "file": "chapters/11-language-model-as-policy.md",
+        "display": 19,
+        "inline": 80
+      },
+      {
+        "file": "chapters/12-reward-and-kl.md",
+        "display": 33,
+        "inline": 137
+      },
+      {
+        "file": "chapters/13-ppo-rlhf.md",
+        "display": 35,
+        "inline": 126
+      },
+      {
+        "file": "chapters/14-direct-preference-optimization.md",
+        "display": 22,
+        "inline": 78
+      },
+      {
+        "file": "chapters/15-reinforce-rloo-grpo.md",
+        "display": 35,
+        "inline": 140
+      },
+      {
+        "file": "chapters/16-stable-reasoning-optimization.md",
+        "display": 30,
+        "inline": 165
+      },
+      {
+        "file": "chapters/17-verifiable-rewards-and-exploration.md",
+        "display": 40,
+        "inline": 128
+      },
+      {
+        "file": "chapters/18-multiturn-agent-rl.md",
+        "display": 32,
+        "inline": 133
+      },
+      {
+        "file": "chapters/19-offpolicy-and-systems.md",
+        "display": 32,
+        "inline": 134
+      },
+      {
+        "file": "chapters/20-pretraining-distillation.md",
+        "display": 21,
+        "inline": 93
+      },
+      {
+        "file": "chapters/21-experiments-and-evaluation.md",
+        "display": 19,
+        "inline": 92
+      },
+      {
+        "file": "appendices/algorithm-map.md",
+        "display": 0,
+        "inline": 2
+      },
+      {
+        "file": "appendices/notation-and-glossary.md",
+        "display": 1,
+        "inline": 80
+      },
+      {
+        "file": "appendices/rl-pretraining-research.md",
+        "display": 12,
+        "inline": 28
+      },
+      {
+        "file": "appendices/source-guide.md",
+        "display": 0,
+        "inline": 2
+      },
+      {
+        "file": "appendices/validation-and-reproducibility.md",
+        "display": 1,
+        "inline": 4
+      }
+    ],
+    "snippets": 1758,
+    "errors": [],
+    "passed": true
+  },
+  "finite_grid_numerics": {
+    "scope": "Finite candidate policy; all results are toy calculations, not LLM experiments.",
+    "candidates": [
+      "R D STOP",
+      "D R STOP",
+      "R STOP"
+    ],
+    "reference": [
+      0.5,
+      0.25,
+      0.25
+    ],
+    "task_rewards": [
+      1.0,
+      1.0,
+      0.0
+    ],
+    "optimization_rewards": [
+      2.0,
+      1.0,
+      0.0
+    ],
+    "beta": 1.0,
+    "steps": 3000,
+    "learning_rate": 0.3,
+    "exact_optimum": [
+      0.7989726093006055,
+      0.14696279851039798,
+      0.054064592188996466
+    ],
+    "rl_final": [
+      0.7989726093006054,
+      0.14696279851039762,
+      0.05406459218899711
+    ],
+    "dpo_final": [
+      0.7989726093006054,
+      0.14696279851039787,
+      0.05406459218899672
+    ],
+    "true_unregularized_task_gradient": [
+      0.125,
+      0.0625,
+      -0.1875
+    ],
+    "group_gradient_expectations": {
+      "2": {
+        "inclusive": [
+          0.0625,
+          0.03125,
+          -0.09375
+        ],
+        "rloo": [
+          0.125,
+          0.0625,
+          -0.1875
+        ],
+        "standardized": [
+          0.125,
+          0.0625,
+          -0.1875
+        ]
+      },
+      "3": {
+        "inclusive": [
+          0.08333333333333336,
+          0.041666666666666664,
+          -0.12500000000000003
+        ],
+        "rloo": [
+          0.12499999999999999,
+          0.0625,
+          -0.18749999999999997
+        ],
+        "standardized": [
+          0.17677669529663684,
+          0.08838834764831843,
+          -0.2651650429449553
+        ]
+      },
+      "4": {
+        "inclusive": [
+          0.09375,
+          0.046875,
+          -0.140625
+        ],
+        "rloo": [
+          0.125,
+          0.06250000000000003,
+          -0.1875
+        ],
+        "standardized": [
+          0.20562896934131855,
+          0.1028144846706593,
+          -0.3084434540119778
+        ]
+      }
+    },
+    "importance_sampling": {
+      "behavior_expectation": 0.2,
+      "target_expectation": 0.6,
+      "exact_is_expectation": 0.6,
+      "clipped_unnormalized_is_expectation": 0.2,
+      "vtrace_fixed_point_policy_at_cap_1": [
+        0.6666666666666666,
+        0.3333333333333333
+      ]
+    },
+    "verification": {
+      "passed": 33,
+      "checks": [
+        {
+          "name": "grid_task_rewards",
+          "max_abs_error": 0.0
+        },
+        {
+          "name": "truncated_route_not_success",
+          "max_abs_error": 0.0
+        },
+        {
+          "name": "tokens_after_eos_invalid",
+          "max_abs_error": 0.0
+        },
+        {
+          "name": "sequence_probability_product",
+          "max_abs_error": 0.0
+        },
+        {
+          "name": "kl_objective_gradient_finite_difference",
+          "max_abs_error": 1.0767720048932006e-10
+        },
+        {
+          "name": "dpo_gradient_finite_difference",
+          "max_abs_error": 7.582645622505879e-11
+        },
+        {
+          "name": "exact_optimum_stationary",
+          "max_abs_error": 1.7740755737807435e-16
+        },
+        {
+          "name": "dpo_population_stationary_at_same_optimum",
+          "max_abs_error": 3.700743415417188e-17
+        },
+        {
+          "name": "rloo_unbiased_K2",
+          "max_abs_error": 0.0
+        },
+        {
+          "name": "inclusive_baseline_shrinkage_K2",
+          "max_abs_error": 0.0
+        },
+        {
+          "name": "rloo_unbiased_K3",
+          "max_abs_error": 2.7755575615628914e-17
+        },
+        {
+          "name": "inclusive_baseline_shrinkage_K3",
+          "max_abs_error": 2.7755575615628914e-17
+        },
+        {
+          "name": "rloo_unbiased_K4",
+          "max_abs_error": 2.7755575615628914e-17
+        },
+        {
+          "name": "inclusive_baseline_shrinkage_K4",
+          "max_abs_error": 0.0
+        },
+        {
+          "name": "gae_true_terminal",
+          "max_abs_error": 1.1102230246251565e-16
+        },
+        {
+          "name": "gae_collection_cutoff",
+          "max_abs_error": 0.0
+        },
+        {
+          "name": "ppo_positive_advantage",
+          "max_abs_error": 0.0
+        },
+        {
+          "name": "ppo_negative_advantage",
+          "max_abs_error": 0.0
+        },
+        {
+          "name": "shared_reward_baseline_cancels_-1.5",
+          "max_abs_error": 0.0
+        },
+        {
+          "name": "shared_reward_baseline_cancels_-2.5",
+          "max_abs_error": 0.0
+        },
+        {
+          "name": "two_turn_agent_return",
+          "max_abs_error": 1.1102230246251565e-16
+        },
+        {
+          "name": "two_turn_agent_gradient",
+          "max_abs_error": 3.024606953783149e-11
+        },
+        {
+          "name": "baseline_trace_variance_b0.0",
+          "max_abs_error": 0.0
+        },
+        {
+          "name": "baseline_trace_variance_b0.75",
+          "max_abs_error": 0.0
+        },
+        {
+          "name": "baseline_trace_variance_b0.65",
+          "max_abs_error": 2.7755575615628914e-17
+        },
+        {
+          "name": "baseline_trace_variance_b2.0",
+          "max_abs_error": 0.0
+        },
+        {
+          "name": "constant_length_expected_gradient",
+          "max_abs_error": 0.0
+        },
+        {
+          "name": "random_length_expected_gradient",
+          "max_abs_error": 0.0
+        },
+        {
+          "name": "local_ratio_misses_prefix_distribution",
+          "max_abs_error": 0.0
+        },
+        {
+          "name": "trajectory_ratio_corrects_prefix_distribution",
+          "max_abs_error": 0.0
+        },
+        {
+          "name": "mean_log_acceptance_improves",
+          "max_abs_error": 0.0
+        },
+        {
+          "name": "mean_success_can_decrease",
+          "max_abs_error": 0.0
+        },
+        {
+          "name": "pass_at_k_unbiased_binomial_enumeration",
+          "max_abs_error": 1.1102230246251565e-16
+        }
+      ],
+      "largest_error": 1.0767720048932006e-10
+    }
+  },
+  "additional_examples": {
+    "scope": "Independent arithmetic and finite differences for added teaching examples; no LLM experiments",
+    "checks": [
+      {
+        "name": "20.25 OPD score coefficient versus finite-difference reverse KL",
+        "actual": 0.34657359027997264,
+        "expected": 0.34657359031242674,
+        "absolute_error": 3.245409496699381e-11,
+        "tolerance": 1e-09,
+        "passed": true
+      },
+      {
+        "name": "20.28 reward mean",
+        "actual": 0.9333333333333333,
+        "expected": 0.9333333333333333,
+        "absolute_error": 0.0,
+        "tolerance": 1e-09,
+        "passed": true
+      },
+      {
+        "name": "20.28 cost-sensitive softmax-logit component",
+        "actual": 0.04444444444444443,
+        "expected": 0.044444444444444446,
+        "absolute_error": 1.3877787807814457e-17,
+        "tolerance": 1e-09,
+        "passed": true
+      },
+      {
+        "name": "20.4 clipped OPD score coefficient",
+        "actual": 0.24250090731143392,
+        "expected": 0.24250090731143392,
+        "absolute_error": 0.0,
+        "tolerance": 1e-09,
+        "passed": true
+      },
+      {
+        "name": "16 Kimi KL log normalizer",
+        "actual": 0.6201145069582775,
+        "expected": 0.6201145069582775,
+        "absolute_error": 0.0,
+        "tolerance": 1e-09,
+        "passed": true
+      },
+      {
+        "name": "17.6.3 mixed group p=0.8, K=4",
+        "actual": 0.5887999999999999,
+        "expected": 0.5888,
+        "absolute_error": 1.1102230246251565e-16,
+        "tolerance": 5e-05,
+        "passed": true
+      },
+      {
+        "name": "17.6.3 mixed group p=0.3, K=4",
+        "actual": 0.7518,
+        "expected": 0.7518,
+        "absolute_error": 0.0,
+        "tolerance": 5e-05,
+        "passed": true
+      },
+      {
+        "name": "17.6.3 mixed group p=0.01, K=4",
+        "actual": 0.039403980000000005,
+        "expected": 0.0394,
+        "absolute_error": 3.980000000007589e-06,
+        "tolerance": 5e-05,
+        "passed": true
+      },
+      {
+        "name": "18 PARL parallel path",
+        "actual": 7,
+        "expected": 7,
+        "absolute_error": 0,
+        "tolerance": 1e-09,
+        "passed": true
+      },
+      {
+        "name": "19 queue short-task fraction",
+        "actual": 0.9090909090909091,
+        "expected": 0.9090909090909091,
+        "absolute_error": 0.0,
+        "tolerance": 1e-09,
+        "passed": true
+      },
+      {
+        "name": "21.12 preference win score",
+        "actual": 0.65,
+        "expected": 0.65,
+        "absolute_error": 0.0,
+        "tolerance": 1e-09,
+        "passed": true
+      },
+      {
+        "name": "21.13 repeated all-success",
+        "actual": 0.3276800000000001,
+        "expected": 0.32768,
+        "absolute_error": 5.551115123125783e-17,
+        "tolerance": 1e-09,
+        "passed": true
+      },
+      {
+        "name": "21 coverage at least one success",
+        "actual": 0.99968,
+        "expected": 0.99968,
+        "absolute_error": 0.0,
+        "tolerance": 1e-09,
+        "passed": true
+      }
+    ],
+    "checks_passed": 13,
+    "passed": true
+  },
+  "continuous_edition": {
+    "rebuilt_from_canonical_sources": true,
+    "byte_identical_second_build": true,
+    "sha256": "696fb5b448630e66a33d089f1a1f4ee08cac3743ef720498cbd69d677acbfdd2"
+  },
+  "review_navigation": {
+    "files_checked": 6,
+    "local_links_checked": 11,
+    "all_targets_exist": true,
+    "internal_retrieval_identifiers_absent": true
+  },
+  "scope_integrity": {
+    "changes_outside_english_review_or_scripts": [],
+    "chinese_sources_unchanged": true,
+    "git_diff_check_passed": true
+  },
+  "independent_review": {
+    "reviewers": 3,
+    "findings": 5,
+    "closed_findings": 5,
+    "open_findings": 0,
+    "reports": [
+      "LLM-RL-Supplement/review/adoption-independent/pipeline-evaluation.md",
+      "LLM-RL-Supplement/review/adoption-independent/preference.md",
+      "LLM-RL-Supplement/review/adoption-independent/reasoning-agent.md"
+    ]
+  },
+  "canonical_source_sha256": {
+    "LLM-RL-Supplement/en/chapters/11-language-model-as-policy.md": "8e28243e88379e6e8bf7b9549efe98c4754af250e363b987c100e473971e0100",
+    "LLM-RL-Supplement/en/chapters/12-reward-and-kl.md": "c6ae4b867a402ed593bca344aea6406208b9bced1e30c0700ebc51b67afa9119",
+    "LLM-RL-Supplement/en/chapters/13-ppo-rlhf.md": "ec822dbfbd1bf2355a4c1c2941d46669e4c98e5bf49ae6210d4e76a63b8e0475",
+    "LLM-RL-Supplement/en/chapters/14-direct-preference-optimization.md": "7ad919d44db3511154a92b5e377e41e94a56929a85f240fe31fa5741ea7ea351",
+    "LLM-RL-Supplement/en/chapters/15-reinforce-rloo-grpo.md": "97250586f496b34727f9dfa516b3d13e88088cd18cb3032e435b643bd23af23c",
+    "LLM-RL-Supplement/en/chapters/16-stable-reasoning-optimization.md": "972e7ff0765fb0e84fea7a225b147700718faf2d1f8fc46a16eb1506c4d2b994",
+    "LLM-RL-Supplement/en/chapters/17-verifiable-rewards-and-exploration.md": "836434e666ab0ebf3f8e33def2f08c6cfe79169d5a69693173c5ec32053a7ca1",
+    "LLM-RL-Supplement/en/chapters/18-multiturn-agent-rl.md": "a641b8e82f6123187d74afb1926d68578761d64dd182e76acd518b2b77f3a137",
+    "LLM-RL-Supplement/en/chapters/19-offpolicy-and-systems.md": "dc4abb3da1f15e7698753c4d8a88e1fa90db8536853a6429eb5d42f0924a8809",
+    "LLM-RL-Supplement/en/chapters/20-pretraining-distillation.md": "5ce7391a44c6da4bb8e32e34aadf757d08a0e51012e988a3b1bf00aa12724cf8",
+    "LLM-RL-Supplement/en/chapters/21-experiments-and-evaluation.md": "3a4314fee5be156d3a6cb85f16bf85266b8d90f7e9d41edf87794d0ed96540d0",
+    "LLM-RL-Supplement/en/appendices/algorithm-map.md": "8373125a7be68d011bfe57a9a2315f3085c3a211296bd53b0e0a8501f22cc997",
+    "LLM-RL-Supplement/en/appendices/notation-and-glossary.md": "72bfc73d44c8da444b612a8603b3be2aa9c225a001346dbfbe79fff4e944190e",
+    "LLM-RL-Supplement/en/appendices/rl-pretraining-research.md": "d9ffdf0d98dff724fce2e54fad48c942c60741f15044f2ec3118a37610216366",
+    "LLM-RL-Supplement/en/appendices/source-guide.md": "d710464a26c4a3ed6fc384c5a9d3e56f67c0a6d2ba6fc5bf9df43e2b2dc81d7f",
+    "LLM-RL-Supplement/en/appendices/validation-and-reproducibility.md": "1da6aaf760285c3eb3c856dc580e7d4fb76a93249e65351402eaf2b1605b22f9",
+    "LLM-RL-Supplement/en/README.md": "c8097acda42fdf999f3fca5197858d7a77cb4e33308191c6175a8c3df5a32d08",
+    "LLM-RL-Supplement/en/BOOK.md": "696fb5b448630e66a33d089f1a1f4ee08cac3743ef720498cbd69d677acbfdd2"
+  },
+  "passed": true
+}

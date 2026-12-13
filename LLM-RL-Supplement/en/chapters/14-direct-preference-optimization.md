@@ -281,6 +281,8 @@ L_{\mathrm{pair+anchor}}
 \tag{14.13}
 $$
 
+The DPO and NLL masks can be declared independently. Equation (14.13) uses a common mask only to simplify this teaching example; the report does not establish identical masking and reduction for both terms.
+
 The extra term directly rewards fitting the chosen response. Return to the two distributions from Section 14.3.1, assume every response position is included, and choose $\alpha=0.2$. Their DPO term is equal, but their anchor terms are $-0.2\log0.6\approx0.1022$ and $-0.2\log0.4\approx0.1833$. The combined loss now favors the distribution with higher chosen-response probability. This is a calculation for our finite model, not a claim that the added term guarantees monotone improvement of every chosen probability under shared neural parameters.
 
 The published Llama 3 NLL coefficient is 0.2.[9] The numerical effect in a reproduction also depends on token reduction and masking. In particular, excluding generated formatting or termination tokens from $\ell_M$ makes it a masked score rather than the full response log probability in (14.8). The clean reward-reparameterization proof does not automatically transfer unchanged to that modified score. A stabilizing implementation choice and an exact distributional identity should be kept distinct.

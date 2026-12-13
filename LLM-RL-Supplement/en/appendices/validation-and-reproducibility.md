@@ -15,6 +15,8 @@ The script uses NumPy; Matplotlib is needed only for `--plot`. It does not downl
 
 The English-edition preparation reran the shared program on 2026-12-13. All **33 numerical checks passed**. The largest absolute discrepancy was approximately $1.08\times10^{-10}$. The [recorded numerical report](../../examples/results/report.json) contains the individual values, and [Chapter 21](../chapters/21-experiments-and-evaluation.md) develops their interpretation.
 
+The adoption-led revision reran the same 33 checks on 2026-12-14 and independently calculated 13 additional examples from the revised chapters. All passed. The [revision verification record](../../review/adoption-verification-2026-12-14.json) records the checks, including a finite-difference comparison for the local OPD gradient; the [independent review record](../../review/adoption-review-2026-12-14.md) separates numerical verification from source and editorial review.
+
 | Mathematical question | Independent numerical comparison |
 |---|---|
 | Do the three candidate probabilities and ending rules match the stated example? | Reconstruct the three probabilities from fixed token factors; separately check an unfinished route and text after STOP. |
