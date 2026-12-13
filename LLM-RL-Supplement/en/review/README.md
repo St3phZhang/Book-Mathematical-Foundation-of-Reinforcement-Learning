@@ -10,7 +10,7 @@ This record accompanies the complete English text. The Chinese edition and its h
 
 Three subagents authored Chapters 11–14, 15–17, and 18–21 respectively. They read the complete Chinese source and representative passages from original English Chapters 2, 9, and 10. The coordinating editor prepared the appendices, reading routes, bilingual navigation, and build and verification utilities.
 
-Independent reviewers were assigned to chapters they had not authored: the author of 15–17 reviews 11–14; the author of 11–14 reviews 18–21; the author of 18–21 reviews 15–17 and the appendices. Initial independent findings are formed from the chapter text and primary sources before reading the corresponding author's self-review. The review is a content and source audit, not a claimed blind experiment or an acceptance-probability estimate.
+Independent reviewers were assigned to chapters they had not authored: the author of 15–17 reviewed 11–14; the author of 11–14 reviewed 18–21; the author of 18–21 reviewed 15–17 and the appendices. They formed their initial findings from the chapter text and primary sources before reading the corresponding author's self-review. A third round rotated the assignments again, so each closing reviewer had neither authored the assigned chapters nor implemented their second-round corrections. The review is a content and source audit, not a claimed blind experiment or an acceptance-probability estimate.
 
 ## 2. Chapter-level authoring changes
 
@@ -19,7 +19,7 @@ Independent reviewers were assigned to chapters they had not authored: the autho
 | 11 | Retained the prefix tree, all objectives and derivations, algorithm, Q&A, and four solved exercises. Clarified finite generation outcomes and the objective implied by response-length weighting. | Training pipelines are attributed separately to Llama 3, InstructGPT, and DeepSeek-R1; REINFORCE has its original attribution. | The three-response space is a finite teaching task. |
 | 12 | Retained preference likelihood, KL optimum, global proof, chain rule, and soft Bellman derivation. Added positive-strength interpretation of paired comparisons. | Bradley–Terry 1952; Geist et al. 2019; direct evidence on reward overoptimization and judge bias. | Historical publisher metadata was accessible even where a full article was not. Mathematical claims have accessible supporting sources and self-contained derivations. |
 | 13 | Retained finite-horizon GAE, value-error boundary terms, trust-region approximation, PPO examples, and the full RLHF interface. Added a short performance-difference derivation to explain the frozen prefix distribution. | Original GAE/TRPO/PPO and InstructGPT versions checked against the corresponding formulas. | PPO clipping is a surrogate, with no hard KL or monotonic-improvement guarantee. |
-| 14 | Retained the full DPO derivation and exercises. Clarified symmetric pair sampling and ties in IPO, the KTO reference estimate, ORPO scores, and SimPO's soft margin. | Exact primary versions of DPO, IPO, KTO, ORPO, SimPO, and online-feedback papers. | Equivalence claims retain support, coverage, model, and optimization assumptions. |
+| 14 | Retained the full DPO derivation and exercises. Clarified symmetric pair sampling and ties in IPO, the KTO reference estimate, ORPO scores, and SimPO's soft margin. | Exact primary versions of DPO, IPO, KTO, ORPO, SimPO, and online-feedback papers; the DPO gradient is tied to its correct main-text display. | Equivalence claims retain support, coverage, model, and optimization assumptions. DPO v3's Appendix A.4 sign inconsistency is explicitly recorded. |
 | 15 | Retained baseline proofs, explicit variance calculations, leave-one-out expectations, sampled-KL analysis, algorithms, and solved exercises. Added common-support conditions. | Williams 1992; Kool et al. 2019 historical multi-sample baseline; Greensmith et al. 2004 variance analysis. | The two historical-source access limitations are recorded in the detailed audit. |
 | 16 | Retained the random-denominator counterexample, Dr. GRPO factor, DAPO filtering analysis, GSPO distinction, and CISPO/SAPO derivatives. Clarified the effect of a nonzero numerical stabilizer. | Checked the original Dr. GRPO, DAPO, GSPO, MiniMax-M1, and Soft Adaptive Policy Optimization definitions. | Recent empirical results are recipe-specific; the textbook retains the advantage factor when differentiating SAPO. |
 | 17 | Retained verifier error, process-label uncertainty, shaping proof, exploration, and PUCT calculations. Added the connection between shaping and a state baseline. | Formal ACL publication for Math-Shepherd, alongside the checked preprint; primary shaping and search sources. | A process score is not a proof certificate, and finite-budget coverage is not a universal capability claim. |
@@ -60,6 +60,30 @@ All eleven chapters and all four appendices received independent review by a sub
 Full independent reports preserve both the original findings and their resolution records: [Chapters 11–14](round-2/chapters-11-14.md), [Chapters 15–17 and appendices](round-2/chapters-15-17-and-appendices.md), and [Chapters 18–21](round-2/chapters-18-21.md).
 
 The editor also verified that all **52 relocated Chinese files** match the source after the explicitly allowed path and build-option changes: [preservation record](chinese-preservation.json). No substantive Chinese chapter content was removed or overwritten. Document validation now checks local section anchors as well as file paths. A final targeted review follows the second-round checkpoint.
+
+Round 2 was committed to `main` as [`ef81a82`](https://github.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/commit/ef81a82b3aea4aa7a0e225b1370789db1114da46).
+
+### Round 3: independent closure and final source clarification
+
+Each closing reviewer first read the revised text and the relevant primary sources, then compared the result with the second-round issue and resolution record. All required second-round corrections were confirmed in the actual text, including their adjacent definitions, algorithms, and examples.
+
+| Material | Closing reviewer | Result |
+|---|---|---|
+| Chapters 11–14 | Author of Chapters 18–21 | The previous corrections were confirmed. One new, low-severity DPO citation ambiguity was identified, corrected by the editor, and reread by this reviewer. |
+| Chapters 15–17 and Appendices A–D | Author of Chapters 11–14 | All four recorded issues were closed. The revised algorithm branches and assertion descriptions agree with the equations and executable code. |
+| Chapters 18–21 | Author of Chapters 15–17 | All five distinct corrections were closed. Source checks and two directed calculations supported the revised notation, gradient qualifications, and evaluation protocol. |
+
+The final DPO correction concerns the source, not the textbook gradient. The checked v3 paper's Section 4 gradient agrees with the chapter's direct derivative; Appendix A.4 contains inconsistent signs in both HTML and the same-version PDF. Chapter 14 reference [1] now identifies the correct main-text display and records the appendix discrepancy. The original finding and subsequent closure are both retained in the review.
+
+Final reports: [Chapters 11–14](round-3/chapters-11-14.md), [Chapters 15–17 and appendices](round-3/chapters-15-17-and-appendices.md), and [Chapters 18–21](round-3/chapters-18-21.md).
+
+No required correction remains open from these reviews. Further revision stopped because the identified gaps were closed, the changes introduced no identified mathematical or instructional contradiction, and the outstanding external-source limitations are stated below. This is a bounded editorial judgment, not a proof that every possible error has been excluded.
+
+### Final document verification
+
+The final text retains **192 numbered source equations and 55 exercises with solutions**, across all eleven chapters. All **1,711 mathematical snippets** in the canonical English chapters, appendices, and contents compile with KaTeX 0.16.22: [math report](math-validation-round-3.json). Chapter structure, source identifiers, chapter-local citation numbers, and local navigation pass the [integrity check](integrity-round-3.json). The [continuous-edition check](reading-edition-round-3.json) records the unique anchors and resolved internal links of the regenerated `BOOK.md`.
+
+The previously recorded **33 numerical checks** remain the mathematical example verification, with maximum absolute discrepancy approximately $1.08\times10^{-10}$. Their code and reported results did not change during the final editorial pass, so the full experiment was not repeated to assess a bibliographic correction.
 
 ## 4. Evidence limits
 
