@@ -4536,7 +4536,7 @@ We can also subtract a baseline that depends only on information available befor
 
 For example, $`b`$ can be a value prediction $`V_\phi(h_j)`$ held fixed during the policy update. If only $`c_j`$ is available, $`b(c_j)`$ still preserves this expectation: it is determined before $`u_j`$ is sampled. Using $`V_\phi(c_j)`$ for TD bootstrapping asks for more. The context must contain enough information for the relevant Bellman relationship. A valid action-independent baseline and a sufficient state for value learning are distinct requirements.
 
-The baseline's training data also matter. For the exact cancellation argument, its parameters can be frozen before collecting the episodes, or fitted using independent data. Fitting a baseline to the same sampled return can make its value depend statistically on that action even when its input is only $`h_j`$. At a one-step state, fitting the only observed return exactly would give $`b(h_1)=R`$ and a zero sampled advantage on every run, although the true reward gradient may be nonzero. Applying stop-gradient to this fitted value does not remove that statistical dependence. Algorithm 18.1 avoids it by fitting the baseline only after the corresponding policy update.
+The baseline's training data also matter. For the exact cancellation argument, its parameters can be frozen before collecting the episodes, or fitted using independent data. Fitting a baseline to the same sampled return can make its value depend statistically on that action even when its input is only $`h_j`$. At a one-step state, fitting the only observed return exactly would give $`b(h_1)=R`$ and a zero sampled advantage on every run, although the true reward gradient may be nonzero. Applying stop-gradient to this fitted value does not remove that statistical dependence. One valid order is to freeze the baseline before sampling, update the policy, and only then fit the baseline for subsequent data.
 
 ---
 
@@ -5865,13 +5865,13 @@ The unclipped calculation (20.23) is the mathematical reference. Production clip
 
 Conventional pretraining supplies the initial distribution from which later rollouts are drawn. Its next-token likelihood objective was derived in Section 11.4. SFT changes the examples and the scored positions; filtered SFT changes their distribution according to (20.2). None of these changes alone introduces a score-function reward update. Even an excellent verifier cannot reinforce a useful behavior that the initial policy never samples. Conversely, preserving useful language behavior may require an auxiliary likelihood loss during post-training. InstructGPT's PPO-ptx experiments provide a concrete example of mixing pretraining gradients with RL updates. [14, Section 3.1]
 
-For a textbook mixture with fixed data and a parameter-independent reward, write
+For a textbook mixture with fixed data and a parameter-independent reward, use the nonnegative likelihood weight $`\alpha_{\mathrm{ptx}}`$ from (13.20):
 
 ```math
 \mathcal J_{\mathrm{mix}}(\theta)
 =\mathbb E_{x\sim\mathcal D,\,y\sim\pi_\theta(\cdot\mid x)}[R(x,y)]
 -\beta\,\mathbb E_x D_{\mathrm{KL}}(\pi_\theta\Vert\pi_{\mathrm{ref}})
-+\lambda\,\mathbb E_{u,v\sim\mathcal D_{\mathrm{text}}}
++\alpha_{\mathrm{ptx}}\,\mathbb E_{(u,v)\sim\mathcal D_{\mathrm{text}}}
 \log\pi_\theta(v\mid u).
 \qquad\text{(20.27)}
 ```

@@ -1,0 +1,32 @@
+{
+  "round": 2,
+  "candidate_revision": "3faf060fae834c40edb50a42e64047687b562866",
+  "seed": 1258522251,
+  "packet_manifest_sha256": "4bdba17ac3574de32a4628784c7dcfc8220014d2e32b0939fd1e565f4e362c0c",
+  "readers": [
+    {
+      "name": "/root/blind_r2_reader1",
+      "fork_turns": "none",
+      "author": false,
+      "prior_round_reader": false,
+      "input": "isolated reader-1 packet only"
+    },
+    {
+      "name": "/root/blind_r2_reader2",
+      "fork_turns": "none",
+      "author": false,
+      "prior_round_reader": false,
+      "input": "isolated reader-2 packet only"
+    }
+  ],
+  "fixed_original_units_identical_to_round_1": true,
+  "opposite_sides_verified": true,
+  "packet_files_rehashed": 22,
+  "chapters_with_changed_scored_excerpts": [
+    14,
+    15,
+    17,
+    18
+  ],
+  "notes": "New reviewers receive neither prior judgments nor source mappings. Full-chapter changes outside sampled units are separately checked in round-1/integration-check.md."
+}

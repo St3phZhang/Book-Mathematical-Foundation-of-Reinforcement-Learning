@@ -88,13 +88,13 @@ epsilon 的样本点、普通均值虚线、重要性采样实线、坐标轴和
 
 ## 本次使用的材料
 
-- [S1] [protocol.md](sandbox:/workspace/scratch/d5bc809fa4cb/textbook/LLM-RL-Supplement/review/independent-recheck-2026-12-14/protocol.md)
-- [S2] [anchor-sources.md](sandbox:/workspace/scratch/d5bc809fa4cb/textbook/LLM-RL-Supplement/review/independent-recheck-2026-12-14/anchor-sources.md)，以及同目录 `anchor-hashes.json`。
+- [S1] [protocol.md](protocol.md)
+- [S2] [anchor-sources.md](anchor-sources.md)，以及同目录 `anchor-hashes.json`。
 - [S3] 原书第 2 章 PDF：`/workspace/scratch/d5bc809fa4cb/textbook/3 - Chapter 2 State Values and Bellman Equation.pdf`；对应转录 `audit-work/anchors/unit_alpha.md`。
 - [S4] 原书第 9 章 PDF：`/workspace/scratch/d5bc809fa4cb/textbook/3 - Chapter 9 Policy Gradient Methods.pdf`；对应转录 `audit-work/anchors/unit_beta.md`。
 - [S5] 原书第 10 章 PDF：`/workspace/scratch/d5bc809fa4cb/textbook/3 - Chapter 10 Actor-Critic Methods.pdf`；对应转录 `audit-work/anchors/unit_delta.md` 与 `unit_epsilon.md`。
 - [S6] 原书第 6 章 PDF：`/workspace/scratch/d5bc809fa4cb/textbook/3 - Chapter 6 Stochastic Approximation.pdf`；对应转录 `audit-work/anchors/unit_eta.md`。
 - [S7] 原书第 4 章 PDF：`/workspace/scratch/d5bc809fa4cb/textbook/3 - Chapter 4 Value Iteration and Policy Iteration.pdf`；对应转录 `audit-work/anchors/unit_zeta.md`。
 - [S8] 原书第 5 章 PDF：`/workspace/scratch/d5bc809fa4cb/textbook/3 - Chapter 5 Monte Carlo Methods.pdf`，§5.1 与 Box 5.1；提取文本位于 `audit-work/originals/`。
-- [S9] [prepare_packets.py](sandbox:/workspace/scratch/d5bc809fa4cb/textbook/LLM-RL-Supplement/review/independent-recheck-2026-12-14/prepare_packets.py)，及其导入的 [prepare_pedagogy_review.py](sandbox:/workspace/scratch/d5bc809fa4cb/textbook/LLM-RL-Supplement/scripts/prepare_pedagogy_review.py)；本轮材料目录为 `/workspace/scratch/d5bc809fa4cb/audit-work/packets-r1/`。
+- [S9] [prepare_packets.py](prepare_packets.py)，及其导入的 [prepare_pedagogy_review.py](../../scripts/prepare_pedagogy_review.py)；本轮材料目录为 `/workspace/scratch/d5bc809fa4cb/audit-work/packets-r1/`。
 - [S10] 11 个新增选段的起点来源：`/workspace/scratch/d5bc809fa4cb/audit-work/baseline/en/`，范围按本报告第 4 节及固定配对表。

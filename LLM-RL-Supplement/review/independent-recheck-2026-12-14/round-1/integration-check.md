@@ -312,17 +312,17 @@ $$
 令
 
 $$
-d_t=r_t+\gamma_tV_{t+1}-V_t,\qquad
+D_t=r_t+\gamma_tV_{t+1}-V_t,\qquad
 \Delta_{t+1}=v_{t+1}-V_{t+1}.
 $$
 
 则正文递推与 actor 系数分别为
 
 $$
-v_t-V_t=\widetilde\rho_t d_t+\gamma_tc_t\Delta_{t+1},
+v_t-V_t=\widetilde\rho_t D_t+\gamma_tc_t\Delta_{t+1},
 \qquad
 \widehat A_t^{\rm VT}
-=\widetilde\rho_t^{\rm pg}d_t
+=\widetilde\rho_t^{\rm pg}D_t
 +\gamma_t\widetilde\rho_t^{\rm pg}\Delta_{t+1}.
 $$
 

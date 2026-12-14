@@ -315,13 +315,13 @@ The unclipped calculation (20.23) is the mathematical reference. Production clip
 
 Conventional pretraining supplies the initial distribution from which later rollouts are drawn. Its next-token likelihood objective was derived in Section 11.4. SFT changes the examples and the scored positions; filtered SFT changes their distribution according to (20.2). None of these changes alone introduces a score-function reward update. Even an excellent verifier cannot reinforce a useful behavior that the initial policy never samples. Conversely, preserving useful language behavior may require an auxiliary likelihood loss during post-training. InstructGPT's PPO-ptx experiments provide a concrete example of mixing pretraining gradients with RL updates. [14, Section 3.1]
 
-For a textbook mixture with fixed data and a parameter-independent reward, write
+For a textbook mixture with fixed data and a parameter-independent reward, use the nonnegative likelihood weight $`\alpha_{\mathrm{ptx}}`$ from (13.20):
 
 ```math
 \mathcal J_{\mathrm{mix}}(\theta)
 =\mathbb E_{x\sim\mathcal D,\,y\sim\pi_\theta(\cdot\mid x)}[R(x,y)]
 -\beta\,\mathbb E_x D_{\mathrm{KL}}(\pi_\theta\Vert\pi_{\mathrm{ref}})
-+\lambda\,\mathbb E_{u,v\sim\mathcal D_{\mathrm{text}}}
++\alpha_{\mathrm{ptx}}\,\mathbb E_{(u,v)\sim\mathcal D_{\mathrm{text}}}
 \log\pi_\theta(v\mid u).
 \qquad\text{(20.27)}
 ```

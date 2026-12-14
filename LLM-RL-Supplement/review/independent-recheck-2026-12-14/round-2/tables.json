@@ -1,0 +1,541 @@
+{
+  "scope": "Both canonical editions: contents, chapters, appendices",
+  "files": [
+    {
+      "file": "en/README.md",
+      "tables": [
+        {
+          "line": 21,
+          "columns": 3,
+          "body_rows": 11
+        }
+      ]
+    },
+    {
+      "file": "en/chapters/11-language-model-as-policy.md",
+      "tables": [
+        {
+          "line": 19,
+          "columns": 2,
+          "body_rows": 4
+        },
+        {
+          "line": 32,
+          "columns": 4,
+          "body_rows": 3
+        },
+        {
+          "line": 60,
+          "columns": 2,
+          "body_rows": 4
+        },
+        {
+          "line": 291,
+          "columns": 4,
+          "body_rows": 8
+        },
+        {
+          "line": 304,
+          "columns": 3,
+          "body_rows": 4
+        }
+      ]
+    },
+    {
+      "file": "en/chapters/12-reward-and-kl.md",
+      "tables": [
+        {
+          "line": 18,
+          "columns": 4,
+          "body_rows": 3
+        },
+        {
+          "line": 137,
+          "columns": 4,
+          "body_rows": 3
+        },
+        {
+          "line": 436,
+          "columns": 4,
+          "body_rows": 3
+        }
+      ]
+    },
+    {
+      "file": "en/chapters/13-ppo-rlhf.md",
+      "tables": [
+        {
+          "line": 412,
+          "columns": 5,
+          "body_rows": 4
+        },
+        {
+          "line": 468,
+          "columns": 3,
+          "body_rows": 5
+        }
+      ]
+    },
+    {
+      "file": "en/chapters/14-direct-preference-optimization.md",
+      "tables": [
+        {
+          "line": 202,
+          "columns": 3,
+          "body_rows": 3
+        },
+        {
+          "line": 295,
+          "columns": 3,
+          "body_rows": 3
+        },
+        {
+          "line": 398,
+          "columns": 3,
+          "body_rows": 5
+        }
+      ]
+    },
+    {
+      "file": "en/chapters/15-reinforce-rloo-grpo.md",
+      "tables": [
+        {
+          "line": 80,
+          "columns": 4,
+          "body_rows": 3
+        },
+        {
+          "line": 152,
+          "columns": 3,
+          "body_rows": 4
+        },
+        {
+          "line": 263,
+          "columns": 5,
+          "body_rows": 4
+        },
+        {
+          "line": 363,
+          "columns": 3,
+          "body_rows": 4
+        }
+      ]
+    },
+    {
+      "file": "en/chapters/16-stable-reasoning-optimization.md",
+      "tables": [
+        {
+          "line": 50,
+          "columns": 4,
+          "body_rows": 4
+        },
+        {
+          "line": 66,
+          "columns": 4,
+          "body_rows": 4
+        },
+        {
+          "line": 481,
+          "columns": 3,
+          "body_rows": 7
+        }
+      ]
+    },
+    {
+      "file": "en/chapters/17-verifiable-rewards-and-exploration.md",
+      "tables": [
+        {
+          "line": 29,
+          "columns": 3,
+          "body_rows": 5
+        },
+        {
+          "line": 375,
+          "columns": 4,
+          "body_rows": 3
+        }
+      ]
+    },
+    {
+      "file": "en/chapters/18-multiturn-agent-rl.md",
+      "tables": [
+        {
+          "line": 25,
+          "columns": 3,
+          "body_rows": 6
+        },
+        {
+          "line": 133,
+          "columns": 4,
+          "body_rows": 4
+        },
+        {
+          "line": 292,
+          "columns": 5,
+          "body_rows": 4
+        },
+        {
+          "line": 476,
+          "columns": 2,
+          "body_rows": 5
+        }
+      ]
+    },
+    {
+      "file": "en/chapters/19-offpolicy-and-systems.md",
+      "tables": [
+        {
+          "line": 15,
+          "columns": 3,
+          "body_rows": 4
+        },
+        {
+          "line": 203,
+          "columns": 3,
+          "body_rows": 3
+        },
+        {
+          "line": 383,
+          "columns": 2,
+          "body_rows": 5
+        }
+      ]
+    },
+    {
+      "file": "en/chapters/20-pretraining-distillation.md",
+      "tables": [
+        {
+          "line": 337,
+          "columns": 4,
+          "body_rows": 5
+        }
+      ]
+    },
+    {
+      "file": "en/chapters/21-experiments-and-evaluation.md",
+      "tables": [
+        {
+          "line": 109,
+          "columns": 4,
+          "body_rows": 3
+        },
+        {
+          "line": 143,
+          "columns": 3,
+          "body_rows": 4
+        },
+        {
+          "line": 255,
+          "columns": 2,
+          "body_rows": 5
+        },
+        {
+          "line": 305,
+          "columns": 3,
+          "body_rows": 3
+        }
+      ]
+    },
+    {
+      "file": "en/appendices/algorithm-map.md",
+      "tables": [
+        {
+          "line": 11,
+          "columns": 5,
+          "body_rows": 29
+        },
+        {
+          "line": 51,
+          "columns": 3,
+          "body_rows": 5
+        }
+      ]
+    },
+    {
+      "file": "en/appendices/notation-and-glossary.md",
+      "tables": [
+        {
+          "line": 11,
+          "columns": 3,
+          "body_rows": 30
+        },
+        {
+          "line": 62,
+          "columns": 2,
+          "body_rows": 10
+        },
+        {
+          "line": 81,
+          "columns": 3,
+          "body_rows": 18
+        },
+        {
+          "line": 128,
+          "columns": 4,
+          "body_rows": 7
+        }
+      ]
+    },
+    {
+      "file": "en/appendices/rl-pretraining-research.md",
+      "tables": []
+    },
+    {
+      "file": "en/appendices/source-guide.md",
+      "tables": [
+        {
+          "line": 19,
+          "columns": 3,
+          "body_rows": 11
+        }
+      ]
+    },
+    {
+      "file": "en/appendices/validation-and-reproducibility.md",
+      "tables": [
+        {
+          "line": 20,
+          "columns": 2,
+          "body_rows": 13
+        }
+      ]
+    },
+    {
+      "file": "cn/README.md",
+      "tables": [
+        {
+          "line": 21,
+          "columns": 3,
+          "body_rows": 11
+        }
+      ]
+    },
+    {
+      "file": "cn/chapters/11-language-model-as-policy.md",
+      "tables": [
+        {
+          "line": 19,
+          "columns": 2,
+          "body_rows": 4
+        },
+        {
+          "line": 32,
+          "columns": 4,
+          "body_rows": 3
+        },
+        {
+          "line": 60,
+          "columns": 2,
+          "body_rows": 4
+        },
+        {
+          "line": 288,
+          "columns": 4,
+          "body_rows": 9
+        }
+      ]
+    },
+    {
+      "file": "cn/chapters/12-reward-and-kl.md",
+      "tables": [
+        {
+          "line": 18,
+          "columns": 4,
+          "body_rows": 3
+        },
+        {
+          "line": 138,
+          "columns": 4,
+          "body_rows": 3
+        }
+      ]
+    },
+    {
+      "file": "cn/chapters/13-ppo-rlhf.md",
+      "tables": [
+        {
+          "line": 377,
+          "columns": 5,
+          "body_rows": 4
+        },
+        {
+          "line": 427,
+          "columns": 3,
+          "body_rows": 5
+        }
+      ]
+    },
+    {
+      "file": "cn/chapters/14-direct-preference-optimization.md",
+      "tables": [
+        {
+          "line": 189,
+          "columns": 3,
+          "body_rows": 3
+        },
+        {
+          "line": 518,
+          "columns": 5,
+          "body_rows": 6
+        }
+      ]
+    },
+    {
+      "file": "cn/chapters/15-reinforce-rloo-grpo.md",
+      "tables": [
+        {
+          "line": 76,
+          "columns": 4,
+          "body_rows": 3
+        },
+        {
+          "line": 139,
+          "columns": 3,
+          "body_rows": 4
+        },
+        {
+          "line": 239,
+          "columns": 5,
+          "body_rows": 4
+        },
+        {
+          "line": 334,
+          "columns": 3,
+          "body_rows": 4
+        }
+      ]
+    },
+    {
+      "file": "cn/chapters/16-stable-reasoning-optimization.md",
+      "tables": [
+        {
+          "line": 48,
+          "columns": 4,
+          "body_rows": 4
+        },
+        {
+          "line": 57,
+          "columns": 4,
+          "body_rows": 4
+        },
+        {
+          "line": 392,
+          "columns": 5,
+          "body_rows": 6
+        }
+      ]
+    },
+    {
+      "file": "cn/chapters/17-verifiable-rewards-and-exploration.md",
+      "tables": [
+        {
+          "line": 30,
+          "columns": 3,
+          "body_rows": 5
+        }
+      ]
+    },
+    {
+      "file": "cn/chapters/18-multiturn-agent-rl.md",
+      "tables": [
+        {
+          "line": 25,
+          "columns": 3,
+          "body_rows": 6
+        },
+        {
+          "line": 115,
+          "columns": 4,
+          "body_rows": 4
+        },
+        {
+          "line": 297,
+          "columns": 5,
+          "body_rows": 4
+        },
+        {
+          "line": 472,
+          "columns": 3,
+          "body_rows": 4
+        }
+      ]
+    },
+    {
+      "file": "cn/chapters/19-offpolicy-and-systems.md",
+      "tables": [
+        {
+          "line": 15,
+          "columns": 3,
+          "body_rows": 4
+        },
+        {
+          "line": 216,
+          "columns": 3,
+          "body_rows": 3
+        }
+      ]
+    },
+    {
+      "file": "cn/chapters/20-pretraining-distillation.md",
+      "tables": []
+    },
+    {
+      "file": "cn/chapters/21-experiments-and-evaluation.md",
+      "tables": [
+        {
+          "line": 107,
+          "columns": 4,
+          "body_rows": 3
+        },
+        {
+          "line": 141,
+          "columns": 3,
+          "body_rows": 4
+        },
+        {
+          "line": 246,
+          "columns": 2,
+          "body_rows": 5
+        }
+      ]
+    },
+    {
+      "file": "cn/appendices/algorithm-map.md",
+      "tables": [
+        {
+          "line": 5,
+          "columns": 5,
+          "body_rows": 33
+        }
+      ]
+    },
+    {
+      "file": "cn/appendices/notation-and-glossary.md",
+      "tables": [
+        {
+          "line": 7,
+          "columns": 3,
+          "body_rows": 30
+        },
+        {
+          "line": 51,
+          "columns": 2,
+          "body_rows": 10
+        },
+        {
+          "line": 68,
+          "columns": 3,
+          "body_rows": 12
+        },
+        {
+          "line": 112,
+          "columns": 4,
+          "body_rows": 7
+        }
+      ]
+    }
+  ],
+  "table_count": 76,
+  "errors": [],
+  "passed": true
+}
