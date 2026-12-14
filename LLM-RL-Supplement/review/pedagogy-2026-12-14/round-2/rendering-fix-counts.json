@@ -1,0 +1,148 @@
+{
+  "files_inspected": 29,
+  "files_changed": 24,
+  "totals": {
+    "operatorname_to_mathrm": 54,
+    "inline_named_brace_delimiter": 30,
+    "protected_trpo_evaluation": 2,
+    "root_branch_explanation": 2,
+    "operator_spacing": 5,
+    "inline_named_norm_delimiter": 27,
+    "inline_star_macro": 4,
+    "inline_spacing_cleanup": 1,
+    "inline_named_abs_delimiter": 2,
+    "top_boundary": 10,
+    "best_of_name": 11,
+    "pass_at_name": 14,
+    "percent_plain_text": 2,
+    "rest_complete_math": 7,
+    "bernoulli_complete_math": 2,
+    "ordinal_boundary": 2,
+    "explicit_thin_space": 1,
+    "fixed_q_boundary": 1,
+    "size_k_boundary": 1
+  },
+  "files": {
+    "LLM-RL-Supplement/cn/appendices/notation-and-glossary.md": {
+      "operatorname_to_mathrm": 1
+    },
+    "LLM-RL-Supplement/cn/chapters/11-language-model-as-policy.md": {
+      "operatorname_to_mathrm": 2,
+      "inline_named_brace_delimiter": 2
+    },
+    "LLM-RL-Supplement/cn/chapters/13-ppo-rlhf.md": {
+      "operatorname_to_mathrm": 4,
+      "protected_trpo_evaluation": 1,
+      "root_branch_explanation": 1
+    },
+    "LLM-RL-Supplement/cn/chapters/14-direct-preference-optimization.md": {
+      "operatorname_to_mathrm": 4,
+      "operator_spacing": 1,
+      "inline_named_brace_delimiter": 2
+    },
+    "LLM-RL-Supplement/cn/chapters/15-reinforce-rloo-grpo.md": {
+      "operatorname_to_mathrm": 7,
+      "operator_spacing": 1,
+      "inline_named_norm_delimiter": 15,
+      "inline_named_brace_delimiter": 2,
+      "inline_star_macro": 2
+    },
+    "LLM-RL-Supplement/cn/chapters/16-stable-reasoning-optimization.md": {
+      "operatorname_to_mathrm": 6,
+      "operator_spacing": 1,
+      "inline_named_brace_delimiter": 2,
+      "inline_spacing_cleanup": 1,
+      "inline_named_abs_delimiter": 1
+    },
+    "LLM-RL-Supplement/cn/chapters/17-verifiable-rewards-and-exploration.md": {
+      "operatorname_to_mathrm": 4,
+      "top_boundary": 2,
+      "best_of_name": 4,
+      "pass_at_name": 2,
+      "inline_named_brace_delimiter": 2,
+      "percent_plain_text": 1
+    },
+    "LLM-RL-Supplement/cn/chapters/19-offpolicy-and-systems.md": {
+      "operatorname_to_mathrm": 1
+    },
+    "LLM-RL-Supplement/cn/chapters/20-pretraining-distillation.md": {
+      "best_of_name": 1,
+      "rest_complete_math": 4
+    },
+    "LLM-RL-Supplement/cn/chapters/21-experiments-and-evaluation.md": {
+      "pass_at_name": 3,
+      "bernoulli_complete_math": 1,
+      "inline_named_brace_delimiter": 6
+    },
+    "LLM-RL-Supplement/en/appendices/algorithm-map.md": {
+      "best_of_name": 1
+    },
+    "LLM-RL-Supplement/en/appendices/notation-and-glossary.md": {
+      "operatorname_to_mathrm": 1,
+      "top_boundary": 1
+    },
+    "LLM-RL-Supplement/en/appendices/source-guide.md": {
+      "pass_at_name": 2
+    },
+    "LLM-RL-Supplement/en/appendices/validation-and-reproducibility.md": {
+      "pass_at_name": 1
+    },
+    "LLM-RL-Supplement/en/chapters/11-language-model-as-policy.md": {
+      "operatorname_to_mathrm": 2,
+      "top_boundary": 1,
+      "inline_named_brace_delimiter": 2
+    },
+    "LLM-RL-Supplement/en/chapters/12-reward-and-kl.md": {
+      "ordinal_boundary": 1,
+      "inline_named_brace_delimiter": 2
+    },
+    "LLM-RL-Supplement/en/chapters/13-ppo-rlhf.md": {
+      "operatorname_to_mathrm": 3,
+      "top_boundary": 1,
+      "protected_trpo_evaluation": 1,
+      "explicit_thin_space": 1,
+      "root_branch_explanation": 1
+    },
+    "LLM-RL-Supplement/en/chapters/15-reinforce-rloo-grpo.md": {
+      "operatorname_to_mathrm": 8,
+      "operator_spacing": 1,
+      "inline_named_norm_delimiter": 11
+    },
+    "LLM-RL-Supplement/en/chapters/16-stable-reasoning-optimization.md": {
+      "operatorname_to_mathrm": 5,
+      "operator_spacing": 1,
+      "inline_named_norm_delimiter": 1,
+      "inline_named_brace_delimiter": 2,
+      "inline_named_abs_delimiter": 1
+    },
+    "LLM-RL-Supplement/en/chapters/17-verifiable-rewards-and-exploration.md": {
+      "operatorname_to_mathrm": 4,
+      "top_boundary": 2,
+      "best_of_name": 4,
+      "pass_at_name": 2,
+      "inline_named_brace_delimiter": 2,
+      "percent_plain_text": 1
+    },
+    "LLM-RL-Supplement/en/chapters/19-offpolicy-and-systems.md": {
+      "operatorname_to_mathrm": 1,
+      "top_boundary": 3
+    },
+    "LLM-RL-Supplement/en/chapters/20-pretraining-distillation.md": {
+      "operatorname_to_mathrm": 1,
+      "best_of_name": 1,
+      "rest_complete_math": 3,
+      "fixed_q_boundary": 1
+    },
+    "LLM-RL-Supplement/en/chapters/21-experiments-and-evaluation.md": {
+      "pass_at_name": 4,
+      "bernoulli_complete_math": 1,
+      "ordinal_boundary": 1,
+      "size_k_boundary": 1,
+      "inline_named_brace_delimiter": 4
+    },
+    "LLM-RL-Supplement/cn/chapters/12-reward-and-kl.md": {
+      "inline_named_brace_delimiter": 2,
+      "inline_star_macro": 2
+    }
+  }
+}

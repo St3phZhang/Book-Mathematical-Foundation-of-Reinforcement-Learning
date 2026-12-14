@@ -31,7 +31,7 @@ The adoption-led revision reran the same 33 checks on 2026-12-14 and independent
 | Can a random length denominator change a mean update direction? | Normalize each possible batch before taking its expectation. |
 | Does a local ratio correct a prefix distribution? | Compare local and full-trajectory changes of measure. |
 | Do two acceptance-based objectives weight tasks identically? | Compare mean log acceptance with arithmetic mean success. |
-| Is the finite-sample pass@$k$ estimator unbiased? | Enumerate the binomial success-count distribution. |
+| Is the finite-sample pass@k estimator unbiased? | Enumerate the binomial success-count distribution. |
 
 Passing these checks supports the expressions used in the finite examples. It does not remove the assumptions from the mathematical arguments.
 
@@ -60,6 +60,8 @@ It checks that Chapters 11–21 are present, that exercise and algorithm identif
 The revised English edition has **56 exercises**: four in Chapter 11, seven in Chapter 14, and five in each other chapter. The earlier source had 55. Identifier checks establish inventory only; independent review examines the actual questions and solutions.
 
 Earlier mathematical syntax checks used KaTeX 0.16.22; the bilingual pedagogy revision uses KaTeX 0.19.1. The version is recorded with each run. Parsing can identify malformed commands or delimiters, but cannot establish a theorem's correctness. Similarly, file-link checks do not guarantee that every online source remains available or that every Markdown reader renders Mermaid diagrams and optional-reading blocks identically.
+
+Live GitHub inspection during the second pedagogy revision found formulas that passed KaTeX but failed on the published page: GitHub rejected the `operatorname` macro, and Markdown interfered with a few inline expressions. The revision uses equivalent supported notation and protects the affected inline expressions with GitHub's documented delimiters. The checker now recognizes those delimiters and flags the observed macro incompatibility. The [review report](../../review/pedagogy-review-2026-12-14.md) distinguishes mathematical compilation from actual webpage inspection; neither check alone proves portability to every renderer.
 
 The syntax check can be repeated with a separately installed KaTeX package:
 

@@ -10,7 +10,7 @@ This provenance record is for the disclosed audit, and is excluded from reader p
 | unit_delta.md | Chapter 10 | Complete §10.2.1 and §10.2.2, including Box 10.1 and Algorithm 10.2 | 3–7 | 217–221 | Baseline invariance, variance minimization, approximation, then actor-critic |
 | unit_epsilon.md | Chapter 10 | Complete §10.3.1, including Figure 10.2 | 7–10 | 221–224 | Derive a sampling correction; numerical example and support failure counterexample |
 
-Source files are read from fork commit `919429c26b466da6b9e62799f222fb149e125079` and remain unchanged. The original PDF pages are available in `../original_text/chN-pageXX.txt` as text extraction; page images were visually inspected for the baseline proof and importance-sampling figure. All equations were manually reconstructed from extraction; the optimal-baseline proof was checked against the PDF image.
+Source files are read from fork commit `919429c26b466da6b9e62799f222fb149e125079` and remain unchanged. The original PDF pages were extracted locally as `chN-pageXX.txt`; these temporary transcriptions are not repository deliverables. Page images were visually inspected for the baseline proof and importance-sampling figure. All equations were manually reconstructed from extraction; the optimal-baseline proof was checked against the PDF image.
 
 Normalization:
 
@@ -25,3 +25,13 @@ Normalization:
 The units deliberately preserve original caveats and imperfections. In particular, alpha reproduces the statement `p(r(s')|s,a)=p(s'|s,a)` (valid only under suitable uniqueness conditions, while the final next-state reward expectation is valid more generally). Beta reproduces the original local Taylor reasoning and its exploration discussion; it should not be silently upgraded in the reference. Gamma is shorter than other units (~550 prose words); use it only for comparably short integration/algorithm units or combine it with a matching complete unit, rather than padding it.
 
 This source map must never enter fresh-context reviewer instructions. The presence of an original flaw also does not justify copying it into new instructional material.
+
+## Prerequisite-context correction before the final comparison
+
+An independent method audit checked the surrounding original chapters after the second reader group. The final packets add unscored source-context summaries, with both text and hashes recorded in their manifests:
+
+- Alpha: the preceding deterministic return/cycle examples (Chapter 2, PDF page 4, printed 18) and the continuing target-cell convention (Chapter 1, PDF/printed pages 7 and 10).
+- Beta/delta: the distinct initial-distribution value, stationary value and average-reward objectives, and their occupancy weights/approximation status (Chapter 9, PDF pages 3–8, 12–15 and 19; printed 193–198, 202–205 and 209). The trajectory-reuse sampling limitation is explicitly discussed on PDF page 22, printed 212; beta already includes that discussion.
+- Epsilon: finite-valued random variables and the already-proved i.i.d. sample-mean variance formula (Chapter 5, PDF pages 2 and 4; printed 78 and 80).
+
+The anchor bodies remain unchanged. Criticisms caused by missing prerequisites in the earlier packets are not counted as defects of the original book. Rankings across this context correction are not a controlled measure of manuscript improvement.

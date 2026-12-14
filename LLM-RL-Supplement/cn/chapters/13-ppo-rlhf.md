@@ -186,13 +186,13 @@ $$
 相应的价值学习目标可以取
 
 $$
-\widehat V_t=\operatorname{sg}\left(\widehat A_t+V_{\mathrm{old}}(s_t)\right),
+\widehat V_t=\mathrm{sg}\left(\widehat A_t+V_{\mathrm{old}}(s_t)\right),
 \tag{13.8}
 $$
 
-即 $(1.7,1.9,2.0)$。这里 $\operatorname{sg}$ 表示停止梯度。若 $\lambda=1$，优势变成 $(0.8,0.5,0.2)$，三个价值目标都等于实际回报 2；若 $\lambda=0$，优势就是 $(0.3,0.3,0.2)$。
+即 $(1.7,1.9,2.0)$。这里 $\mathrm{sg}$ 表示停止梯度。若 $\lambda=1$，优势变成 $(0.8,0.5,0.2)$，三个价值目标都等于实际回报 2；若 $\lambda=0$，优势就是 $(0.3,0.3,0.2)$。
 
-**价值误差如何改变期望更新。** 回到整棵网格前缀树，令旧回答概率为 $(0.5,0.25,0.25)$，奖励为 $(2,1,0)$，保持 $\gamma=1$、$\pi_{\mathrm{old}}=\pi_{\mathrm{ref}}$。根状态选择 `R` 的概率为 $p=\sigma(\alpha)=0.75$。两个后继前缀的真实价值为 $V^\pi(R)=4/3$、$V^\pi(D)=1$，所以
+**价值误差如何改变期望更新。** 回到整棵网格前缀树，令旧回答概率为 $(0.5,0.25,0.25)$，奖励为 $(2,1,0)$，保持 $\gamma=1$、$\pi_{\mathrm{old}}=\pi_{\mathrm{ref}}$。根状态选择 `R` 的概率为 $p=\sigma(\alpha)=0.75$。其中，`R` 分支包含概率 0.5、奖励 2 和概率 0.25、奖励 0 的两条回答，`D` 分支包含概率 0.25、奖励 1 的回答。因此，两个后继前缀的真实价值为 $V^\pi(R)=(0.5\times2+0.25\times0)/0.75=4/3$、$V^\pi(D)=1$，所以
 
 $$
 \frac{\partial J}{\partial\alpha}
@@ -274,7 +274,7 @@ $$
 \tag{13.13}
 $$
 
-其中 $g$ 是替代目标梯度。为什么 KL 从二阶开始？在新旧策略相同处 KL 为零且取得最小值，一阶导数为零。记 $u(s,a)=\nabla_\theta\log\pi_\theta(a\mid s)|_{\theta_{\mathrm{old}}}$，在有限固定支持、可交换求导与求和等条件下，二阶矩阵为
+其中 $g$ 是替代目标梯度。为什么 KL 从二阶开始？在新旧策略相同处 KL 为零且取得最小值，一阶导数为零。记 $`u(s,a)=\left.\nabla_\theta\log\pi_\theta(a\mid s)\right\rvert_{\theta_{\mathrm{old}}}`$，在有限固定支持、可交换求导与求和等条件下，二阶矩阵为
 
 $$
 F=\mathbb E_{s\sim d_{\mathrm{old}},a\sim\pi_{\mathrm{old}}}
@@ -310,7 +310,7 @@ $$
 \ell_t^{\mathrm{clip}}(\theta)
 =\min\left(
 \rho_t(\theta)\widehat A_t,
-\operatorname{clip}(\rho_t(\theta),1-\epsilon,1+\epsilon)\widehat A_t
+\mathrm{clip}(\rho_t(\theta),1-\epsilon,1+\epsilon)\widehat A_t
 \right),
 \tag{13.15}
 $$
@@ -364,7 +364,7 @@ $$
 | -2 | 0.6 | -1.2 | -1.6 | 差动作概率降低过多，收益封顶 |
 | -2 | 1.4 | -2.8 | -2.8 | 差动作概率被增加，保留惩罚 |
 
-只使用 $\operatorname{clip}(\rho)A$，会同时抹掉某些不利方向上的惩罚；取 `min` 正是为了保留这些惩罚。
+只使用 $\mathrm{clip}(\rho)A$，会同时抹掉某些不利方向上的惩罚；取 `min` 正是为了保留这些惩罚。
 
 ### 13.6.2 裁剪没有提供什么保证
 

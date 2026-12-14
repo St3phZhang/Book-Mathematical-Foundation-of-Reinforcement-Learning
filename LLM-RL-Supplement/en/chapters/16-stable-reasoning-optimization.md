@@ -157,7 +157,7 @@ DAPO retains group-standardized coefficients, uses token aggregation, separates 
 
 $$
 \ell_{l,h}(\rho,A)=
-\min\{\rho A,\operatorname{clip}(\rho,1-\epsilon_l,1+\epsilon_h)A\}.
+\min\{\rho A,\mathrm{clip}(\rho,1-\epsilon_l,1+\epsilon_h)A\}.
 \tag{16.5}
 $$
 
@@ -172,7 +172,7 @@ J_{\mathrm{DAPO}}=
 \tag{16.6}
 $$
 
-where $c_i\in\{0,1\}$ denotes final-answer correctness and $\widehat A_i$ is standardized from the actual training reward. Sampling and the retention decision use the frozen old policy. During an update, the retained responses, masks, lengths, and advantages are fixed; the derivative acts on the surrogate integrand. Replacing the sampling policy by the changing $\pi_\theta$ inside this conditional expectation would define a different objective, with additional derivatives of the sampling and retention probabilities.
+where $c_i\in\lbrace 0,1\rbrace $ denotes final-answer correctness and $\widehat A_i$ is standardized from the actual training reward. Sampling and the retention decision use the frozen old policy. During an update, the retained responses, masks, lengths, and advantages are fixed; the derivative acts on the surrogate integrand. Replacing the sampling policy by the changing $\pi_\theta$ inside this conditional expectation would define a different objective, with additional derivatives of the sampling and retention probabilities.
 
 The original paper uses $+1$ for correctness and $-1$ for incorrectness. For those two rewards alone, changing to $1/0$ leaves standardized coefficients unchanged when the numerical stabilizer is ignored. Adding a length penalty breaks this simple equivalence unless all reward components are transformed consistently. The stabilizer can also prevent exact scale invariance.
 
@@ -384,15 +384,15 @@ MiniMax-M1 introduces CISPO, and MiniMax’s later Forge V2 engineering account 
 
 $$
 \widehat\rho_{i,t}=
-\operatorname{clip}(\rho_{i,t},1-\epsilon_l^{\mathrm{IS}},1+\epsilon_h^{\mathrm{IS}}),
+\mathrm{clip}(\rho_{i,t},1-\epsilon_l^{\mathrm{IS}},1+\epsilon_h^{\mathrm{IS}}),
 $$
 
 $$
 J_{\mathrm{CISPO}}=
 \mathbb E\left[
 \frac1{\sum_iT_i}\sum_i\sum_t
-\operatorname{sg}(\widehat\rho_{i,t})\,
-\operatorname{sg}(\widehat A_i)\,
+\mathrm{sg}(\widehat\rho_{i,t})\,
+\mathrm{sg}(\widehat A_i)\,
 \log\pi_\theta(a_{i,t}\mid s_{i,t})\right].
 \tag{16.15}
 $$
@@ -418,7 +418,7 @@ With response averaging, the objective is
 $$
 J_{\mathrm{SAPO}}=
 \mathbb E\left[\frac1K\sum_i\frac1{T_i}\sum_t
-f_{\tau_i}(\rho_{i,t})\operatorname{sg}(\widehat A_i)\right].
+f_{\tau_i}(\rho_{i,t})\,\mathrm{sg}(\widehat A_i)\right].
 \tag{16.17}
 $$
 
@@ -432,7 +432,7 @@ f_\tau'(\rho)=4v(1-v),
 \tag{16.18}
 $$
 
-At $\rho=1$, the gating factor $4v(1-v)$ equals $1$, so the local gradient agrees with the unclipped term. As $|\rho-1|$ grows, this gating factor decreases smoothly; increasing $\tau$ makes the decrease sharper.
+At $\rho=1$, the gating factor $4v(1-v)$ equals $1$, so the local gradient agrees with the unclipped term. As $\lvert\rho-1\rvert$ grows, this gating factor decreases smoothly; increasing $\tau$ makes the decrease sharper.
 
 The full gradient coefficient also contains $\rho A$. In particular, the gate alone does not specify the update's direction, and the full coefficient need not decrease monotonically throughout the domain.
 
@@ -452,7 +452,7 @@ SAPO still uses group standardization and response-length averaging. Smoothness 
 
 Kimi k1.5's online mirror-descent variant and K2's inherited objective connect directly to Chapter 12's KL-regularized optimum [9, 10]. At each round, freeze the current policy $\mu$ as both sampling policy and local reference. Hold sampled responses and rewards fixed during optimization, then refresh the reference for the next round. This reference has a different role from a permanent SFT anchor.
 
-For a fixed prompt, maximizing $\mathbb E_\pi R-\beta D_{\mathrm{KL}}(\pi\|\mu)$ over response distributions gives
+For a fixed prompt, maximizing $\mathbb E_\pi R-\beta D_{\mathrm{KL}}(\pi\Vert \mu)$ over response distributions gives
 
 $$
 \beta\log\frac{\pi^*(y\mid x)}{\mu(y\mid x)}

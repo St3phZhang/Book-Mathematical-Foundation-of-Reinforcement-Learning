@@ -1,0 +1,461 @@
+{
+  "round": 2,
+  "seed": 831674205,
+  "pair_selection_frozen": true,
+  "readers": {
+    "1": {
+      "order": [
+        "2042d4f7b87b",
+        "5a846d65479d",
+        "0a1f993991b0",
+        "c4161896b1cf",
+        "9e08d4a9af57",
+        "b92f63b7f106",
+        "acb5a0ef0ffe",
+        "39fd49bb5dad",
+        "85146004081e",
+        "4e0d70d5ddfd",
+        "167f69a4cc84"
+      ],
+      "assignments": {
+        "2042d4f7b87b": {
+          "candidate_side": "B",
+          "packet_sha256": "824407a785bece5245760370cfb47bf399fda77ced1ee0e4ca68799f8ad79cbc",
+          "anchor": {
+            "normalized_sha256": "3163b9ce555168fcbf3dd92606387fdb511c9fd0d495cbe1db3f913de36d5331",
+            "whitespace_tokens": 1119
+          },
+          "candidate": {
+            "normalized_sha256": "a51dfe43be47eb14d0e754d257df3200094890540879600461b8178eb7495988",
+            "whitespace_tokens": 916
+          }
+        },
+        "5a846d65479d": {
+          "candidate_side": "B",
+          "packet_sha256": "1d14a1211203102be0aec283994df74ef60cd18d1bca0f29c2eb28a150e5a907",
+          "anchor": {
+            "normalized_sha256": "f02b814703ecfa9469551cd5f6183c8d2b8259b8f12faa6b329a16eceac03b9e",
+            "whitespace_tokens": 970
+          },
+          "candidate": {
+            "normalized_sha256": "39540b31c575afb707feb416a18d8481585b581fb2dd8902dc257e17979ee4c1",
+            "whitespace_tokens": 1071
+          }
+        },
+        "0a1f993991b0": {
+          "candidate_side": "A",
+          "packet_sha256": "2ffb7cb58dbafa947a12cd09a95e5485b0de05158a68179fa79ec64c0cb4fe0b",
+          "candidate": {
+            "normalized_sha256": "617ab18d0ec904c7f3dc3b636467008c222de6dedf70272d3b97ac6083aa5faa",
+            "whitespace_tokens": 695
+          },
+          "anchor": {
+            "normalized_sha256": "0dacd87bd3966197be8746808dcf2fd7b9f28119153678daab507e6ee877c917",
+            "whitespace_tokens": 702
+          }
+        },
+        "c4161896b1cf": {
+          "candidate_side": "B",
+          "packet_sha256": "ee274d4ceacbc95d4b5d59c3a65346e846243fc8e296c18da8c78c198059d5b5",
+          "anchor": {
+            "normalized_sha256": "f02b814703ecfa9469551cd5f6183c8d2b8259b8f12faa6b329a16eceac03b9e",
+            "whitespace_tokens": 970
+          },
+          "candidate": {
+            "normalized_sha256": "336e1de7da8c8985478716f7a16bb3fbd17b86ba94ec4d9287398e47e2e4411d",
+            "whitespace_tokens": 1148
+          }
+        },
+        "9e08d4a9af57": {
+          "candidate_side": "B",
+          "packet_sha256": "c119a11ba150d60df9339b0b796100c0f034cb666bb826d1e9afda375148285a",
+          "anchor": {
+            "normalized_sha256": "2d5e08c23979d983306da0ac2c21b2df609792ddc36976fbe57a0680ba2eb9dd",
+            "whitespace_tokens": 607
+          },
+          "candidate": {
+            "normalized_sha256": "ba5d4fc5fd1245b163fdd50a304bb83f4c2bf272acc6c72ba7ebc1e8490a6ad8",
+            "whitespace_tokens": 906
+          }
+        },
+        "b92f63b7f106": {
+          "candidate_side": "B",
+          "packet_sha256": "06d7f8aac8a6a05843fa2be7c736d0493ae97a0d3b918fd3d881e56af732b256",
+          "anchor": {
+            "normalized_sha256": "0dacd87bd3966197be8746808dcf2fd7b9f28119153678daab507e6ee877c917",
+            "whitespace_tokens": 702
+          },
+          "candidate": {
+            "normalized_sha256": "b0229779e606e268872dfce618d4cb78abb13f253ae1dda430cc849e5f236e01",
+            "whitespace_tokens": 873
+          }
+        },
+        "acb5a0ef0ffe": {
+          "candidate_side": "B",
+          "packet_sha256": "2149472464d9c20af7f6495e76f7e21a83d0774539ba2e29e085d962451480eb",
+          "anchor": {
+            "normalized_sha256": "f02b814703ecfa9469551cd5f6183c8d2b8259b8f12faa6b329a16eceac03b9e",
+            "whitespace_tokens": 970
+          },
+          "candidate": {
+            "normalized_sha256": "cc07acfa5bda4bac50fb96673561542be2dbfeb293440721c7c1d7ae68faec3f",
+            "whitespace_tokens": 1132
+          }
+        },
+        "39fd49bb5dad": {
+          "candidate_side": "B",
+          "packet_sha256": "621748d28aec9b63ed7ec626687d3e38afeabd9e5dd858e63b820160e21c73c4",
+          "anchor": {
+            "normalized_sha256": "0dacd87bd3966197be8746808dcf2fd7b9f28119153678daab507e6ee877c917",
+            "whitespace_tokens": 702
+          },
+          "candidate": {
+            "normalized_sha256": "c5291e3965471e05db97140ef0945dedf37ee7d73f05701b11d8739abd34ea04",
+            "whitespace_tokens": 722
+          }
+        },
+        "85146004081e": {
+          "candidate_side": "A",
+          "packet_sha256": "16b541ab24d1e6af1ddac97e3e2e42d2d32c7c170d366085cca69b68eed9d3bf",
+          "candidate": {
+            "normalized_sha256": "ace2dcad31f6bb214c91faf2b4d2eab7d43346e61e9f8a1fa4e22edd1e2be7b2",
+            "whitespace_tokens": 1318
+          },
+          "anchor": {
+            "normalized_sha256": "3163b9ce555168fcbf3dd92606387fdb511c9fd0d495cbe1db3f913de36d5331",
+            "whitespace_tokens": 1119
+          }
+        },
+        "4e0d70d5ddfd": {
+          "candidate_side": "B",
+          "packet_sha256": "89fe820ec757a4dec61b9aba8f9e0ccf82c912b23b27e5921fe516d8a8648c53",
+          "anchor": {
+            "normalized_sha256": "f02b814703ecfa9469551cd5f6183c8d2b8259b8f12faa6b329a16eceac03b9e",
+            "whitespace_tokens": 970
+          },
+          "candidate": {
+            "normalized_sha256": "aff2bf771029c85326d2e7144a323ef6d11d8bf513bbc026a95fd5953b40eb7d",
+            "whitespace_tokens": 978
+          }
+        },
+        "167f69a4cc84": {
+          "candidate_side": "A",
+          "packet_sha256": "0f351686648570803f1acfe4ca37a2c9169f164c35d4458cd26cb7f8bae68738",
+          "candidate": {
+            "normalized_sha256": "5e3f0d3646e5ac41f1dcca0dfb0bcfcfd78d5fc204d4a27e2d11131ceef13b81",
+            "whitespace_tokens": 964
+          },
+          "anchor": {
+            "normalized_sha256": "f02b814703ecfa9469551cd5f6183c8d2b8259b8f12faa6b329a16eceac03b9e",
+            "whitespace_tokens": 970
+          }
+        }
+      }
+    },
+    "2": {
+      "order": [
+        "2042d4f7b87b",
+        "85146004081e",
+        "9e08d4a9af57",
+        "5a846d65479d",
+        "39fd49bb5dad",
+        "acb5a0ef0ffe",
+        "c4161896b1cf",
+        "0a1f993991b0",
+        "4e0d70d5ddfd",
+        "b92f63b7f106",
+        "167f69a4cc84"
+      ],
+      "assignments": {
+        "2042d4f7b87b": {
+          "candidate_side": "A",
+          "packet_sha256": "53618fbeafe9d210977611f17843ee2ac7c77003061476e00c0b32f63b0f3620",
+          "candidate": {
+            "normalized_sha256": "a51dfe43be47eb14d0e754d257df3200094890540879600461b8178eb7495988",
+            "whitespace_tokens": 916
+          },
+          "anchor": {
+            "normalized_sha256": "3163b9ce555168fcbf3dd92606387fdb511c9fd0d495cbe1db3f913de36d5331",
+            "whitespace_tokens": 1119
+          }
+        },
+        "85146004081e": {
+          "candidate_side": "B",
+          "packet_sha256": "ee57c143e5e7d87652320d0512f75a08957efc5a076a2c45195e9bc1049cb5c6",
+          "anchor": {
+            "normalized_sha256": "3163b9ce555168fcbf3dd92606387fdb511c9fd0d495cbe1db3f913de36d5331",
+            "whitespace_tokens": 1119
+          },
+          "candidate": {
+            "normalized_sha256": "ace2dcad31f6bb214c91faf2b4d2eab7d43346e61e9f8a1fa4e22edd1e2be7b2",
+            "whitespace_tokens": 1318
+          }
+        },
+        "9e08d4a9af57": {
+          "candidate_side": "A",
+          "packet_sha256": "e337b2bdac6a437e702c2d092b886894203612d613715cc46d86b1745e93dc47",
+          "candidate": {
+            "normalized_sha256": "ba5d4fc5fd1245b163fdd50a304bb83f4c2bf272acc6c72ba7ebc1e8490a6ad8",
+            "whitespace_tokens": 906
+          },
+          "anchor": {
+            "normalized_sha256": "2d5e08c23979d983306da0ac2c21b2df609792ddc36976fbe57a0680ba2eb9dd",
+            "whitespace_tokens": 607
+          }
+        },
+        "5a846d65479d": {
+          "candidate_side": "A",
+          "packet_sha256": "3ce5ecb149943ea3483c3cbd0b048e2490c2ab69e7d99506cefa75f4ad6b041d",
+          "candidate": {
+            "normalized_sha256": "39540b31c575afb707feb416a18d8481585b581fb2dd8902dc257e17979ee4c1",
+            "whitespace_tokens": 1071
+          },
+          "anchor": {
+            "normalized_sha256": "f02b814703ecfa9469551cd5f6183c8d2b8259b8f12faa6b329a16eceac03b9e",
+            "whitespace_tokens": 970
+          }
+        },
+        "39fd49bb5dad": {
+          "candidate_side": "A",
+          "packet_sha256": "6dbdabd22963eb4563338aae054197bffd8c1b324a91ae44057b46b19f249c22",
+          "candidate": {
+            "normalized_sha256": "c5291e3965471e05db97140ef0945dedf37ee7d73f05701b11d8739abd34ea04",
+            "whitespace_tokens": 722
+          },
+          "anchor": {
+            "normalized_sha256": "0dacd87bd3966197be8746808dcf2fd7b9f28119153678daab507e6ee877c917",
+            "whitespace_tokens": 702
+          }
+        },
+        "acb5a0ef0ffe": {
+          "candidate_side": "A",
+          "packet_sha256": "ff04393965a017506a03e93abf5c1404bbfc4b707050e9a0b94aeb09d4f9a150",
+          "candidate": {
+            "normalized_sha256": "cc07acfa5bda4bac50fb96673561542be2dbfeb293440721c7c1d7ae68faec3f",
+            "whitespace_tokens": 1132
+          },
+          "anchor": {
+            "normalized_sha256": "f02b814703ecfa9469551cd5f6183c8d2b8259b8f12faa6b329a16eceac03b9e",
+            "whitespace_tokens": 970
+          }
+        },
+        "c4161896b1cf": {
+          "candidate_side": "A",
+          "packet_sha256": "bb75dbb8672e5891e45f6ee8159b5a21044e618b888fb6cd9893347c3c8d843a",
+          "candidate": {
+            "normalized_sha256": "336e1de7da8c8985478716f7a16bb3fbd17b86ba94ec4d9287398e47e2e4411d",
+            "whitespace_tokens": 1148
+          },
+          "anchor": {
+            "normalized_sha256": "f02b814703ecfa9469551cd5f6183c8d2b8259b8f12faa6b329a16eceac03b9e",
+            "whitespace_tokens": 970
+          }
+        },
+        "0a1f993991b0": {
+          "candidate_side": "B",
+          "packet_sha256": "2ec55c79639656d665fbbcf2d26017d42a7a07e67a374f4c499ec3f69952ce41",
+          "anchor": {
+            "normalized_sha256": "0dacd87bd3966197be8746808dcf2fd7b9f28119153678daab507e6ee877c917",
+            "whitespace_tokens": 702
+          },
+          "candidate": {
+            "normalized_sha256": "617ab18d0ec904c7f3dc3b636467008c222de6dedf70272d3b97ac6083aa5faa",
+            "whitespace_tokens": 695
+          }
+        },
+        "4e0d70d5ddfd": {
+          "candidate_side": "A",
+          "packet_sha256": "4f78c7f0b82eeb78dcbae092d6756cea22cc123baf730dd67f56fba291887267",
+          "candidate": {
+            "normalized_sha256": "aff2bf771029c85326d2e7144a323ef6d11d8bf513bbc026a95fd5953b40eb7d",
+            "whitespace_tokens": 978
+          },
+          "anchor": {
+            "normalized_sha256": "f02b814703ecfa9469551cd5f6183c8d2b8259b8f12faa6b329a16eceac03b9e",
+            "whitespace_tokens": 970
+          }
+        },
+        "b92f63b7f106": {
+          "candidate_side": "A",
+          "packet_sha256": "6eb42b17188940c692dbaff6a3b52acb79c699846064dfe224173c014c8d417a",
+          "candidate": {
+            "normalized_sha256": "b0229779e606e268872dfce618d4cb78abb13f253ae1dda430cc849e5f236e01",
+            "whitespace_tokens": 873
+          },
+          "anchor": {
+            "normalized_sha256": "0dacd87bd3966197be8746808dcf2fd7b9f28119153678daab507e6ee877c917",
+            "whitespace_tokens": 702
+          }
+        },
+        "167f69a4cc84": {
+          "candidate_side": "B",
+          "packet_sha256": "082d7736f3ba17853cc387a33af24597cf161cba3e113957b2f61fe1e7317ae0",
+          "anchor": {
+            "normalized_sha256": "f02b814703ecfa9469551cd5f6183c8d2b8259b8f12faa6b329a16eceac03b9e",
+            "whitespace_tokens": 970
+          },
+          "candidate": {
+            "normalized_sha256": "5e3f0d3646e5ac41f1dcca0dfb0bcfcfd78d5fc204d4a27e2d11131ceef13b81",
+            "whitespace_tokens": 964
+          }
+        }
+      }
+    }
+  },
+  "pairs": [
+    {
+      "pair_id": "4e0d70d5ddfd",
+      "chapter": 11,
+      "sections": [
+        4,
+        5
+      ],
+      "anchor": "delta",
+      "task": "derive and interpret a policy-learning estimator",
+      "planned_comparability": "medium",
+      "candidate_path": "en/chapters/11-language-model-as-policy.md",
+      "anchor_path": "unit_delta.md (local transcription; see anchor-sources.md)",
+      "candidate_first_reader_1": false
+    },
+    {
+      "pair_id": "85146004081e",
+      "chapter": 12,
+      "sections": [
+        4,
+        6
+      ],
+      "anchor": "alpha",
+      "task": "derive a value/policy relation and connect local to global quantities",
+      "planned_comparability": "medium",
+      "candidate_path": "en/chapters/12-reward-and-kl.md",
+      "anchor_path": "unit_alpha.md (local transcription; see anchor-sources.md)",
+      "candidate_first_reader_1": true
+    },
+    {
+      "pair_id": "5a846d65479d",
+      "chapter": 13,
+      "sections": [
+        2,
+        3
+      ],
+      "anchor": "delta",
+      "task": "construct a baseline/TD advantage estimator",
+      "planned_comparability": "high",
+      "candidate_path": "en/chapters/13-ppo-rlhf.md",
+      "anchor_path": "unit_delta.md (local transcription; see anchor-sources.md)",
+      "candidate_first_reader_1": false
+    },
+    {
+      "pair_id": "9e08d4a9af57",
+      "chapter": 14,
+      "sections": [
+        2,
+        3
+      ],
+      "anchor": "beta",
+      "task": "derive a policy update and interpret its gradient",
+      "planned_comparability": "medium",
+      "candidate_path": "en/chapters/14-direct-preference-optimization.md",
+      "anchor_path": "unit_beta.md (local transcription; see anchor-sources.md)",
+      "candidate_first_reader_1": false
+    },
+    {
+      "pair_id": "acb5a0ef0ffe",
+      "chapter": 15,
+      "sections": [
+        3,
+        4
+      ],
+      "anchor": "delta",
+      "task": "prove baseline invariance and build a sampled update",
+      "planned_comparability": "high",
+      "candidate_path": "en/chapters/15-reinforce-rloo-grpo.md",
+      "anchor_path": "unit_delta.md (local transcription; see anchor-sources.md)",
+      "candidate_first_reader_1": false
+    },
+    {
+      "pair_id": "0a1f993991b0",
+      "chapter": 16,
+      "sections": [
+        2,
+        2
+      ],
+      "anchor": "epsilon",
+      "task": "explain how sample weights change an estimator",
+      "planned_comparability": "medium",
+      "candidate_path": "en/chapters/16-stable-reasoning-optimization.md",
+      "anchor_path": "unit_epsilon.md (local transcription; see anchor-sources.md)",
+      "candidate_first_reader_1": true
+    },
+    {
+      "pair_id": "2042d4f7b87b",
+      "chapter": 17,
+      "sections": [
+        4,
+        5
+      ],
+      "anchor": "alpha",
+      "task": "derive how local feedback relates to a trajectory value",
+      "planned_comparability": "medium",
+      "candidate_path": "en/chapters/17-verifiable-rewards-and-exploration.md",
+      "anchor_path": "unit_alpha.md (local transcription; see anchor-sources.md)",
+      "candidate_first_reader_1": false
+    },
+    {
+      "pair_id": "167f69a4cc84",
+      "chapter": 18,
+      "sections": [
+        4,
+        5
+      ],
+      "anchor": "delta",
+      "task": "derive credit assignment and connect it to value baselines",
+      "planned_comparability": "medium",
+      "candidate_path": "en/chapters/18-multiturn-agent-rl.md",
+      "anchor_path": "unit_delta.md (local transcription; see anchor-sources.md)",
+      "candidate_first_reader_1": true
+    },
+    {
+      "pair_id": "39fd49bb5dad",
+      "chapter": 19,
+      "sections": [
+        3,
+        4
+      ],
+      "anchor": "epsilon",
+      "task": "derive a change-of-measure estimator and its limits",
+      "planned_comparability": "high",
+      "candidate_path": "en/chapters/19-offpolicy-and-systems.md",
+      "anchor_path": "unit_epsilon.md (local transcription; see anchor-sources.md)",
+      "candidate_first_reader_1": false
+    },
+    {
+      "pair_id": "c4161896b1cf",
+      "chapter": 20,
+      "sections": [
+        2,
+        3
+      ],
+      "anchor": "delta",
+      "task": "derive a learning objective, explain approximations, and give an algorithm",
+      "planned_comparability": "medium",
+      "candidate_path": "en/chapters/20-pretraining-distillation.md",
+      "anchor_path": "unit_delta.md (local transcription; see anchor-sources.md)",
+      "candidate_first_reader_1": false
+    },
+    {
+      "pair_id": "b92f63b7f106",
+      "chapter": 21,
+      "sections": [
+        3,
+        4
+      ],
+      "anchor": "epsilon",
+      "task": "use an exact expectation to interpret a numerical estimator comparison",
+      "planned_comparability": "medium",
+      "candidate_path": "en/chapters/21-experiments-and-evaluation.md",
+      "anchor_path": "unit_epsilon.md (local transcription; see anchor-sources.md)",
+      "candidate_first_reader_1": false
+    }
+  ]
+}

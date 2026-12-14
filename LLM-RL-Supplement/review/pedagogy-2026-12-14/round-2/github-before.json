@@ -1,0 +1,21 @@
+{
+  "date": "2026-12-14",
+  "method": "Live GitHub page accessibility state and viewport screenshot, cloud browser",
+  "observed_commit": "39b547f37de6891f4d7a72be661b9ed64c1184e9",
+  "page": "LLM-RL-Supplement/en/chapters/13-ppo-rlhf.md",
+  "findings": [
+    {
+      "location": "equations 13.8 and 13.15; clipped-function inline expression",
+      "message": "The following macros are not allowed: operatorname"
+    },
+    {
+      "location": "TRPO score definition before Fisher matrix",
+      "message": "Inline TeX split into raw dollar text and emphasis near nested subscripts/evaluation bar"
+    },
+    {
+      "location": "Section 13.1 decoding sentence",
+      "message": "top-$p$ appears as raw inline markup"
+    }
+  ],
+  "limits": "This observation identifies real failures on one published chapter; it is not a clean rendering pass. The second-round published pages require fresh inspection."
+}

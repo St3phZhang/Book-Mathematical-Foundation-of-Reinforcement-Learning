@@ -225,12 +225,12 @@ An automatic differentiation system can obtain this update by minimizing
 
 $$
 \widehat{\mathcal L}_{\mathrm{PG}}
-=-\frac1B\sum_i\operatorname{sg}[R(x_i,y_i)]
+=-\frac1B\sum_i\mathrm{sg}[R(x_i,y_i)]
 \sum_t\log\pi_\theta(a_{i,t}\mid s_{i,t}),
 \tag{11.13}
 $$
 
-where $\operatorname{sg}$ means *stop gradient*: retain the numerical value, but do not differentiate through its computation. For the fixed sampled responses,
+where $\mathrm{sg}$ means *stop gradient*: retain the numerical value, but do not differentiate through its computation. For the fixed sampled responses,
 $\nabla_\theta\widehat{\mathcal L}_{\mathrm{PG}}=-\widehat g$. Gradient descent on this sample loss therefore performs a stochastic ascent step on expected reward. The numerical sample loss is an expression for constructing the update; it is not itself the expected return $J$.
 
 A reward can explicitly depend on the policy parameters, as happens when it contains a current-policy log probability in a KL penalty. We must then check the total derivative. We cannot assume that stopping the gradient through every parameter-dependent reward is valid. Chapter 12 will examine the relevant cancellation.
@@ -370,7 +370,7 @@ Repeat:
     Take one gradient-descent step on θ, then discard these trajectories.
 ```
 
-The generation policy must match the policy at which the gradient is evaluated. Caching trajectories, updating repeatedly on the same responses, or changing the sampling distribution through temperature or top-$p$ sampling requires further analysis. Chapters 13 and 19 respectively address local policy updates and behavior-policy corrections.
+The generation policy must match the policy at which the gradient is evaluated. Caching trajectories, updating repeatedly on the same responses, or changing the sampling distribution through temperature or top $p$ sampling requires further analysis. Chapters 13 and 19 respectively address local policy updates and behavior-policy corrections.
 
 ## 11.8 Questions and answers
 
@@ -399,7 +399,7 @@ It is sufficient for the generation problem defined in this chapter. A tool envi
 **Exercise 11.2.** Prove (11.14) for softmax probabilities. Explain why the three gradient components sum to zero.
 
 **Solution outline.** Substitute
-$\partial\pi_j/\partial\theta_i=\pi_j(\mathbf1\{i=j\}-\pi_i)$
+$\partial\pi_j/\partial\theta_i=\pi_j(\mathbf1\lbrace i=j\rbrace -\pi_i)$
 into the derivative of $J=\sum_j\pi_jR_j$. This gives $\pi_i(R_i-J)$. Summing over $i$ yields $J-J\sum_i\pi_i=0$.
 
 **Exercise 11.3.** Two responses have reward 1 and lengths 2 and 10. If a position in each has the same score-function gradient, how do the coefficients at those positions compare under per-response length averaging? Does this establish that the shorter response's total probability must increase more?

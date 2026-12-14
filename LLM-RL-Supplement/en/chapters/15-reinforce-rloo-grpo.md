@@ -135,16 +135,16 @@ A common loss implementation is therefore
 
 $$
 L_{\mathrm{RF}}=-\frac1N\sum_{i=1}^{N}
-\operatorname{sg}(R_i-b_i)\log\pi_\theta(y_i\mid x_i),
+\mathrm{sg}(R_i-b_i)\log\pi_\theta(y_i\mid x_i),
 \tag{15.7}
 $$
 
-where $\operatorname{sg}$ retains the value of an expression and stops its gradient. Minimizing this loss follows the estimated reward gradient in the ascent direction.
+where $\mathrm{sg}$ retains the value of an expression and stops its gradient. Minimizing this loss follows the estimated reward gradient in the ascent direction.
 
 If a baseline leaves the mean unchanged, why introduce it? Consider again the three-response example. Write the single-sample logit gradient as $g_b=(R-b)(e_y-p)$, where $e_y$ is the one-hot vector for the sampled response. Direct enumeration gives
 
 $$
-\operatorname{tr}\operatorname{Cov}(g_b)
+\mathrm{tr}\,\mathrm{Cov}(g_b)
 =\mathbb E\|g_b\|^2-\|\mathbb E g_b\|^2
 =0.3515625-0.8125b+0.625b^2.
 $$
@@ -179,16 +179,16 @@ $$
 F'(b)=2b\mathbb E\|u\|^2-2\mathbb E[R\|u\|^2].
 $$
 
-If $\mathbb E\|u\|^2>0$, then $F''(b)=2\mathbb E\|u\|^2>0$, and the unique minimizer is
+If $\mathbb E\Vert u\Vert ^2>0$, then $F''(b)=2\mathbb E\Vert u\Vert ^2>0$, and the unique minimizer is
 
 $$
 b^*(x)=\frac{\mathbb E[R\|u\|^2]}{\mathbb E[\|u\|^2]}.
 \tag{15.8}
 $$
 
-Thus the optimal scalar baseline weights rewards by the squared norm of their score gradients. It equals the ordinary mean reward when $\operatorname{Cov}(R,\|u\|^2)=0$; a constant score-gradient norm is one sufficient condition.
+Thus the optimal scalar baseline weights rewards by the squared norm of their score gradients. It equals the ordinary mean reward when $\mathrm{Cov}(R,\Vert u\Vert ^2)=0$; a constant score-gradient norm is one sufficient condition.
 
-In the example, $\mathbb E[R\|u\|^2]=0.40625$ and $\mathbb E\|u\|^2=0.625$, so $b^*=0.65$. If the denominator is zero, the score gradient vanishes almost surely and every baseline gives the zero gradient.
+In the example, $\mathbb E[R\Vert u\Vert ^2]=0.40625$ and $\mathbb E\Vert u\Vert ^2=0.625$, so $b^*=0.65$. If the denominator is zero, the score gradient vanishes almost surely and every baseline gives the zero gradient.
 
 Equation (15.8) is derived here for a response-level estimator. The broader theory of baseline variance reduction, including the fact that the mean reward need not be optimal, is developed by Greensmith, Bartlett, and Baxter [8]. Their continuing-process setting should not be identified with every finite-response formula without checking assumptions.
 
@@ -324,7 +324,7 @@ $$
      {\pi_{\mathrm{old}}(a_{i,t}\mid s_{i,t})},
 \quad
 \ell_\epsilon(\rho,A)=
-\min\{\rho A,\operatorname{clip}(\rho,1-\epsilon,1+\epsilon)A\}.
+\min\{\rho A,\mathrm{clip}(\rho,1-\epsilon,1+\epsilon)A\}.
 \tag{15.16}
 $$
 
@@ -335,7 +335,7 @@ J_{\mathrm{GRPO}}
 =\mathbb E_{x,\,y_{1:K}\sim\pi_{\mathrm{old}}}
 \left[
 \frac1K\sum_i\frac1{T_i}\sum_{t=1}^{T_i}
-\left\{\ell_\epsilon(\rho_{i,t},\operatorname{sg}(\widehat A_i))
+\left\{\ell_\epsilon(\rho_{i,t},\mathrm{sg}(\widehat A_i))
 -\beta\widehat k_{i,t}\right\}\right].
 \tag{15.17}
 $$
@@ -406,7 +406,7 @@ $$
 \end{aligned}
 $$
 
-This generally differs from $\nabla_\theta D_{\mathrm{KL}}(p_\theta\|q)$. The total derivative of the expectation in (15.20) also includes a score term:
+This generally differs from $\nabla_\theta D_{\mathrm{KL}}(p_\theta\Vert q)$. The total derivative of the expectation in (15.20) also includes a score term:
 
 $$
 \nabla_\theta\mathbb E_{p_\theta}[\widehat k]
@@ -433,7 +433,7 @@ $$
 \end{aligned}
 $$
 
-The second line follows by writing $w\widehat k=[q+p_\theta\log(p_\theta/q)-p_\theta]/\mu$ before differentiating. Averaging that derivative under the frozen $\mu$ gives the forward-KL gradient. Replacing $w$ by $\operatorname{sg}(w)$ preserves the forward value but loses this result: it leaves the direct derivative analyzed above, reweighted to $p_\theta$.
+The second line follows by writing $w\widehat k=[q+p_\theta\log(p_\theta/q)-p_\theta]/\mu$ before differentiating. Averaging that derivative under the frozen $\mu$ gives the forward-KL gradient. Replacing $w$ by $\mathrm{sg}(w)$ preserves the forward value but loses this result: it leaves the direct derivative analyzed above, reweighted to $p_\theta$.
 
 For example, take $p_\theta=(0.8,0.2)$, $q=(0.5,0.5)$, and $\mu=(0.6,0.4)$, and parameterize $p_\theta(1)=\sigma(z)$. The correct forward-KL derivative is $0.8(0.2)\log4\approx0.2218$; stopping the ratio gradient instead gives $0.8-0.5=0.3$. A numerical KL value alone cannot distinguish these updates.
 

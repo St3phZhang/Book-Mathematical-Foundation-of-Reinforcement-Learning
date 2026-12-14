@@ -4,7 +4,7 @@
 
 ## 19.1 Motivating example: The model has changed before the data arrive
 
-Suppose a sampler starts a long response using parameter version 100. Before it finishes, the learner has reached version 104. Which policy generated the actions? Which probability belongs in the denominator of an update ratio? If generation also used temperature or top-$p$ sampling, was version 100's original softmax the actual sampling distribution?
+Suppose a sampler starts a long response using parameter version 100. Before it finishes, the learner has reached version 104. Which policy generated the actions? Which probability belongs in the denominator of an update ratio? If generation also used temperature or top $p$ sampling, was version 100's original softmax the actual sampling distribution?
 
 These questions affect the gradient. Parallel generation can increase hardware utilization while increasing data waiting time or policy lag. Kimi K3 describes trajectories spanning policy iterations through partial rollouts; MiniMax M4 describes semi-asynchronous rollout scheduling. [6, 8] The shared problem is how to use delayed experience. Their disclosed updates need not coincide. IMPALA and PipelineRL provide useful classical and research comparisons, respectively. [1, 2]
 
@@ -42,7 +42,7 @@ Thus, even when no parameter update has occurred and $\pi_\theta=\pi_{\mathrm{ol
 
 ### 19.2.2 Truncated decoding also changes support
 
-Top-$k$ and nucleus, or top-$p$, sampling keep a subset of candidate tokens and renormalize within that subset. [3] Let the retained set at state $s$ be $\mathcal A_s$. Then
+Top $k$ and nucleus, or top $p$, sampling keep a subset of candidate tokens and renormalize within that subset. [3] Let the retained set at state $s$ be $\mathcal A_s$. Then
 
 $$
 \mu(a\mid s)=
@@ -122,7 +122,7 @@ The behavior distribution is held fixed during this update. Each old trajectory 
 An implementation can differentiate the sample version of (19.5) directly. Alternatively, it can construct the local loss
 
 $$
-L_{\mathrm{local}}=-\operatorname{sg}[wR]
+L_{\mathrm{local}}=-\mathrm{sg}[wR]
 \sum_t\log\pi_\theta(a_t\mid s_t).
 \tag{19.7}
 $$

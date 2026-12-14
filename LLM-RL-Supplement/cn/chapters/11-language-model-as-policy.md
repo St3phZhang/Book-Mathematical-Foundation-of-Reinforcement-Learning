@@ -223,12 +223,12 @@ $$
 
 $$
 \widehat{\mathcal L}_{\mathrm{PG}}
-=-\frac1B\sum_i\operatorname{sg}[R(x_i,y_i)]
+=-\frac1B\sum_i\mathrm{sg}[R(x_i,y_i)]
 \sum_t\log\pi_\theta(a_{i,t}\mid s_{i,t}).
 \tag{11.13}
 $$
 
-$\operatorname{sg}$ 表示停止梯度。对固定样本求导得到 $\nabla_\theta\widehat{\mathcal L}_{\mathrm{PG}}=-\widehat g$，所以对损失做梯度下降，才会沿式 (11.12) 的奖励梯度估计上升。不能把一次固定样本的损失值直接当成真实 $J$；它是用于构造更新的样本表达式。
+$\mathrm{sg}$ 表示停止梯度。对固定样本求导得到 $\nabla_\theta\widehat{\mathcal L}_{\mathrm{PG}}=-\widehat g$，所以对损失做梯度下降，才会沿式 (11.12) 的奖励梯度估计上升。不能把一次固定样本的损失值直接当成真实 $J$；它是用于构造更新的样本表达式。
 
 如果奖励中含有当前策略的 log probability，例如 KL 惩罚，奖励便可能显式依赖 $\theta$。这时必须重新检查总导数，不能无条件套用“所有奖励全部停止梯度”的表述。第 12 章会展开这个问题。
 
@@ -380,7 +380,7 @@ $$
 
 **习题 11.2** 对 softmax 概率证明式 (11.14)，并解释三项梯度为什么相加为零。
 
-**解题要点。** 使用 $\partial\pi_j/\partial\theta_i=\pi_j(\mathbf1\{i=j\}-\pi_i)$，代入 $J=\sum_j\pi_jR_j$，得到 $\pi_i(R_i-J)$。求和结果为 $J-J\sum_i\pi_i=0$。
+**解题要点。** 使用 $\partial\pi_j/\partial\theta_i=\pi_j(\mathbf1\lbrace i=j\rbrace -\pi_i)$，代入 $J=\sum_j\pi_jR_j$，得到 $\pi_i(R_i-J)$。求和结果为 $J-J\sum_i\pi_i=0$。
 
 **习题 11.3** 两条回答的奖励都为 1，长度分别为 2 和 10。如果某个位置的 score function 相同，每条回答内部除长度会使两个位置的系数相差多少？这是否证明短回答的总概率一定增加得更多？
 

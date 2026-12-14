@@ -94,7 +94,7 @@ $$
 
 STaR 的基本过程是让模型生成推理与答案，筛选答案正确的轨迹，再用这些轨迹微调。对于原本答错的问题，原方法还尝试在给定正确答案的条件下生成解释，并筛选能够产生正确答案的解释。[1] 这额外使用了答案信息，应在数据构造记录里明确保留。
 
-ReST 家族把生成与改进分开。ReST$^{\mathrm{EM}}$ 进一步用一个隐变量解释这种交替过程。[2] 为便于推导，令 $O=1$ 表示回答被接受，其条件概率是 $a(x,y)$。我们希望提高
+ReST 家族把生成与改进分开。$\mathrm{ReST}^{\mathrm{EM}}$ 进一步用一个隐变量解释这种交替过程。[2] 为便于推导，令 $O=1$ 表示回答被接受，其条件概率是 $a(x,y)$。我们希望提高
 
 $$
 \log P_\theta(O=1\mid x)
@@ -140,9 +140,9 @@ $$
 
 这里优化的是 $\mathbb E_x[\log Z_\theta(x)]$，与平均成功率 $\mathbb E_x[Z_\theta(x)]$ 还差一层目标选择。即使精确提高前者，也不能直接宣称后者提高。例如，两道等权任务的成功率由 $(0.9,0.1)$ 变为 $(0.5,0.25)$，平均对数成功率从 $\tfrac12\log0.09$ 提高到 $\tfrac12\log0.125$，平均成功率却从 $0.5$ 降为 $0.375$。这个反例只比较两个目标，未声称某次 EM 更新必然走向这组数值；它说明共享参数下需要分别报告二者。单题且 $Z>0$ 时，对数的单调性才使这两个优化目标等价。
 
-直接汇总所有接受样本，则输入边缘分布与 $\mathcal D(x)Z_{\mathrm{old}}(x)$ 成正比。它对应另一个明确的任务加权方案。尤其在多任务共享参数时，不能因为单题最优解相同，就省略这个权重差别。ReST$^{\mathrm{EM}}$ 的实际奖励加权训练可按其数据汇总规则理解，而不能无条件等同于固定任务权重下的精确条件 EM。
+直接汇总所有接受样本，则输入边缘分布与 $\mathcal D(x)Z_{\mathrm{old}}(x)$ 成正比。它对应另一个明确的任务加权方案。尤其在多任务共享参数时，不能因为单题最优解相同，就省略这个权重差别。$\mathrm{ReST}^{\mathrm{EM}}$ 的实际奖励加权训练可按其数据汇总规则理解，而不能无条件等同于固定任务权重下的精确条件 EM。
 
-ReST$^{\mathrm{EM}}$ 原论文的实验还采用了一个具体选择：每轮改进从基础预训练模型微调，以限制任务特定的过拟合。[2, §3] 下面的教学算法允许从上一轮模型继续更新，也允许从固定基础模型重新微调。它展示共有结构，不声称复现该论文全部配置。
+$\mathrm{ReST}^{\mathrm{EM}}$ 原论文的实验还采用了一个具体选择：每轮改进从基础预训练模型微调，以限制任务特定的过拟合。[2, §3] 下面的教学算法允许从上一轮模型继续更新，也允许从固定基础模型重新微调。它展示共有结构，不声称复现该论文全部配置。
 
 ### 算法 20.1：生成、筛选与再训练
 
@@ -369,7 +369,7 @@ $$
 
 ## 20.7 把训练计算与推理计算放到同一个流程中
 
-best-of-$N$、树搜索和多次验证可以在模型权重不变时提高最终选择的答案质量。第 17 章讨论了这些搜索方法。要让这种效果影响以后的一次采样，还需要训练：例如把搜索找到的好答案加入监督数据，构造偏好对，或使用奖励反馈优化生成策略。
+best-of-N、树搜索和多次验证可以在模型权重不变时提高最终选择的答案质量。第 17 章讨论了这些搜索方法。要让这种效果影响以后的一次采样，还需要训练：例如把搜索找到的好答案加入监督数据，构造偏好对，或使用奖励反馈优化生成策略。
 
 于是一个常见的闭环可以写成：
 
@@ -449,7 +449,7 @@ $$
 ## 本章文献
 
 1. Zelikman et al., *STaR: Bootstrapping Reasoning With Reasoning*, NeurIPS 2022，生成、rationalization 与筛选循环。https://arxiv.org/abs/2203.14465
-2. Singh et al., *Beyond Human Data: Scaling Self-Training for Problem-Solving with Language Models*, v4 / TMLR 2024，§3 与 Algorithm 1，ReST$^{\mathrm{EM}}$。https://arxiv.org/html/2312.06585v4
+2. Singh et al., *Beyond Human Data: Scaling Self-Training for Problem-Solving with Language Models*, v4 / TMLR 2024，§3 与 Algorithm 1，$\mathrm{ReST}^{\mathrm{EM}}$。https://arxiv.org/html/2312.06585v4
 3. Dong et al., *Reinforcement Pre-Training*, v1，2025，§3、式 (3)、§6 限制。https://arxiv.org/html/2506.08007v1
 4. Zelikman et al., *Quiet-STaR: Language Models Can Teach Themselves to Think Before Speaking*, v2，2024，§4.3–4.4。https://arxiv.org/html/2403.09629v2
 5. Hatamizadeh et al., *RLP: Reinforcement as a Pretraining Objective*, v2 / ICLR 2026，§2、式 (5)–(8)、Algorithm 1。本章关于参数总导数与基准抵消的说明是对这些公式的独立分析。https://arxiv.org/html/2510.01265v2

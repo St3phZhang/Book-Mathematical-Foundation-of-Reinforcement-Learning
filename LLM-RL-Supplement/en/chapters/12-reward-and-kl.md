@@ -270,7 +270,7 @@ $$
 \tag{12.8}
 $$
 
-Call the $t$th term $k_t$. Taking expectation over current-policy responses yields the KL chain rule:
+Denote the term indexed by $t$ by $k_t$. Taking expectation over current-policy responses yields the KL chain rule:
 
 $$
 \begin{aligned}
@@ -509,7 +509,7 @@ Add 100 to all three rewards for the same input. How do comparison probabilities
 
 Restore rewards $(1,1,0)$ and retain reference probabilities $(0.5,0.25,0.25)$. Find the limiting optimal distribution as $\beta\to0^+$.
 
-**Solution outline.** The highest-reward set is $\{y_A,y_B\}$. Their reference probabilities are in ratio $2:1$, so the limit is $(2/3,1/3,0)$. A tie does not imply a uniform limit.
+**Solution outline.** The highest-reward set is $\lbrace y_A,y_B\rbrace $. Their reference probabilities are in ratio $2:1$, so the limit is $(2/3,1/3,0)$. A tie does not imply a uniform limit.
 
 ### Exercise 12.3: A negative KL sample
 

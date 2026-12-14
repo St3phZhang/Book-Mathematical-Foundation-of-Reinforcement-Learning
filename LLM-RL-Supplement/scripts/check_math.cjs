@@ -27,11 +27,23 @@ for (const file of paths) {
     snippets.push({ tex, display: true });
     return '';
   });
+  // GitHub's $`...`$ form protects inline TeX from Markdown emphasis.
+  // Extract it before removing ordinary inline code, or it would be skipped.
+  text = text.replace(/\$`([^`\n]+)`\$/g, (_, tex) => {
+    snippets.push({ tex, display: false });
+    return '';
+  });
   text = text.replace(/`[^`\n]*`/g, '');
   for (const match of text.matchAll(/(?<![\\$])\$([^$\n]+?)(?<!\\)\$(?!\$)/g)) {
     snippets.push({ tex: match[1], display: false });
   }
   for (const snippet of snippets) {
+    // Observed on GitHub's live renderer on 2026-12-14. KaTeX accepts this
+    // macro, so compilation alone would miss the published-page failure.
+    if (/\\operatorname\b/.test(snippet.tex)) {
+      errors.push({ file: path.relative(edition, file), expression: snippet.tex,
+                    error: 'GitHub compatibility: \\operatorname was rejected by the live renderer; use an equivalent supported form.' });
+    }
     try {
       katex.renderToString(snippet.tex, {
         displayMode: snippet.display, throwOnError: true, strict: 'ignore', trust: false,
@@ -46,6 +58,7 @@ for (const file of paths) {
 }
 const report = { tool: 'KaTeX', version: katex.version,
                  language, scope: 'Canonical chapters, appendices, and contents; no duplicated BOOK.md',
+                 github_compatibility: 'Checks the observed operatorname failure and parses protected inline math; live rendering still requires separate verification.',
                  files, snippets: files.reduce((s, f) => s + f.display + f.inline, 0),
                  errors, passed: errors.length === 0 };
 const output = value('--output');

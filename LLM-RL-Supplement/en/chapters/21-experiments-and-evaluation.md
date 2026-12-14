@@ -60,7 +60,7 @@ $$
 f_i=R_i-\beta\log\frac{\pi_{\theta,i}}{\pi_{\mathrm{ref},i}}.
 $$
 
-For softmax logits, $\partial\pi_j/\partial\theta_i=\pi_j(\mathbf1\{i=j\}-\pi_i)$. Differentiating (21.2) initially gives an additional $-\beta$ inside each coefficient. This constant disappears because $\sum_j\partial\pi_j/\partial\theta_i=0$. The resulting gradient is
+For softmax logits, $\partial\pi_j/\partial\theta_i=\pi_j(\mathbf1\lbrace i=j\rbrace -\pi_i)$. Differentiating (21.2) initially gives an additional $-\beta$ inside each coefficient. This constant disappears because $\sum_j\partial\pi_j/\partial\theta_i=0$. The resulting gradient is
 
 $$
 \frac{\partial J}{\partial\theta_i}
@@ -100,7 +100,7 @@ $$
 \tag{21.5}
 $$
 
-where $e_i$ is the $i$th unit vector. Thus we can check both gradients independently of automatic differentiation. At (21.1), $\Delta_{ij}=R_i-R_j$, so every pair has its population-optimal predicted probability. This is the conditional relationship between KL-regularized RL and DPO established in Chapter 14 and the original DPO paper. [3]
+where $e_i$ is the unit vector indexed by $i$. Thus we can check both gradients independently of automatic differentiation. At (21.1), $\Delta_{ij}=R_i-R_j$, so every pair has its population-optimal predicted probability. This is the conditional relationship between KL-regularized RL and DPO established in Chapter 14 and the original DPO paper. [3]
 
 ### 21.3.2 Results of the supplied run
 
@@ -127,7 +127,7 @@ g=(0.125,0.0625,-0.1875).
 \tag{21.6}
 $$
 
-Take a group size of $K=4$ and draw responses independently. There are $3^4=81$ ordered groups. Write a group as $\mathsf g=(i_1,i_2,i_3,i_4)\in\{A,B,C\}^4$, with probability $P(\mathsf g)=\prod_{k=1}^4\pi_{i_k}$. For advantages $A_k(\mathsf g)$, enumerate
+Take a group size of $K=4$ and draw responses independently. There are $3^4=81$ ordered groups. Write a group as $\mathsf g=(i_1,i_2,i_3,i_4)\in\lbrace A,B,C\rbrace ^4$, with probability $P(\mathsf g)=\prod_{k=1}^4\pi_{i_k}$. For advantages $A_k(\mathsf g)$, enumerate
 
 $$
 \widehat g(\mathsf g)=\frac14\sum_{k=1}^4
@@ -196,7 +196,7 @@ Capping these weights at one changes the unnormalized weighted mean to 0.2. The 
 
 ## 21.6 What the mathematical checks establish
 
-The supplied script performs 33 checks. They include two finite-difference gradient comparisons, stationarity at the analytic optimum, expectations of RLOO and the self-inclusive mean baseline at three group sizes, GAE boundaries, PPO clipping for both advantage signs, cancellation of a common baseline in a shared-parameter reward, and the multi-turn example's gradient. Additional checks cover baseline variance, a random-length denominator, prefix-distribution corrections, distinct acceptance objectives, and binomial enumeration for pass@$k$. [6]
+The supplied script performs 33 checks. They include two finite-difference gradient comparisons, stationarity at the analytic optimum, expectations of RLOO and the self-inclusive mean baseline at three group sizes, GAE boundaries, PPO clipping for both advantage signs, cancellation of a common baseline in a shared-parameter reward, and the multi-turn example's gradient. Additional checks cover baseline variance, a random-length denominator, prefix-distribution corrections, distinct acceptance objectives, and binomial enumeration for pass@k. [6]
 
 An independent rerun for this English edition passed all 33 checks. The largest absolute error was approximately $1.08\times10^{-10}$ and came from numerical finite differences. This supports the internal consistency of the specific expressions and examples being checked. It does not prove convergence of every stochastic training procedure or validate production implementations of every algorithm discussed in the supplement.
 
@@ -210,7 +210,7 @@ A useful order of verification is:
 
 ## 21.7 Reporting success rates for actual models
 
-### 21.7.1 pass@1, pass@$k$, and answer selection
+### 21.7.1 pass@1, pass@k, and answer selection
 
 For a fixed input, suppose each independent generation succeeds with probability $p$. The probability that at least one of $k$ generations succeeds is
 
@@ -229,9 +229,9 @@ $$
 \tag{21.11}
 $$
 
-The ratio counts the fraction of size-$k$ subsets containing only failures. Subtracting it from one gives the fraction containing at least one success. If $n-c<k$, the number of all-failure subsets is zero.
+The ratio counts the fraction of subsets of size $k$ containing only failures. Subtracting it from one gives the fraction containing at least one success. If $n-c<k$, the number of all-failure subsets is zero.
 
-**Why is this an unbiased estimator of (21.10)?** Fix the problem and generation protocol. Let $X_i$ indicate success of response $i$, with $X_1,\ldots,X_n$ independently distributed as Bernoulli$(p)$. For an index set $S$ of size $k$, the all-failure indicator is
+**Why is this an unbiased estimator of (21.10)?** Fix the problem and generation protocol. Let $X_i$ indicate success of response $i$, with $X_1,\ldots,X_n$ independently distributed as $\mathrm{Bernoulli}(p)$. For an index set $S$ of size $k$, the all-failure indicator is
 
 $$
 I_S=\prod_{i\in S}(1-X_i),\qquad
@@ -413,9 +413,9 @@ Candidate coverage and single-sample quality have changed differently. Whether t
 
 ## References
 
-The three-candidate calculations, estimator enumerations, boundary examples, pass@$k$ explanation, and paired-comparison example are teaching analyses in this supplement. Numerical claims refer to the supplied code and data, not to the cited papers' large-model experiments. The original script checks were recorded on 2026-12-13; the adoption-based revision and added evaluation examples were checked on 2026-12-14 (Australia/Sydney).
+The three-candidate calculations, estimator enumerations, boundary examples, pass@k explanation, and paired-comparison example are teaching analyses in this supplement. Numerical claims refer to the supplied code and data, not to the cited papers' large-model experiments. The original script checks were recorded on 2026-12-13; the adoption-based revision and added evaluation examples were checked on 2026-12-14 (Australia/Sydney).
 
-1. Mark Chen et al. **Evaluating Large Language Models Trained on Code.** arXiv:2107.03374v2, 14 July 2021. Section 2 introduces the combinatorial pass@$k$ estimator. [Paper](https://arxiv.org/abs/2107.03374v2).
+1. Mark Chen et al. **Evaluating Large Language Models Trained on Code.** arXiv:2107.03374v2, 14 July 2021. Section 2 introduces the combinatorial pass@k estimator. [Paper](https://arxiv.org/abs/2107.03374v2).
 2. Charlie Snell, Jaehoon Lee, Kelvin Xu, and Aviral Kumar. **Scaling LLM Test-Time Compute Optimally can be More Effective than Scaling Model Parameters.** arXiv:2408.03314v1, 6 August 2024. Test-time compute allocation and comparisons with model scaling under explicit experimental conditions. [Paper](https://arxiv.org/html/2408.03314v1).
 3. Rafael Rafailov et al. **Direct Preference Optimization: Your Language Model is Secretly a Reward Model.** NeurIPS 2023; arXiv:2305.18290v3, 29 July 2024. The reward-policy transformation and preference objective; see Chapter 14 for their assumptions. [Paper](https://arxiv.org/abs/2305.18290v3).
 4. John Schulman et al. **High-Dimensional Continuous Control Using Generalized Advantage Estimation.** ICLR 2016; arXiv:1506.02438v6, 20 October 2018. The GAE estimator and value-based temporal-difference construction. [Paper](https://arxiv.org/abs/1506.02438v6).

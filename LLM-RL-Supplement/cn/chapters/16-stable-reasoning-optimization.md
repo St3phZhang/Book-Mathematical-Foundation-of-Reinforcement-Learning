@@ -110,7 +110,7 @@ $$
 
 ### “unbiased”需要附带哪些条件？
 
-Dr. GRPO 文献用“无偏”强调移除相对原始回报目标的长度和难度权重偏移。严格检查时，必须同时保留组均值的有限样本因子和式 (16.4) 中的常数 $1/C$。设原始目标为 $J(\theta)=\mathbb E_{x\sim\mathcal D,\,y\sim\pi_\theta(\cdot\mid x)}[R(x,y)]$，奖励、$K>1$ 与 $C$ 固定。对同一输入独立同策略采样，在 $\theta=\theta_{\mathrm{old}}$、未触发裁剪处，式 (16.4) 的样本梯度 $\widehat g_{\mathrm{Dr}}$ 满足
+Dr. GRPO 文献用“无偏”强调移除相对原始回报目标的长度和难度权重偏移。严格检查时，必须同时保留组均值的有限样本因子和式 (16.4) 中的常数 $1/C$。设原始目标为 $J(\theta)=\mathbb E_{x\sim\mathcal D,y\sim\pi_\theta(\cdot\mid x)}[R(x,y)]$，奖励、$K>1$ 与 $C$ 固定。对同一输入独立同策略采样，在 $\theta=\theta_{\mathrm{old}}$、未触发裁剪处，式 (16.4) 的样本梯度 $\widehat g_{\mathrm{Dr}}$ 满足
 
 $$
 \mathbb E[\widehat g_{\mathrm{Dr}}]
@@ -129,7 +129,7 @@ DAPO 保留组标准化优势，采用 token 聚合，把上下裁剪范围分�
 
 $$
 \ell_{l,h}(\rho,A)=
-\min\{\rho A,\operatorname{clip}(\rho,1-\epsilon_l,1+\epsilon_h)A\}.
+\min\{\rho A,\mathrm{clip}(\rho,1-\epsilon_l,1+\epsilon_h)A\}.
 \tag{16.5}
 $$
 
@@ -144,7 +144,7 @@ J_{\mathrm{DAPO}}=
 \tag{16.6}
 $$
 
-其中 $c_i\in\{0,1\}$ 表示最终答案是否正确，$\widehat A_i$ 由实际训练奖励标准化而来。采样与保留决定由冻结的旧策略产生；更新时回答、掩码、长度和优势均固定，只对代理目标中的参数求导。若把条件期望的采样策略也改成随更新变化的 $\pi_\theta$，就定义了另一个目标，需要处理采样及保留概率的导数。
+其中 $c_i\in\lbrace 0,1\rbrace $ 表示最终答案是否正确，$\widehat A_i$ 由实际训练奖励标准化而来。采样与保留决定由冻结的旧策略产生；更新时回答、掩码、长度和优势均固定，只对代理目标中的参数求导。若把条件期望的采样策略也改成随更新变化的 $\pi_\theta$，就定义了另一个目标，需要处理采样及保留概率的导数。
 
 DAPO 原论文的任务奖励使用正确 $+1$、错误 $-1$；只有这两种奖励且忽略数值稳定项时，改成 $1/0$ 才保持标准化优势不变。加入长度惩罚后，应一致变换所有奖励分量；稳定项也会影响严格的尺度不变性。
 
@@ -333,15 +333,15 @@ CISPO 在 MiniMax-M1 报告中提出。[16.4] 它先裁剪 token 比率，再把
 
 $$
 \widehat\rho_{i,t}=
-\operatorname{clip}(\rho_{i,t},1-\epsilon_l^{\mathrm{IS}},1+\epsilon_h^{\mathrm{IS}}),
+\mathrm{clip}(\rho_{i,t},1-\epsilon_l^{\mathrm{IS}},1+\epsilon_h^{\mathrm{IS}}),
 $$
 
 $$
 J_{\mathrm{CISPO}}=
 \mathbb E\left[
 \frac1{\sum_iT_i}\sum_i\sum_t
-\operatorname{sg}(\widehat\rho_{i,t})\,
-\operatorname{sg}(\widehat A_i)\,
+\mathrm{sg}(\widehat\rho_{i,t})\,
+\mathrm{sg}(\widehat A_i)\,
 \log\pi_\theta(a_{i,t}\mid s_{i,t})\right].
 \tag{16.15}
 $$
@@ -365,7 +365,7 @@ $$
 $$
 J_{\mathrm{SAPO}}=
 \mathbb E\left[\frac1K\sum_i\frac1{T_i}\sum_t
-f_{\tau_i}(\rho_{i,t})\operatorname{sg}(\widehat A_i)\right].
+f_{\tau_i}(\rho_{i,t})\,\mathrm{sg}(\widehat A_i)\right].
 \tag{16.17}
 $$
 
@@ -379,7 +379,7 @@ f_\tau'(\rho)=4v(1-v),
 \tag{16.18}
 $$
 
-因此在 $\rho=1$ 时，$4v(1-v)=1$，局部梯度与未裁剪项一致。门控因子 $4v(1-v)$ 随 $|\rho-1|$ 增大而平滑衰减；$\tau$ 越大，门控衰减越快。完整梯度系数还乘以 $\rho$，不能把它在整个区间内都描述为单调下降。优势 $A$ 必须保留在梯度中；仅抄一个门控函数会丢失更新方向。
+因此在 $\rho=1$ 时，$4v(1-v)=1$，局部梯度与未裁剪项一致。门控因子 $4v(1-v)$ 随 $\lvert\rho-1\rvert$ 增大而平滑衰减；$\tau$ 越大，门控衰减越快。完整梯度系数还乘以 $\rho$，不能把它在整个区间内都描述为单调下降。优势 $A$ 必须保留在梯度中；仅抄一个门控函数会丢失更新方向。
 
 仍取 $A=1,\rho=1.3$，若 $\tau=4$，则 $v=\sigma(1.2)\approx0.7685$，完整系数约为 $4v(1-v)\rho\approx0.9251$。它既没有在阈值处突然归零，也没有像 CISPO 那样固定在裁剪上界。
 
@@ -442,7 +442,7 @@ SAPO 的目标仍包含每回答长度平均和组标准化。平滑不等于对
 
 ### 习题 16.4：CISPO 的停止梯度
 
-去掉式 (16.15) 中权重的 $\operatorname{sg}$，在未裁剪区会多出哪一项？
+去掉式 (16.15) 中权重的 $\mathrm{sg}$，在未裁剪区会多出哪一项？
 
 **解题要点：**对 $\rho A\log\pi$ 求导得到 $A\rho\nabla\log\pi+A\log\pi\nabla\rho$。第二项是额外项，因此“前向数值相同”不能保证算法相同。
 

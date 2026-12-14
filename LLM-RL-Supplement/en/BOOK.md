@@ -282,12 +282,12 @@ An automatic differentiation system can obtain this update by minimizing
 
 $$
 \widehat{\mathcal L}_{\mathrm{PG}}
-=-\frac1B\sum_i\operatorname{sg}[R(x_i,y_i)]
+=-\frac1B\sum_i\mathrm{sg}[R(x_i,y_i)]
 \sum_t\log\pi_\theta(a_{i,t}\mid s_{i,t}),
 \tag{11.13}
 $$
 
-where $\operatorname{sg}$ means *stop gradient*: retain the numerical value, but do not differentiate through its computation. For the fixed sampled responses,
+where $\mathrm{sg}$ means *stop gradient*: retain the numerical value, but do not differentiate through its computation. For the fixed sampled responses,
 $\nabla_\theta\widehat{\mathcal L}_{\mathrm{PG}}=-\widehat g$. Gradient descent on this sample loss therefore performs a stochastic ascent step on expected reward. The numerical sample loss is an expression for constructing the update; it is not itself the expected return $J$.
 
 A reward can explicitly depend on the policy parameters, as happens when it contains a current-policy log probability in a KL penalty. We must then check the total derivative. We cannot assume that stopping the gradient through every parameter-dependent reward is valid. Chapter 12 will examine the relevant cancellation.
@@ -439,7 +439,7 @@ Repeat:
     Take one gradient-descent step on θ, then discard these trajectories.
 ```
 
-The generation policy must match the policy at which the gradient is evaluated. Caching trajectories, updating repeatedly on the same responses, or changing the sampling distribution through temperature or top-$p$ sampling requires further analysis. Chapters 13 and 19 respectively address local policy updates and behavior-policy corrections.
+The generation policy must match the policy at which the gradient is evaluated. Caching trajectories, updating repeatedly on the same responses, or changing the sampling distribution through temperature or top $p$ sampling requires further analysis. Chapters 13 and 19 respectively address local policy updates and behavior-policy corrections.
 
 <a id="chapter-11--118-questions-and-answers"></a>
 
@@ -472,7 +472,7 @@ It is sufficient for the generation problem defined in this chapter. A tool envi
 **Exercise 11.2.** Prove (11.14) for softmax probabilities. Explain why the three gradient components sum to zero.
 
 **Solution outline.** Substitute
-$\partial\pi_j/\partial\theta_i=\pi_j(\mathbf1\{i=j\}-\pi_i)$
+$\partial\pi_j/\partial\theta_i=\pi_j(\mathbf1\lbrace i=j\rbrace -\pi_i)$
 into the derivative of $J=\sum_j\pi_jR_j$. This gives $\pi_i(R_i-J)$. Summing over $i$ yields $J-J\sum_i\pi_i=0$.
 
 **Exercise 11.3.** Two responses have reward 1 and lengths 2 and 10. If a position in each has the same score-function gradient, how do the coefficients at those positions compare under per-response length averaging? Does this establish that the shorter response's total probability must increase more?
@@ -798,7 +798,7 @@ $$
 \tag{12.8}
 $$
 
-Call the $t$th term $k_t$. Taking expectation over current-policy responses yields the KL chain rule:
+Denote the term indexed by $t$ by $k_t$. Taking expectation over current-policy responses yields the KL chain rule:
 
 $$
 \begin{aligned}
@@ -1057,7 +1057,7 @@ Add 100 to all three rewards for the same input. How do comparison probabilities
 
 Restore rewards $(1,1,0)$ and retain reference probabilities $(0.5,0.25,0.25)$. Find the limiting optimal distribution as $\beta\to0^+$.
 
-**Solution outline.** The highest-reward set is $\{y_A,y_B\}$. Their reference probabilities are in ratio $2:1$, so the limit is $(2/3,1/3,0)$. A tie does not imply a uniform limit.
+**Solution outline.** The highest-reward set is $\lbrace y_A,y_B\rbrace $. Their reference probabilities are in ratio $2:1$, so the limit is $(2/3,1/3,0)$. A tie does not imply a uniform limit.
 
 <a id="chapter-12--exercise-123-a-negative-kl-sample"></a>
 
@@ -1140,7 +1140,7 @@ r_t^{\mathrm{reg}}
 \tag{13.1}
 $$
 
-The policy $\pi_{\mathrm{old}}$ is a snapshot taken before this round of sampling. Initially, we assume responses are actually sampled from this distribution. Chapter 19 treats changes caused by temperature, top-$p$ sampling, and asynchronous policy versions.
+The policy $\pi_{\mathrm{old}}$ is a snapshot taken before this round of sampling. Initially, we assume responses are actually sampled from this distribution. Chapter 19 treats changes caused by temperature, top $p$ sampling, and asynchronous policy versions.
 
 <a id="chapter-13--132-policy-gradients-and-advantages"></a>
 
@@ -1327,13 +1327,13 @@ A corresponding value-learning target is
 
 $$
 \widehat V_t
-=\operatorname{sg}\left(\widehat A_t+V_{\mathrm{old}}(s_t)\right),
+=\mathrm{sg}\left(\widehat A_t+V_{\mathrm{old}}(s_t)\right),
 \tag{13.8}
 $$
 
 which gives $(1.7,1.9,2.0)$. If $\lambda=1$, the advantages are $(0.8,0.5,0.2)$, and all three value targets equal the observed return 2. If $\lambda=0$, the advantages are simply $(0.3,0.3,0.2)$.
 
-**How a value error changes the expected update.** Return to the entire grid tree with old response probabilities $(0.5,0.25,0.25)$ and rewards $(2,1,0)$; keep $\gamma=1$ and $\pi_{\mathrm{old}}=\pi_{\mathrm{ref}}$. At the root let $p=\sigma(\alpha)=0.75$ denote the probability of `R`. The true continuation values are $V^\pi(R)=4/3$ and $V^\pi(D)=1$, so
+**How a value error changes the expected update.** Return to the entire grid tree with old response probabilities $(0.5,0.25,0.25)$ and rewards $(2,1,0)$; keep $\gamma=1$ and $\pi_{\mathrm{old}}=\pi_{\mathrm{ref}}$. At the root let $p=\sigma(\alpha)=0.75$ denote the probability of `R`. The `R` branch contains the responses with probabilities 0.5 and 0.25 and rewards 2 and 0, respectively; the `D` branch contains the response with probability 0.25 and reward 1. Thus the true continuation values are $V^\pi(R)=(0.5\times2+0.25\times0)/0.75=4/3$ and $V^\pi(D)=1$, so
 
 $$
 \frac{\partial J}{\partial\alpha}
@@ -1439,7 +1439,7 @@ $$
 where $g$ is the surrogate gradient. Why does the KL approximation start at second order? At identical policies, KL is zero and minimized, so its first derivative vanishes.
 
 Let
-$u(s,a)=\nabla_\theta\log\pi_\theta(a\mid s)|_{\theta_{\mathrm{old}}}$.
+$`u(s,a)=\left.\nabla_\theta\log\pi_\theta(a\mid s)\right\rvert_{\theta_{\mathrm{old}}}`$.
 Under fixed finite support and valid interchange of differentiation and summation,
 
 $$
@@ -1483,8 +1483,8 @@ PPO-Clip uses an objective suitable for first-order optimization.[3] For a sampl
 $$
 \ell_t^{\mathrm{clip}}(\theta)
 =\min\left(
-\rho_t(\theta)\widehat A_t,\ 
-\operatorname{clip}(\rho_t(\theta),1-\epsilon,1+\epsilon)\widehat A_t
+\rho_t(\theta)\widehat A_t,\,
+\mathrm{clip}(\rho_t(\theta),1-\epsilon,1+\epsilon)\widehat A_t
 \right).
 \tag{13.15}
 $$
@@ -1539,7 +1539,7 @@ For $\epsilon=0.2$:
 | -2 | 0.6 | -1.2 | -1.6 | Further decrease of a bad action receives no extra benefit |
 | -2 | 1.4 | -2.8 | -2.8 | Increasing a bad action remains penalized |
 
-Using only $\operatorname{clip}(\rho)A$ would also remove some penalties in unfavorable directions. The minimum preserves those penalties.
+Using only $\mathrm{clip}(\rho)A$ would also remove some penalties in unfavorable directions. The minimum preserves those penalties.
 
 <a id="chapter-13--1362-what-clipping-does-not-guarantee"></a>
 
@@ -2433,16 +2433,16 @@ A common loss implementation is therefore
 
 $$
 L_{\mathrm{RF}}=-\frac1N\sum_{i=1}^{N}
-\operatorname{sg}(R_i-b_i)\log\pi_\theta(y_i\mid x_i),
+\mathrm{sg}(R_i-b_i)\log\pi_\theta(y_i\mid x_i),
 \tag{15.7}
 $$
 
-where $\operatorname{sg}$ retains the value of an expression and stops its gradient. Minimizing this loss follows the estimated reward gradient in the ascent direction.
+where $\mathrm{sg}$ retains the value of an expression and stops its gradient. Minimizing this loss follows the estimated reward gradient in the ascent direction.
 
 If a baseline leaves the mean unchanged, why introduce it? Consider again the three-response example. Write the single-sample logit gradient as $g_b=(R-b)(e_y-p)$, where $e_y$ is the one-hot vector for the sampled response. Direct enumeration gives
 
 $$
-\operatorname{tr}\operatorname{Cov}(g_b)
+\mathrm{tr}\,\mathrm{Cov}(g_b)
 =\mathbb E\|g_b\|^2-\|\mathbb E g_b\|^2
 =0.3515625-0.8125b+0.625b^2.
 $$
@@ -2477,16 +2477,16 @@ $$
 F'(b)=2b\mathbb E\|u\|^2-2\mathbb E[R\|u\|^2].
 $$
 
-If $\mathbb E\|u\|^2>0$, then $F''(b)=2\mathbb E\|u\|^2>0$, and the unique minimizer is
+If $\mathbb E\Vert u\Vert ^2>0$, then $F''(b)=2\mathbb E\Vert u\Vert ^2>0$, and the unique minimizer is
 
 $$
 b^*(x)=\frac{\mathbb E[R\|u\|^2]}{\mathbb E[\|u\|^2]}.
 \tag{15.8}
 $$
 
-Thus the optimal scalar baseline weights rewards by the squared norm of their score gradients. It equals the ordinary mean reward when $\operatorname{Cov}(R,\|u\|^2)=0$; a constant score-gradient norm is one sufficient condition.
+Thus the optimal scalar baseline weights rewards by the squared norm of their score gradients. It equals the ordinary mean reward when $\mathrm{Cov}(R,\Vert u\Vert ^2)=0$; a constant score-gradient norm is one sufficient condition.
 
-In the example, $\mathbb E[R\|u\|^2]=0.40625$ and $\mathbb E\|u\|^2=0.625$, so $b^*=0.65$. If the denominator is zero, the score gradient vanishes almost surely and every baseline gives the zero gradient.
+In the example, $\mathbb E[R\Vert u\Vert ^2]=0.40625$ and $\mathbb E\Vert u\Vert ^2=0.625$, so $b^*=0.65$. If the denominator is zero, the score gradient vanishes almost surely and every baseline gives the zero gradient.
 
 Equation (15.8) is derived here for a response-level estimator. The broader theory of baseline variance reduction, including the fact that the mean reward need not be optimal, is developed by Greensmith, Bartlett, and Baxter [8]. Their continuing-process setting should not be identified with every finite-response formula without checking assumptions.
 
@@ -2634,7 +2634,7 @@ $$
      {\pi_{\mathrm{old}}(a_{i,t}\mid s_{i,t})},
 \quad
 \ell_\epsilon(\rho,A)=
-\min\{\rho A,\operatorname{clip}(\rho,1-\epsilon,1+\epsilon)A\}.
+\min\{\rho A,\mathrm{clip}(\rho,1-\epsilon,1+\epsilon)A\}.
 \tag{15.16}
 $$
 
@@ -2645,7 +2645,7 @@ J_{\mathrm{GRPO}}
 =\mathbb E_{x,\,y_{1:K}\sim\pi_{\mathrm{old}}}
 \left[
 \frac1K\sum_i\frac1{T_i}\sum_{t=1}^{T_i}
-\left\{\ell_\epsilon(\rho_{i,t},\operatorname{sg}(\widehat A_i))
+\left\{\ell_\epsilon(\rho_{i,t},\mathrm{sg}(\widehat A_i))
 -\beta\widehat k_{i,t}\right\}\right].
 \tag{15.17}
 $$
@@ -2720,7 +2720,7 @@ $$
 \end{aligned}
 $$
 
-This generally differs from $\nabla_\theta D_{\mathrm{KL}}(p_\theta\|q)$. The total derivative of the expectation in (15.20) also includes a score term:
+This generally differs from $\nabla_\theta D_{\mathrm{KL}}(p_\theta\Vert q)$. The total derivative of the expectation in (15.20) also includes a score term:
 
 $$
 \nabla_\theta\mathbb E_{p_\theta}[\widehat k]
@@ -2747,7 +2747,7 @@ $$
 \end{aligned}
 $$
 
-The second line follows by writing $w\widehat k=[q+p_\theta\log(p_\theta/q)-p_\theta]/\mu$ before differentiating. Averaging that derivative under the frozen $\mu$ gives the forward-KL gradient. Replacing $w$ by $\operatorname{sg}(w)$ preserves the forward value but loses this result: it leaves the direct derivative analyzed above, reweighted to $p_\theta$.
+The second line follows by writing $w\widehat k=[q+p_\theta\log(p_\theta/q)-p_\theta]/\mu$ before differentiating. Averaging that derivative under the frozen $\mu$ gives the forward-KL gradient. Replacing $w$ by $\mathrm{sg}(w)$ preserves the forward value but loses this result: it leaves the direct derivative analyzed above, reweighted to $p_\theta$.
 
 For example, take $p_\theta=(0.8,0.2)$, $q=(0.5,0.5)$, and $\mu=(0.6,0.4)$, and parameterize $p_\theta(1)=\sigma(z)$. The correct forward-KL derivative is $0.8(0.2)\log4\approx0.2218$; stopping the ratio gradient instead gives $0.8-0.5=0.3$. A numerical KL value alone cannot distinguish these updates.
 
@@ -3102,7 +3102,7 @@ DAPO retains group-standardized coefficients, uses token aggregation, separates 
 
 $$
 \ell_{l,h}(\rho,A)=
-\min\{\rho A,\operatorname{clip}(\rho,1-\epsilon_l,1+\epsilon_h)A\}.
+\min\{\rho A,\mathrm{clip}(\rho,1-\epsilon_l,1+\epsilon_h)A\}.
 \tag{16.5}
 $$
 
@@ -3117,7 +3117,7 @@ J_{\mathrm{DAPO}}=
 \tag{16.6}
 $$
 
-where $c_i\in\{0,1\}$ denotes final-answer correctness and $\widehat A_i$ is standardized from the actual training reward. Sampling and the retention decision use the frozen old policy. During an update, the retained responses, masks, lengths, and advantages are fixed; the derivative acts on the surrogate integrand. Replacing the sampling policy by the changing $\pi_\theta$ inside this conditional expectation would define a different objective, with additional derivatives of the sampling and retention probabilities.
+where $c_i\in\lbrace 0,1\rbrace $ denotes final-answer correctness and $\widehat A_i$ is standardized from the actual training reward. Sampling and the retention decision use the frozen old policy. During an update, the retained responses, masks, lengths, and advantages are fixed; the derivative acts on the surrogate integrand. Replacing the sampling policy by the changing $\pi_\theta$ inside this conditional expectation would define a different objective, with additional derivatives of the sampling and retention probabilities.
 
 The original paper uses $+1$ for correctness and $-1$ for incorrectness. For those two rewards alone, changing to $1/0$ leaves standardized coefficients unchanged when the numerical stabilizer is ignored. Adding a length penalty breaks this simple equivalence unless all reward components are transformed consistently. The stabilizer can also prevent exact scale invariance.
 
@@ -3351,15 +3351,15 @@ MiniMax-M1 introduces CISPO, and MiniMax’s later Forge V2 engineering account 
 
 $$
 \widehat\rho_{i,t}=
-\operatorname{clip}(\rho_{i,t},1-\epsilon_l^{\mathrm{IS}},1+\epsilon_h^{\mathrm{IS}}),
+\mathrm{clip}(\rho_{i,t},1-\epsilon_l^{\mathrm{IS}},1+\epsilon_h^{\mathrm{IS}}),
 $$
 
 $$
 J_{\mathrm{CISPO}}=
 \mathbb E\left[
 \frac1{\sum_iT_i}\sum_i\sum_t
-\operatorname{sg}(\widehat\rho_{i,t})\,
-\operatorname{sg}(\widehat A_i)\,
+\mathrm{sg}(\widehat\rho_{i,t})\,
+\mathrm{sg}(\widehat A_i)\,
 \log\pi_\theta(a_{i,t}\mid s_{i,t})\right].
 \tag{16.15}
 $$
@@ -3387,7 +3387,7 @@ With response averaging, the objective is
 $$
 J_{\mathrm{SAPO}}=
 \mathbb E\left[\frac1K\sum_i\frac1{T_i}\sum_t
-f_{\tau_i}(\rho_{i,t})\operatorname{sg}(\widehat A_i)\right].
+f_{\tau_i}(\rho_{i,t})\,\mathrm{sg}(\widehat A_i)\right].
 \tag{16.17}
 $$
 
@@ -3401,7 +3401,7 @@ f_\tau'(\rho)=4v(1-v),
 \tag{16.18}
 $$
 
-At $\rho=1$, the gating factor $4v(1-v)$ equals $1$, so the local gradient agrees with the unclipped term. As $|\rho-1|$ grows, this gating factor decreases smoothly; increasing $\tau$ makes the decrease sharper.
+At $\rho=1$, the gating factor $4v(1-v)$ equals $1$, so the local gradient agrees with the unclipped term. As $\lvert\rho-1\rvert$ grows, this gating factor decreases smoothly; increasing $\tau$ makes the decrease sharper.
 
 The full gradient coefficient also contains $\rho A$. In particular, the gate alone does not specify the update's direction, and the full coefficient need not decrease monotonically throughout the domain.
 
@@ -3421,7 +3421,7 @@ SAPO still uses group standardization and response-length averaging. Smoothness 
 
 Kimi k1.5's online mirror-descent variant and K2's inherited objective connect directly to Chapter 12's KL-regularized optimum [9, 10]. At each round, freeze the current policy $\mu$ as both sampling policy and local reference. Hold sampled responses and rewards fixed during optimization, then refresh the reference for the next round. This reference has a different role from a permanent SFT anchor.
 
-For a fixed prompt, maximizing $\mathbb E_\pi R-\beta D_{\mathrm{KL}}(\pi\|\mu)$ over response distributions gives
+For a fixed prompt, maximizing $\mathbb E_\pi R-\beta D_{\mathrm{KL}}(\pi\Vert \mu)$ over response distributions gives
 
 $$
 \beta\log\frac{\pi^*(y\mid x)}{\mu(y\mid x)}
@@ -3659,7 +3659,7 @@ In more complex settings, a reward model may favor verbosity, tests may omit dif
 
 An **outcome-supervised reward model**, or **ORM**, is trained using labels attached to complete responses. It may read the prompt and the whole reasoning trace; the defining property is the source of its label.
 
-For a binary label $d\in\{0,1\}$, let
+For a binary label $d\in\lbrace 0,1\rbrace $, let
 
 $$
 p_\psi(x,y)=\sigma(r_\psi(x,y))
@@ -3780,7 +3780,7 @@ A **soft label** uses the observed success fraction:
 $$
 \widehat q(s)=\frac1m\sum_{j=1}^m Z_j,\qquad
 \mathbb E[\widehat q(s)\mid s]=q^\mu(s),\qquad
-\operatorname{Var}[\widehat q(s)\mid s]
+\mathrm{Var}[\widehat q(s)\mid s]
 =\frac{q^\mu(s)(1-q^\mu(s))}{m}.
 \tag{17.7}
 $$
@@ -3788,15 +3788,15 @@ $$
 Linearity of expectation gives the mean. Independence is additionally needed for the displayed variance:
 
 $$
-\operatorname{Var}\left(\frac1m\sum_j Z_j\;\middle|\;s\right)
-=\frac1{m^2}\sum_j\operatorname{Var}(Z_j\mid s)
+\mathrm{Var}\left(\frac1m\sum_j Z_j\;\middle|\;s\right)
+=\frac1{m^2}\sum_j\mathrm{Var}(Z_j\mid s)
 =\frac{q^\mu(s)(1-q^\mu(s))}{m}.
 $$
 
 With correlated continuations, the first equality includes the additional term
 
 $$
-\frac{2}{m^2}\sum_{j<k}\operatorname{Cov}(Z_j,Z_k\mid s).
+\frac{2}{m^2}\sum_{j<k}\mathrm{Cov}(Z_j,Z_k\mid s).
 $$
 
 Copying one continuation four times produces four records but retains the variance of one observation. Cached copies or shared random outcomes are not independent evidence.
@@ -3912,7 +3912,7 @@ For $K\ge1$, the all-success and all-failure events are disjoint. In particular,
 
 Equations (17.11) and (17.12) answer different questions. With $p=0.5$ and $K=2$, at least one response succeeds with probability $0.75$, but a mixed group occurs with probability $0.5$. An all-success group completes the task even though its group-relative task coefficients vanish.
 
-When success is rare, larger groups improve discovery probability at additional generation and verification cost. With $p=0.001$ and $K=32$, the probability of any success is only about $3.15\%$. Most such groups provide no positive terminal example.
+When success is rare, larger groups improve discovery probability at additional generation and verification cost. With $p=0.001$ and $K=32$, the probability of any success is only about 3.15%. Most such groups provide no positive terminal example.
 
 Failure to observe success in finitely many trials does not prove that every successful response has probability zero. Conversely, a nonzero probability can be too small to be useful within an available budget. Pretraining, supervised examples, curricula, prompts, and sampling rules all affect the trajectories that are practically accessible.
 
@@ -3928,7 +3928,7 @@ $$
 \tag{17.13}
 $$
 
-A larger temperature increases the sampling opportunity for some low-probability actions, but may also produce more invalid responses. Task success is not guaranteed to improve. Top-$p$ or top-$k$ filtering can additionally give some actions probability zero.
+A larger temperature increases the sampling opportunity for some low-probability actions, but may also produce more invalid responses. Task success is not guaranteed to improve. Top $p$ or top $k$ filtering can additionally give some actions probability zero.
 
 Training should record the actual behavior distribution. If responses are sampled from $\mu_\tau$ but untransformed $\pi_{\mathrm{old}}$ probabilities are used as the exact sampling probabilities, the claimed importance ratio is incorrect. If behavior excludes actions that remain possible under the target policy, observed samples alone cannot provide an unbiased importance estimate over the full target support. Chapter 19 develops this issue.
 
@@ -3991,7 +3991,7 @@ Dynamic sampling in Chapter 16 retains mixed groups from the current task source
 
 ## 17.7 Inference-time selection and tree search
 
-**Best-of-$N$** generates $N$ complete responses and selects the highest-scoring one using a verifier or reward model. Its budget is spent generating and comparing candidates. With an accurate binary verifier, the probability that a correct candidate exists follows (17.11). With an imperfect scorer, the presence of a correct candidate does not guarantee its selection.
+**Best-of-N** generates $N$ complete responses and selects the highest-scoring one using a verifier or reward model. Its budget is spent generating and comparing candidates. With an accurate binary verifier, the probability that a correct candidate exists follows (17.11). With an imperfect scorer, the presence of a correct candidate does not guarantee its selection.
 
 **Tree search** shares prefixes and uses intermediate evaluations to decide which branches receive additional computation. It therefore needs either an evaluation of an unfinished response or further completions from that prefix. The following educational version uses a PUCT selection rule adapted from the search method in AlphaGo Zero [5].
 
@@ -4072,9 +4072,9 @@ The search distribution generally differs from the original model distribution. 
 
 </details>
 
-MCTS can concentrate computation on promising prefixes, but can also repeatedly pursue branches that a value model overestimates. Branching factor, prefix-evaluation cost, recoverable mistakes, and step boundaries all matter. Whether search improves on best-of-$N$ at equal cost is an empirical question.
+MCTS can concentrate computation on promising prefixes, but can also repeatedly pursue branches that a value model overestimates. Branching factor, prefix-evaluation cost, recoverable mistakes, and step boundaries all matter. Whether search improves on best-of-N at equal cost is an empirical question.
 
-Neither best-of-$N$ nor MCTS automatically updates a fixed model's weights. Training begins when selected responses are used for SFT, or when search trajectories, outcomes, and distributions are used in a specified RL update. Search data follow an altered behavior distribution and should not be presented as independent samples from the unmodified model. Chapter 20 examines the resulting filtering and distillation loops.
+Neither best-of-N nor MCTS automatically updates a fixed model's weights. Training begins when selected responses are used for SFT, or when search trajectories, outcomes, and distributions are used in a specified RL update. Search data follow an altered behavior distribution and should not be presented as independent samples from the unmodified model. Chapter 20 examines the resulting filtering and distillation loops.
 
 <a id="chapter-17--178-a-complete-rlvr-training-interface"></a>
 
@@ -4113,7 +4113,7 @@ Output: trained policy and an explicit inference sampling/search configuration
 
 Reaching a generation limit differs from generating EOS. Depending on the task, the former is a failure, an unfinished attempt, or an external truncation. Masks should implement the declared rule. A group with zero task reward may still contribute through KL, entropy, or process-reward terms.
 
-Evaluation should distinguish single-response success, the existence of a correct candidate within a fixed budget, and the probability that the actual scorer selects a correct answer. Changing the number of candidates changes the compute budget of the latter two measurements. Chapter 21 derives the finite-sample pass@$k$ estimator used in code-generation evaluation [6].
+Evaluation should distinguish single-response success, the existence of a correct candidate within a fixed budget, and the probability that the actual scorer selects a correct answer. Changing the number of candidates changes the compute budget of the latter two measurements. Chapter 21 derives the finite-sample pass@k estimator used in code-generation evaluation [6].
 
 An increase in single-response accuracy is also distinct from greater coverage at a large sampling budget. Studies of RLVR have compared both measurements before and after training [8]. Their conclusions depend on the models, tasks, and budgets tested and do not prove a universal claim that RL can never produce new capabilities.
 
@@ -4197,8 +4197,8 @@ Run MCTS twice on the same fixed model, using more simulations in the second run
 3. Wang et al. *Math-Shepherd: Verify and Reinforce LLMs Step-by-step without Human Annotations*. ACL 2024, pp. 9426–9439, DOI: 10.18653/v1/2024.acl-long.510. [Published paper](https://aclanthology.org/2024.acl-long.510/). The automatic-label definitions and the separate reranking and process-PPO procedures were also checked against arXiv:2312.08935v2, 28 December 2023, Sections 3.3–3.5: [versioned preprint](https://arxiv.org/html/2312.08935v2). These links identify versions of the same work.
 4. Ng, A. Y., Harada, D., and Russell, S. *Policy Invariance under Reward Transformations: Theory and Application to Reward Shaping*. ICML, 1999. [Author-hosted paper](https://aima.cs.berkeley.edu/~russell/papers/icml99-shaping.pdf). The finite-horizon calculation here explicitly supplies the terminal conditions.
 5. Silver et al. *Mastering the Game of Go without Human Knowledge*. Nature **550**, 354–359, 2017. [DOI](https://doi.org/10.1038/nature24270) and [accessible paper copy](https://ai6034.mit.edu/wiki/images/Nature24270_AlphaGoZero.pdf). The Methods section describes PUCT and backup. Our text-prefix example is a single-agent adaptation, not the complete Go training procedure.
-6. Chen et al. *Evaluating Large Language Models Trained on Code*. arXiv:2107.03374v2, 2021, Section 2.1 and Appendix A. Source of the pass@$k$ estimator developed in Chapter 21. [Versioned paper](https://arxiv.org/html/2107.03374v2).
-7. Gao, L., Schulman, J., and Hilton, J. *Scaling Laws for Reward Model Overoptimization*. ICML 2023. Controlled proxy- and reference-model experiments using PPO and best-of-$N$. [Published paper](https://proceedings.mlr.press/v202/gao23h.html).
+6. Chen et al. *Evaluating Large Language Models Trained on Code*. arXiv:2107.03374v2, 2021, Section 2.1 and Appendix A. Source of the pass@k estimator developed in Chapter 21. [Versioned paper](https://arxiv.org/html/2107.03374v2).
+7. Gao, L., Schulman, J., and Hilton, J. *Scaling Laws for Reward Model Overoptimization*. ICML 2023. Controlled proxy- and reference-model experiments using PPO and best-of-N. [Published paper](https://proceedings.mlr.press/v202/gao23h.html).
 8. Yue et al. *Does Reinforcement Learning Really Incentivize Reasoning Capacity in LLMs Beyond the Base Model?*. arXiv:2504.13837v4, 23 October 2025. Empirical comparisons of reasoning coverage at different sampling budgets. [Versioned paper](https://arxiv.org/html/2504.13837v4).
 
 9. Qwen Team. *QwQ-32B: Embracing the Power of Reinforcement Learning*. 6 March 2025, “Reinforcement Learning”. Verifiable reasoning feedback followed by general RL; the article does not specify its optimizer. [Official article](https://qwenlm.github.io/blog/qwq-32b/).
@@ -4850,7 +4850,7 @@ The navigation task, numerical examples, expanded derivations, and exercises are
 
 ## 19.1 Motivating example: The model has changed before the data arrive
 
-Suppose a sampler starts a long response using parameter version 100. Before it finishes, the learner has reached version 104. Which policy generated the actions? Which probability belongs in the denominator of an update ratio? If generation also used temperature or top-$p$ sampling, was version 100's original softmax the actual sampling distribution?
+Suppose a sampler starts a long response using parameter version 100. Before it finishes, the learner has reached version 104. Which policy generated the actions? Which probability belongs in the denominator of an update ratio? If generation also used temperature or top $p$ sampling, was version 100's original softmax the actual sampling distribution?
 
 These questions affect the gradient. Parallel generation can increase hardware utilization while increasing data waiting time or policy lag. Kimi K3 describes trajectories spanning policy iterations through partial rollouts; MiniMax M4 describes semi-asynchronous rollout scheduling. [6, 8] The shared problem is how to use delayed experience. Their disclosed updates need not coincide. IMPALA and PipelineRL provide useful classical and research comparisons, respectively. [1, 2]
 
@@ -4894,7 +4894,7 @@ Thus, even when no parameter update has occurred and $\pi_\theta=\pi_{\mathrm{ol
 
 ### 19.2.2 Truncated decoding also changes support
 
-Top-$k$ and nucleus, or top-$p$, sampling keep a subset of candidate tokens and renormalize within that subset. [3] Let the retained set at state $s$ be $\mathcal A_s$. Then
+Top $k$ and nucleus, or top $p$, sampling keep a subset of candidate tokens and renormalize within that subset. [3] Let the retained set at state $s$ be $\mathcal A_s$. Then
 
 $$
 \mu(a\mid s)=
@@ -4982,7 +4982,7 @@ The behavior distribution is held fixed during this update. Each old trajectory 
 An implementation can differentiate the sample version of (19.5) directly. Alternatively, it can construct the local loss
 
 $$
-L_{\mathrm{local}}=-\operatorname{sg}[wR]
+L_{\mathrm{local}}=-\mathrm{sg}[wR]
 \sum_t\log\pi_\theta(a_t\mid s_t).
 \tag{19.7}
 $$
@@ -5548,7 +5548,7 @@ This equality holds at the sampling snapshot. After several epochs on fixed samp
 
 STaR generates rationales and answers, retains trajectories with correct answers, and fine-tunes on them. For initially incorrect answers, its original procedure also attempts to generate a rationale while conditioning on the known correct answer. This rationalization step uses additional answer information and should be recorded explicitly. [1]
 
-ReST separates generation from improvement. [10] ReST$^{\mathrm{EM}}$ develops an expectation-maximization interpretation of this alternating structure. [2] We derive a simple conditional-acceptance version to make the normalization visible.
+ReST separates generation from improvement. [10] $\mathrm{ReST}^{\mathrm{EM}}$ develops an expectation-maximization interpretation of this alternating structure. [2] We derive a simple conditional-acceptance version to make the normalization visible.
 
 Let $O=1$ mean that a response is accepted, with probability $a(x,y)$. Consider
 
@@ -5581,7 +5581,7 @@ $$
 =D_{\mathrm{KL}}(q\Vert q_\theta)\geq0.
 $$
 
-Taking $q=q_{\mathrm{old}}$ makes the bound tight at the old policy. Increasing this fixed-$q$ bound in the M-step therefore raises a lower bound that started at the old log acceptance rate. This is the mathematical link between the two steps.
+Taking $q=q_{\mathrm{old}}$ makes the bound tight at the old policy. Increasing this bound with fixed $q$ in the M-step therefore raises a lower bound that started at the old log acceptance rate. This is the mathematical link between the two steps.
 
 An ideal EM improvement argument requires appropriately exact or improving steps. Real procedures use finite samples, imperfect filters, limited optimization, and shared parameters. Their task weights also depend on data aggregation. These differences prevent an unconditional claim that every SFT iteration improves global success.
 
@@ -5597,7 +5597,7 @@ $$
 
 The outer objective is $\mathbb E_x[\log Z_\theta(x)]$, which differs from average success $\mathbb E_x[Z_\theta(x)]$. Suppose two equally weighted tasks change their success probabilities from $(0.9,0.1)$ to $(0.5,0.25)$. Average log success rises from $\tfrac12\log0.09$ to $\tfrac12\log0.125$, while average success falls from $0.5$ to $0.375$. This example compares objectives; it does not claim that an EM update must follow that path. For a single task with $Z>0$, monotonicity of the logarithm makes the two objectives equivalent. Shared parameters and multiple tasks require the distinction.
 
-Directly pooling accepted examples produces an input marginal proportional to $\mathcal D(x)Z_{\mathrm{old}}(x)$. This is another weighting scheme. Agreement of a single-task optimum does not justify dropping these task weights. ReST$^{\mathrm{EM}}$'s reward-weighted training should be interpreted using its actual data aggregation, rather than identified unconditionally with fixed-task-weight conditional EM.
+Directly pooling accepted examples produces an input marginal proportional to $\mathcal D(x)Z_{\mathrm{old}}(x)$. This is another weighting scheme. Agreement of a single-task optimum does not justify dropping these task weights. $\mathrm{ReST}^{\mathrm{EM}}$'s reward-weighted training should be interpreted using its actual data aggregation, rather than identified unconditionally with fixed-task-weight conditional EM.
 
 The paper also makes a specific initialization choice: each improvement round fine-tunes the base pretrained model to limit task-specific overfitting. [2, Section 3] The following teaching algorithm permits either that choice or continued updates from the preceding round.
 
@@ -5721,7 +5721,7 @@ The derivative initially contains an additional $1$ in the coefficient. It cance
 
 $$
 a_{\mathrm{KD}}(s,a)=
-\operatorname{sg}\!\left[
+\mathrm{sg}\!\left[
 \log q(a\mid s)-\log p_{\mathrm{old}}(a\mid s)\right]
 \tag{20.24}
 $$
@@ -5830,7 +5830,7 @@ Other important models use different dependencies. Qwen3 documents long-CoT cold
 
 ## 20.7 Connecting training computation and inference computation
 
-Best-of-$N$, tree search, and repeated verification can improve the selected answer without changing model weights; Chapter 17 develops these methods. To affect future single-sample behavior, their results must enter training. Successful search outputs can become demonstrations, comparisons can produce preference pairs, or rewards can train the generating policy.
+Best-of-N, tree search, and repeated verification can improve the selected answer without changing model weights; Chapter 17 develops these methods. To affect future single-sample behavior, their results must enter training. Successful search outputs can become demonstrations, comparisons can produce preference pairs, or rewards can train the generating policy.
 
 A common cycle is
 
@@ -5923,7 +5923,7 @@ That depends on transfer to no-thought inputs, any additional distillation, and 
 The conditional-acceptance derivations, task-weighting counterexample, local distillation gradients, and grid calculations are independent teaching analyses. Model reports support only the disclosed training dependencies; exact production objectives may include additional mechanisms. The RPT/Quiet-STaR/RLP derivations and their source limitations are retained in Appendix E. Adoption evidence was checked on 2026-12-14 (Australia/Sydney).
 
 1. Eric Zelikman, Yuhuai Wu, Jesse Mu, and Noah D. Goodman. **STaR: Bootstrapping Reasoning With Reasoning.** NeurIPS 2022; arXiv:2203.14465v2, 20 May 2022. Generation, rationalization using known answers, and filtered fine-tuning. [Paper](https://arxiv.org/abs/2203.14465v2).
-2. Avi Singh et al. **Beyond Human Data: Scaling Self-Training for Problem-Solving with Language Models.** TMLR 2024; arXiv:2312.06585v4, 18 April 2024. Section 3 and Algorithm 1 define ReST$^{\mathrm{EM}}$; its improvement rounds initialize from the base model. [Paper](https://arxiv.org/html/2312.06585v4).
+2. Avi Singh et al. **Beyond Human Data: Scaling Self-Training for Problem-Solving with Language Models.** TMLR 2024; arXiv:2312.06585v4, 18 April 2024. Section 3 and Algorithm 1 define $\mathrm{ReST}^{\mathrm{EM}}$; its improvement rounds initialize from the base model. [Paper](https://arxiv.org/html/2312.06585v4).
 3. Qingxiu Dong et al. **Reinforcement Pre-Training.** arXiv:2506.08007v1, 9 June 2025. Section 3 and equation (3) define prefix-matching rewards; Section 3.3 specifies the starting model and corpus. [Paper](https://arxiv.org/html/2506.08007v1).
 4. Eric Zelikman et al. **Quiet-STaR: Language Models Can Teach Themselves to Think Before Speaking.** arXiv:2403.09629v2, 18 March 2024. Sections 4.3–4.4 cover prediction mixing, rationale-policy feedback, the additional likelihood loss, and negative-reward suppression. [Paper](https://arxiv.org/html/2403.09629v2).
 5. Ali Hatamizadeh et al. **RLP: Reinforcement as a Pretraining Objective.** ICLR 2026 camera-ready; arXiv:2510.01265v2, 1 March 2026. Section 2, equations (5)–(8), and Algorithm 1 support the specified reward and update. The independent analyses of shared-parameter differentiation and baseline cancellation appear in [Appendix E, Sections E.2.3–E.2.4](#research-extension--e23-shared-parameters-require-a-precise-derivative). [Paper](https://arxiv.org/html/2510.01265v2).
@@ -6019,7 +6019,7 @@ $$
 f_i=R_i-\beta\log\frac{\pi_{\theta,i}}{\pi_{\mathrm{ref},i}}.
 $$
 
-For softmax logits, $\partial\pi_j/\partial\theta_i=\pi_j(\mathbf1\{i=j\}-\pi_i)$. Differentiating (21.2) initially gives an additional $-\beta$ inside each coefficient. This constant disappears because $\sum_j\partial\pi_j/\partial\theta_i=0$. The resulting gradient is
+For softmax logits, $\partial\pi_j/\partial\theta_i=\pi_j(\mathbf1\lbrace i=j\rbrace -\pi_i)$. Differentiating (21.2) initially gives an additional $-\beta$ inside each coefficient. This constant disappears because $\sum_j\partial\pi_j/\partial\theta_i=0$. The resulting gradient is
 
 $$
 \frac{\partial J}{\partial\theta_i}
@@ -6059,7 +6059,7 @@ $$
 \tag{21.5}
 $$
 
-where $e_i$ is the $i$th unit vector. Thus we can check both gradients independently of automatic differentiation. At (21.1), $\Delta_{ij}=R_i-R_j$, so every pair has its population-optimal predicted probability. This is the conditional relationship between KL-regularized RL and DPO established in Chapter 14 and the original DPO paper. [3]
+where $e_i$ is the unit vector indexed by $i$. Thus we can check both gradients independently of automatic differentiation. At (21.1), $\Delta_{ij}=R_i-R_j$, so every pair has its population-optimal predicted probability. This is the conditional relationship between KL-regularized RL and DPO established in Chapter 14 and the original DPO paper. [3]
 
 <a id="chapter-21--2132-results-of-the-supplied-run"></a>
 
@@ -6090,7 +6090,7 @@ g=(0.125,0.0625,-0.1875).
 \tag{21.6}
 $$
 
-Take a group size of $K=4$ and draw responses independently. There are $3^4=81$ ordered groups. Write a group as $\mathsf g=(i_1,i_2,i_3,i_4)\in\{A,B,C\}^4$, with probability $P(\mathsf g)=\prod_{k=1}^4\pi_{i_k}$. For advantages $A_k(\mathsf g)$, enumerate
+Take a group size of $K=4$ and draw responses independently. There are $3^4=81$ ordered groups. Write a group as $\mathsf g=(i_1,i_2,i_3,i_4)\in\lbrace A,B,C\rbrace ^4$, with probability $P(\mathsf g)=\prod_{k=1}^4\pi_{i_k}$. For advantages $A_k(\mathsf g)$, enumerate
 
 $$
 \widehat g(\mathsf g)=\frac14\sum_{k=1}^4
@@ -6169,7 +6169,7 @@ Capping these weights at one changes the unnormalized weighted mean to 0.2. The 
 
 ## 21.6 What the mathematical checks establish
 
-The supplied script performs 33 checks. They include two finite-difference gradient comparisons, stationarity at the analytic optimum, expectations of RLOO and the self-inclusive mean baseline at three group sizes, GAE boundaries, PPO clipping for both advantage signs, cancellation of a common baseline in a shared-parameter reward, and the multi-turn example's gradient. Additional checks cover baseline variance, a random-length denominator, prefix-distribution corrections, distinct acceptance objectives, and binomial enumeration for pass@$k$. [6]
+The supplied script performs 33 checks. They include two finite-difference gradient comparisons, stationarity at the analytic optimum, expectations of RLOO and the self-inclusive mean baseline at three group sizes, GAE boundaries, PPO clipping for both advantage signs, cancellation of a common baseline in a shared-parameter reward, and the multi-turn example's gradient. Additional checks cover baseline variance, a random-length denominator, prefix-distribution corrections, distinct acceptance objectives, and binomial enumeration for pass@k. [6]
 
 An independent rerun for this English edition passed all 33 checks. The largest absolute error was approximately $1.08\times10^{-10}$ and came from numerical finite differences. This supports the internal consistency of the specific expressions and examples being checked. It does not prove convergence of every stochastic training procedure or validate production implementations of every algorithm discussed in the supplement.
 
@@ -6187,7 +6187,7 @@ A useful order of verification is:
 
 <a id="chapter-21--2171-pass1-passk-and-answer-selection"></a>
 
-### 21.7.1 pass@1, pass@$k$, and answer selection
+### 21.7.1 pass@1, pass@k, and answer selection
 
 For a fixed input, suppose each independent generation succeeds with probability $p$. The probability that at least one of $k$ generations succeeds is
 
@@ -6206,9 +6206,9 @@ $$
 \tag{21.11}
 $$
 
-The ratio counts the fraction of size-$k$ subsets containing only failures. Subtracting it from one gives the fraction containing at least one success. If $n-c<k$, the number of all-failure subsets is zero.
+The ratio counts the fraction of subsets of size $k$ containing only failures. Subtracting it from one gives the fraction containing at least one success. If $n-c<k$, the number of all-failure subsets is zero.
 
-**Why is this an unbiased estimator of (21.10)?** Fix the problem and generation protocol. Let $X_i$ indicate success of response $i$, with $X_1,\ldots,X_n$ independently distributed as Bernoulli$(p)$. For an index set $S$ of size $k$, the all-failure indicator is
+**Why is this an unbiased estimator of (21.10)?** Fix the problem and generation protocol. Let $X_i$ indicate success of response $i$, with $X_1,\ldots,X_n$ independently distributed as $\mathrm{Bernoulli}(p)$. For an index set $S$ of size $k$, the all-failure indicator is
 
 $$
 I_S=\prod_{i\in S}(1-X_i),\qquad
@@ -6418,9 +6418,9 @@ Candidate coverage and single-sample quality have changed differently. Whether t
 
 ## References
 
-The three-candidate calculations, estimator enumerations, boundary examples, pass@$k$ explanation, and paired-comparison example are teaching analyses in this supplement. Numerical claims refer to the supplied code and data, not to the cited papers' large-model experiments. The original script checks were recorded on 2026-12-13; the adoption-based revision and added evaluation examples were checked on 2026-12-14 (Australia/Sydney).
+The three-candidate calculations, estimator enumerations, boundary examples, pass@k explanation, and paired-comparison example are teaching analyses in this supplement. Numerical claims refer to the supplied code and data, not to the cited papers' large-model experiments. The original script checks were recorded on 2026-12-13; the adoption-based revision and added evaluation examples were checked on 2026-12-14 (Australia/Sydney).
 
-1. Mark Chen et al. **Evaluating Large Language Models Trained on Code.** arXiv:2107.03374v2, 14 July 2021. Section 2 introduces the combinatorial pass@$k$ estimator. [Paper](https://arxiv.org/abs/2107.03374v2).
+1. Mark Chen et al. **Evaluating Large Language Models Trained on Code.** arXiv:2107.03374v2, 14 July 2021. Section 2 introduces the combinatorial pass@k estimator. [Paper](https://arxiv.org/abs/2107.03374v2).
 2. Charlie Snell, Jaehoon Lee, Kelvin Xu, and Aviral Kumar. **Scaling LLM Test-Time Compute Optimally can be More Effective than Scaling Model Parameters.** arXiv:2408.03314v1, 6 August 2024. Test-time compute allocation and comparisons with model scaling under explicit experimental conditions. [Paper](https://arxiv.org/html/2408.03314v1).
 3. Rafael Rafailov et al. **Direct Preference Optimization: Your Language Model is Secretly a Reward Model.** NeurIPS 2023; arXiv:2305.18290v3, 29 July 2024. The reward-policy transformation and preference objective; see Chapter 14 for their assumptions. [Paper](https://arxiv.org/abs/2305.18290v3).
 4. John Schulman et al. **High-Dimensional Continuous Control Using Generalized Advantage Estimation.** ICLR 2016; arXiv:1506.02438v6, 20 October 2018. The GAE estimator and value-based temporal-difference construction. [Paper](https://arxiv.org/abs/1506.02438v6).
@@ -6488,7 +6488,7 @@ The response length $T$ counts actions actually generated by the policy. A gener
 | $p_E$ | Probability of retaining a proposed group in the fixed-policy analysis | Chapter 16; distinct from the horizon $H$. |
 | $\epsilon$ | Clipping parameter | Distinct from a numerical stabilizer. |
 | $\varepsilon_{\mathrm{num}}$ | Small constant used to avoid division by zero | Does not create a missing task learning signal. |
-| $\operatorname{sg}$ | Stop-gradient operator | Preserves a value while changing its differentiation path. |
+| $\mathrm{sg}$ | Stop-gradient operator | Preserves a value while changing its differentiation path. |
 
 For a recorded outcome, the response probability is the product of the probabilities of its sampled actions:
 
@@ -6560,7 +6560,7 @@ For example, *online DPO with AI labels* specifies the source of feedback, the d
 
 ## A.4 Terms that require care
 
-**On-policy.** State the target policy and whether the term describes data collection or a gradient estimator. Temperature scaling and top-$p$ sampling may make the actual behavior distribution differ from the original model distribution.
+**On-policy.** State the target policy and whether the term describes data collection or a gradient estimator. Temperature scaling and top $p$ sampling may make the actual behavior distribution differ from the original model distribution.
 
 **Offline.** Often means that the dataset is fixed. A preference loss fitted to offline comparisons and off-policy value learning solve different estimation problems.
 
@@ -6646,7 +6646,7 @@ The table includes core mechanisms, representative model recipes, and optional c
 | Soft Adaptive Policy Optimization | Group returns | Smooth ratio-dependent gradient attenuation | Temperature, length weighting, and local approximation | [16](#chapter-16) |
 | RLVR | Rule-based or execution-based verification | Verifiable task reward | False positives and exploitable verifiers | [17](#chapter-17) |
 | Process rewards / reward shaping | Step feedback or a potential function | Stepwise return modification | Policy invariance requires conditions, including terminal potentials | [17](#chapter-17) |
-| Best-of-$N$ / MCTS / PUCT | Candidate or process scores | Inference-time search and selection | Search with a fixed model does not update its parameters | [17](#chapter-17), [20](#chapter-20) |
+| Best-of-N / MCTS / PUCT | Candidate or process scores | Inference-time search and selection | Search with a fixed model does not update its parameters | [17](#chapter-17), [20](#chapter-20) |
 | Multi-turn policy training | Environment rewards and costs | Trajectory returns and turn-level advantages | Partial observation, tool masks, and compressed histories | [18](#chapter-18) |
 | Trajectory importance sampling | Behavior and target probabilities | Exact change of measure over trajectories | Support coverage and potentially large variance | [19](#chapter-19) |
 | V-trace (classical optional analysis) | Off-policy TD residuals | Multi-step value target with truncated ratios | Truncation-dependent fixed point and coverage | [19](#chapter-19) |
@@ -6731,11 +6731,11 @@ These categories can appear in the same section. For example, Chapter 12 cites t
 | [14](#chapter-14--references) | Direct preference objectives and online collection | DPO and the Llama 3 report establish the main objective and a real iterative recipe with chosen-response likelihood and formatting masks. Nearby loss variants remain limited comparisons. |
 | [15](#chapter-15--references) | Baseline invariance, leave-one-out estimation, and group normalization | Foundational policy-gradient and baseline work; DeepSeekMath/R1, Qwen2.5/Qwen3 and Command A establish adopted group/leave-one-out mechanisms. ReMax and REINFORCE++ are optional comparisons. |
 | [16](#chapter-16--references) | Exact definitions of recent optimization variants | Qwen's GSPO/SAPO reports, MiniMax-M1/CISPO and later MiniMax disclosures, Seed, and Kimi establish representative recipes; normalization analysis separates mechanism influence from exact-name adoption. |
-| [17](#chapter-17--references) | Verifiable and generative feedback, task supply and curricula, verification limits; optional process and search analysis | Qwen3, Seed1.5-Thinking and DeepSeek-V3.2 document task selection or construction; DeepSeekMath-V2 and V4 support generative verification. Let's Verify Step by Step, Math-Shepherd, shaping theory and AlphaGo Zero support the optional analyses; pass@$k$ and reward-overoptimization studies support evaluation limits. |
+| [17](#chapter-17--references) | Verifiable and generative feedback, task supply and curricula, verification limits; optional process and search analysis | Qwen3, Seed1.5-Thinking and DeepSeek-V3.2 document task selection or construction; DeepSeekMath-V2 and V4 support generative verification. Let's Verify Step by Step, Math-Shepherd, shaping theory and AlphaGo Zero support the optional analyses; pass@k and reward-overoptimization studies support evaluation limits. |
 | [18](#chapter-18--references) | Partial observation, temporal abstraction, and tool-agent training | POMDP and semi-Markov foundations; Kimi K2/K2.5 and MiniMax environment reports support actual agent training. The query-cost and critical-path examples are textbook constructions. |
 | [19](#chapter-19--references) | V-trace, sampling transformations, and asynchronous collection | Kimi K3 and MiniMax Forge support partial rollouts, queues and probability provenance. IMPALA/V-trace remains a classical optional derivation, not an asserted production implementation. |
 | [20](#chapter-20--references) | Filtered training, teacher consolidation, and documented stage dependencies | DeepSeek-R1 supplies the full pipeline case; DeepSeek-V4, Kimi K3 and MiniMax M4 establish expert consolidation by OPD. Classical KD/GKD and filtering analyses explain the mechanisms. RL-derived pretraining proposals move to Appendix E. |
-| [21](#chapter-21--references) | Evaluation estimators, compute budgets, and model-selection bias | The original pass@$k$ paper, model-selection analysis, InstructGPT evaluation, LLM-judge research, RewardBench 2 and Anthropic reward-hacking studies. The finite-policy and new evaluation examples are textbook computations. |
+| [21](#chapter-21--references) | Evaluation estimators, compute budgets, and model-selection bias | The original pass@k paper, model-selection analysis, InstructGPT evaluation, LLM-judge research, RewardBench 2 and Anthropic reward-hacking studies. The finite-policy and new evaluation examples are textbook computations. |
 
 <a id="sources--c3-version-and-implementation-conventions"></a>
 
@@ -6816,7 +6816,7 @@ The adoption-led revision reran the same 33 checks on 2026-12-14 and independent
 | Can a random length denominator change a mean update direction? | Normalize each possible batch before taking its expectation. |
 | Does a local ratio correct a prefix distribution? | Compare local and full-trajectory changes of measure. |
 | Do two acceptance-based objectives weight tasks identically? | Compare mean log acceptance with arithmetic mean success. |
-| Is the finite-sample pass@$k$ estimator unbiased? | Enumerate the binomial success-count distribution. |
+| Is the finite-sample pass@k estimator unbiased? | Enumerate the binomial success-count distribution. |
 
 Passing these checks supports the expressions used in the finite examples. It does not remove the assumptions from the mathematical arguments.
 
@@ -6849,6 +6849,8 @@ It checks that Chapters 11–21 are present, that exercise and algorithm identif
 The revised English edition has **56 exercises**: four in Chapter 11, seven in Chapter 14, and five in each other chapter. The earlier source had 55. Identifier checks establish inventory only; independent review examines the actual questions and solutions.
 
 Earlier mathematical syntax checks used KaTeX 0.16.22; the bilingual pedagogy revision uses KaTeX 0.19.1. The version is recorded with each run. Parsing can identify malformed commands or delimiters, but cannot establish a theorem's correctness. Similarly, file-link checks do not guarantee that every online source remains available or that every Markdown reader renders Mermaid diagrams and optional-reading blocks identically.
+
+Live GitHub inspection during the second pedagogy revision found formulas that passed KaTeX but failed on the published page: GitHub rejected the `operatorname` macro, and Markdown interfered with a few inline expressions. The revision uses equivalent supported notation and protects the affected inline expressions with GitHub's documented delimiters. The checker now recognizes those delimiters and flags the observed macro incompatibility. The [review report](https://github.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/blob/main/LLM-RL-Supplement/review/pedagogy-review-2026-12-14.md) distinguishes mathematical compilation from actual webpage inspection; neither check alone proves portability to every renderer.
 
 The syntax check can be repeated with a separately installed KaTeX package:
 

@@ -85,7 +85,7 @@ $$
 J=0.5+0.25=0.75.
 $$
 
-由 $\partial\log p_i/\partial z_j=\mathbf1\{i=j\}-p_j$ 可得
+由 $\partial\log p_i/\partial z_j=\mathbf1\lbrace i=j\rbrace -p_j$ 可得
 
 $$
 \frac{\partial J}{\partial z_j}=p_j(R_j-J),
@@ -122,16 +122,16 @@ REINFORCE 的训练损失因此常写成
 
 $$
 L_{\mathrm{RF}}=-\frac1N\sum_{i=1}^{N}
-\operatorname{sg}(R_i-b_i)\log\pi_\theta(y_i\mid x_i),
+\mathrm{sg}(R_i-b_i)\log\pi_\theta(y_i\mid x_i),
 \tag{15.7}
 $$
 
-其中 $\operatorname{sg}$ 表示只保留数值、停止梯度。最小化此损失相当于沿估计的奖励梯度上升。
+其中 $\mathrm{sg}$ 表示只保留数值、停止梯度。最小化此损失相当于沿估计的奖励梯度上升。
 
 基线保留了均值，为什么还值得使用？沿用式 (15.5) 的三个候选，令一次采样的梯度为 $g_b=(R-b)(e_y-p)$。把三个可能结果分别按概率 $0.5,0.25,0.25$ 加权，可以计算其总方差：
 
 $$
-\operatorname{tr}\operatorname{Cov}(g_b)
+\mathrm{tr}\,\mathrm{Cov}(g_b)
 =\mathbb E\|g_b\|^2-\|\mathbb E g_b\|^2
 =0.3515625-0.8125b+0.625b^2.
 $$
@@ -143,7 +143,7 @@ $$
 | $0.65$ | 相同 | $0.0875$ |
 | $2$ | 相同 | $1.2265625$ |
 
-例如第一项样本的平方范数为 $(1-b)^2\|(0.5,-0.25,-0.25)\|^2=0.375(1-b)^2$；另外两项按同样方法计算。合适的基线让有限次采样的梯度更集中，过大的基线却能增加方差。因此，基线不变性证明了更新的均值正确，方差分析才回答基线是否有用。
+例如第一项样本的平方范数为 $(1-b)^2\Vert (0.5,-0.25,-0.25)\Vert ^2=0.375(1-b)^2$；另外两项按同样方法计算。合适的基线让有限次采样的梯度更集中，过大的基线却能增加方差。因此，基线不变性证明了更新的均值正确，方差分析才回答基线是否有用。
 
 <details>
 <summary>选读：奖励均值一定是方差最小的基线吗？</summary>
@@ -161,14 +161,14 @@ F'(b)=2\mathbb E[(b-R)\|u\|^2]
 =2b\mathbb E\|u\|^2-2\mathbb E[R\|u\|^2].
 $$
 
-当 $\mathbb E\|u\|^2>0$ 时，$F''(b)=2\mathbb E\|u\|^2>0$，所以令 $F'(b)=0$ 得到唯一的最小值：
+当 $\mathbb E\Vert u\Vert ^2>0$ 时，$F''(b)=2\mathbb E\Vert u\Vert ^2>0$，所以令 $F'(b)=0$ 得到唯一的最小值：
 
 $$
 b^*(x)=\frac{\mathbb E[R\|u\|^2]}{\mathbb E[\|u\|^2]}.
 \tag{15.8}
 $$
 
-当 $R$ 与 $\|u\|^2$ 的协方差为零时，$b^*$ 等于普通平均奖励；梯度平方范数为常数就是一个充分条件。前面的数值例子给出 $\mathbb E[R\|u\|^2]=0.40625$、$\mathbb E\|u\|^2=0.625$，因此 $b^*=0.65$。若 $\mathbb E\|u\|^2=0$，该状态下的 score 梯度几乎处处为零，所有基线都给出零梯度，无需使用分式。均值基线容易获得，通常有用，但不能由“接近平均奖励”直接推出“达到最小方差”。
+当 $R$ 与 $\Vert u\Vert ^2$ 的协方差为零时，$b^\ast$ 等于普通平均奖励；梯度平方范数为常数就是一个充分条件。前面的数值例子给出 $\mathbb E[R\Vert u\Vert ^2]=0.40625$、$\mathbb E\Vert u\Vert ^2=0.625$，因此 $b^\ast=0.65$。若 $\mathbb E\Vert u\Vert ^2=0$，该状态下的 score 梯度几乎处处为零，所有基线都给出零梯度，无需使用分式。均值基线容易获得，通常有用，但不能由“接近平均奖励”直接推出“达到最小方差”。
 
 </details>
 
@@ -291,7 +291,7 @@ $$
      {\pi_{\mathrm{old}}(a_{i,t}\mid s_{i,t})},
 \quad
 \ell_\epsilon(\rho,A)=
-\min\{\rho A,\operatorname{clip}(\rho,1-\epsilon,1+\epsilon)A\}.
+\min\{\rho A,\mathrm{clip}(\rho,1-\epsilon,1+\epsilon)A\}.
 \tag{15.16}
 $$
 
@@ -302,7 +302,7 @@ J_{\mathrm{GRPO}}
 =\mathbb E_{x,\,y_{1:K}\sim\pi_{\mathrm{old}}}
 \left[
 \frac1K\sum_i\frac1{T_i}\sum_{t=1}^{T_i}
-\left\{\ell_\epsilon(\rho_{i,t},\operatorname{sg}(\widehat A_i))
+\left\{\ell_\epsilon(\rho_{i,t},\mathrm{sg}(\widehat A_i))
 -\beta\widehat k_{i,t}\right\}\right].
 \tag{15.17}
 $$
@@ -370,7 +370,7 @@ $$
 \end{aligned}
 $$
 
-它一般不同于 $\nabla_\theta D_{\mathrm{KL}}(p_\theta\|q)$。式 (15.20) 两边求总导数时，还需要补上采样分布的 score 项：
+它一般不同于 $\nabla_\theta D_{\mathrm{KL}}(p_\theta\Vert q)$。式 (15.20) 两边求总导数时，还需要补上采样分布的 score 项：
 
 $$
 \nabla_\theta\mathbb E_{p_\theta}[\widehat k]
@@ -397,7 +397,7 @@ $$
 \end{aligned}
 $$
 
-第二行可先把乘积写成 $w\widehat k=[q+p_\theta\log(p_\theta/q)-p_\theta]/\mu$，再逐项求导。对冻结的 $\mu$ 取期望，便得到前向 KL 的梯度。若将 $w$ 改成 $\operatorname{sg}(w)$，前向数值不变，却丢失了这一梯度性质。
+第二行可先把乘积写成 $w\widehat k=[q+p_\theta\log(p_\theta/q)-p_\theta]/\mu$，再逐项求导。对冻结的 $\mu$ 取期望，便得到前向 KL 的梯度。若将 $w$ 改成 $\mathrm{sg}(w)$，前向数值不变，却丢失了这一梯度性质。
 
 例如 $p_\theta=(0.8,0.2)$、$q=(0.5,0.5)$、$\mu=(0.6,0.4)$，令 $p_\theta(1)=\sigma(z)$。前向 KL 对 $z$ 的导数为 $0.8(0.2)\log4\approx0.2218$；停止概率比梯度却得到 $0.8-0.5=0.3$。仅检查 KL 数值无法区分这两个更新。
 

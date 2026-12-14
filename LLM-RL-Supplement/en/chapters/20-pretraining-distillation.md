@@ -95,7 +95,7 @@ This equality holds at the sampling snapshot. After several epochs on fixed samp
 
 STaR generates rationales and answers, retains trajectories with correct answers, and fine-tunes on them. For initially incorrect answers, its original procedure also attempts to generate a rationale while conditioning on the known correct answer. This rationalization step uses additional answer information and should be recorded explicitly. [1]
 
-ReST separates generation from improvement. [10] ReST$^{\mathrm{EM}}$ develops an expectation-maximization interpretation of this alternating structure. [2] We derive a simple conditional-acceptance version to make the normalization visible.
+ReST separates generation from improvement. [10] $\mathrm{ReST}^{\mathrm{EM}}$ develops an expectation-maximization interpretation of this alternating structure. [2] We derive a simple conditional-acceptance version to make the normalization visible.
 
 Let $O=1$ mean that a response is accepted, with probability $a(x,y)$. Consider
 
@@ -128,7 +128,7 @@ $$
 =D_{\mathrm{KL}}(q\Vert q_\theta)\geq0.
 $$
 
-Taking $q=q_{\mathrm{old}}$ makes the bound tight at the old policy. Increasing this fixed-$q$ bound in the M-step therefore raises a lower bound that started at the old log acceptance rate. This is the mathematical link between the two steps.
+Taking $q=q_{\mathrm{old}}$ makes the bound tight at the old policy. Increasing this bound with fixed $q$ in the M-step therefore raises a lower bound that started at the old log acceptance rate. This is the mathematical link between the two steps.
 
 An ideal EM improvement argument requires appropriately exact or improving steps. Real procedures use finite samples, imperfect filters, limited optimization, and shared parameters. Their task weights also depend on data aggregation. These differences prevent an unconditional claim that every SFT iteration improves global success.
 
@@ -144,7 +144,7 @@ $$
 
 The outer objective is $\mathbb E_x[\log Z_\theta(x)]$, which differs from average success $\mathbb E_x[Z_\theta(x)]$. Suppose two equally weighted tasks change their success probabilities from $(0.9,0.1)$ to $(0.5,0.25)$. Average log success rises from $\tfrac12\log0.09$ to $\tfrac12\log0.125$, while average success falls from $0.5$ to $0.375$. This example compares objectives; it does not claim that an EM update must follow that path. For a single task with $Z>0$, monotonicity of the logarithm makes the two objectives equivalent. Shared parameters and multiple tasks require the distinction.
 
-Directly pooling accepted examples produces an input marginal proportional to $\mathcal D(x)Z_{\mathrm{old}}(x)$. This is another weighting scheme. Agreement of a single-task optimum does not justify dropping these task weights. ReST$^{\mathrm{EM}}$'s reward-weighted training should be interpreted using its actual data aggregation, rather than identified unconditionally with fixed-task-weight conditional EM.
+Directly pooling accepted examples produces an input marginal proportional to $\mathcal D(x)Z_{\mathrm{old}}(x)$. This is another weighting scheme. Agreement of a single-task optimum does not justify dropping these task weights. $\mathrm{ReST}^{\mathrm{EM}}$'s reward-weighted training should be interpreted using its actual data aggregation, rather than identified unconditionally with fixed-task-weight conditional EM.
 
 The paper also makes a specific initialization choice: each improvement round fine-tunes the base pretrained model to limit task-specific overfitting. [2, Section 3] The following teaching algorithm permits either that choice or continued updates from the preceding round.
 
@@ -256,7 +256,7 @@ The derivative initially contains an additional $1$ in the coefficient. It cance
 
 $$
 a_{\mathrm{KD}}(s,a)=
-\operatorname{sg}\!\left[
+\mathrm{sg}\!\left[
 \log q(a\mid s)-\log p_{\mathrm{old}}(a\mid s)\right]
 \tag{20.24}
 $$
@@ -355,7 +355,7 @@ Other important models use different dependencies. Qwen3 documents long-CoT cold
 
 ## 20.7 Connecting training computation and inference computation
 
-Best-of-$N$, tree search, and repeated verification can improve the selected answer without changing model weights; Chapter 17 develops these methods. To affect future single-sample behavior, their results must enter training. Successful search outputs can become demonstrations, comparisons can produce preference pairs, or rewards can train the generating policy.
+Best-of-N, tree search, and repeated verification can improve the selected answer without changing model weights; Chapter 17 develops these methods. To affect future single-sample behavior, their results must enter training. Successful search outputs can become demonstrations, comparisons can produce preference pairs, or rewards can train the generating policy.
 
 A common cycle is
 
@@ -440,7 +440,7 @@ That depends on transfer to no-thought inputs, any additional distillation, and 
 The conditional-acceptance derivations, task-weighting counterexample, local distillation gradients, and grid calculations are independent teaching analyses. Model reports support only the disclosed training dependencies; exact production objectives may include additional mechanisms. The RPT/Quiet-STaR/RLP derivations and their source limitations are retained in Appendix E. Adoption evidence was checked on 2026-12-14 (Australia/Sydney).
 
 1. Eric Zelikman, Yuhuai Wu, Jesse Mu, and Noah D. Goodman. **STaR: Bootstrapping Reasoning With Reasoning.** NeurIPS 2022; arXiv:2203.14465v2, 20 May 2022. Generation, rationalization using known answers, and filtered fine-tuning. [Paper](https://arxiv.org/abs/2203.14465v2).
-2. Avi Singh et al. **Beyond Human Data: Scaling Self-Training for Problem-Solving with Language Models.** TMLR 2024; arXiv:2312.06585v4, 18 April 2024. Section 3 and Algorithm 1 define ReST$^{\mathrm{EM}}$; its improvement rounds initialize from the base model. [Paper](https://arxiv.org/html/2312.06585v4).
+2. Avi Singh et al. **Beyond Human Data: Scaling Self-Training for Problem-Solving with Language Models.** TMLR 2024; arXiv:2312.06585v4, 18 April 2024. Section 3 and Algorithm 1 define $\mathrm{ReST}^{\mathrm{EM}}$; its improvement rounds initialize from the base model. [Paper](https://arxiv.org/html/2312.06585v4).
 3. Qingxiu Dong et al. **Reinforcement Pre-Training.** arXiv:2506.08007v1, 9 June 2025. Section 3 and equation (3) define prefix-matching rewards; Section 3.3 specifies the starting model and corpus. [Paper](https://arxiv.org/html/2506.08007v1).
 4. Eric Zelikman et al. **Quiet-STaR: Language Models Can Teach Themselves to Think Before Speaking.** arXiv:2403.09629v2, 18 March 2024. Sections 4.3–4.4 cover prediction mixing, rationale-policy feedback, the additional likelihood loss, and negative-reward suppression. [Paper](https://arxiv.org/html/2403.09629v2).
 5. Ali Hatamizadeh et al. **RLP: Reinforcement as a Pretraining Objective.** ICLR 2026 camera-ready; arXiv:2510.01265v2, 1 March 2026. Section 2, equations (5)–(8), and Algorithm 1 support the specified reward and update. The independent analyses of shared-parameter differentiation and baseline cancellation appear in [Appendix E, Sections E.2.3–E.2.4](../appendices/rl-pretraining-research.md#e23-shared-parameters-require-a-precise-derivative). [Paper](https://arxiv.org/html/2510.01265v2).

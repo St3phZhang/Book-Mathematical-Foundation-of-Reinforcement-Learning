@@ -88,7 +88,7 @@ In more complex settings, a reward model may favor verbosity, tests may omit dif
 
 An **outcome-supervised reward model**, or **ORM**, is trained using labels attached to complete responses. It may read the prompt and the whole reasoning trace; the defining property is the source of its label.
 
-For a binary label $d\in\{0,1\}$, let
+For a binary label $d\in\lbrace 0,1\rbrace $, let
 
 $$
 p_\psi(x,y)=\sigma(r_\psi(x,y))
@@ -201,7 +201,7 @@ A **soft label** uses the observed success fraction:
 $$
 \widehat q(s)=\frac1m\sum_{j=1}^m Z_j,\qquad
 \mathbb E[\widehat q(s)\mid s]=q^\mu(s),\qquad
-\operatorname{Var}[\widehat q(s)\mid s]
+\mathrm{Var}[\widehat q(s)\mid s]
 =\frac{q^\mu(s)(1-q^\mu(s))}{m}.
 \tag{17.7}
 $$
@@ -209,15 +209,15 @@ $$
 Linearity of expectation gives the mean. Independence is additionally needed for the displayed variance:
 
 $$
-\operatorname{Var}\left(\frac1m\sum_j Z_j\;\middle|\;s\right)
-=\frac1{m^2}\sum_j\operatorname{Var}(Z_j\mid s)
+\mathrm{Var}\left(\frac1m\sum_j Z_j\;\middle|\;s\right)
+=\frac1{m^2}\sum_j\mathrm{Var}(Z_j\mid s)
 =\frac{q^\mu(s)(1-q^\mu(s))}{m}.
 $$
 
 With correlated continuations, the first equality includes the additional term
 
 $$
-\frac{2}{m^2}\sum_{j<k}\operatorname{Cov}(Z_j,Z_k\mid s).
+\frac{2}{m^2}\sum_{j<k}\mathrm{Cov}(Z_j,Z_k\mid s).
 $$
 
 Copying one continuation four times produces four records but retains the variance of one observation. Cached copies or shared random outcomes are not independent evidence.
@@ -325,7 +325,7 @@ For $K\ge1$, the all-success and all-failure events are disjoint. In particular,
 
 Equations (17.11) and (17.12) answer different questions. With $p=0.5$ and $K=2$, at least one response succeeds with probability $0.75$, but a mixed group occurs with probability $0.5$. An all-success group completes the task even though its group-relative task coefficients vanish.
 
-When success is rare, larger groups improve discovery probability at additional generation and verification cost. With $p=0.001$ and $K=32$, the probability of any success is only about $3.15\%$. Most such groups provide no positive terminal example.
+When success is rare, larger groups improve discovery probability at additional generation and verification cost. With $p=0.001$ and $K=32$, the probability of any success is only about 3.15%. Most such groups provide no positive terminal example.
 
 Failure to observe success in finitely many trials does not prove that every successful response has probability zero. Conversely, a nonzero probability can be too small to be useful within an available budget. Pretraining, supervised examples, curricula, prompts, and sampling rules all affect the trajectories that are practically accessible.
 
@@ -339,7 +339,7 @@ $$
 \tag{17.13}
 $$
 
-A larger temperature increases the sampling opportunity for some low-probability actions, but may also produce more invalid responses. Task success is not guaranteed to improve. Top-$p$ or top-$k$ filtering can additionally give some actions probability zero.
+A larger temperature increases the sampling opportunity for some low-probability actions, but may also produce more invalid responses. Task success is not guaranteed to improve. Top $p$ or top $k$ filtering can additionally give some actions probability zero.
 
 Training should record the actual behavior distribution. If responses are sampled from $\mu_\tau$ but untransformed $\pi_{\mathrm{old}}$ probabilities are used as the exact sampling probabilities, the claimed importance ratio is incorrect. If behavior excludes actions that remain possible under the target policy, observed samples alone cannot provide an unbiased importance estimate over the full target support. Chapter 19 develops this issue.
 
@@ -396,7 +396,7 @@ Dynamic sampling in Chapter 16 retains mixed groups from the current task source
 
 ## 17.7 Inference-time selection and tree search
 
-**Best-of-$N$** generates $N$ complete responses and selects the highest-scoring one using a verifier or reward model. Its budget is spent generating and comparing candidates. With an accurate binary verifier, the probability that a correct candidate exists follows (17.11). With an imperfect scorer, the presence of a correct candidate does not guarantee its selection.
+**Best-of-N** generates $N$ complete responses and selects the highest-scoring one using a verifier or reward model. Its budget is spent generating and comparing candidates. With an accurate binary verifier, the probability that a correct candidate exists follows (17.11). With an imperfect scorer, the presence of a correct candidate does not guarantee its selection.
 
 **Tree search** shares prefixes and uses intermediate evaluations to decide which branches receive additional computation. It therefore needs either an evaluation of an unfinished response or further completions from that prefix. The following educational version uses a PUCT selection rule adapted from the search method in AlphaGo Zero [5].
 
@@ -477,9 +477,9 @@ The search distribution generally differs from the original model distribution. 
 
 </details>
 
-MCTS can concentrate computation on promising prefixes, but can also repeatedly pursue branches that a value model overestimates. Branching factor, prefix-evaluation cost, recoverable mistakes, and step boundaries all matter. Whether search improves on best-of-$N$ at equal cost is an empirical question.
+MCTS can concentrate computation on promising prefixes, but can also repeatedly pursue branches that a value model overestimates. Branching factor, prefix-evaluation cost, recoverable mistakes, and step boundaries all matter. Whether search improves on best-of-N at equal cost is an empirical question.
 
-Neither best-of-$N$ nor MCTS automatically updates a fixed model's weights. Training begins when selected responses are used for SFT, or when search trajectories, outcomes, and distributions are used in a specified RL update. Search data follow an altered behavior distribution and should not be presented as independent samples from the unmodified model. Chapter 20 examines the resulting filtering and distillation loops.
+Neither best-of-N nor MCTS automatically updates a fixed model's weights. Training begins when selected responses are used for SFT, or when search trajectories, outcomes, and distributions are used in a specified RL update. Search data follow an altered behavior distribution and should not be presented as independent samples from the unmodified model. Chapter 20 examines the resulting filtering and distillation loops.
 
 ## 17.8 A complete RLVR training interface
 
@@ -516,7 +516,7 @@ Output: trained policy and an explicit inference sampling/search configuration
 
 Reaching a generation limit differs from generating EOS. Depending on the task, the former is a failure, an unfinished attempt, or an external truncation. Masks should implement the declared rule. A group with zero task reward may still contribute through KL, entropy, or process-reward terms.
 
-Evaluation should distinguish single-response success, the existence of a correct candidate within a fixed budget, and the probability that the actual scorer selects a correct answer. Changing the number of candidates changes the compute budget of the latter two measurements. Chapter 21 derives the finite-sample pass@$k$ estimator used in code-generation evaluation [6].
+Evaluation should distinguish single-response success, the existence of a correct candidate within a fixed budget, and the probability that the actual scorer selects a correct answer. Changing the number of candidates changes the compute budget of the latter two measurements. Chapter 21 derives the finite-sample pass@k estimator used in code-generation evaluation [6].
 
 An increase in single-response accuracy is also distinct from greater coverage at a large sampling budget. Studies of RLVR have compared both measurements before and after training [8]. Their conclusions depend on the models, tasks, and budgets tested and do not prove a universal claim that RL can never produce new capabilities.
 
@@ -584,8 +584,8 @@ Run MCTS twice on the same fixed model, using more simulations in the second run
 3. Wang et al. *Math-Shepherd: Verify and Reinforce LLMs Step-by-step without Human Annotations*. ACL 2024, pp. 9426–9439, DOI: 10.18653/v1/2024.acl-long.510. [Published paper](https://aclanthology.org/2024.acl-long.510/). The automatic-label definitions and the separate reranking and process-PPO procedures were also checked against arXiv:2312.08935v2, 28 December 2023, Sections 3.3–3.5: [versioned preprint](https://arxiv.org/html/2312.08935v2). These links identify versions of the same work.
 4. Ng, A. Y., Harada, D., and Russell, S. *Policy Invariance under Reward Transformations: Theory and Application to Reward Shaping*. ICML, 1999. [Author-hosted paper](https://aima.cs.berkeley.edu/~russell/papers/icml99-shaping.pdf). The finite-horizon calculation here explicitly supplies the terminal conditions.
 5. Silver et al. *Mastering the Game of Go without Human Knowledge*. Nature **550**, 354–359, 2017. [DOI](https://doi.org/10.1038/nature24270) and [accessible paper copy](https://ai6034.mit.edu/wiki/images/Nature24270_AlphaGoZero.pdf). The Methods section describes PUCT and backup. Our text-prefix example is a single-agent adaptation, not the complete Go training procedure.
-6. Chen et al. *Evaluating Large Language Models Trained on Code*. arXiv:2107.03374v2, 2021, Section 2.1 and Appendix A. Source of the pass@$k$ estimator developed in Chapter 21. [Versioned paper](https://arxiv.org/html/2107.03374v2).
-7. Gao, L., Schulman, J., and Hilton, J. *Scaling Laws for Reward Model Overoptimization*. ICML 2023. Controlled proxy- and reference-model experiments using PPO and best-of-$N$. [Published paper](https://proceedings.mlr.press/v202/gao23h.html).
+6. Chen et al. *Evaluating Large Language Models Trained on Code*. arXiv:2107.03374v2, 2021, Section 2.1 and Appendix A. Source of the pass@k estimator developed in Chapter 21. [Versioned paper](https://arxiv.org/html/2107.03374v2).
+7. Gao, L., Schulman, J., and Hilton, J. *Scaling Laws for Reward Model Overoptimization*. ICML 2023. Controlled proxy- and reference-model experiments using PPO and best-of-N. [Published paper](https://proceedings.mlr.press/v202/gao23h.html).
 8. Yue et al. *Does Reinforcement Learning Really Incentivize Reasoning Capacity in LLMs Beyond the Base Model?*. arXiv:2504.13837v4, 23 October 2025. Empirical comparisons of reasoning coverage at different sampling budgets. [Versioned paper](https://arxiv.org/html/2504.13837v4).
 
 9. Qwen Team. *QwQ-32B: Embracing the Power of Reinforcement Learning*. 6 March 2025, “Reinforcement Learning”. Verifiable reasoning feedback followed by general RL; the article does not specify its optimizer. [Official article](https://qwenlm.github.io/blog/qwq-32b/).

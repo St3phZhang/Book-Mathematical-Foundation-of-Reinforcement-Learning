@@ -136,7 +136,7 @@ $$
 $$
 L_{\mathrm{local}}
 =
--\operatorname{sg}[wR]\sum_t\log\pi_\theta(a_t\mid s_t).
+-\mathrm{sg}[wR]\sum_t\log\pi_\theta(a_t\mid s_t).
 \tag{19.7}
 $$
 

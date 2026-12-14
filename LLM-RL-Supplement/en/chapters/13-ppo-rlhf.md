@@ -22,7 +22,7 @@ r_t^{\mathrm{reg}}
 \tag{13.1}
 $$
 
-The policy $\pi_{\mathrm{old}}$ is a snapshot taken before this round of sampling. Initially, we assume responses are actually sampled from this distribution. Chapter 19 treats changes caused by temperature, top-$p$ sampling, and asynchronous policy versions.
+The policy $\pi_{\mathrm{old}}$ is a snapshot taken before this round of sampling. Initially, we assume responses are actually sampled from this distribution. Chapter 19 treats changes caused by temperature, top $p$ sampling, and asynchronous policy versions.
 
 ## 13.2 Policy gradients and advantages
 
@@ -199,13 +199,13 @@ A corresponding value-learning target is
 
 $$
 \widehat V_t
-=\operatorname{sg}\left(\widehat A_t+V_{\mathrm{old}}(s_t)\right),
+=\mathrm{sg}\left(\widehat A_t+V_{\mathrm{old}}(s_t)\right),
 \tag{13.8}
 $$
 
 which gives $(1.7,1.9,2.0)$. If $\lambda=1$, the advantages are $(0.8,0.5,0.2)$, and all three value targets equal the observed return 2. If $\lambda=0$, the advantages are simply $(0.3,0.3,0.2)$.
 
-**How a value error changes the expected update.** Return to the entire grid tree with old response probabilities $(0.5,0.25,0.25)$ and rewards $(2,1,0)$; keep $\gamma=1$ and $\pi_{\mathrm{old}}=\pi_{\mathrm{ref}}$. At the root let $p=\sigma(\alpha)=0.75$ denote the probability of `R`. The true continuation values are $V^\pi(R)=4/3$ and $V^\pi(D)=1$, so
+**How a value error changes the expected update.** Return to the entire grid tree with old response probabilities $(0.5,0.25,0.25)$ and rewards $(2,1,0)$; keep $\gamma=1$ and $\pi_{\mathrm{old}}=\pi_{\mathrm{ref}}$. At the root let $p=\sigma(\alpha)=0.75$ denote the probability of `R`. The `R` branch contains the responses with probabilities 0.5 and 0.25 and rewards 2 and 0, respectively; the `D` branch contains the response with probability 0.25 and reward 1. Thus the true continuation values are $V^\pi(R)=(0.5\times2+0.25\times0)/0.75=4/3$ and $V^\pi(D)=1$, so
 
 $$
 \frac{\partial J}{\partial\alpha}
@@ -307,7 +307,7 @@ $$
 where $g$ is the surrogate gradient. Why does the KL approximation start at second order? At identical policies, KL is zero and minimized, so its first derivative vanishes.
 
 Let
-$u(s,a)=\nabla_\theta\log\pi_\theta(a\mid s)|_{\theta_{\mathrm{old}}}$.
+$`u(s,a)=\left.\nabla_\theta\log\pi_\theta(a\mid s)\right\rvert_{\theta_{\mathrm{old}}}`$.
 Under fixed finite support and valid interchange of differentiation and summation,
 
 $$
@@ -349,8 +349,8 @@ PPO-Clip uses an objective suitable for first-order optimization.[3] For a sampl
 $$
 \ell_t^{\mathrm{clip}}(\theta)
 =\min\left(
-\rho_t(\theta)\widehat A_t,\ 
-\operatorname{clip}(\rho_t(\theta),1-\epsilon,1+\epsilon)\widehat A_t
+\rho_t(\theta)\widehat A_t,\,
+\mathrm{clip}(\rho_t(\theta),1-\epsilon,1+\epsilon)\widehat A_t
 \right).
 \tag{13.15}
 $$
@@ -403,7 +403,7 @@ For $\epsilon=0.2$:
 | -2 | 0.6 | -1.2 | -1.6 | Further decrease of a bad action receives no extra benefit |
 | -2 | 1.4 | -2.8 | -2.8 | Increasing a bad action remains penalized |
 
-Using only $\operatorname{clip}(\rho)A$ would also remove some penalties in unfavorable directions. The minimum preserves those penalties.
+Using only $\mathrm{clip}(\rho)A$ would also remove some penalties in unfavorable directions. The minimum preserves those penalties.
 
 ### 13.6.2 What clipping does not guarantee
 

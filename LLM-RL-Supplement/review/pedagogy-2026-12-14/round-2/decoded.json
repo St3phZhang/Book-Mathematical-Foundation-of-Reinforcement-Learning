@@ -1,0 +1,1176 @@
+{
+  "round": 2,
+  "pairs": [
+    {
+      "chapter": 11,
+      "sections": [
+        4,
+        5
+      ],
+      "anchor": "delta",
+      "pair_id": "4e0d70d5ddfd",
+      "consensus": "mixed",
+      "judgments": [
+        {
+          "reader": 1,
+          "candidate_side": "B",
+          "overall": "incomparable",
+          "comparability": "low",
+          "rationale": "这组不足以作整体优劣判定。A 教如何在已有策略梯度基础上构造基线和 TD actor-critic，B 教似然训练与奖励训练的区别并从头构造 REINFORCE。B 的具体例子更清楚，A 的最优基线证明提供 B 没有承担的知识；把 B 没有 TD 算法或 A 没有预训练比较都当成缺漏会偏离各自声明任务。局部可比的表达质量仍按四维记录，整体标为 incomparable。",
+          "confidence": "medium",
+          "dimensions": {
+            "clarity": {
+              "relation": "supplement",
+              "reason": "B 用 0.7/0.3 标签分布区分最大似然和采样匹配奖励，又给出响应 logits 与 token logits 的两套可算梯度，并说明坐标不同不能直接比较。A 对优势和最优基线也解释清楚，但较依赖抽象公式而缺少具体更新算例。"
+            },
+            "derivation": {
+              "relation": "tie",
+              "reason": "A 主要证明基线不变性、最小 trace-covariance 基线和真实价值下的 TD 关系；B 主要从有限响应期望推导 REINFORCE，并解释 sample loss 与目标回报的差别。各自核心证明有实质内容；A 的算法条件仍需补充，但本组并没有相同证明任务可以直接比较覆盖程度。"
+            },
+            "selection": {
+              "relation": "tie",
+              "reason": "A 以已知策略梯度为起点，教学终点是 A2C；B 用较多篇幅比较预训练/SFT 与奖励优化，教学终点是响应级策略梯度。二者的前置起点、主要问题和输出估计器不同，广义的政策学习主题不足以让内容取舍形成稳定优劣。"
+            },
+            "coherence": {
+              "relation": "tie",
+              "reason": "A 的基线—优势—TD—算法路径连贯；B 的数据提供目标—最大似然与匹配奖励反例—模型采样目标—策略梯度路径也连贯。它们各自内部的叙事完整性高于相互之间的任务匹配程度。"
+            }
+          },
+          "issues": [
+            {
+              "unit": "A",
+              "severity": "substantive",
+              "location": "Algorithm description 中用 TD error 近似优势的段落及算法步骤 2",
+              "issue": "所给条件期望等式对真实 vπ 成立；将其换成学习到的 v_t 后，文中仅称近似合理，没有说明偏差如何产生，也没有规定真实终止状态的后继值为零。若 e=v_t−vπ，条件偏差为 γE[e(S_{t+1})|s,a]−e(s)。读者据此实现时，可能把不准确的 bootstrap 估计当成无偏优势，或继续使用终止状态的任意网络输出。",
+              "suggestion": "在 TD 近似后补出上述误差项，说明当前状态的基线误差与后继状态的 bootstrap 误差作用不同，并在算法中写明真实终止时后继值为零；若讨论截断，再单独交代其 bootstrap 规则。",
+              "role": "original"
+            },
+            {
+              "unit": "A",
+              "severity": "substantive",
+              "location": "式 (5) 的 η 加权期望到逐时刻 episode 算法的连接",
+              "issue": "理论梯度以 η 为状态权重，算法直接使用轨迹中的每个状态，但没有说明实际采样怎样实现 η。若 J 指折扣起始状态回报，仅在 TD target 内使用 γ 并不能自动实现对应的外部时间权重。由于材料没有进一步固定 J 的形式，这里应判为算法与目标连接不完整，不能直接断言所有目标下算法都错误。",
+              "suggestion": "明确该算法优化的 J 和 η，并交代采用等价状态采样还是显式时间权重；折扣起始状态目标可在相应的策略梯度项加入 γ^t，或解释等价的采样构造。",
+              "role": "original"
+            },
+            {
+              "unit": "A",
+              "severity": "minor",
+              "location": "最优基线式 (3) 及框中最后的比值",
+              "issue": "比值对所有 s 给出，却没有说明 E[||∇logπ||²|s]>0。若某状态的 score 梯度几乎处处为零，式子变成 0/0，而该状态下任意基线都给出零梯度。",
+              "suggestion": "为公式补上分母为正的条件，并用一句话处理分母为零的退化情形；可同时指出正二阶导数保证该驻点为最小值。",
+              "role": "original"
+            }
+          ]
+        },
+        {
+          "reader": 2,
+          "candidate_side": "A",
+          "overall": "supplement",
+          "comparability": "medium",
+          "rationale": "A 对估计器与实际反向传播表达的对应处理得更完整，尤其明确样本损失的数值并非期望回报，并解释同一成功目标在响应参数化和 token 参数化下为何有不同坐标梯度。B 提供了价值基线和 TD 更新这一有用扩展，且内容更集中。总体仍选择 A，主要依据是其可核算例子与实现条件；A 包含较多预训练/SFT 内容，使本组匹配只能算中等。",
+          "confidence": "medium",
+          "dimensions": {
+            "clarity": {
+              "relation": "supplement",
+              "reason": "A 用 0.7/0.3 的标签例子说明最大似然与匹配奖励的不同最优解，再把 score-function 估计、自动微分损失和三响应梯度逐一对应。B 对状态 baseline 与 TD error 的语言解释清楚，但缺少能核对参数更新方向的完整例子。"
+            },
+            "derivation": {
+              "relation": "supplement",
+              "reason": "A 明确有限响应空间、参数无关奖励与正概率，推导 ∇J 和 −sg(R)logπ 的关系，并分别核算响应 logits 与前缀 logits 的不同坐标梯度。B 的 baseline 与最优方差推导正确，但由真价值条件期望进入近似 TD 算法时，critic 误差和终止条件的说明不足。"
+            },
+            "selection": {
+              "relation": "original",
+              "reason": "B 全文集中于给定 policy-gradient 身份上的 baseline 与 TD estimator，较贴近共同任务。A 的前半部分还承担预训练、teacher forcing、SFT mask 和目标辨析，内容有用，却扩大了完成“推导策略学习估计器”所需的阅读范围；这一篇幅差异应保留在比较中。"
+            },
+            "coherence": {
+              "relation": "tie",
+              "reason": "A 先对照固定数据目标，再转到策略自身采样，并以两种参数化核对梯度，转折有清楚目的。B 从 variance 动机到 baseline，再走到 TD actor/critic 更新，也是一条完整路线。两侧的主题范围不同，但内部组织均可追踪。"
+            }
+          },
+          "issues": [
+            {
+              "unit": "B",
+              "severity": "substantive",
+              "location": "Algorithm description 中用近似 v_t 的 TD error 替代 advantage，紧邻使用真 v_π 的条件期望等式",
+              "issue": "真价值下 E[r+γv_π(s')−v_π(s) | s,a]=A_π(s,a) 的说明正确，正文也称实际量为近似，但未解释这种近似会怎样影响梯度。若 e=v_t−v_π，条件期望误差为 γE[e(s') | s,a]−e(s)；后继状态误差通常依赖当前动作，不能由 baseline invariance 消掉。读者因此缺少判断 TD bootstrap 偏差的关键一步。",
+              "suggestion": "补充这个误差分解，说明只有当前状态的基线项自动消去，并给一个小型偏差例子或明确限制“无偏”结论到真价值情形。",
+              "role": "original"
+            },
+            {
+              "unit": "B",
+              "severity": "substantive",
+              "location": "A2C 算法第 2 步 δ_t=r_{t+1}+γv(s_{t+1},w_t)−v(s_t,w_t)",
+              "issue": "算法按 episode 运行，却没有规定真正终止时的后继价值为零，也没有区分终止与截取片段。如果直接用一般神经网络对终止观测输出非零值，最后一步的 TD target 会包含不存在的未来回报。这个缺口影响可直接照写的实现。",
+              "suggestion": "在算法中显式写出终止掩码或 v(terminal)=0；如果讨论采集截断，另行说明需要保留的 bootstrap 值。",
+              "role": "original"
+            },
+            {
+              "unit": "B",
+              "severity": "minor",
+              "location": "式(3)及最优 baseline 证明中 b*(s) 的分母 E_A||∇logπ(A | s)||²",
+              "issue": "比值要求分母为正。对于该状态策略与参数局部无关等退化情形，分母可为零，公式为 0/0，而各 baseline 的该状态梯度都为零。正文把公式不加限定地写给所有状态。",
+              "suggestion": "加入分母大于零的条件；分母为零时说明 baseline 任意即可，不需要使用该比值。",
+              "role": "original"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "chapter": 12,
+      "sections": [
+        4,
+        6
+      ],
+      "anchor": "alpha",
+      "pair_id": "85146004081e",
+      "consensus": "supplement",
+      "judgments": [
+        {
+          "reader": 1,
+          "candidate_side": "A",
+          "overall": "supplement",
+          "comparability": "medium",
+          "rationale": "A 的优势集中在数学边界和跨层次验证：最优分布及其 objective、条件 KL 乘以前缀概率、软 Bellman 恢复叶子概率，都能互相检验，数值也已复核。B 的基础推导可读，但局部概率等式需要修正。考虑到普通评价方程与 KL 正则最优控制承担不同教学任务，整体优势限定为中等可比性的结论。",
+          "confidence": "high",
+          "dimensions": {
+            "clarity": {
+              "relation": "supplement",
+              "reason": "B 清楚解释随机回报的条件均值和 Bellman 线性关系；A 给出 KL 最优策略的完整数值计算，再用前缀到达概率 0.75 检查 KL chain rule，并在前缀树恢复同一个响应级最优概率，使局部与全局关系更可见。"
+            },
+            "derivation": {
+              "relation": "supplement",
+              "reason": "A 的拉格朗日驻点计算后追加 KL 非负性的全局最优证明，说明有限支持与正参考概率，并从同一变分形式得到 soft Bellman 方程。B 主 Bellman 推导成立，但最后 p(r(s′)|s,a)=p(s′|s,a) 的理由错误。A 还主动限定自由响应分布与随机环境轨迹的不同，避免过度推广。"
+            },
+            "selection": {
+              "relation": "tie",
+              "reason": "B 集中于固定策略状态值，A 覆盖 KL 正则最优策略、token 分解和软 Bellman，目标更广且篇幅更长。A 的参数依赖奖励微分属于额外但有用的可选讨论；B 的简洁基础路径也有明确用途。两者不是同等难度的逐节替代品。"
+            },
+            "coherence": {
+              "relation": "tie",
+              "reason": "B 按回报、价值、递推、等价表达式展开；A 按正则动机、全局最优、token 代价、局部动态规划展开，数值例子在多个层次使用相同三响应分布。两者均有完整主线。"
+            }
+          },
+          "issues": [
+            {
+              "unit": "B",
+              "severity": "substantive",
+              "location": "最后一种 Bellman 表达式之前的 p(r(s′)|s,a)=p(s′|s,a)",
+              "issue": "奖励是后继状态的确定函数，并不意味着两种事件概率相等。当多个后继状态给出同一奖励时，奖励事件的概率要把这些状态的概率相加。例如两个等概率后继状态均给奖励 0，则 P(R=0|s,a)=1，而每个后继状态概率为 1/2。最终 Bellman 公式仍然正确，但这里的等价变形理由错误。",
+              "suggestion": "改用 E[r(S′)|s,a]=Σ_{s′}p(s′|s,a)r(s′) 推导最终表达式，或写出 P(R=r|s,a)=Σ_{s′:r(s′)=r}p(s′|s,a)。",
+              "role": "original"
+            },
+            {
+              "unit": "B",
+              "severity": "minor",
+              "location": "State values 开头称 returns 对 stochastic systems 不适用",
+              "issue": "随机系统中的回报仍然定义良好，且后文立即把 G_t 当作随机变量使用。真正不足的是单条轨迹的回报不能完整刻画策略的随机表现。开头的绝对表述容易使读者误以为回报在随机环境中失去意义。",
+              "suggestion": "将动机表述为需要用回报的条件期望来汇总随机轨迹，并保留随机回报本身作为估计样本的作用。",
+              "role": "original"
+            }
+          ]
+        },
+        {
+          "reader": 2,
+          "candidate_side": "B",
+          "overall": "supplement",
+          "comparability": "medium",
+          "rationale": "B 更充分地完成了“连接局部和全局量”的任务：到达概率 0.75 说明局部 KL 怎样组成响应 KL，根节点与条件动作概率的乘积又恢复全局最优概率。全局最优性与参数化限制的区分也清楚。A 成功说明固定策略下状态值之间的关系，但它处理的是评估方程；B 处理正则化控制问题，因此总体优势在教学呈现和推导边界，可比性保留为中等。",
+          "confidence": "high",
+          "dimensions": {
+            "clarity": {
+              "relation": "supplement",
+              "reason": "A 的价值与 Bellman 递推解释细致，但停留在符号层面。B 用同一三响应分布算出正则化最优解、与参考策略和单点分布比较，再在前缀树上恢复同一叶子概率；读者能检查全局解与局部决策如何对应。"
+            },
+            "derivation": {
+              "relation": "supplement",
+              "reason": "B 明确有限支持、参考分布为正、固定奖励与终止值条件，并用 KL 分解补足拉格朗日驻点的全局最优性；KL 链式法则还写出到达前缀的权重。A 的 Bellman 主体推导正确，但末尾 p(r(s') | s,a)=p(s' | s,a) 的等式一般不成立。"
+            },
+            "selection": {
+              "relation": "tie",
+              "reason": "A 专注固定策略评估，内容紧凑，符合它的局部目标。B 覆盖策略最优解、token KL、梯度和软 Bellman，负担更大，但相关附加推导标为可选，并服务于全局分布与局部策略的连接。两侧难度和长度不完全匹配，不能把 B 的广度直接记为优势。"
+            },
+            "coherence": {
+              "relation": "supplement",
+              "reason": "B 的同一数值例子贯穿目标、闭式解、条件 KL 和动态规划，最后解释随机环境为何不能任意重加权完整轨迹，形成闭环。A 的定义—递推—模型解释也顺畅，但没有用一个例子把所有式子联结起来。"
+            }
+          },
+          "issues": [
+            {
+              "unit": "A",
+              "severity": "substantive",
+              "location": "Bellman equation 最后一个等价表达之前的 p(r(s') | s,a)=p(s' | s,a)",
+              "issue": "多个后继状态可以产生同一奖励。奖励事件的概率必须合并这些状态的概率，不能与其中单一状态的概率相等。最终的 Σ_{s'}p(s' | s,a)[r(s')+γv(s')] 是正确表达，但当前推导理由不成立。",
+              "suggestion": "通过后继状态的条件期望来推导 E[R | s,a]=Σ_{s'}p(s' | s,a)r(s')，删除该概率等式。",
+              "role": "original"
+            },
+            {
+              "unit": "A",
+              "severity": "minor",
+              "location": "State values 开头称 returns 对 stochastic systems 不适用",
+              "issue": "该表述容易使读者误以为随机回报无法用于策略评估；事实上价值正是其期望，采样回报仍然有估计用途。",
+              "suggestion": "说明单次回报具有随机性，需要用期望汇总；避免把“不能由单次回报确定期望表现”扩大成“回报不适用”。",
+              "role": "original"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "chapter": 13,
+      "sections": [
+        2,
+        3
+      ],
+      "anchor": "delta",
+      "pair_id": "5a846d65479d",
+      "consensus": "supplement",
+      "judgments": [
+        {
+          "reader": 1,
+          "candidate_side": "B",
+          "overall": "supplement",
+          "comparability": "high",
+          "rationale": "这组在基线与 TD 优势构造上较为同题。A 的基线证明是完整的，但给学习 critic 后，近似的统计性质与 episode 边界没有随算法一起说明。B 除推导 GAE 外，还明确 λ=1 时不准确基线为何不必造成 on-policy 梯度偏差，以及 λ<1 时后继值误差为何会进入更新。B 因这些与实际构造直接相关的解释胜出，结论并非来自其内容更长。",
+          "confidence": "high",
+          "dimensions": {
+            "clarity": {
+              "relation": "supplement",
+              "reason": "A 对基线不改变均值、状态价值为何可作基线的解释清楚；B 在同一基线/TD 主题上补上三 token 递推、λ 的端点、数值 value target，以及真实梯度 0.0625 被不准确 TD critic 估成 0.1875 的例子，使估计器的使用后果更明确。"
+            },
+            "derivation": {
+              "relation": "supplement",
+              "reason": "A 完整推导了 trace-covariance 意义下的最优基线和真实价值下的 TD 优势恒等式。B 完整推导有限长度 n-step 混合中最后一项的权重、残差系数和反向递推，并区分优势数值偏差与策略梯度偏差，还给出 critic 误差的显式分解。B 对从恒等式到学习估计器的条件交代更充分。"
+            },
+            "selection": {
+              "relation": "tie",
+              "reason": "A 选择最优基线证明和短 A2C 算法，直接服务单步 actor-critic；B 扩展到 GAE、边界和偏差分析，复杂度较高但都与多步优势估计有关。A 的简洁算法与 B 的完整估计器分析各有用途，不因扩展范围本身加减分。"
+            },
+            "coherence": {
+              "relation": "tie",
+              "reason": "A 按基线有效性、方差、优势、TD 算法展开；B 按策略梯度、一步残差、n-step、混合递推、实例、边界展开。两者主线清楚，B 的可选误差推导放在递推之后，不妨碍核心算法阅读。"
+            }
+          },
+          "issues": [
+            {
+              "unit": "A",
+              "severity": "substantive",
+              "location": "Algorithm description 中用 TD error 近似优势的段落及算法步骤 2",
+              "issue": "所给条件期望等式对真实 vπ 成立；将其换成学习到的 v_t 后，文中仅称近似合理，没有说明偏差如何产生，也没有规定真实终止状态的后继值为零。若 e=v_t−vπ，条件偏差为 γE[e(S_{t+1})|s,a]−e(s)。读者据此实现时，可能把不准确的 bootstrap 估计当成无偏优势，或继续使用终止状态的任意网络输出。",
+              "suggestion": "在 TD 近似后补出上述误差项，说明当前状态的基线误差与后继状态的 bootstrap 误差作用不同，并在算法中写明真实终止时后继值为零；若讨论截断，再单独交代其 bootstrap 规则。",
+              "role": "original"
+            },
+            {
+              "unit": "A",
+              "severity": "substantive",
+              "location": "式 (5) 的 η 加权期望到逐时刻 episode 算法的连接",
+              "issue": "理论梯度以 η 为状态权重，算法直接使用轨迹中的每个状态，但没有说明实际采样怎样实现 η。若 J 指折扣起始状态回报，仅在 TD target 内使用 γ 并不能自动实现对应的外部时间权重。由于材料没有进一步固定 J 的形式，这里应判为算法与目标连接不完整，不能直接断言所有目标下算法都错误。",
+              "suggestion": "明确该算法优化的 J 和 η，并交代采用等价状态采样还是显式时间权重；折扣起始状态目标可在相应的策略梯度项加入 γ^t，或解释等价的采样构造。",
+              "role": "original"
+            },
+            {
+              "unit": "A",
+              "severity": "minor",
+              "location": "最优基线式 (3) 及框中最后的比值",
+              "issue": "比值对所有 s 给出，却没有说明 E[||∇logπ||²|s]>0。若某状态的 score 梯度几乎处处为零，式子变成 0/0，而该状态下任意基线都给出零梯度。",
+              "suggestion": "为公式补上分母为正的条件，并用一句话处理分母为零的退化情形；可同时指出正二阶导数保证该驻点为最小值。",
+              "role": "original"
+            },
+            {
+              "unit": "B",
+              "severity": "minor",
+              "location": "How a value error changes the expected update 数值例子开头",
+              "issue": "该段称返回整个 grid tree，并给出三个响应概率、奖励及 Vπ(R)=4/3、Vπ(D)=1，但本单元的编辑背景和正文没有把三个响应明确对应到 R/D 分支。读者可以复核随后梯度，却需自行补出这些真值从何而来。",
+              "suggestion": "增加一个很短的响应—首动作—概率—奖励表，说明 R 分支包含概率 0.5、奖励 2 的响应及概率 0.25、奖励 0 的响应，从而直接得到 4/3。",
+              "role": "supplement"
+            }
+          ]
+        },
+        {
+          "reader": 2,
+          "candidate_side": "A",
+          "overall": "supplement",
+          "comparability": "high",
+          "rationale": "这组共享的 baseline/TD 核心较多。B 的最优 baseline 推导值得保留，尤其明确把向量方差的 trace 作为优化量。A 在构造估计器时更充分地交代了实际使用条件：数值上有偏的 advantage 与仍然无偏的 score 加权梯度被区分，未来价值误差和终止边界也得到检查。总体选择 A，依据是这些与采样更新直接相关的教学闭环。",
+          "confidence": "high",
+          "dimensions": {
+            "clarity": {
+              "relation": "supplement",
+              "reason": "A 先解释 advantage 与状态平均表现的关系，再把三 token 的 δ、GAE 与 value target 全部算出，并用 0.1875 与真实梯度 0.0625 的对比说明 bootstrap 误差。B 对 baseline 的均值与方差作用解释清楚，还给出最优 baseline 证明，但没有数值实例帮助读者连接 TD error 与实际更新。"
+            },
+            "derivation": {
+              "relation": "supplement",
+              "reason": "双方的 baseline 消去和真价值下 TD error 的期望关系都正确。A 进一步写出 n-step residual 的望远镜消去、有限长度 λ 权重、反向递推与价值误差项，并处理终止和截断。B 从真价值等式转到近似 critic 时，没有交代动作相关的后继误差，也未在算法中规定终止 bootstrap。"
+            },
+            "selection": {
+              "relation": "tie",
+              "reason": "A 用更多篇幅发展多步 estimator 和偏差诊断，适合构造 GAE；B 用较多篇幅推导最优 scalar baseline，再给短的 TD actor-critic 算法，适合解释方差动机。两者额外内容分别服务于各自估计器，不应要求 B 为了匹配 A 而增加整个 GAE 主题。"
+            },
+            "coherence": {
+              "relation": "tie",
+              "reason": "A 的路径是 reward-to-go、baseline、TD、多步混合、可执行递推和边界检查。B 的路径是 baseline 不变性、方差最小化、状态值近似和 A2C 更新。两侧都能追踪从理论恒等式到算法的路线。"
+            }
+          },
+          "issues": [
+            {
+              "unit": "B",
+              "severity": "substantive",
+              "location": "Algorithm description 中用近似 v_t 的 TD error 替代 advantage，紧邻使用真 v_π 的条件期望等式",
+              "issue": "真价值下 E[r+γv_π(s')−v_π(s) | s,a]=A_π(s,a) 的说明正确，正文也称实际量为近似，但未解释这种近似会怎样影响梯度。若 e=v_t−v_π，条件期望误差为 γE[e(s') | s,a]−e(s)；后继状态误差通常依赖当前动作，不能由 baseline invariance 消掉。读者因此缺少判断 TD bootstrap 偏差的关键一步。",
+              "suggestion": "补充这个误差分解，说明只有当前状态的基线项自动消去，并给一个小型偏差例子或明确限制“无偏”结论到真价值情形。",
+              "role": "original"
+            },
+            {
+              "unit": "B",
+              "severity": "substantive",
+              "location": "A2C 算法第 2 步 δ_t=r_{t+1}+γv(s_{t+1},w_t)−v(s_t,w_t)",
+              "issue": "算法按 episode 运行，却没有规定真正终止时的后继价值为零，也没有区分终止与截取片段。如果直接用一般神经网络对终止观测输出非零值，最后一步的 TD target 会包含不存在的未来回报。这个缺口影响可直接照写的实现。",
+              "suggestion": "在算法中显式写出终止掩码或 v(terminal)=0；如果讨论采集截断，另行说明需要保留的 bootstrap 值。",
+              "role": "original"
+            },
+            {
+              "unit": "B",
+              "severity": "minor",
+              "location": "式(3)及最优 baseline 证明中 b*(s) 的分母 E_A||∇logπ(A | s)||²",
+              "issue": "比值要求分母为正。对于该状态策略与参数局部无关等退化情形，分母可为零，公式为 0/0，而各 baseline 的该状态梯度都为零。正文把公式不加限定地写给所有状态。",
+              "suggestion": "加入分母大于零的条件；分母为零时说明 baseline 任意即可，不需要使用该比值。",
+              "role": "original"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "chapter": 14,
+      "sections": [
+        2,
+        3
+      ],
+      "anchor": "beta",
+      "pair_id": "9e08d4a9af57",
+      "consensus": "supplement",
+      "judgments": [
+        {
+          "reader": 1,
+          "candidate_side": "B",
+          "overall": "supplement",
+          "comparability": "medium",
+          "rationale": "两者都在解释一次更新究竟改变什么。B 对相对 log-ratio margin 与绝对概率变化的区分尤其有效，并没有把理想目标等价扩大成有限训练过程等价。A 的数学起点正确，但关于概率单调性和探索的解释会使读者得到一般情况下不成立的结论。两种损失与数据来源不同，因此保持中等可比性。",
+          "confidence": "high",
+          "dimensions": {
+            "clarity": {
+              "relation": "supplement",
+              "reason": "A 将 REINFORCE 写成沿 ∇π 的更新有助于直观理解，但随后对概率增减和探索的解释过强。B 清楚区分最优策略恒等式、隐式奖励参数化和真实偏好恢复，且用相同偏好 margin 下首选响应绝对概率可以降低的例子限定梯度解释。"
+            },
+            "derivation": {
+              "relation": "supplement",
+              "reason": "A 的 log-derivative 改写成立，但一阶 Taylor 近似不能证明任意有限学习率下的概率单调不等式。B 从同输入的分区函数抵消到 Bradley–Terry 似然及梯度逐步推导，并用 population 交叉熵的一阶条件和比较图连通性说明恢复理想策略所需条件。"
+            },
+            "selection": {
+              "relation": "supplement",
+              "reason": "B 的支持集、比较图、长度求和和 β 两种角色都直接约束 DPO 梯度的解释；A 中仅凭 1/π 得到探索倾向的段落缺少必要的参数化与采样分析，反而可能形成误解。A 较短的算法说明仍有入门价值。"
+            },
+            "coherence": {
+              "relation": "tie",
+              "reason": "A 从理论梯度到样本更新、局部解释及采样算法的顺序容易跟随；B 从奖励—策略关系到偏好损失、恢复条件和具体梯度也形成闭环。A 的问题主要在论断强度与适用条件，而非章节顺序。"
+            }
+          },
+          "issues": [
+            {
+              "unit": "A",
+              "severity": "substantive",
+              "location": "式 (3) 后 First 的两条概率不等式及 Taylor 证明",
+              "issue": "正文用局部一阶近似支持有限步的确定性概率增减结论，未把小步长条件保留在结论中；β<0 时若 ∇π=0，概率也不会严格下降。对于一般非线性参数化，较大步长还可能越过局部上升区域。",
+              "suggestion": "将结论写成在非零梯度和足够小步长下的局部方向性陈述，保留高阶余项；严格不等式需另外排除零梯度情况。",
+              "role": "original"
+            },
+            {
+              "unit": "A",
+              "severity": "substantive",
+              "location": "Second 中由 β_t=q_t/π 推断低概率动作会被更强探索的段落",
+              "issue": "该解释只观察 1/π，忽略了同时相乘的 ∇π、参数化和低概率动作被采到的频率。以 Bernoulli logit p 为例，一次正回报更新的概率变化一阶近似为 αq·p(1−p)^2，p→0 时反而趋于零。比例因子变大不能单独证明探索能力。",
+              "suggestion": "说明 score-function 更新的局部行为依赖参数化，并把随机策略能够采样多个动作与足够探索的保证分开；可加入上述二动作例子。",
+              "role": "original"
+            },
+            {
+              "unit": "A",
+              "severity": "substantive",
+              "location": "REINFORCE 算法中的逐时刻 θ 更新及其前一段采样说明",
+              "issue": "材料已提醒实现不严格遵循理想采样，但算法在同一冻结 episode 上不断改变 θ 后，仍用当前 score 而不说明近似性质；另外 γ 仅出现在 reward-to-go 内，没有说明状态权重 η 如何实现。对于折扣起始状态目标，这不足以直接得到所声称目标的无偏梯度。",
+              "suggestion": "在生成该 episode 的参数点计算并汇总梯度，再做一次更新，或明确逐样本更新是近似复用；同时固定 J 的定义并交代相应的 γ^t 时间权重或等价状态采样。",
+              "role": "original"
+            }
+          ]
+        },
+        {
+          "reader": 2,
+          "candidate_side": "A",
+          "overall": "supplement",
+          "comparability": "medium",
+          "rationale": "A 对“更新究竟改变什么”的回答更可靠：它只把单对偏好约束解释为相对 margin，并用数值反例限制绝对概率结论。B 给出了简洁的 REINFORCE 入口，但其探索解释和实际采样算法没有完全承接理论身份。两侧分别是偏好似然拟合与回报梯度，所需假设不同，因此不把 DPO 的主题难度本身计入优势。",
+          "confidence": "high",
+          "dimensions": {
+            "clarity": {
+              "relation": "supplement",
+              "reason": "A 把奖励—策略参数化、偏好概率、损失和梯度分开解释，并用两个具有相同 margin 而绝对概率不同的分布检验梯度含义。B 的 q/π 重写有直观吸引力，但由这个标量直接推断探索倾向，忽略了概率梯度及动作采样本身的作用。"
+            },
+            "derivation": {
+              "relation": "supplement",
+              "reason": "A 逐步取消同一输入的配分函数，给出偏好交叉熵导数，并说明图连通性、总体数据和有限样本的区别。B 的 score-function 更新公式成立于适当的状态与动作采样下，实际伪代码却在一条旧轨迹内连续改变参数，也没有把折扣状态权重与逐步更新对应起来。"
+            },
+            "selection": {
+              "relation": "supplement",
+              "reason": "A 对长度求和、覆盖条件和 β 的两种作用的说明直接约束读者怎样解释和实现该损失。B 把较多解释放在未经充分支持的“低概率动作探索”上，而与其给出的算法直接相关的旧样本复用和折扣目标条件没有展开。这里的差异涉及必要细节，而非方法本身的难度。"
+            },
+            "coherence": {
+              "relation": "tie",
+              "reason": "A 从闭式最优关系进入可训练偏好模型，再解释梯度和例子，层次明确。B 从真梯度到随机梯度、局部解释、采样要求和算法，结构同样自然；问题主要在若干相邻步骤之间的数学条件，而不是章节组织。"
+            }
+          },
+          "issues": [
+            {
+              "unit": "B",
+              "severity": "substantive",
+              "location": "Second interpretation 中由 β_t=q_t/π(a_t | s_t) 推断低概率动作得到探索",
+              "issue": "1/π 不能单独衡量参数更新强度，因为更新还乘以 ∇π，且该动作被采到的频率也随 π 减少。softmax 下 ∇logπ(a) 的形式为 e_a−π，并不存在该段暗示的单独 1/π 放大机制。这个重写不足以证明一种探索—利用平衡。",
+              "suggestion": "用一个明确参数化计算实际 score 梯度及采样期望，说明正回报对已采样动作的局部作用；把探索覆盖与熵正则或采样策略等另行讨论。",
+              "role": "original"
+            },
+            {
+              "unit": "B",
+              "severity": "substantive",
+              "location": "REINFORCE 算法第 1 步生成 episode，随后第 2 步逐时刻更新 θ",
+              "issue": "生成整条轨迹的策略固定在采样时参数，但循环内 θ 已被前面时刻改变，后续的 score 梯度与 Monte Carlo 回报并非来自同一当前策略。正文承认实际采样未严格遵守理想条件，却没有说明这时相对式(1)产生的近似或偏差。",
+              "suggestion": "先在采样参数处累积整条轨迹的梯度，再做一次更新；若保留多次优化，应明确旧策略、局部替代目标或相应校正，并限制理论结论。",
+              "role": "original"
+            },
+            {
+              "unit": "B",
+              "severity": "substantive",
+              "location": "REINFORCE 算法中的折扣回报 q_t 和无外层时间权重的 policy update",
+              "issue": "折扣只出现在 q_t=Σγ^{k−t−1}r_k 内。若 J 是从起始状态计算的折扣期望回报，梯度还需要 γ^t 或与之等价的折扣占用分布采样。逐时刻等权遍历一条轨迹没有自动实现正文所要求的 η，因此算法与所优化的 J 的对应关系没有建立。",
+              "suggestion": "写明 J 的具体定义；对起始状态折扣目标加入 γ^t，或说明怎样按对应的占用权重采样。若采用其他目标，也应给出相应权重的推导。",
+              "role": "original"
+            },
+            {
+              "unit": "B",
+              "severity": "minor",
+              "location": "式(3)后关于概率增减的不等式及 Taylor 证明",
+              "issue": "附近已有“小更新”限定，但一阶近似仍被写成精确证明；β_t<0 且 ∇π=0 时概率不会严格减小。任意有限学习率的全局单调性也没有由该展开得到。",
+              "suggestion": "表述为非零梯度处、足够小步长下的局部方向结论，注明零梯度例外，并避免把近似号直接转成无条件严格不等式。",
+              "role": "original"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "chapter": 15,
+      "sections": [
+        3,
+        4
+      ],
+      "anchor": "delta",
+      "pair_id": "acb5a0ef0ffe",
+      "consensus": "supplement",
+      "judgments": [
+        {
+          "reader": 1,
+          "candidate_side": "B",
+          "overall": "supplement",
+          "comparability": "high",
+          "rationale": "这组的核心任务直接可比。B 把基线不改变均值与基线可能增加方差明确分开，数值方差表经复核正确；它还解释为什么用其他独立响应作基线有效，而把当前响应并入平均值会产生可计算的缩放。A 的理论基线证明并无根本问题，但其采样实现条件和具体示例较弱。因此 B 胜出，依据主要来自共同任务中的完整性。",
+          "confidence": "high",
+          "dimensions": {
+            "clarity": {
+              "relation": "supplement",
+              "reason": "A 的零期望 score 证明和状态价值解释清楚；B 在同样的基线主题上给出不同 b 的方差表、最优值 0.65、一个完整四响应 RLOO 计算，以及梯度停止的损失表达式，使读者能同时理解均值、方差和实现。"
+            },
+            "derivation": {
+              "relation": "supplement",
+              "reason": "A 推导 trace-covariance 最优基线，核心代数正确。B 不仅推导同类最优基线并处理零分母，还证明 R_j 与 u_i 条件独立时交叉项消失，导出包含当前样本的组均值导致 (K−1)/K 缩放，且明确随机标准差不在该证明内。B 更完整覆盖从基线恒等式到多样本估计器的条件。"
+            },
+            "selection": {
+              "relation": "supplement",
+              "reason": "B 选择了样本基线最易出错的细节：当前样本是否进入均值、K 是否变化、baseline 是否求导、数据是否重复更新，并将最优基线与贪心基线扩展放在可选块中。A 的 A2C 内容有价值，但与本组要构造的采样基线相比，缺少同等具体的有限样本说明。"
+            },
+            "coherence": {
+              "relation": "tie",
+              "reason": "A 从不变性到方差最优再到优势/TD；B 从不变性到方差示例、LOO 独立性、组均值差别和算法。两者都能从证明走到更新，B 的数值例子提供更强的中间检查点。"
+            }
+          },
+          "issues": [
+            {
+              "unit": "A",
+              "severity": "substantive",
+              "location": "Algorithm description 中用 TD error 近似优势的段落及算法步骤 2",
+              "issue": "所给条件期望等式对真实 vπ 成立；将其换成学习到的 v_t 后，文中仅称近似合理，没有说明偏差如何产生，也没有规定真实终止状态的后继值为零。若 e=v_t−vπ，条件偏差为 γE[e(S_{t+1})|s,a]−e(s)。读者据此实现时，可能把不准确的 bootstrap 估计当成无偏优势，或继续使用终止状态的任意网络输出。",
+              "suggestion": "在 TD 近似后补出上述误差项，说明当前状态的基线误差与后继状态的 bootstrap 误差作用不同，并在算法中写明真实终止时后继值为零；若讨论截断，再单独交代其 bootstrap 规则。",
+              "role": "original"
+            },
+            {
+              "unit": "A",
+              "severity": "substantive",
+              "location": "式 (5) 的 η 加权期望到逐时刻 episode 算法的连接",
+              "issue": "理论梯度以 η 为状态权重，算法直接使用轨迹中的每个状态，但没有说明实际采样怎样实现 η。若 J 指折扣起始状态回报，仅在 TD target 内使用 γ 并不能自动实现对应的外部时间权重。由于材料没有进一步固定 J 的形式，这里应判为算法与目标连接不完整，不能直接断言所有目标下算法都错误。",
+              "suggestion": "明确该算法优化的 J 和 η，并交代采用等价状态采样还是显式时间权重；折扣起始状态目标可在相应的策略梯度项加入 γ^t，或解释等价的采样构造。",
+              "role": "original"
+            },
+            {
+              "unit": "A",
+              "severity": "minor",
+              "location": "最优基线式 (3) 及框中最后的比值",
+              "issue": "比值对所有 s 给出，却没有说明 E[||∇logπ||²|s]>0。若某状态的 score 梯度几乎处处为零，式子变成 0/0，而该状态下任意基线都给出零梯度。",
+              "suggestion": "为公式补上分母为正的条件，并用一句话处理分母为零的退化情形；可同时指出正二阶导数保证该驻点为最小值。",
+              "role": "original"
+            }
+          ]
+        },
+        {
+          "reader": 2,
+          "candidate_side": "A",
+          "overall": "supplement",
+          "comparability": "high",
+          "rationale": "双方共同的基础证明都可读，B 还较完整地推导了最优状态 baseline。A 的优势在于把“baseline 可以依赖什么”落实到样本组结构，并把无偏性、整体缩放和随机标准差的影响分开；方差表与四样本梯度表也能直接检验论述。因此 A 更好地完成了“证明不变性并建立采样更新”的共同任务。这里不以是否使用 critic 作为好坏标准。",
+          "confidence": "high",
+          "dimensions": {
+            "clarity": {
+              "relation": "supplement",
+              "reason": "A 的方差表同时展示合适和不合适 baseline，并逐项计算一个样本的梯度范数；四样本表则展示 leave-one-out 与含自身均值的区别。B 的均值不变和方差最优推导清楚，但缺少把这些结论变成可直接核对的样本更新的算例。"
+            },
+            "derivation": {
+              "relation": "supplement",
+              "reason": "A 对随机 baseline 明确使用条件独立，证明 E[R_j u_i]=0，再推出 K/(K−1) 校正；还解释停梯度、零分母和数据复用的条件。B 的确定状态 baseline 与 trace 最小化主体正确，但其 TD 更新还需要补足近似 critic 和终止值的条件。"
+            },
+            "selection": {
+              "relation": "tie",
+              "reason": "A 的 ReMax 示例是可选部分，主要路线围绕 baseline 方差与 RLOO；B 从同一个 baseline 性质走向状态值 critic，选材也服务于它的算法。RLOO 与 TD actor-critic 是不同的实现方向，A 的采样组内容不能替代 B 的价值函数内容，也不需要强行要求两侧覆盖相同方法。"
+            },
+            "coherence": {
+              "relation": "tie",
+              "reason": "A 从固定 baseline 走到独立的其他样本，再比较组均值并落到一轮一更新的算法；B 从 baseline 作用走到状态值与 TD error，再给 actor/critic 两个更新。两条路线都能从证明追踪到用途。"
+            }
+          },
+          "issues": [
+            {
+              "unit": "B",
+              "severity": "substantive",
+              "location": "Algorithm description 中用近似 v_t 的 TD error 替代 advantage，紧邻使用真 v_π 的条件期望等式",
+              "issue": "真价值下 E[r+γv_π(s')−v_π(s) | s,a]=A_π(s,a) 的说明正确，正文也称实际量为近似，但未解释这种近似会怎样影响梯度。若 e=v_t−v_π，条件期望误差为 γE[e(s') | s,a]−e(s)；后继状态误差通常依赖当前动作，不能由 baseline invariance 消掉。读者因此缺少判断 TD bootstrap 偏差的关键一步。",
+              "suggestion": "补充这个误差分解，说明只有当前状态的基线项自动消去，并给一个小型偏差例子或明确限制“无偏”结论到真价值情形。",
+              "role": "original"
+            },
+            {
+              "unit": "B",
+              "severity": "substantive",
+              "location": "A2C 算法第 2 步 δ_t=r_{t+1}+γv(s_{t+1},w_t)−v(s_t,w_t)",
+              "issue": "算法按 episode 运行，却没有规定真正终止时的后继价值为零，也没有区分终止与截取片段。如果直接用一般神经网络对终止观测输出非零值，最后一步的 TD target 会包含不存在的未来回报。这个缺口影响可直接照写的实现。",
+              "suggestion": "在算法中显式写出终止掩码或 v(terminal)=0；如果讨论采集截断，另行说明需要保留的 bootstrap 值。",
+              "role": "original"
+            },
+            {
+              "unit": "B",
+              "severity": "minor",
+              "location": "式(3)及最优 baseline 证明中 b*(s) 的分母 E_A||∇logπ(A | s)||²",
+              "issue": "比值要求分母为正。对于该状态策略与参数局部无关等退化情形，分母可为零，公式为 0/0，而各 baseline 的该状态梯度都为零。正文把公式不加限定地写给所有状态。",
+              "suggestion": "加入分母大于零的条件；分母为零时说明 baseline 任意即可，不需要使用该比值。",
+              "role": "original"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "chapter": 16,
+      "sections": [
+        2,
+        2
+      ],
+      "anchor": "epsilon",
+      "pair_id": "0a1f993991b0",
+      "consensus": "tie",
+      "judgments": [
+        {
+          "reader": 1,
+          "candidate_side": "A",
+          "overall": "tie",
+          "comparability": "medium",
+          "rationale": "A 有效说明平均规则会改变样本及批次的相对贡献，B 有效说明重要性加权怎样恢复目标期望。二者的数值例子和主要推导都能核查，且没有相同目标下足够强的单向证据。外部权重与 change-of-measure 权重不能混为同一种设计目的，因此给平局，并把可比性设为中等。",
+          "confidence": "medium",
+          "dimensions": {
+            "clarity": {
+              "relation": "tie",
+              "reason": "A 用四条不同长度响应逐项列出 token 系数，又用 10/90 token 微批次说明局部平均的影响；B 用 ±1 分布、精确均值和可读的收敛图说明为何需要 p0/p1。两者都有具体数字对应抽象权重。"
+            },
+            "derivation": {
+              "relation": "tie",
+              "reason": "A 正确区分固定批次的同方向缩放与随机批次期望方向，并用两个二维向量给出反例；B 正确把目标期望改写为行为分布下加权期望，并给出支持集缺失导致 0.5 而非 0 的反例。B 的一般方差说明需补条件，但不影响本组有限示例和主要恒等式。"
+            },
+            "selection": {
+              "relation": "tie",
+              "reason": "A 讨论优化损失的外部平均权重，B 讨论更换采样分布后的重要性权重。两者都切合广义的样本加权问题，但目的不同；A 的随机分母和微批次细节、B 的支持集与图示分别对各自任务必要。"
+            },
+            "coherence": {
+              "relation": "tie",
+              "reason": "A 从三个定义到同批次系数、再到聚合范围和跨批次期望；B 从采样分布不匹配到恒等式、可计算性、数值图和失效条件。两者均有完整的动机—推导—例子结构。"
+            }
+          },
+          "issues": [
+            {
+              "unit": "B",
+              "severity": "minor",
+              "location": "开头关于样本均值估计方差趋于零的第一条说明",
+              "issue": "仅有 i.i.d. 和一般的大数定律背景，不能推出方差趋于零；还需有限二阶矩。离散随机变量也可能有有限均值但无限方差。该缺口不影响后面的 ±1 有限例子，但使一般性说明过强。",
+              "suggestion": "说明有限方差时 Var(平均值)=Var(X)/n；讨论重要性采样的精度时，相应检查加权变量 (p0/p1)X 的二阶矩，并把一致性与有限方差性质区分开。",
+              "role": "original"
+            }
+          ]
+        },
+        {
+          "reader": 2,
+          "candidate_side": "B",
+          "overall": "tie",
+          "comparability": "medium",
+          "rationale": "双方都完成了“权重怎样改变估计”的任务，并提供正面计算和适用限制。A 讨论目标不变时的测度纠正，B 讨论分母规则本身怎样改变各样本的贡献；这些用途有联系，但并非同一个问题。B 的矩阵式系数比较和 A 的单变量图示各有优势，整体证据支持平局。已查看 A 引用的本地图片，图像可读且与文字描述一致。",
+          "confidence": "high",
+          "dimensions": {
+            "clarity": {
+              "relation": "tie",
+              "reason": "A 用 ±1 的可视化把未加权均值约 0.6 与重要性加权目标 0 区分开，支持缺失反例也直接。B 用四个不同长度响应的系数表、10/90 token 的微批次例子和二维期望梯度，把三种分母的作用分层展示。两者都提供可手算的解释。"
+            },
+            "derivation": {
+              "relation": "tie",
+              "reason": "A 的换测度等式与支持条件在给定有限例子中成立；B 的固定 batch 比例、响应相对权重与随机分母改变期望方向的计算也成立。A 一般性方差收敛表述需补矩条件，但没有影响图中的有限两点计算。"
+            },
+            "selection": {
+              "relation": "tie",
+              "reason": "A 解释为恢复指定目标分布而施加的权重，B 解释训练聚合规则产生的不同权重，选择的细节各有必要。B 不把 token 外部权重等同于参数变化，A 不把支持缺失当成可由大样本修复的问题，二者均控制了各自结论。"
+            },
+            "coherence": {
+              "relation": "tie",
+              "reason": "A 顺着换分布、加权、图和支持反例推进；B 顺着三种平均、长度实例、聚合域和随机分母反例推进。B 最后的非平行期望向量与前面的单 batch 同方向结论衔接明确，两侧均无明显叙述断点。"
+            }
+          },
+          "issues": [
+            {
+              "unit": "A",
+              "severity": "minor",
+              "location": "第一条关于样本均值估计方差趋零的说明",
+              "issue": "i.i.d. 和大数定律不能单独保证方差趋零；还需要有限二阶矩。重要性加权后所需的是加权变量的矩条件。当前 ±1 的例子满足这些条件，但一般叙述没有限定。",
+              "suggestion": "注明 Var(X)<∞ 时 Var(X̄)=Var(X)/n，并对重要性加权变量区分一致性条件和有限方差条件。",
+              "role": "original"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "chapter": 17,
+      "sections": [
+        4,
+        5
+      ],
+      "anchor": "alpha",
+      "pair_id": "2042d4f7b87b",
+      "consensus": "supplement",
+      "judgments": [
+        {
+          "reader": 1,
+          "candidate_side": "B",
+          "overall": "supplement",
+          "comparability": "medium",
+          "rationale": "B 在所承担的局部反馈解释任务上更有可核查性：q=0.1 的硬标签概率、两条路径得到不同累加标签奖励、以及终端势为零时失败路径仍可获得正塑形奖励，都能由给出的公式复算。A 的核心 Bellman 推导有价值，但最后一个概率等式需要修正。比较只具有中等可比性：A 教固定策略评价，B 教过程标签与奖励变换，不能把本结论理解为对两种教学主题的普遍排序。",
+          "confidence": "high",
+          "dimensions": {
+            "clarity": {
+              "relation": "supplement",
+              "reason": "A 清楚引入随机轨迹、G_t 与 vπ，并逐项解释即时和未来奖励；B 同时给出软标签、硬标签的数值差异、重复续写不能增加独立证据的例子，以及成功/失败终止的塑形奖励计算。B 更直接展示局部反馈应如何解释，以及误用后会发生什么。"
+            },
+            "derivation": {
+              "relation": "supplement",
+              "reason": "A 的主 Bellman 推导 (1)–(4) 使用条件期望和 Markov 性，整体成立，但最后把奖励事件概率等同于单个后继状态概率的步骤不成立。B 写清独立性对方差和硬标签公式的作用，并完整保留有限轨迹塑形的终端项 γ^TΦ(s_{T+1})，数学条件更完整。"
+            },
+            "selection": {
+              "relation": "tie",
+              "reason": "A 集中完成状态价值及 Bellman 关系的基础任务；B 处理续写价值标签与保持目标的奖励塑形，覆盖两个相连问题，篇幅和目标范围更大。两者所选细节都有作用，不能仅因 B 更广或 A 更基础判断优劣。"
+            },
+            "coherence": {
+              "relation": "tie",
+              "reason": "A 从随机回报走到条件均值，再解释联立方程和模型的角色；B 从标签估计走到把价值直接当奖励产生的长度偏好，再推导势函数差分。两条论述路径都能跟随，B 中标签与塑形之间的反例起到了明确连接作用。"
+            }
+          },
+          "issues": [
+            {
+              "unit": "A",
+              "severity": "substantive",
+              "location": "最后一种 Bellman 表达式之前的 p(r(s′)|s,a)=p(s′|s,a)",
+              "issue": "奖励是后继状态的确定函数，并不意味着两种事件概率相等。当多个后继状态给出同一奖励时，奖励事件的概率要把这些状态的概率相加。例如两个等概率后继状态均给奖励 0，则 P(R=0|s,a)=1，而每个后继状态概率为 1/2。最终 Bellman 公式仍然正确，但这里的等价变形理由错误。",
+              "suggestion": "改用 E[r(S′)|s,a]=Σ_{s′}p(s′|s,a)r(s′) 推导最终表达式，或写出 P(R=r|s,a)=Σ_{s′:r(s′)=r}p(s′|s,a)。",
+              "role": "original"
+            },
+            {
+              "unit": "A",
+              "severity": "minor",
+              "location": "State values 开头称 returns 对 stochastic systems 不适用",
+              "issue": "随机系统中的回报仍然定义良好，且后文立即把 G_t 当作随机变量使用。真正不足的是单条轨迹的回报不能完整刻画策略的随机表现。开头的绝对表述容易使读者误以为回报在随机环境中失去意义。",
+              "suggestion": "将动机表述为需要用回报的条件期望来汇总随机轨迹，并保留随机回报本身作为估计样本的作用。",
+              "role": "original"
+            }
+          ]
+        },
+        {
+          "reader": 2,
+          "candidate_side": "A",
+          "overall": "supplement",
+          "comparability": "medium",
+          "rationale": "A 在局部信号如何影响整条轨迹这一共同任务上提供了更多可核算的解释，尤其成功与失败终止的两条路径同时平移，直接显示目标保持的机制。B 的 Bellman 主体推导完整，适合作为价值定义的入门单元；它的最后一个概率等式需要修正。A 的优势来自例证和假设处理，不来自主题更高级或内容更多。两侧分别讨论奖励构造与价值评估，可比性为中等。",
+          "confidence": "high",
+          "dimensions": {
+            "clarity": {
+              "relation": "supplement",
+              "reason": "A 用重复续写不能增加独立证据、直接累加前缀价值会偏好长轨迹、失败终止也可收到正塑形奖励三个具体情形解释概念。B 对随机回报与条件期望的定义逐步展开，基础符号解释充分，但缺少一个把 Bellman 方程实际代入数值的例子，开头还把随机系统中的回报说成不可用。"
+            },
+            "derivation": {
+              "relation": "supplement",
+              "reason": "A 给出独立性与协方差项、硬标签概率、势函数望远镜消去及终止势为零的条件，推导能支持其结论。B 从回报递推到 Bellman 方程的主体正确，Markov 条件的使用也有解释；末尾却把奖励取值的概率直接等同于某一个后继状态的概率，存在明确的中间等式错误。"
+            },
+            "selection": {
+              "relation": "tie",
+              "reason": "A 同时处理续写价值标签和奖励塑形，篇幅较宽，两个主题由“价值能否直接当奖励”联系起来，选材有用途。B 集中讲固定策略的价值与 Bellman 方程，两个等价表达有助于识别不同记号。两侧学习终点不同，不能仅用覆盖范围判断取舍优劣。"
+            },
+            "coherence": {
+              "relation": "tie",
+              "reason": "A 从标签含义走到直接加分的反例，再给出保留目标的构造和终止边界；B 从随机回报走到价值定义，再分解即时与未来奖励，最后解释方程组。两条叙述路径都清楚，A 的两个主题之间也有实际过渡。"
+            }
+          },
+          "issues": [
+            {
+              "unit": "B",
+              "severity": "substantive",
+              "location": "末尾“reward depends solely on the next state”段中的 p(r(s') | s,a)=p(s' | s,a)",
+              "issue": "该等式在奖励映射不是一一对应时不成立。例如两个后继状态各以 1/2 概率发生、奖励都为 0，则 P(R=0 | s,a)=1，而任一后继状态的概率只有 1/2。后面写出的 Bellman 期望公式本身仍然正确，但给出的代入理由错误。",
+              "suggestion": "直接使用 E[R | s,a]=Σ_{s'}p(s' | s,a)r(s')；若要写奖励分布，应把所有映射到同一奖励值的后继状态概率求和。",
+              "role": "original"
+            },
+            {
+              "unit": "B",
+              "severity": "minor",
+              "location": "State values 第一段关于 returns 在 stochastic systems 中 inapplicable 的表述",
+              "issue": "随机环境中的回报仍是有效随机变量，也可作为 Monte Carlo 估计的样本；真正不足的是单条实现的回报不能代表一个策略的期望表现。后文实际依赖这个随机回报来定义价值，开头的绝对表述造成不必要的概念冲突。",
+              "suggestion": "改成“同一初始状态可能产生不同回报，因此用条件期望总结策略表现”，并保留回报作为样本的作用。",
+              "role": "original"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "chapter": 18,
+      "sections": [
+        4,
+        5
+      ],
+      "anchor": "delta",
+      "pair_id": "167f69a4cc84",
+      "consensus": "supplement",
+      "judgments": [
+        {
+          "reader": 1,
+          "candidate_side": "A",
+          "overall": "supplement",
+          "comparability": "medium",
+          "rationale": "A 将一个终端结果对多个动作的信用分配问题具体化，并明确早期查询成本对后续答案 score 的期望贡献为零，保留它仍可能改变有限样本方差。其查询阈值 q<0.6、轨迹概率、梯度和状态值相互一致。B 的基线推导良好，但缺少这类时序层面的直接解释。由于 B 的教学终点是 A2C 而 A 的终点是多轮信用分配，本结论仍标中等可比性。",
+          "confidence": "high",
+          "dimensions": {
+            "clarity": {
+              "relation": "supplement",
+              "reason": "A 用是否 QUERY、查询后是否正确使用结果这两个概率，算出直接目标梯度，再按四类轨迹重新求得 0.048 和 0.064，并给出查询前后不同的价值与优势。B 对抽象基线的解释清楚，但没有同样具体展示奖励如何归因到不同阶段。"
+            },
+            "derivation": {
+              "relation": "supplement",
+              "reason": "A 逐步用条件 score 零均值移除过去奖励，展开 turn 到 token 的梯度，说明压缩上下文可作基线但未必足以 bootstrap，并写出折扣目标的外部 γ 权重与动作持续时间的处理。B 完整证明基线及最优基线，但对 TD critic 近似和实际状态权重的条件较简略。"
+            },
+            "selection": {
+              "relation": "tie",
+              "reason": "A 聚焦跨轮信用分配、信息查询成本和分阶段价值；B 聚焦方差基线与 A2C 实现。A 的时间尺度讨论和 B 的最优基线证明各自服务其声明目标，主题与长度匹配仍不完全相同。"
+            },
+            "coherence": {
+              "relation": "tie",
+              "reason": "A 从轨迹目标到 reward-to-go、可用基线及双重数值验证，最后回到阶段价值；B 从基线不变性到方差、优势及 TD actor-critic。两者都能连贯读完，A 的贯穿实例对共同的信用分配任务帮助更大。"
+            }
+          },
+          "issues": [
+            {
+              "unit": "B",
+              "severity": "substantive",
+              "location": "Algorithm description 中用 TD error 近似优势的段落及算法步骤 2",
+              "issue": "所给条件期望等式对真实 vπ 成立；将其换成学习到的 v_t 后，文中仅称近似合理，没有说明偏差如何产生，也没有规定真实终止状态的后继值为零。若 e=v_t−vπ，条件偏差为 γE[e(S_{t+1})|s,a]−e(s)。读者据此实现时，可能把不准确的 bootstrap 估计当成无偏优势，或继续使用终止状态的任意网络输出。",
+              "suggestion": "在 TD 近似后补出上述误差项，说明当前状态的基线误差与后继状态的 bootstrap 误差作用不同，并在算法中写明真实终止时后继值为零；若讨论截断，再单独交代其 bootstrap 规则。",
+              "role": "original"
+            },
+            {
+              "unit": "B",
+              "severity": "substantive",
+              "location": "式 (5) 的 η 加权期望到逐时刻 episode 算法的连接",
+              "issue": "理论梯度以 η 为状态权重，算法直接使用轨迹中的每个状态，但没有说明实际采样怎样实现 η。若 J 指折扣起始状态回报，仅在 TD target 内使用 γ 并不能自动实现对应的外部时间权重。由于材料没有进一步固定 J 的形式，这里应判为算法与目标连接不完整，不能直接断言所有目标下算法都错误。",
+              "suggestion": "明确该算法优化的 J 和 η，并交代采用等价状态采样还是显式时间权重；折扣起始状态目标可在相应的策略梯度项加入 γ^t，或解释等价的采样构造。",
+              "role": "original"
+            },
+            {
+              "unit": "B",
+              "severity": "minor",
+              "location": "最优基线式 (3) 及框中最后的比值",
+              "issue": "比值对所有 s 给出，却没有说明 E[||∇logπ||²|s]>0。若某状态的 score 梯度几乎处处为零，式子变成 0/0，而该状态下任意基线都给出零梯度。",
+              "suggestion": "为公式补上分母为正的条件，并用一句话处理分母为零的退化情形；可同时指出正二阶导数保证该驻点为最小值。",
+              "role": "original"
+            }
+          ]
+        },
+        {
+          "reader": 2,
+          "candidate_side": "B",
+          "overall": "supplement",
+          "comparability": "medium",
+          "rationale": "B 直接显示了早期 query 成本如何影响 query 决策、为何可以从后续回答的随机权重中去除，以及不同阶段为何应使用不同的剩余价值。它还谨慎区分行动无关 baseline 与可作 Bellman bootstrap 的状态表示。A 的最优 baseline 证明是扎实内容，但共同任务中的信用分配解释与实际估计器条件由 B 交代得更完整，因此选择 B。",
+          "confidence": "high",
+          "dimensions": {
+            "clarity": {
+              "relation": "supplement",
+              "reason": "B 用同一个 query 决策算出 J=0.58、两个参数梯度 0.048 和 0.064，再用四类轨迹重新得到它们，最后列出两个阶段的不同 baseline。A 的均值与方差解释清楚，但抽象推导之后没有相应的样本计算，信用分配怎样随阶段改变较难直接看见。"
+            },
+            "derivation": {
+              "relation": "supplement",
+              "reason": "B 显式用当前行动前的历史把过去奖励消去，区分 baseline 的行动无关性与 TD 状态充分性，并在折扣扩展中保留外层 γ^{j−1}。A 的 baseline 与最优方差推导主体正确，但近似 critic 的动作相关误差及 episodic 终止值未在算法中处理。"
+            },
+            "selection": {
+              "relation": "tie",
+              "reason": "A 深入讨论最优 scalar baseline 和 TD actor-critic，适合关注估计器方差与 value learning。B 关注多轮 credit assignment、工具成本和动作持续时间，相关扩展与它的任务一致。共同任务仍包含不同的应用终点，不能按是否含工具例子或算法名字评价质量。"
+            },
+            "coherence": {
+              "relation": "supplement",
+              "reason": "B 从轨迹回报到 reward-to-go，再到历史 baseline，随后以同一个 query 例子核对直接求导、采样求导和阶段价值，前后闭合。A 从 baseline 方差走到 TD 算法也有清楚路径，但没有实际算例把最后的更新与前面的证明重新连接起来。"
+            }
+          },
+          "issues": [
+            {
+              "unit": "A",
+              "severity": "substantive",
+              "location": "Algorithm description 中用近似 v_t 的 TD error 替代 advantage，紧邻使用真 v_π 的条件期望等式",
+              "issue": "真价值下 E[r+γv_π(s')−v_π(s) | s,a]=A_π(s,a) 的说明正确，正文也称实际量为近似，但未解释这种近似会怎样影响梯度。若 e=v_t−v_π，条件期望误差为 γE[e(s') | s,a]−e(s)；后继状态误差通常依赖当前动作，不能由 baseline invariance 消掉。读者因此缺少判断 TD bootstrap 偏差的关键一步。",
+              "suggestion": "补充这个误差分解，说明只有当前状态的基线项自动消去，并给一个小型偏差例子或明确限制“无偏”结论到真价值情形。",
+              "role": "original"
+            },
+            {
+              "unit": "A",
+              "severity": "substantive",
+              "location": "A2C 算法第 2 步 δ_t=r_{t+1}+γv(s_{t+1},w_t)−v(s_t,w_t)",
+              "issue": "算法按 episode 运行，却没有规定真正终止时的后继价值为零，也没有区分终止与截取片段。如果直接用一般神经网络对终止观测输出非零值，最后一步的 TD target 会包含不存在的未来回报。这个缺口影响可直接照写的实现。",
+              "suggestion": "在算法中显式写出终止掩码或 v(terminal)=0；如果讨论采集截断，另行说明需要保留的 bootstrap 值。",
+              "role": "original"
+            },
+            {
+              "unit": "A",
+              "severity": "minor",
+              "location": "式(3)及最优 baseline 证明中 b*(s) 的分母 E_A||∇logπ(A | s)||²",
+              "issue": "比值要求分母为正。对于该状态策略与参数局部无关等退化情形，分母可为零，公式为 0/0，而各 baseline 的该状态梯度都为零。正文把公式不加限定地写给所有状态。",
+              "suggestion": "加入分母大于零的条件；分母为零时说明 baseline 任意即可，不需要使用该比值。",
+              "role": "original"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "chapter": 19,
+      "sections": [
+        3,
+        4
+      ],
+      "anchor": "epsilon",
+      "pair_id": "39fd49bb5dad",
+      "consensus": "mixed",
+      "judgments": [
+        {
+          "reader": 1,
+          "candidate_side": "B",
+          "overall": "supplement",
+          "comparability": "high",
+          "rationale": "B 没有把动作概率比解释成能够修正任意数据分布变化：它明确排除不同工具环境、任务分布、选样规则和结束规则造成的额外差异。它还通过奖励为 1 的动作权重从 3 截到 1，使期望从 0.6 回到 0.2 的算例说明偏差。A 是合格的基础说明，但在共同任务要求的限制分析上较弱；两者的 change-of-measure 核心足够接近，可给高可比性。",
+          "confidence": "high",
+          "dimensions": {
+            "clarity": {
+              "relation": "supplement",
+              "reason": "A 的 ±1 例子和图示清楚说明权重作用。B 用温度采样、截断支持集、完整轨迹和权重裁剪多个短例子分别解释不同失效原因，同时说明环境条件为何需要一致，适合已有 RL 背景的读者。"
+            },
+            "derivation": {
+              "relation": "supplement",
+              "reason": "A 正确给出单变量换测度恒等式并在末尾补支持集反例。B 在恒等式之前声明支持条件，再逐步给出轨迹概率乘积、目标梯度和 detached local loss 的关系，并明确行为分布固定、环境概率抵消及相同终止约定等假设。"
+            },
+            "selection": {
+              "relation": "supplement",
+              "reason": "共同任务包含估计器的限制，B 对长序列乘积、数值稳定性与统计方差的区别、裁剪偏差、自归一化有限样本偏差都给出直接相关说明。A 完成基础恒等式和支持集限制，但覆盖的实际使用边界较少。"
+            },
+            "coherence": {
+              "relation": "tie",
+              "reason": "A 从不匹配采样到修正公式和反例；B 从单动作到轨迹、从精确梯度到长序列困难和有偏修改。两条顺序均清楚，B 的扩展有逐层依赖关系。"
+            }
+          },
+          "issues": [
+            {
+              "unit": "A",
+              "severity": "minor",
+              "location": "开头关于样本均值估计方差趋于零的第一条说明",
+              "issue": "仅有 i.i.d. 和一般的大数定律背景，不能推出方差趋于零；还需有限二阶矩。离散随机变量也可能有有限均值但无限方差。该缺口不影响后面的 ±1 有限例子，但使一般性说明过强。",
+              "suggestion": "说明有限方差时 Var(平均值)=Var(X)/n；讨论重要性采样的精度时，相应检查加权变量 (p0/p1)X 的二阶矩，并把一致性与有限方差性质区分开。",
+              "role": "original"
+            }
+          ]
+        },
+        {
+          "reader": 2,
+          "candidate_side": "A",
+          "overall": "tie",
+          "comparability": "high",
+          "rationale": "双方都真正推导了权重身份，也都展示支持缺失无法靠增加样本解决。A 的统计与环境条件更丰富，B 的单一例子和曲线更便于初次建立直觉。对于共同的换测度任务，主要差别是应用范围与篇幅，证据不足以强行给出总体胜者。A 的扩展主题没有自动获得额外分数，B 的简洁也没有免除一般性假设的检查。",
+          "confidence": "high",
+          "dimensions": {
+            "clarity": {
+              "relation": "tie",
+              "reason": "A 用温度改变后的概率、被截去的动作和裁剪到 1 的权重分别解释纠偏、支持缺失与偏差；B 用同一 ±1 变量持续演示两种均值，并配有清楚可读的样本与累计估计曲线。两种呈现都使权重作用可以检查。"
+            },
+            "derivation": {
+              "relation": "tie",
+              "reason": "A 的单步与轨迹换测度、固定行为分布下的梯度、detached 局部损失都写明适用条件。B 的核心换测度恒等式和支持条件反例同样成立，虽然一般性方差收敛表述需补有限二阶矩条件。这个局部条件缺漏没有破坏其有限两点示例。"
+            },
+            "selection": {
+              "relation": "tie",
+              "reason": "A 把主题扩展到轨迹环境抵消、样本筛选、裁剪和自归一化，适合处理实际策略数据；B 聚焦一个入门恒等式与一个贯穿例子，篇幅更集中。两者在不同覆盖范围内都保留了必要的支持条件，没有充分理由仅以扩展多少判定整体优劣。"
+            },
+            "coherence": {
+              "relation": "tie",
+              "reason": "A 沿单步身份、轨迹身份、梯度实现到长序列限制推进；B 沿原分布均值、重新加权、可视化和失败支持例子推进。两条主线都完整，B 的图与正文所述目标一致。"
+            }
+          },
+          "issues": [
+            {
+              "unit": "B",
+              "severity": "minor",
+              "location": "开头第一条关于样本均值估计方差随 n 趋零，以及后文“effectively approximate”的一般表述",
+              "issue": "i.i.d. 与大数定律本身不足以推出样本均值的方差趋于零；该方差公式需要有限二阶矩。重要性加权后的变量也可能具有很大的甚至无限方差，支持覆盖并不保证有限样本效果。两点例子有界，因而示例本身没有这个问题。",
+              "suggestion": "补充 Var(X)<∞ 时 Var(X̄)=Var(X)/n；对加权估计说明需要检查 E_{p1}[(p0(X)X/p1(X))²]，并把一致性与有限方差分开。",
+              "role": "original"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "chapter": 20,
+      "sections": [
+        2,
+        3
+      ],
+      "anchor": "delta",
+      "pair_id": "c4161896b1cf",
+      "consensus": "mixed",
+      "judgments": [
+        {
+          "reader": 1,
+          "candidate_side": "B",
+          "overall": "supplement",
+          "comparability": "medium",
+          "rationale": "B 的优势在于始终说明到底在优化什么：单任务接受概率、固定任务权重的平均 log 接受率、直接汇集接受样本后的任务分布，都没有被当成同一目标。它也把有限样本、优化近似和初始化选择与理想 EM 结论分开。A 的基线数学良好，但实际采样更新与理论目标的连接有缺口。由于本组比较 A2C 与筛选/EM，结论只具有中等可比性。",
+          "confidence": "medium",
+          "dimensions": {
+            "clarity": {
+              "relation": "supplement",
+              "reason": "A 对基线方差和优势的定义清楚，但全程没有一个完整数值更新。B 用接受率 0.75、条件分布 (2/3,1/3,0)、两种 logit 梯度间的 1/Z 缩放，以及平均 log success 上升但平均 success 下降的两任务例子，明确区分容易混淆的对象。"
+            },
+            "derivation": {
+              "relation": "supplement",
+              "reason": "A 的基线及最优基线代数基本完整，但从精确期望到实际 A2C 算法的采样与 critic 条件不足。B 从条件概率到交叉熵/KL，再到 Jensen 下界、KL gap、E/M 两步和任务权重，逐步说明哪些等式仅在冻结采样点或适当支持集条件下成立。"
+            },
+            "selection": {
+              "relation": "tie",
+              "reason": "A 提供短而集中的 A2C 单元；B 覆盖筛选、局部梯度联系和条件 EM，承担更多概念。B 的任务权重与固定点限制有实质用途，A 的 actor/critic 更新也直接可用；算法类型及篇幅不完全匹配，不能仅用公式数量评判。"
+            },
+            "coherence": {
+              "relation": "tie",
+              "reason": "A 由方差问题进入基线与 TD 更新；B 由生成后接受的条件分布进入监督拟合，再解释局部 policy-gradient 和 EM 关系，最终给生成—筛选—再训练流程。各自的算法都由前文概念支持。"
+            }
+          },
+          "issues": [
+            {
+              "unit": "A",
+              "severity": "substantive",
+              "location": "Algorithm description 中用 TD error 近似优势的段落及算法步骤 2",
+              "issue": "所给条件期望等式对真实 vπ 成立；将其换成学习到的 v_t 后，文中仅称近似合理，没有说明偏差如何产生，也没有规定真实终止状态的后继值为零。若 e=v_t−vπ，条件偏差为 γE[e(S_{t+1})|s,a]−e(s)。读者据此实现时，可能把不准确的 bootstrap 估计当成无偏优势，或继续使用终止状态的任意网络输出。",
+              "suggestion": "在 TD 近似后补出上述误差项，说明当前状态的基线误差与后继状态的 bootstrap 误差作用不同，并在算法中写明真实终止时后继值为零；若讨论截断，再单独交代其 bootstrap 规则。",
+              "role": "original"
+            },
+            {
+              "unit": "A",
+              "severity": "substantive",
+              "location": "式 (5) 的 η 加权期望到逐时刻 episode 算法的连接",
+              "issue": "理论梯度以 η 为状态权重，算法直接使用轨迹中的每个状态，但没有说明实际采样怎样实现 η。若 J 指折扣起始状态回报，仅在 TD target 内使用 γ 并不能自动实现对应的外部时间权重。由于材料没有进一步固定 J 的形式，这里应判为算法与目标连接不完整，不能直接断言所有目标下算法都错误。",
+              "suggestion": "明确该算法优化的 J 和 η，并交代采用等价状态采样还是显式时间权重；折扣起始状态目标可在相应的策略梯度项加入 γ^t，或解释等价的采样构造。",
+              "role": "original"
+            },
+            {
+              "unit": "A",
+              "severity": "minor",
+              "location": "最优基线式 (3) 及框中最后的比值",
+              "issue": "比值对所有 s 给出，却没有说明 E[||∇logπ||²|s]>0。若某状态的 score 梯度几乎处处为零，式子变成 0/0，而该状态下任意基线都给出零梯度。",
+              "suggestion": "为公式补上分母为正的条件，并用一句话处理分母为零的退化情形；可同时指出正二阶导数保证该驻点为最小值。",
+              "role": "original"
+            }
+          ]
+        },
+        {
+          "reader": 2,
+          "candidate_side": "A",
+          "overall": "incomparable",
+          "comparability": "low",
+          "rationale": "A 交付的是条件接受数据上的最大似然/EM 训练解释，B 交付的是用 TD critic 构造 actor 更新。两侧共享的只是一般教学组织形式，并不共享同一估计问题、数据流程或优化目标。A 的算例和多任务权重说明更充分，B 的 baseline 方差证明有独立教学价值；这些观察不足以建立一个可靠的总体排序，所以判为不可比。具体数学与实现缺口仍照常列出。",
+          "confidence": "medium",
+          "dimensions": {
+            "clarity": {
+              "relation": "supplement",
+              "reason": "A 用接受后的 (2/3,1/3,0) 分布、梯度的 1/Z 缩放和两任务成功率反例，把“优化哪个分布或目标”落到数字。B 对 baseline 的均值与方差给出充分解释，但没有数值或完整样本计算，读者需要自行把 TD 算法和推导联系起来。"
+            },
+            "derivation": {
+              "relation": "tie",
+              "reason": "A 推导条件接受分布、交叉熵分解、Jensen 下界及 KL gap，并说明支持和任务权重。B 推导的是 baseline 不变性与 trace 方差的最优 baseline，然后引入 TD 近似，理论核心也完整。两者推导的对象差别很大；B 的实现条件缺口单列，不把推导长度或 EM 的难度当作可通约的分数。"
+            },
+            "selection": {
+              "relation": "tie",
+              "reason": "A 的筛选、任务权重和初始化说明服务于迭代生成—再训练，B 的最优 baseline 和 TD 更新服务于在线 actor-critic。前者需要解释数据分布如何变化，后者需要解释估计器和 critic，不能要求任何一侧用另一侧的内容完成自己的任务。"
+            },
+            "coherence": {
+              "relation": "tie",
+              "reason": "A 从接受分布进入局部梯度，再建立 EM 下界与训练循环，主线完整。B 从减方差动机进入不变性、最优 baseline、advantage 和算法，主线也完整。共同标题中的“目标—近似—算法”过于宽泛，不能消除两条学习路线的实质差异。"
+            }
+          },
+          "issues": [
+            {
+              "unit": "B",
+              "severity": "substantive",
+              "location": "Algorithm description 中用近似 v_t 的 TD error 替代 advantage，紧邻使用真 v_π 的条件期望等式",
+              "issue": "真价值下 E[r+γv_π(s')−v_π(s) | s,a]=A_π(s,a) 的说明正确，正文也称实际量为近似，但未解释这种近似会怎样影响梯度。若 e=v_t−v_π，条件期望误差为 γE[e(s') | s,a]−e(s)；后继状态误差通常依赖当前动作，不能由 baseline invariance 消掉。读者因此缺少判断 TD bootstrap 偏差的关键一步。",
+              "suggestion": "补充这个误差分解，说明只有当前状态的基线项自动消去，并给一个小型偏差例子或明确限制“无偏”结论到真价值情形。",
+              "role": "original"
+            },
+            {
+              "unit": "B",
+              "severity": "substantive",
+              "location": "A2C 算法第 2 步 δ_t=r_{t+1}+γv(s_{t+1},w_t)−v(s_t,w_t)",
+              "issue": "算法按 episode 运行，却没有规定真正终止时的后继价值为零，也没有区分终止与截取片段。如果直接用一般神经网络对终止观测输出非零值，最后一步的 TD target 会包含不存在的未来回报。这个缺口影响可直接照写的实现。",
+              "suggestion": "在算法中显式写出终止掩码或 v(terminal)=0；如果讨论采集截断，另行说明需要保留的 bootstrap 值。",
+              "role": "original"
+            },
+            {
+              "unit": "B",
+              "severity": "minor",
+              "location": "式(3)及最优 baseline 证明中 b*(s) 的分母 E_A||∇logπ(A | s)||²",
+              "issue": "比值要求分母为正。对于该状态策略与参数局部无关等退化情形，分母可为零，公式为 0/0，而各 baseline 的该状态梯度都为零。正文把公式不加限定地写给所有状态。",
+              "suggestion": "加入分母大于零的条件；分母为零时说明 baseline 任意即可，不需要使用该比值。",
+              "role": "original"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "chapter": 21,
+      "sections": [
+        3,
+        4
+      ],
+      "anchor": "epsilon",
+      "pair_id": "b92f63b7f106",
+      "consensus": "tie",
+      "judgments": [
+        {
+          "reader": 1,
+          "candidate_side": "B",
+          "overall": "tie",
+          "comparability": "medium",
+          "rationale": "B 的精确枚举和独立梯度检查在方法严谨性上更强，A 在同一估计器问题上的集中程度和入门负担更合适。B 的图示清晰，公共目标与 L1 误差两面板相符，但我没有读取其所称配套脚本，未把实际运行过程视为已审计。鉴于一侧是重要性采样入门，另一侧还承担优化器比较任务，没有足够依据强行给出整体胜者。",
+          "confidence": "medium",
+          "dimensions": {
+            "clarity": {
+              "relation": "tie",
+              "reason": "A 以两个精确均值 0 和 0.6 配合收敛图，直观显示未加权与加权估计的差别；B 把独立可算的最优策略、不同初始更新方向和 81 组枚举的期望梯度分别说明，并明确优化分数与二元成功率不同。两者的数值解释都能核查。"
+            },
+            "derivation": {
+              "relation": "supplement",
+              "reason": "B 给出两个 softmax logit 梯度的独立推导、单个有序组的概率与梯度贡献，以及完整枚举的求和定义。复核所得 centered、RLOO 和标准化的第一分量分别为 0.09375、0.125 和 0.2056289693，与表格一致。A 的重要性采样恒等式成立，但对统计误差只给一般收敛说明和一条样本路径。"
+            },
+            "selection": {
+              "relation": "original",
+              "reason": "相对于共同任务中的估计器数值比较，A 围绕一个 change-of-measure 例子集中展开。B 的第二实验高度贴题，但第一实验主要比较两个优化目标的共同最优点及优化轨迹，扩展了任务范围并增加较多篇幅。这个范围差异应与 B 的推导质量分开看待。"
+            },
+            "coherence": {
+              "relation": "tie",
+              "reason": "A 是单条问题—恒等式—例子—支持集反例的主线；B 用两项独立实验组织，并在每项实验前给出可计算标准，最后提出测试基线的方法。B 主题较多，但没有混淆优化轨迹与冻结策略下估计器期望。"
+            }
+          },
+          "issues": [
+            {
+              "unit": "A",
+              "severity": "minor",
+              "location": "开头关于样本均值估计方差趋于零的第一条说明",
+              "issue": "仅有 i.i.d. 和一般的大数定律背景，不能推出方差趋于零；还需有限二阶矩。离散随机变量也可能有有限均值但无限方差。该缺口不影响后面的 ±1 有限例子，但使一般性说明过强。",
+              "suggestion": "说明有限方差时 Var(平均值)=Var(X)/n；讨论重要性采样的精度时，相应检查加权变量 (p0/p1)X 的二阶矩，并把一致性与有限方差性质区分开。",
+              "role": "original"
+            }
+          ]
+        },
+        {
+          "reader": 2,
+          "candidate_side": "A",
+          "overall": "tie",
+          "comparability": "medium",
+          "rationale": "A 的数值解释方法更细致，且主动限制“相同终点”与“标准化等价于学习率调整”等推论；已查看其两面板图片，坐标、图例和正文一致。B 的单一统计问题和样本曲线也完整地完成其学习任务。A 的实验覆盖面显著更广，B 的集中性更强，匹配不足以据此强行排序，因此保留平局。对 A 表格做了材料公式内的独立重算，没有声称运行未提供的配套脚本。",
+          "confidence": "medium",
+          "dimensions": {
+            "clarity": {
+              "relation": "supplement",
+              "reason": "A 给出独立闭式解、两个方法在初始化时不平行的梯度以及一组样本对枚举期望的具体贡献，明确区分同一最优解、相同更新和无偏估计。B 的 ±1 示例与可读曲线更简洁，但主要展示目标均值与样本均值的差别，没有同样细致地拆分不同类型的数值结论。"
+            },
+            "derivation": {
+              "relation": "tie",
+              "reason": "A 的 softmax 正则化梯度、population preference 梯度与 81 组枚举公式可以从正文检查，独立重算的标准化首分量为 0.2056289693，与表格一致。B 的重要性采样恒等式、有限示例和支持失败计算也正确。B 的一般方差措辞需要补条件，但没有破坏所展示的有限实验。"
+            },
+            "selection": {
+              "relation": "original",
+              "reason": "B 只用一个变量、一张图和一个支持反例完成数值估计比较，内容集中。A 同时包含两种优化程序的共同最优解实验和四种 baseline 构造的期望比较，第一部分还承担优化等价性的独立任务；其更长的篇幅不应自动转化为共同任务上的优势。"
+            },
+            "coherence": {
+              "relation": "tie",
+              "reason": "A 的两个实验都先给可独立计算的答案，再解释结果能够支持的结论，章节边界清楚。B 则用同一个例子贯穿定义、图与失败情形。两种组织方式都连贯，A 的两个实验之间联系较宽，B 的深度范围较窄。"
+            }
+          },
+          "issues": [
+            {
+              "unit": "B",
+              "severity": "minor",
+              "location": "Importance sampling 开头第一条的 variance converges to zero 表述",
+              "issue": "一般离散变量可以有无限二阶矩；i.i.d. 和大数定律不能直接推出方差随 n 趋零。这里的 ±1 数值示例有界，所以图示与算例仍然成立。",
+              "suggestion": "明确有限方差条件，并说明重要性加权变量还需单独检查其矩条件；把一致性与方差大小分开描述。",
+              "role": "original"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "counts": {
+    "mixed": 3,
+    "supplement": 6,
+    "tie": 2
+  },
+  "interpretation": "Descriptive judgments, not independent statistical samples or an acceptance probability.",
+  "opposite_orientations_and_identical_text_verified": true
+}

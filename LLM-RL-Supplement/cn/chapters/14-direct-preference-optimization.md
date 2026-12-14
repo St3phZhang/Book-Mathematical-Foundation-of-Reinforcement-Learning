@@ -245,14 +245,14 @@ L_{\mathrm{IPO}}(\theta)
 \tag{14.12}
 $$
 
-若进一步要求式 (14.12) 的总体最优解唯一恢复式 (14.10) 的完整策略，还需候选行为分布与参考策略具有相同支持集，即 $\operatorname{Supp}(\mu)=\operatorname{Supp}(\pi_{\mathrm{ref}})$，并在该支持集上优化具有相同支持的策略；使用参数网络时还需能表示这个解。[2，定理 2] 独立采样与比较对称性本身，只能保证相应平方损失在 $\mu$ 覆盖的回答对上相差一个与参数无关的常数。未被覆盖的回答概率仍可能缺少约束。
+若进一步要求式 (14.12) 的总体最优解唯一恢复式 (14.10) 的完整策略，还需候选行为分布与参考策略具有相同支持集，即 $\mathrm{Supp}(\mu)=\mathrm{Supp}(\pi_{\mathrm{ref}})$，并在该支持集上优化具有相同支持的策略；使用参数网络时还需能表示这个解。[2，定理 2] 独立采样与比较对称性本身，只能保证相应平方损失在 $\mu$ 覆盖的回答对上相差一个与参数无关的常数。未被覆盖的回答概率仍可能缺少约束。
 
 这里的 $h_\theta$ 仍使用完整回答 log 概率差。某个实现若对它做长度平均，应该另行说明修改，不能直接援引原始完整分布推导。
 
 <details>
 <summary>选读：为什么样本目标里出现二分之一</summary>
 
-固定一个无序回答对，令 $h=h_\theta(y_w,y_l)$，则交换顺序后为 $-h$。把偏好标签写成 Bernoulli 变量 $I\in\{0,1\}$，在两种展示方向上平均平方残差，得到
+固定一个无序回答对，令 $h=h_\theta(y_w,y_l)$，则交换顺序后为 $-h$。把偏好标签写成 Bernoulli 变量 $I\in\lbrace 0,1\rbrace $，在两种展示方向上平均平方残差，得到
 
 $$
 \frac12\left[(h-\tau_{\mathrm{IPO}}^{-1})^2+(-h-0)^2\right]
@@ -265,7 +265,7 @@ $$
 还需说明这个样本平方损失与式 (14.11) 的关系。令 $h(y,y')=f(y)-f(y')$，$y,y'\overset{\mathrm{iid}}\sim\mu$，并假设反向比较概率互补，则 $\mathbb E_\mu g=1/2$，而
 
 $$
-\mathbb E[hI]=2\operatorname{Cov}_\mu(f,g)
+\mathbb E[hI]=2\,\mathrm{Cov}_\mu(f,g)
 =\mathbb E[h(g(y)-g(y'))].
 $$
 
@@ -303,7 +303,7 @@ $$
 \boxed{
 L_{\mathrm{KTO}}
 =\mathbb E_{(x,y,c)}\left[
-\lambda_c\left(1-\sigma\big(\beta_{\mathrm{KTO}}c[u_\theta(x,y)-\operatorname{sg}(z_0)]\big)\right)
+\lambda_c\left(1-\sigma\big(\beta_{\mathrm{KTO}}c[u_\theta(x,y)-\mathrm{sg}(z_0)]\big)\right)
 \right].
 }
 \tag{14.13}
