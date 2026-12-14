@@ -6,7 +6,7 @@
 
 已完成**两轮审查与修订、四位全新上下文读者的匿名比较**，并另行完成材料方法审计、独立数学整合复核和跨章连贯性复核。关键问题已修正；第二轮没有发现新增选段的实质数学缺陷，轻微符号与回指问题已处理。预设最多三轮，本次依据下述证据在两轮后停止。原书内容未修改。
 
-第一轮已发布为 [`3faf060`](https://github.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/commit/3faf060fae834c40edb50a42e64047687b562866)。第二轮正文修改与复核记录随本报告所在提交发布，具体版本可由文件历史核对。
+第一轮已发布为 [`3faf060`](https://github.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/commit/3faf060fae834c40edb50a42e64047687b562866)。第二轮正文修订与复核记录已发布为 [`602f09b`](https://github.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/commit/602f09b97622948569fa9caa447d6fc43c788c45)，随后补记实页检查结果。
 
 ## 逐章主要问题与处理
 
@@ -56,7 +56,7 @@
 
 ## 验证与边界
 
-新增八组有限算例通过独立枚举或有限差分：[可运行脚本](../../scripts/check_recheck_examples.py)、[第一轮数值记录](round-1/new-example-checks.json)。原有 33 项网格实验检查和 9 项教学算例检查亦已运行。第一轮共 3,753 个数学表达式通过 KaTeX 0.19.1，76 张表格结构通过，11 章/56 道英文习题及 278 个本地链接通过；[验证摘要](round-1/verification-summary.json)保存计数。发布后已检查 GitHub 上中英 22 篇章节，无公式渲染错误提示，并视觉核对英文第 14 章新增表格及中文第 17 章截断公式；详见[实页显示记录](round-1/live-rendering.json)。这些检查不等于对每个页面的全部像素进行审阅。 第二轮最终文本共 3,754 个数学表达式通过检查，表格和章节/习题/链接数量保持不变；新增审阅目录的相对链接也已核对。见[最终验证摘要](round-2/verification-summary.json)。
+新增八组有限算例通过独立枚举或有限差分：[可运行脚本](../../scripts/check_recheck_examples.py)、[第一轮数值记录](round-1/new-example-checks.json)。原有 33 项网格实验检查和 9 项教学算例检查亦已运行。第一轮共 3,753 个数学表达式通过 KaTeX 0.19.1，76 张表格结构通过，11 章/56 道英文习题及 278 个本地链接通过；[验证摘要](round-1/verification-summary.json)保存计数。发布后已检查 GitHub 上中英 22 篇章节，无公式渲染错误提示，并视觉核对英文第 14 章新增表格及中文第 17 章截断公式；详见[实页显示记录](round-1/live-rendering.json)。这些检查不等于对每个页面的全部像素进行审阅。 第二轮最终文本共 3,754 个数学表达式通过检查，表格和章节/习题/链接数量保持不变；新增审阅目录的相对链接也已核对。见[最终验证摘要](round-2/verification-summary.json)。第二轮发布后的三篇改动章节均显示新句且没有公式错误提示；英文连续阅读版已实际加载，且与源文件重建结果逐字节相同。详见[发布核验](publication-verification.json)。
 
 原书对照原文保存在本地评审副本；仓库保留来源页码、哈希、随机化映射及原始评语，避免重复发布长篇原书内容。六个单元被多次使用，模型评审之间也不满足独立统计样本假设。主题年代、术语与图形仍可能泄露来源；匿名化和换序只能减轻部分偏差。
 
