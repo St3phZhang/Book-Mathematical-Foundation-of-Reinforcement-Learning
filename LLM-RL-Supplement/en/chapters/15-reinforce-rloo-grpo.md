@@ -164,8 +164,9 @@ For example, the squared norm of the gradient when $y_A$ is sampled is
 
 The other two outcomes are treated similarly and then weighted by their probabilities. A suitable baseline makes finite-sample estimates less dispersed. A poorly chosen baseline can increase their variance. Baseline invariance establishes the mean; a separate variance calculation determines usefulness.
 
-<details>
-<summary>Further discussion: Is the mean reward the minimum-variance baseline?</summary>
+---
+
+**Further discussion: Is the mean reward the minimum-variance baseline?**
 
 Fix $x$ and write $u(y)=\nabla\log\pi_\theta(y\mid x)$. Since a baseline leaves the mean gradient unchanged, minimizing the trace of the gradient covariance is equivalent to minimizing
 
@@ -192,12 +193,13 @@ In the example, $\mathbb E[R\Vert u\Vert ^2]=0.40625$ and $\mathbb E\Vert u\Vert
 
 Equation (15.8) is derived here for a response-level estimator. The broader theory of baseline variance reduction, including the fact that the mean reward need not be optimal, is developed by Greensmith, Bartlett, and Baxter [8]. Their continuing-process setting should not be identified with every finite-response formula without checking assumptions.
 
-</details>
+---
 
 ### 15.3.1 Optional example: A greedy-response baseline
 
-<details>
-<summary>ReMax illustrates an action-independent baseline</summary>
+---
+
+**Optional: ReMax illustrates an action-independent baseline**
 
 ReMax [5] uses a separately decoded greedy response:
 
@@ -208,7 +210,7 @@ b(x)=R(x,y_{\mathrm{greedy}}).
 
 At fixed parameters and with deterministic tie breaking, this baseline is independent of the random response used for the score gradient. It therefore satisfies (15.6) when its gradient is stopped. A successful greedy response gives a failed sampled response a negative coefficient; a failed greedy response leaves a sampled success with a positive coefficient. The extra generation has a cost and does not guarantee variance reduction. It is not an additional on-policy sample. This optional research example teaches the baseline condition; no important-model adoption is assumed.
 
-</details>
+---
 
 ## 15.4 RLOO: Other responses provide the baseline
 
@@ -384,8 +386,9 @@ Indeed, $\mathbb E_{\pi_\theta}u=\sum_a\pi_{\mathrm{ref}}(a\mid s)=1$. The commo
 
 GRPO generally reuses samples from $\pi_{\mathrm{old}}$. After the policy changes, the sampling condition in (15.20) no longer holds exactly. In addition, an unbiased numerical estimate of KL and an unbiased gradient of KL are separate questions. Differentiating a frozen sample does not include the derivative of the sampling distribution.
 
-<details>
-<summary>Further discussion: Why does direct differentiation give a different KL gradient?</summary>
+---
+
+**Further discussion: Why does direct differentiation give a different KL gradient?**
 
 At a fixed state, write $p_\theta(a)=\pi_\theta(a\mid s)$ and $q(a)=\pi_{\mathrm{ref}}(a\mid s)$, with common finite, strictly positive support. For an already sampled action,
 
@@ -417,7 +420,7 @@ This generally differs from $\nabla_\theta D_{\mathrm{KL}}(p_\theta\Vert q)$. Th
 
 These identities are derived here to distinguish the estimated value from the implemented gradient. They do not assert that the original GRPO surrogate is an exact gradient of the current-policy forward KL. With old-policy samples, even the reverse-KL identity for the direct derivative must be reexamined using the actual sample distribution.
 
-</details>
+---
 
 For a small vocabulary, an educational implementation can calculate the conditional KL exactly. A reproduction of a paper must instead check its actual sample expression, weights, and stopped gradients. Exact conditional KL at old prefixes also does not automatically correct the distribution of prefixes.
 
@@ -485,8 +488,9 @@ An all-success group can still contain meaningful differences in length or tool 
 
 ## 15.7 Optional comparison: Batch-level normalization
 
-<details>
-<summary>REINFORCE++ as an example of choosing the normalization domain</summary>
+---
+
+**Optional: REINFORCE++ as an example of choosing the normalization domain**
 
 A basic REINFORCE++ version [4] constructs returns and standardizes over valid tokens in a global batch:
 
@@ -503,7 +507,7 @@ A basic REINFORCE++ version [4] constructs returns and standardizes over valid t
 
 It uses a PPO-style clipped surrogate without a critic. The baseline variant additionally centers rewards within prompts. Batch statistics couple prompts, and token statistics give longer responses more entries; neither guarantees an unbiased estimate. The general lesson is to specify the normalization population and sampling budget. The named variant is research reading, with no representative-model adoption established by the sources used here.
 
-</details>
+---
 
 ## 15.8 Questions and answers
 

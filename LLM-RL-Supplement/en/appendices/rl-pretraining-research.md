@@ -143,8 +143,9 @@ R_i-\bar R=(S_i-B)-(\bar S-B)=S_i-\bar S.
 
 Thus, the common baseline cancels from a purely group-centered policy coefficient. It may still support reporting absolute improvement or an additional filtering or scaling step. To claim that it changes the centered coefficient, one must identify such an additional operation. This conclusion is an algebraic analysis of the objective.
 
-<details>
-<summary>Further discussion: Expected log probability and log expected probability</summary>
+---
+
+**Further discussion: Expected log probability and log expected probability**
 
 For fixed $u,v$, define the marginal predictor
 
@@ -161,7 +162,7 @@ Concavity of the logarithm gives
 
 Equality holds when all thoughts with positive probability assign the same probability to this $v$. Optimizing the expected sampled-thought log score can therefore be viewed as optimizing a lower bound on the marginal log score. An increase of a lower bound does not by itself imply that every finite update increases its upper-bounded quantity, especially when the scorer also changes.
 
-</details>
+---
 
 
 ## References

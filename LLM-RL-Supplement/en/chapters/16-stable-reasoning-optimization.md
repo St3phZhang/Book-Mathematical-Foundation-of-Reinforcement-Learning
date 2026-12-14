@@ -122,8 +122,9 @@ Removing the standard deviation gives equal scales to equal reward differences a
 
 Removing two normalizations makes the weighting easier to inspect. It does not remove finite-group effects or make an old-policy clipped update exact. Under independent on-policy sampling, fixed reward, group size $K>1$ and fixed $C$, equation (15.12) implies that the unclipped gradient of (16.4) is proportional to the expected-return gradient, with factor $(K-1)/(KC)$.
 
-<details>
-<summary>Derivation of the remaining finite-group factor</summary>
+---
+
+**Derivation of the remaining finite-group factor**
 
 Let
 
@@ -149,7 +150,7 @@ Fixed common factors can be absorbed into the learning rate. Nevertheless, a dir
 
 Clipping, old-prefix distributions, additional reward normalization, and support changes can introduce further discrepancies. Removing two normalization factors does not establish that every update in every implementation is unbiased. The value of the simplified objective is that its weighting is easier to inspect.
 
-</details>
+---
 
 ## 16.4 Sampling useful groups and controlling length: The DAPO recipe
 

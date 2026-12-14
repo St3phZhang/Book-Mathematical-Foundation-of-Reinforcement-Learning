@@ -210,8 +210,9 @@ Z(x)=\sum_y\pi_{\mathrm{ref}}(y\mid x)\exp(R(x,y)/\beta).
 
 Our assumptions make every probability in (12.7) positive, consistent with the interior calculation. The optional argument below proves global optimality, including comparison with boundary distributions. This result concerns optimization over all response distributions.[2] A restricted neural-network family may not represent $\pi^*$ exactly, and gradient optimization need not find the best member of that family.
 
-<details>
-<summary>Optional: Proving global optimality using nonnegative KL divergence</summary>
+---
+
+**Optional: Proving global optimality using nonnegative KL divergence**
 
 Equation (12.7) implies $\log\pi^*(y)=\log q_y+R_y/\beta-\log Z$. Thus,
 
@@ -226,7 +227,7 @@ J_\beta(p)&=\beta\log Z-\beta D_{\mathrm{KL}}(p\|p^*).
 
 KL divergence is nonnegative and, under the stated finite-support assumptions, vanishes only when $p=p^*$. Hence (12.7) is the unique optimum, and the optimal objective value is $\beta\log Z$.
 
-</details>
+---
 
 ### 12.4.2 A numerical calculation
 
@@ -309,8 +310,9 @@ r_t^{\mathrm{reg}}
 
 With $\gamma=1$, the trajectory return is $R(x,y)-\beta\sum_tk_t$. Chapter 13 uses these stepwise rewards to estimate advantages. This penalty changes the optimization objective; it does not guarantee that the reward model remains reliable.
 
-<details>
-<summary>Optional: Differentiating an objective whose sampled reward depends on the policy</summary>
+---
+
+**Optional: Differentiating an objective whose sampled reward depends on the policy**
 
 Fix $x$, the task reward $R$, and the reference policy. Let
 $k_\theta(y)=\log(\pi_\theta(y)/\pi_{\mathrm{ref}}(y))$. Differentiating both the sampling distribution and the integrand gives
@@ -337,7 +339,7 @@ Consequently, under matched on-policy sampling, a score-function estimator may s
 
 The cancellation relies on a frozen task reward and reference policy, the correct expectation distribution, and valid differentiation. It does not justify stopping gradients through arbitrary parameter-dependent rewards. Repeated optimization on a fixed batch of old responses requires the local surrogate introduced in Chapter 13.
 
-</details>
+---
 
 ## 12.6 KL-regularized Bellman equations
 

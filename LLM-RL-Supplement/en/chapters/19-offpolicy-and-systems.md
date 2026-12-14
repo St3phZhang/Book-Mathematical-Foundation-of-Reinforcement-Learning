@@ -161,8 +161,9 @@ Clip the weights at one. The expectation becomes
 
 Clipping reduces the influence of large weights and breaks the unbiased identity. The resulting bias is large in this example. In general, it depends on the joint distribution of rewards and ratios.
 
-<details>
-<summary>Further discussion: Self-normalized importance sampling</summary>
+---
+
+**Further discussion: Self-normalized importance sampling**
 
 The self-normalized estimator is
 
@@ -174,7 +175,7 @@ Its normalized weights sum to one when the denominator is positive. Because both
 
 This is also different from an offline preference loss such as DPO. An offline preference method directly defines an objective on its fixed data distribution; it need not claim that its training examples are on-policy samples from the current model.
 
-</details>
+---
 
 ## 19.5 Local ratios, PPO clipping, and trajectory correction
 
@@ -211,8 +212,9 @@ An expression containing $\pi/\mu$ and a minimum is not enough to identify the a
 
 V-trace was introduced in IMPALA. [1] It is included to explain how truncation can change a value fixed point, not as a claim about the optimizer used by today's flagship LLMs. Readers following the production-training path can continue to Section 19.8. The optional derivation and worked example also support Chapter 21's finite-policy checks.
 
-<details>
-<summary>Derivation and worked example: Truncated multi-step value correction</summary>
+---
+
+**Derivation and worked example: Truncated multi-step value correction**
 
 This discussion assumes a sufficient state representation. In a partially observable agent, a sufficient history can serve this role. Let the value approximation be $V_\phi$.
 
@@ -360,7 +362,7 @@ This sample's full, untruncated trajectory weight is $2(0.5)=1$, giving a weight
 
 To implement this classical example, evaluate current values and behavior ratios, compute (19.14) backwards, and use detached $v_t$ as value targets. The actor uses detached coefficients from (19.16), not $v_t-V_\phi(s_t)$. A fragment boundary bootstraps; true termination does not. These distinctions do not imply that a system without a learned critic should add one. For example, PipelineRL's reported configuration uses capped importance-weighted REINFORCE rather than V-trace. [2]
 
-</details>
+---
 
 ## 19.8 A training loop with partial rollouts
 

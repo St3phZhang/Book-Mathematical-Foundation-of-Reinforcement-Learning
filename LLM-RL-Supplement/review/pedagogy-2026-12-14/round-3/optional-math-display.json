@@ -1,0 +1,94 @@
+{
+  "observed_commit": "e28b86608310c2d1205dd946e003299f17b2155a",
+  "finding": "On the live GitHub page, math fences inside an expanded raw HTML details element remained an unrendered pre lang=math block.",
+  "action": "Display mathematical optional material as explicit optional paragraphs bounded by Markdown rules; retain all original material and display TeX.",
+  "files": [
+    {
+      "file": "LLM-RL-Supplement/en/chapters/12-reward-and-kl.md",
+      "expanded_optional_blocks": 2,
+      "all_display_tex_unchanged": true
+    },
+    {
+      "file": "LLM-RL-Supplement/en/chapters/13-ppo-rlhf.md",
+      "expanded_optional_blocks": 1,
+      "all_display_tex_unchanged": true
+    },
+    {
+      "file": "LLM-RL-Supplement/en/chapters/15-reinforce-rloo-grpo.md",
+      "expanded_optional_blocks": 4,
+      "all_display_tex_unchanged": true
+    },
+    {
+      "file": "LLM-RL-Supplement/en/chapters/16-stable-reasoning-optimization.md",
+      "expanded_optional_blocks": 1,
+      "all_display_tex_unchanged": true
+    },
+    {
+      "file": "LLM-RL-Supplement/en/chapters/17-verifiable-rewards-and-exploration.md",
+      "expanded_optional_blocks": 2,
+      "all_display_tex_unchanged": true
+    },
+    {
+      "file": "LLM-RL-Supplement/en/chapters/18-multiturn-agent-rl.md",
+      "expanded_optional_blocks": 2,
+      "all_display_tex_unchanged": true
+    },
+    {
+      "file": "LLM-RL-Supplement/en/chapters/19-offpolicy-and-systems.md",
+      "expanded_optional_blocks": 2,
+      "all_display_tex_unchanged": true
+    },
+    {
+      "file": "LLM-RL-Supplement/en/chapters/20-pretraining-distillation.md",
+      "expanded_optional_blocks": 1,
+      "all_display_tex_unchanged": true
+    },
+    {
+      "file": "LLM-RL-Supplement/en/appendices/rl-pretraining-research.md",
+      "expanded_optional_blocks": 1,
+      "all_display_tex_unchanged": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/chapters/12-reward-and-kl.md",
+      "expanded_optional_blocks": 2,
+      "all_display_tex_unchanged": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/chapters/13-ppo-rlhf.md",
+      "expanded_optional_blocks": 1,
+      "all_display_tex_unchanged": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/chapters/14-direct-preference-optimization.md",
+      "expanded_optional_blocks": 1,
+      "all_display_tex_unchanged": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/chapters/15-reinforce-rloo-grpo.md",
+      "expanded_optional_blocks": 2,
+      "all_display_tex_unchanged": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/chapters/17-verifiable-rewards-and-exploration.md",
+      "expanded_optional_blocks": 1,
+      "all_display_tex_unchanged": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/chapters/18-multiturn-agent-rl.md",
+      "expanded_optional_blocks": 1,
+      "all_display_tex_unchanged": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/chapters/19-offpolicy-and-systems.md",
+      "expanded_optional_blocks": 1,
+      "all_display_tex_unchanged": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/chapters/20-pretraining-distillation.md",
+      "expanded_optional_blocks": 1,
+      "all_display_tex_unchanged": true
+    }
+  ],
+  "blocks": 26,
+  "passed": true
+}

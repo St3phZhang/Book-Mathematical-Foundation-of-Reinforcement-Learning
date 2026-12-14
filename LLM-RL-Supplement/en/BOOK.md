@@ -736,8 +736,9 @@ Z(x)=\sum_y\pi_{\mathrm{ref}}(y\mid x)\exp(R(x,y)/\beta).
 
 Our assumptions make every probability in (12.7) positive, consistent with the interior calculation. The optional argument below proves global optimality, including comparison with boundary distributions. This result concerns optimization over all response distributions.[2] A restricted neural-network family may not represent $\pi^*$ exactly, and gradient optimization need not find the best member of that family.
 
-<details>
-<summary>Optional: Proving global optimality using nonnegative KL divergence</summary>
+---
+
+**Optional: Proving global optimality using nonnegative KL divergence**
 
 Equation (12.7) implies $\log\pi^*(y)=\log q_y+R_y/\beta-\log Z$. Thus,
 
@@ -752,7 +753,7 @@ J_\beta(p)&=\beta\log Z-\beta D_{\mathrm{KL}}(p\|p^*).
 
 KL divergence is nonnegative and, under the stated finite-support assumptions, vanishes only when $p=p^*$. Hence (12.7) is the unique optimum, and the optimal objective value is $\beta\log Z$.
 
-</details>
+---
 
 <a id="chapter-12--1242-a-numerical-calculation"></a>
 
@@ -839,8 +840,9 @@ r_t^{\mathrm{reg}}
 
 With $\gamma=1$, the trajectory return is $R(x,y)-\beta\sum_tk_t$. Chapter 13 uses these stepwise rewards to estimate advantages. This penalty changes the optimization objective; it does not guarantee that the reward model remains reliable.
 
-<details>
-<summary>Optional: Differentiating an objective whose sampled reward depends on the policy</summary>
+---
+
+**Optional: Differentiating an objective whose sampled reward depends on the policy**
 
 Fix $x$, the task reward $R$, and the reference policy. Let
 $k_\theta(y)=\log(\pi_\theta(y)/\pi_{\mathrm{ref}}(y))$. Differentiating both the sampling distribution and the integrand gives
@@ -867,7 +869,7 @@ Consequently, under matched on-policy sampling, a score-function estimator may s
 
 The cancellation relies on a frozen task reward and reference policy, the correct expectation distribution, and valid differentiation. It does not justify stopping gradients through arbitrary parameter-dependent rewards. Repeated optimization on a fixed batch of old responses requires the local surrogate introduced in Chapter 13.
 
-</details>
+---
 
 <a id="chapter-12--126-kl-regularized-bellman-equations"></a>
 
@@ -1278,8 +1280,9 @@ At the endpoints, $\lambda=0$ retains only the one-step TD residual, while $\lam
 
 The usual interpretation is a bias–variance tradeoff, but two kinds of bias must be distinguished. With $\lambda=1$, an inaccurate baseline means $G_t^\gamma-V_{\mathrm{old}}(s_t)$ need not be an unbiased numerical estimate of the true advantage. Nevertheless, the baseline is action-independent at the current state, so it does not bias the on-policy policy-gradient estimate when the time weights described in Section 13.2 are used. When $\lambda<1$, errors at subsequent states can enter the expected gradient because those states depend on the current action. With an exact value function and matched sampling, every $\lambda$ has the correct conditional advantage expectation. No single $\lambda$ is best for every task.
 
-<details>
-<summary>Optional: Where value error enters GAE</summary>
+---
+
+**Optional: Where value error enters GAE**
 
 Let $e(s)=V_{\mathrm{old}}(s)-V^{\pi_{\mathrm{old}}}(s)$, with terminal error zero. Comparing GAE formed from the approximate and exact value functions gives
 
@@ -1296,7 +1299,7 @@ For a segment truncated at a system boundary with nonzero continuation-value err
 $\gamma(\gamma\lambda)^{H_t-1}e(s_{t+H_t})$.
 This explains why termination semantics and bootstrap accuracy affect bias.
 
-</details>
+---
 
 <a id="chapter-13--1333-computing-advantages-for-three-tokens"></a>
 
@@ -2464,8 +2467,9 @@ For example, the squared norm of the gradient when $y_A$ is sampled is
 
 The other two outcomes are treated similarly and then weighted by their probabilities. A suitable baseline makes finite-sample estimates less dispersed. A poorly chosen baseline can increase their variance. Baseline invariance establishes the mean; a separate variance calculation determines usefulness.
 
-<details>
-<summary>Further discussion: Is the mean reward the minimum-variance baseline?</summary>
+---
+
+**Further discussion: Is the mean reward the minimum-variance baseline?**
 
 Fix $x$ and write $u(y)=\nabla\log\pi_\theta(y\mid x)$. Since a baseline leaves the mean gradient unchanged, minimizing the trace of the gradient covariance is equivalent to minimizing
 
@@ -2492,14 +2496,15 @@ In the example, $\mathbb E[R\Vert u\Vert ^2]=0.40625$ and $\mathbb E\Vert u\Vert
 
 Equation (15.8) is derived here for a response-level estimator. The broader theory of baseline variance reduction, including the fact that the mean reward need not be optimal, is developed by Greensmith, Bartlett, and Baxter [8]. Their continuing-process setting should not be identified with every finite-response formula without checking assumptions.
 
-</details>
+---
 
 <a id="chapter-15--1531-optional-example-a-greedy-response-baseline"></a>
 
 ### 15.3.1 Optional example: A greedy-response baseline
 
-<details>
-<summary>ReMax illustrates an action-independent baseline</summary>
+---
+
+**Optional: ReMax illustrates an action-independent baseline**
 
 ReMax [5] uses a separately decoded greedy response:
 
@@ -2510,7 +2515,7 @@ b(x)=R(x,y_{\mathrm{greedy}}).
 
 At fixed parameters and with deterministic tie breaking, this baseline is independent of the random response used for the score gradient. It therefore satisfies (15.6) when its gradient is stopped. A successful greedy response gives a failed sampled response a negative coefficient; a failed greedy response leaves a sampled success with a positive coefficient. The extra generation has a cost and does not guarantee variance reduction. It is not an additional on-policy sample. This optional research example teaches the baseline condition; no important-model adoption is assumed.
 
-</details>
+---
 
 <a id="chapter-15--154-rloo-other-responses-provide-the-baseline"></a>
 
@@ -2700,8 +2705,9 @@ Indeed, $\mathbb E_{\pi_\theta}u=\sum_a\pi_{\mathrm{ref}}(a\mid s)=1$. The commo
 
 GRPO generally reuses samples from $\pi_{\mathrm{old}}$. After the policy changes, the sampling condition in (15.20) no longer holds exactly. In addition, an unbiased numerical estimate of KL and an unbiased gradient of KL are separate questions. Differentiating a frozen sample does not include the derivative of the sampling distribution.
 
-<details>
-<summary>Further discussion: Why does direct differentiation give a different KL gradient?</summary>
+---
+
+**Further discussion: Why does direct differentiation give a different KL gradient?**
 
 At a fixed state, write $p_\theta(a)=\pi_\theta(a\mid s)$ and $q(a)=\pi_{\mathrm{ref}}(a\mid s)$, with common finite, strictly positive support. For an already sampled action,
 
@@ -2733,7 +2739,7 @@ This generally differs from $\nabla_\theta D_{\mathrm{KL}}(p_\theta\Vert q)$. Th
 
 These identities are derived here to distinguish the estimated value from the implemented gradient. They do not assert that the original GRPO surrogate is an exact gradient of the current-policy forward KL. With old-policy samples, even the reverse-KL identity for the direct derivative must be reexamined using the actual sample distribution.
 
-</details>
+---
 
 For a small vocabulary, an educational implementation can calculate the conditional KL exactly. A reproduction of a paper must instead check its actual sample expression, weights, and stopped gradients. Exact conditional KL at old prefixes also does not automatically correct the distribution of prefixes.
 
@@ -2807,8 +2813,9 @@ An all-success group can still contain meaningful differences in length or tool 
 
 ## 15.7 Optional comparison: Batch-level normalization
 
-<details>
-<summary>REINFORCE++ as an example of choosing the normalization domain</summary>
+---
+
+**Optional: REINFORCE++ as an example of choosing the normalization domain**
 
 A basic REINFORCE++ version [4] constructs returns and standardizes over valid tokens in a global batch:
 
@@ -2825,7 +2832,7 @@ A basic REINFORCE++ version [4] constructs returns and standardizes over valid t
 
 It uses a PPO-style clipped surrogate without a critic. The baseline variant additionally centers rewards within prompts. Batch statistics couple prompts, and token statistics give longer responses more entries; neither guarantees an unbiased estimate. The general lesson is to specify the normalization population and sampling budget. The named variant is research reading, with no representative-model adoption established by the sources used here.
 
-</details>
+---
 
 <a id="chapter-15--158-questions-and-answers"></a>
 
@@ -3067,8 +3074,9 @@ Removing the standard deviation gives equal scales to equal reward differences a
 
 Removing two normalizations makes the weighting easier to inspect. It does not remove finite-group effects or make an old-policy clipped update exact. Under independent on-policy sampling, fixed reward, group size $K>1$ and fixed $C$, equation (15.12) implies that the unclipped gradient of (16.4) is proportional to the expected-return gradient, with factor $(K-1)/(KC)$.
 
-<details>
-<summary>Derivation of the remaining finite-group factor</summary>
+---
+
+**Derivation of the remaining finite-group factor**
 
 Let
 
@@ -3094,7 +3102,7 @@ Fixed common factors can be absorbed into the learning rate. Nevertheless, a dir
 
 Clipping, old-prefix distributions, additional reward normalization, and support changes can introduce further discrepancies. Removing two normalization factors does not establish that every update in every implementation is unbiased. The value of the simplified objective is that its weighting is easier to inspect.
 
-</details>
+---
 
 <a id="chapter-16--164-sampling-useful-groups-and-controlling-length-the-dapo-recipe"></a>
 
@@ -3762,8 +3770,9 @@ A textual criticism can additionally become an observation for the next agent tu
 
 This optional derivation explains why a continuation-success label estimates the value of a prefix under a specified policy. It is useful for reading process-supervision research; it is not a required ingredient of outcome-reward training.
 
-<details>
-<summary>Derivation: Soft and hard labels from a fixed continuation policy</summary>
+---
+
+**Derivation: Soft and hard labels from a fixed continuation policy**
 
 Human review of every reasoning step can be expensive. Suppose final outcomes are automatically verifiable. Fix a continuation policy $\mu$, independently generate $m$ continuations from prefix $s$, and record terminal success indicators
 
@@ -3819,7 +3828,7 @@ Math-Shepherd uses these soft and hard estimation ideas [3]. In RL terms, a soft
 
 As the policy changes, old process labels continue to describe the continuation policy that generated them. They may remain useful training data, but are not exact values of the new policy. Recording the completer version, refreshing data when appropriate, and checking labels against independently assessed steps make their meaning clearer.
 
-</details>
+---
 
 A prefix value is an estimate of the remaining outcome, so using it as an immediate reward requires another decision. For example, let a fixed completer always finish the grid task successfully from each nonterminal prefix under consideration. Then every continuation label equals $1$, even if a prefix contains redundant boundary moves. Giving a reward of $1$ after every movement assigns total learned reward $2$ to **R D STOP** and $4$ to **R U D D STOP**, although both earn the same terminal success reward. The second response stays in place on U and on its final D. Perfect value labels have still introduced a length preference. The next section derives a way to use differences of a potential while preserving the original objective.
 
@@ -3997,8 +4006,9 @@ Dynamic sampling in Chapter 16 retains mixed groups from the current task source
 
 **Tree search** shares prefixes and uses intermediate evaluations to decide which branches receive additional computation. It therefore needs either an evaluation of an unfinished response or further completions from that prefix. The following educational version uses a PUCT selection rule adapted from the search method in AlphaGo Zero [5].
 
-<details>
-<summary>Further discussion: Selection, expansion, evaluation, and backup in MCTS</summary>
+---
+
+**Further discussion: Selection, expansion, evaluation, and backup in MCTS**
 
 Let a state $s$ be a token prefix and an action $a$ be the next token. A full reasoning step can also be treated as an action, provided the candidate-step generation process and prior probabilities are specified. During search, policy and value-model parameters are fixed; only tree statistics change.
 
@@ -4072,7 +4082,7 @@ N(s,a)^{1/\tau_{\mathrm{search}}}.
 
 The search distribution generally differs from the original model distribution. Visit counts, original policy probabilities, and neural-network parameters are distinct quantities.
 
-</details>
+---
 
 MCTS can concentrate computation on promising prefixes, but can also repeatedly pursue branches that a value model overestimates. Branching factor, prefix-evaluation cost, recoverable mistakes, and step boundaries all matter. Whether search improves on best-of-N at equal cost is an empirical question.
 
@@ -4277,8 +4287,9 @@ The complete history $h_j$ contains the information acquired so far. With a fixe
 
 For example, suppose two histories report different blocked cells. If a context organizer reduces both histories to “a query has been made,” the resulting model inputs are identical although the appropriate routes differ. Additional optimization cannot recover an observation that the input representation has discarded.
 
-<details>
-<summary>Further discussion: A belief state summarizes uncertainty</summary>
+---
+
+**Further discussion: A belief state summarizes uncertainty**
 
 When an environment model is known, one way to summarize a history is its conditional distribution over hidden states,
 
@@ -4295,7 +4306,7 @@ b_{j+1}(z')\propto
 
 Normalize the right-hand side to sum to one. This belief is a sufficient information state under the specified model. [6] In our navigation task, the initial belief assigns probability $1/2$ to each blocked cell. A reliable query makes the belief concentrate on the reported cell. A language model need not explicitly store this two-entry vector, but its context must retain the information required to distinguish those cases. This example explains why a history representation and a short arbitrary summary have different mathematical guarantees.
 
-</details>
+---
 
 <a id="chapter-18--1822-one-turn-and-one-token"></a>
 
@@ -4460,8 +4471,9 @@ We can also subtract a baseline that depends only on information available befor
 
 For example, $b$ can be a value prediction $V_\phi(h_j)$ held fixed during the policy update. If only $c_j$ is available, $b(c_j)$ still preserves this expectation: it is determined before $u_j$ is sampled. Using $V_\phi(c_j)$ for TD bootstrapping asks for more. The context must contain enough information for the relevant Bellman relationship. A valid action-independent baseline and a sufficient state for value learning are distinct requirements.
 
-<details>
-<summary>Further discussion: Discounting and action duration</summary>
+---
+
+**Further discussion: Discounting and action duration**
 
 If the objective is instead $J=\mathbb E[\sum_j\gamma^{j-1}r_j]$, its gradient is
 
@@ -4476,7 +4488,7 @@ The outer $\gamma^{j-1}$ belongs to this starting-state discounted objective and
 
 Discounting once per model call, once per token, and once per unit of elapsed time defines three different objectives. If a macro-action lasts $n_j$ primitive time steps, a semi-Markov formulation discounts the next decision by $\gamma^{n_j}$. Rewards accumulated during that action must use the same time scale. [7] For example, primitive rewards $r_{j,0},\ldots,r_{j,n_j-1}$ contribute $\sum_{\ell=0}^{n_j-1}\gamma^\ell r_{j,\ell}$ before the continuation value is added. Dividing a loss by its token count defines a separate weighting rule and does not implement this temporal discounting automatically.
 
-</details>
+---
 
 <a id="chapter-18--185-a-complete-worked-example-when-is-a-query-worthwhile"></a>
 
@@ -5025,8 +5037,9 @@ Clip the weights at one. The expectation becomes
 
 Clipping reduces the influence of large weights and breaks the unbiased identity. The resulting bias is large in this example. In general, it depends on the joint distribution of rewards and ratios.
 
-<details>
-<summary>Further discussion: Self-normalized importance sampling</summary>
+---
+
+**Further discussion: Self-normalized importance sampling**
 
 The self-normalized estimator is
 
@@ -5038,7 +5051,7 @@ Its normalized weights sum to one when the denominator is positive. Because both
 
 This is also different from an offline preference loss such as DPO. An offline preference method directly defines an objective on its fixed data distribution; it need not claim that its training examples are on-policy samples from the current model.
 
-</details>
+---
 
 <a id="chapter-19--195-local-ratios-ppo-clipping-and-trajectory-correction"></a>
 
@@ -5079,8 +5092,9 @@ An expression containing $\pi/\mu$ and a minimum is not enough to identify the a
 
 V-trace was introduced in IMPALA. [1] It is included to explain how truncation can change a value fixed point, not as a claim about the optimizer used by today's flagship LLMs. Readers following the production-training path can continue to Section 19.8. The optional derivation and worked example also support Chapter 21's finite-policy checks.
 
-<details>
-<summary>Derivation and worked example: Truncated multi-step value correction</summary>
+---
+
+**Derivation and worked example: Truncated multi-step value correction**
 
 This discussion assumes a sufficient state representation. In a partially observable agent, a sufficient history can serve this role. Let the value approximation be $V_\phi$.
 
@@ -5238,7 +5252,7 @@ This sample's full, untruncated trajectory weight is $2(0.5)=1$, giving a weight
 
 To implement this classical example, evaluate current values and behavior ratios, compute (19.14) backwards, and use detached $v_t$ as value targets. The actor uses detached coefficients from (19.16), not $v_t-V_\phi(s_t)$. A fragment boundary bootstraps; true termination does not. These distinctions do not imply that a system without a learned critic should add one. For example, PipelineRL's reported configuration uses capped importance-weighted REINFORCE rather than V-trace. [2]
 
-</details>
+---
 
 <a id="chapter-19--198-a-training-loop-with-partial-rollouts"></a>
 
@@ -5661,8 +5675,9 @@ The teacher supplies information about several possible tokens rather than only 
 
 Reversing the direction to $D_{\mathrm{KL}}(\pi_\theta\Vert\pi_T)$ weights discrepancies under the student's distribution. With limited student capacity or a multimodal teacher, the two directions can yield different solutions. Always identify the two distributions explicitly when using the terms forward and reverse KL.
 
-<details>
-<summary>Further discussion: When does token matching equal sequence matching?</summary>
+---
+
+**Further discussion: When does token matching equal sequence matching?**
 
 Using the autoregressive factorization from Chapter 11,
 
@@ -5678,7 +5693,7 @@ D_{\mathrm{KL}}(\pi_T(\cdot\mid s_t)\Vert\pi_\theta(\cdot\mid s_t)).
 
 The final expectation uses the teacher's unnormalized probability of reaching a nonterminated prefix at step $t$, as in Appendix A. It includes an actually generated EOS and uses a common ending convention. This identity follows directly by conditioning each term on its prefix. It requires matching support and uses a sum over positions. Averaging each response by its random length, using student prefixes, or selecting only a teacher's beam-search output changes this expression. These choices may be useful, but their objectives should be named separately.
 
-</details>
+---
 
 <a id="chapter-20--2043-on-policy-distillation-sampling-and-differentiation"></a>
 
@@ -6856,7 +6871,7 @@ The revised English edition has **56 exercises**: four in Chapter 11, seven in C
 
 Earlier mathematical syntax checks used KaTeX 0.16.22; the bilingual pedagogy revision uses KaTeX 0.19.1. The version is recorded with each run. Parsing can identify malformed commands or delimiters, but cannot establish a theorem's correctness. Similarly, file-link checks do not guarantee that every online source remains available or that every Markdown reader renders Mermaid diagrams and optional-reading blocks identically.
 
-Live GitHub inspection during the second pedagogy revision found formulas that passed KaTeX but failed on the published page: GitHub rejected the `operatorname` macro, and Markdown interfered with a few inline expressions. The revision uses equivalent supported notation and protects the affected inline expressions with GitHub's documented delimiters. The checker now recognizes those delimiters and flags the observed macro incompatibility. A further live check found mislaid numbered formulas and consumed TeX escapes in dollar-delimited display blocks. The maintained files therefore use [GitHub math fences](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/writing-mathematical-expressions) and explicit visible equation numbers. The numbering inventory is still checked, and the display expressions were compared before and after this formatting conversion. The [review report](https://github.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/blob/main/LLM-RL-Supplement/review/pedagogy-review-2026-12-14.md) distinguishes mathematical compilation from actual webpage inspection; neither check alone proves portability to every renderer.
+Live GitHub inspection during the second pedagogy revision found formulas that passed KaTeX but failed on the published page: GitHub rejected the `operatorname` macro, and Markdown interfered with a few inline expressions. The revision uses equivalent supported notation and protects the affected inline expressions with GitHub's documented delimiters. The checker now recognizes those delimiters and flags the observed macro incompatibility. A further live check found mislaid numbered formulas and consumed TeX escapes in dollar-delimited display blocks. The maintained files therefore use [GitHub math fences](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/writing-mathematical-expressions) and explicit visible equation numbers. Mathematical optional discussions are displayed explicitly because the live GitHub renderer left math fences inside HTML disclosure elements as source code. The numbering inventory is still checked, and the display expressions were compared before and after this formatting conversion. The [review report](https://github.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/blob/main/LLM-RL-Supplement/review/pedagogy-review-2026-12-14.md) distinguishes mathematical compilation from actual webpage inspection; neither check alone proves portability to every renderer.
 
 The syntax check can be repeated with a separately installed KaTeX package:
 
@@ -7075,8 +7090,9 @@ R_i-\bar R=(S_i-B)-(\bar S-B)=S_i-\bar S.
 
 Thus, the common baseline cancels from a purely group-centered policy coefficient. It may still support reporting absolute improvement or an additional filtering or scaling step. To claim that it changes the centered coefficient, one must identify such an additional operation. This conclusion is an algebraic analysis of the objective.
 
-<details>
-<summary>Further discussion: Expected log probability and log expected probability</summary>
+---
+
+**Further discussion: Expected log probability and log expected probability**
 
 For fixed $u,v$, define the marginal predictor
 
@@ -7093,7 +7109,7 @@ Concavity of the logarithm gives
 
 Equality holds when all thoughts with positive probability assign the same probability to this $v$. Optimizing the expected sampled-thought log score can therefore be viewed as optimizing a lower bound on the marginal log score. An increase of a lower bound does not by itself imply that every finite update increases its upper-bounded quantity, especially when the scorer also changes.
 
-</details>
+---
 
 
 <a id="research-extension--references"></a>

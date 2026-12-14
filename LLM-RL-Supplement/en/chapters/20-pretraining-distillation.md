@@ -198,8 +198,9 @@ The teacher supplies information about several possible tokens rather than only 
 
 Reversing the direction to $D_{\mathrm{KL}}(\pi_\theta\Vert\pi_T)$ weights discrepancies under the student's distribution. With limited student capacity or a multimodal teacher, the two directions can yield different solutions. Always identify the two distributions explicitly when using the terms forward and reverse KL.
 
-<details>
-<summary>Further discussion: When does token matching equal sequence matching?</summary>
+---
+
+**Further discussion: When does token matching equal sequence matching?**
 
 Using the autoregressive factorization from Chapter 11,
 
@@ -215,7 +216,7 @@ D_{\mathrm{KL}}(\pi_T(\cdot\mid s_t)\Vert\pi_\theta(\cdot\mid s_t)).
 
 The final expectation uses the teacher's unnormalized probability of reaching a nonterminated prefix at step $t$, as in Appendix A. It includes an actually generated EOS and uses a common ending convention. This identity follows directly by conditioning each term on its prefix. It requires matching support and uses a sum over positions. Averaging each response by its random length, using student prefixes, or selecting only a teacher's beam-search output changes this expression. These choices may be useful, but their objectives should be named separately.
 
-</details>
+---
 
 ### 20.4.3 On-policy distillation: Sampling and differentiation
 

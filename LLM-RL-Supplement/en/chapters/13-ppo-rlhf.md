@@ -150,8 +150,9 @@ At the endpoints, $\lambda=0$ retains only the one-step TD residual, while $\lam
 
 The usual interpretation is a bias–variance tradeoff, but two kinds of bias must be distinguished. With $\lambda=1$, an inaccurate baseline means $G_t^\gamma-V_{\mathrm{old}}(s_t)$ need not be an unbiased numerical estimate of the true advantage. Nevertheless, the baseline is action-independent at the current state, so it does not bias the on-policy policy-gradient estimate when the time weights described in Section 13.2 are used. When $\lambda<1$, errors at subsequent states can enter the expected gradient because those states depend on the current action. With an exact value function and matched sampling, every $\lambda$ has the correct conditional advantage expectation. No single $\lambda$ is best for every task.
 
-<details>
-<summary>Optional: Where value error enters GAE</summary>
+---
+
+**Optional: Where value error enters GAE**
 
 Let $e(s)=V_{\mathrm{old}}(s)-V^{\pi_{\mathrm{old}}}(s)$, with terminal error zero. Comparing GAE formed from the approximate and exact value functions gives
 
@@ -168,7 +169,7 @@ For a segment truncated at a system boundary with nonzero continuation-value err
 $\gamma(\gamma\lambda)^{H_t-1}e(s_{t+H_t})$.
 This explains why termination semantics and bootstrap accuracy affect bias.
 
-</details>
+---
 
 ### 13.3.3 Computing advantages for three tokens
 

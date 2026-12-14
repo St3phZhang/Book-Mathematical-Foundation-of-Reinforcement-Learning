@@ -47,8 +47,9 @@ The complete history $h_j$ contains the information acquired so far. With a fixe
 
 For example, suppose two histories report different blocked cells. If a context organizer reduces both histories to “a query has been made,” the resulting model inputs are identical although the appropriate routes differ. Additional optimization cannot recover an observation that the input representation has discarded.
 
-<details>
-<summary>Further discussion: A belief state summarizes uncertainty</summary>
+---
+
+**Further discussion: A belief state summarizes uncertainty**
 
 When an environment model is known, one way to summarize a history is its conditional distribution over hidden states,
 
@@ -65,7 +66,7 @@ b_{j+1}(z')\propto
 
 Normalize the right-hand side to sum to one. This belief is a sufficient information state under the specified model. [6] In our navigation task, the initial belief assigns probability $1/2$ to each blocked cell. A reliable query makes the belief concentrate on the reported cell. A language model need not explicitly store this two-entry vector, but its context must retain the information required to distinguish those cases. This example explains why a history representation and a short arbitrary summary have different mathematical guarantees.
 
-</details>
+---
 
 ### 18.2.2 One turn and one token
 
@@ -220,8 +221,9 @@ We can also subtract a baseline that depends only on information available befor
 
 For example, $b$ can be a value prediction $V_\phi(h_j)$ held fixed during the policy update. If only $c_j$ is available, $b(c_j)$ still preserves this expectation: it is determined before $u_j$ is sampled. Using $V_\phi(c_j)$ for TD bootstrapping asks for more. The context must contain enough information for the relevant Bellman relationship. A valid action-independent baseline and a sufficient state for value learning are distinct requirements.
 
-<details>
-<summary>Further discussion: Discounting and action duration</summary>
+---
+
+**Further discussion: Discounting and action duration**
 
 If the objective is instead $J=\mathbb E[\sum_j\gamma^{j-1}r_j]$, its gradient is
 
@@ -236,7 +238,7 @@ The outer $\gamma^{j-1}$ belongs to this starting-state discounted objective and
 
 Discounting once per model call, once per token, and once per unit of elapsed time defines three different objectives. If a macro-action lasts $n_j$ primitive time steps, a semi-Markov formulation discounts the next decision by $\gamma^{n_j}$. Rewards accumulated during that action must use the same time scale. [7] For example, primitive rewards $r_{j,0},\ldots,r_{j,n_j-1}$ contribute $\sum_{\ell=0}^{n_j-1}\gamma^\ell r_{j,\ell}$ before the continuation value is added. Dividing a loss by its token count defines a separate weighting rule and does not implement this temporal discounting automatically.
 
-</details>
+---
 
 ## 18.5 A complete worked example: When is a query worthwhile?
 

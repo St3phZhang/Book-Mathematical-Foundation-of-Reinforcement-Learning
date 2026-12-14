@@ -181,8 +181,9 @@ A textual criticism can additionally become an observation for the next agent tu
 
 This optional derivation explains why a continuation-success label estimates the value of a prefix under a specified policy. It is useful for reading process-supervision research; it is not a required ingredient of outcome-reward training.
 
-<details>
-<summary>Derivation: Soft and hard labels from a fixed continuation policy</summary>
+---
+
+**Derivation: Soft and hard labels from a fixed continuation policy**
 
 Human review of every reasoning step can be expensive. Suppose final outcomes are automatically verifiable. Fix a continuation policy $\mu$, independently generate $m$ continuations from prefix $s$, and record terminal success indicators
 
@@ -238,7 +239,7 @@ Math-Shepherd uses these soft and hard estimation ideas [3]. In RL terms, a soft
 
 As the policy changes, old process labels continue to describe the continuation policy that generated them. They may remain useful training data, but are not exact values of the new policy. Recording the completer version, refreshing data when appropriate, and checking labels against independently assessed steps make their meaning clearer.
 
-</details>
+---
 
 A prefix value is an estimate of the remaining outcome, so using it as an immediate reward requires another decision. For example, let a fixed completer always finish the grid task successfully from each nonterminal prefix under consideration. Then every continuation label equals $1$, even if a prefix contains redundant boundary moves. Giving a reward of $1$ after every movement assigns total learned reward $2$ to **R D STOP** and $4$ to **R U D D STOP**, although both earn the same terminal success reward. The second response stays in place on U and on its final D. Perfect value labels have still introduced a length preference. The next section derives a way to use differences of a potential while preserving the original objective.
 
@@ -400,8 +401,9 @@ Dynamic sampling in Chapter 16 retains mixed groups from the current task source
 
 **Tree search** shares prefixes and uses intermediate evaluations to decide which branches receive additional computation. It therefore needs either an evaluation of an unfinished response or further completions from that prefix. The following educational version uses a PUCT selection rule adapted from the search method in AlphaGo Zero [5].
 
-<details>
-<summary>Further discussion: Selection, expansion, evaluation, and backup in MCTS</summary>
+---
+
+**Further discussion: Selection, expansion, evaluation, and backup in MCTS**
 
 Let a state $s$ be a token prefix and an action $a$ be the next token. A full reasoning step can also be treated as an action, provided the candidate-step generation process and prior probabilities are specified. During search, policy and value-model parameters are fixed; only tree statistics change.
 
@@ -475,7 +477,7 @@ N(s,a)^{1/\tau_{\mathrm{search}}}.
 
 The search distribution generally differs from the original model distribution. Visit counts, original policy probabilities, and neural-network parameters are distinct quantities.
 
-</details>
+---
 
 MCTS can concentrate computation on promising prefixes, but can also repeatedly pursue branches that a value model overestimates. Branching factor, prefix-evaluation cost, recoverable mistakes, and step boundaries all matter. Whether search improves on best-of-N at equal cost is an empirical question.
 
