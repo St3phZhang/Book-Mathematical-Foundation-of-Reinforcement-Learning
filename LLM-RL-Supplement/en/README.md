@@ -50,9 +50,9 @@ For the main course, follow the problem, derivation, worked example, and algorit
 
 ## A running example: grid commands, responses, and tool actions
 
-The supplement uses an original four-cell task. The agent starts at $(0,0)$ and seeks $(1,1)$ by generating commands `R`, `D`, `L`, `U`, and `STOP`. A response initially belongs to a three-element candidate set. We then expand it into token decisions, introduce route preferences and variable lengths, and finally add a hidden obstacle and an information-gathering tool.
+The supplement uses an original four-cell task. The agent starts at $`(0,0)`$ and seeks $`(1,1)`$ by generating commands `R`, `D`, `L`, `U`, and `STOP`. A response initially belongs to a three-element candidate set. We then expand it into token decisions, introduce route preferences and variable lengths, and finally add a hidden obstacle and an information-gathering tool.
 
-The basic success reward is $(1,1,0)$ for the three responses. Some chapters instead use preference scores $(2,1,0)$ to distinguish two successful routes. These are different objectives. Each change is declared locally and listed in [Appendix A.5](appendices/notation-and-glossary.md#a5-how-the-running-grid-example-changes).
+The basic success reward is $`(1,1,0)`$ for the three responses. Some chapters instead use preference scores $`(2,1,0)`$ to distinguish two successful routes. These are different objectives. Each change is declared locally and listed in [Appendix A.5](appendices/notation-and-glossary.md#a5-how-the-running-grid-example-changes).
 
 The same example makes it possible to compare probability decompositions, preference losses, group baselines, tool costs, and off-policy corrections with explicit arithmetic. It does not claim to model every property of a real language model.
 

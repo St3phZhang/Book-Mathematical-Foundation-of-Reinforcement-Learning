@@ -13,7 +13,7 @@ python3 LLM-RL-Supplement/examples/toy_text_grid.py --check --plot --output /tmp
 
 The script uses NumPy; Matplotlib is needed only for `--plot`. It does not download a model or contact an inference service. Its outputs are `report.json`, `training.csv`, and, with plotting enabled, `convergence.svg`.
 
-The English-edition preparation reran the shared program on 2026-12-13. All **33 numerical checks passed**. The largest absolute discrepancy was approximately $1.08\times10^{-10}$. The [recorded numerical report](../../examples/results/report.json) contains the individual values, and [Chapter 21](../chapters/21-experiments-and-evaluation.md) develops their interpretation.
+The English-edition preparation reran the shared program on 2026-12-13. All **33 numerical checks passed**. The largest absolute discrepancy was approximately $`1.08\times10^{-10}`$. The [recorded numerical report](../../examples/results/report.json) contains the individual values, and [Chapter 21](../chapters/21-experiments-and-evaluation.md) develops their interpretation.
 
 The adoption-led revision reran the same 33 checks on 2026-12-14 and independently calculated 13 additional examples from the revised chapters. All passed. The [revision verification record](../../review/adoption-verification-2026-12-14.json) records the checks, including a finite-difference comparison for the local OPD gradient; the [independent review record](../../review/adoption-review-2026-12-14.md) separates numerical verification from source and editorial review.
 
@@ -37,7 +37,7 @@ Passing these checks supports the expressions used in the finite examples. It do
 
 ## D.2 A complete optimization example
 
-The program also runs 3,000 steps of exact KL-regularized policy optimization and 3,000 steps of population DPO. The reference distribution is $(0.5,0.25,0.25)$, rewards are $(2,1,0)$, and the KL coefficient is 1. Both procedures approach the analytic optimum
+The program also runs 3,000 steps of exact KL-regularized policy optimization and 3,000 steps of population DPO. The reference distribution is $`(0.5,0.25,0.25)`$, rewards are $`(2,1,0)`$, and the KL coefficient is 1. Both procedures approach the analytic optimum
 
 ```math
 \pi^*=(0.7989726093,\;0.1469627985,\;0.0540645922).

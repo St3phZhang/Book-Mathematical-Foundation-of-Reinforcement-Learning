@@ -12,7 +12,7 @@ A policy gradient must be estimated from samples. For a language model, a respon
 
 We will introduce advantage estimation, a surrogate evaluated on old-policy data, and trust-region or clipping mechanisms in that order. GAE, TRPO, and PPO address different parts of this problem and can be combined with other components.[1–3]
 
-Our default setting is a finite horizon with $\gamma=1$. A generation state is $s_t=(x,a_{<t})$. Freeze the reward model $r_\psi$ and reference policy $\pi_{\mathrm{ref}}$, and construct the regularized reward
+Our default setting is a finite horizon with $`\gamma=1`$. A generation state is $`s_t=(x,a_{\lt t})`$. Freeze the reward model $`r_\psi`$ and reference policy $`\pi_{\mathrm{ref}}`$, and construct the regularized reward
 
 ```math
 r_t^{\mathrm{reg}}
@@ -22,7 +22,7 @@ r_t^{\mathrm{reg}}
 \qquad\text{(13.1)}
 ```
 
-The policy $\pi_{\mathrm{old}}$ is a snapshot taken before this round of sampling. Initially, we assume responses are actually sampled from this distribution. Chapter 19 treats changes caused by temperature, top $p$ sampling, and asynchronous policy versions.
+The policy $`\pi_{\mathrm{old}}`$ is a snapshot taken before this round of sampling. Initially, we assume responses are actually sampled from this distribution. Chapter 19 treats changes caused by temperature, top $`p`$ sampling, and asynchronous policy versions.
 
 ## 13.2 Policy gradients and advantages
 
@@ -45,7 +45,7 @@ R(x,y)\nabla_\theta\log\pi_\theta(a_t\mid s_t)\right].
 \qquad\text{(13.2)}
 ```
 
-For general stepwise rewards, action $a_t$ cannot change rewards already received. Conditional expectation removes the product of past rewards with the current score function, giving the reward-to-go form
+For general stepwise rewards, action $`a_t`$ cannot change rewards already received. Conditional expectation removes the product of past rewards with the current score function, giving the reward-to-go form
 
 ```math
 \nabla_\theta J
@@ -56,9 +56,9 @@ For general stepwise rewards, action $a_t$ cannot change rewards already receive
 ```
 
 There is no discount in (13.3). If the objective is instead
-$J=\mathbb E[\sum_t\gamma^{t-1}r_t]$, the corresponding expansion includes an outer factor $\gamma^{t-1}$ multiplying the gradient term at time $t$. Some presentations absorb this factor into the state-visitation measure. Adding discount only inside $G_t$ does not establish the gradient of the same start-state objective.
+$`J=\mathbb E[\sum_t\gamma^{t-1}r_t]`$, the corresponding expansion includes an outer factor $`\gamma^{t-1}`$ multiplying the gradient term at time $`t`$. Some presentations absorb this factor into the state-visitation measure. Adding discount only inside $`G_t`$ does not establish the gradient of the same start-state objective.
 
-For a fixed state, any action-independent baseline $b(s)$ satisfies
+For a fixed state, any action-independent baseline $`b(s)`$ satisfies
 
 ```math
 \begin{aligned}
@@ -69,7 +69,7 @@ For a fixed state, any action-independent baseline $b(s)$ satisfies
 \end{aligned}
 ```
 
-We may therefore replace $G_t$ with $G_t-b(s_t)$ without changing the expected policy gradient. Taking the baseline to be the state value leads to
+We may therefore replace $`G_t`$ with $`G_t-b(s_t)`$ without changing the expected policy gradient. Taking the baseline to be the state value leads to
 
 ```math
 A^\pi(s,a)=Q^\pi(s,a)-V^\pi(s).
@@ -77,19 +77,19 @@ A^\pi(s,a)=Q^\pi(s,a)-V^\pi(s).
 
 An advantage compares the selected action with the average performance at its state. We need an estimator of this quantity, and its design affects bias, variance, and computational cost.
 
-Chapter 12 checked the total derivative when a KL reward explicitly depends on policy parameters. With a frozen task reward and reference policy, an on-policy score-function estimate can use a detached regularized return at the current policy point. Here we freeze rewards computed from $\pi_{\mathrm{old}}$ and perform several updates around that point. This is a local optimization construction.
+Chapter 12 checked the total derivative when a KL reward explicitly depends on policy parameters. With a frozen task reward and reference policy, an on-policy score-function estimate can use a detached regularized return at the current policy point. Here we freeze rewards computed from $`\pi_{\mathrm{old}}`$ and perform several updates around that point. This is a local optimization construction.
 
 ## 13.3 Generalized advantage estimation
 
 ### 13.3.1 One-step and multistep estimators
 
-The rewards $r_t^{\mathrm{reg}}$ in this subsection are those already constructed from the frozen old policy in (13.1). To keep the discount explicit, define
+The rewards $`r_t^{\mathrm{reg}}`$ in this subsection are those already constructed from the frozen old policy in (13.1). To keep the discount explicit, define
 
 ```math
 G_t^\gamma=\sum_{k=t}^{T}\gamma^{k-t}r_k^{\mathrm{reg}}.
 ```
 
-Let $V_{\phi_{\mathrm{old}}}$ be the value model saved during sampling, abbreviated as $V_{\mathrm{old}}$. It estimates $\mathbb E_{\pi_{\mathrm{old}}}[G_t^\gamma\mid s_t]$ for these same rewards and discount. The main examples use $\gamma=1$. Its one-step TD residual is
+Let $`V_{\phi_{\mathrm{old}}}`$ be the value model saved during sampling, abbreviated as $`V_{\mathrm{old}}`$. It estimates $`\mathbb E_{\pi_{\mathrm{old}}}[G_t^\gamma\mid s_t]`$ for these same rewards and discount. The main examples use $`\gamma=1`$. Its one-step TD residual is
 
 ```math
 \delta_t
@@ -98,9 +98,9 @@ Let $V_{\phi_{\mathrm{old}}}$ be the value model saved during sampling, abbrevia
 \qquad\text{(13.4)}
 ```
 
-After true termination, set $V_{\mathrm{old}}(s_{T+1})=0$. If $V_{\mathrm{old}}$ equals the true old-policy value, the conditional expectation of $\delta_t$ given $(s_t,a_t)$ is the old-policy advantage. An inaccurate value function can introduce error into this estimate.
+After true termination, set $`V_{\mathrm{old}}(s_{T+1})=0`$. If $`V_{\mathrm{old}}`$ equals the true old-policy value, the conditional expectation of $`\delta_t`$ given $`(s_t,a_t)`$ is the old-policy advantage. An inaccurate value function can introduce error into this estimate.
 
-An $n$-step estimator is
+An $`n`$-step estimator is
 
 ```math
 \widehat A_t^{(n)}
@@ -117,11 +117,11 @@ Adding consecutive TD residuals causes the intermediate value terms to cancel:
 \qquad\text{(13.6)}
 ```
 
-Short estimators rely more heavily on the value model. Longer estimators use more observed rewards but are exposed to more future randomness. Generalized advantage estimation, or GAE, combines these estimators using $\lambda\in[0,1]$.[1]
+Short estimators rely more heavily on the value model. Longer estimators use more observed rewards but are exposed to more future randomness. Generalized advantage estimation, or GAE, combines these estimators using $`\lambda\in[0,1]`$.[1]
 
 ### 13.3.2 From a mixture of estimators to a backward recursion
 
-Suppose $H_t=T-t+1$ actions remain before termination. Assign weight $(1-\lambda)\lambda^{n-1}$ to the $n$-step estimator for $n<H_t$, and weight $\lambda^{H_t-1}$ to the final $H_t$-step estimator. These weights sum to 1. Substituting (13.6), the total coefficient of $\delta_{t+l}$ is
+Suppose $`H_t=T-t+1`$ actions remain before termination. Assign weight $`(1-\lambda)\lambda^{n-1}`$ to the $`n`$-step estimator for $`n\lt H_t`$, and weight $`\lambda^{H_t-1}`$ to the final $`H_t`$-step estimator. These weights sum to 1. Substituting (13.6), the total coefficient of $`\delta_{t+l}`$ is
 
 ```math
 \gamma^l\left[
@@ -144,17 +144,17 @@ Thus,
 \qquad\text{(13.7)}
 ```
 
-The recursion computes all advantages in linear time by traversing the trajectory backward. Initialize $\widehat A_{T+1}=0$. Reset it between responses; two adjacent batch entries are not one trajectory.
+The recursion computes all advantages in linear time by traversing the trajectory backward. Initialize $`\widehat A_{T+1}=0`$. Reset it between responses; two adjacent batch entries are not one trajectory.
 
-At the endpoints, $\lambda=0$ retains only the one-step TD residual, while $\lambda=1$ gives $G_t^\gamma-V_{\mathrm{old}}(s_t)$ on a complete terminated trajectory. Intermediate values mix different estimator lengths.
+At the endpoints, $`\lambda=0`$ retains only the one-step TD residual, while $`\lambda=1`$ gives $`G_t^\gamma-V_{\mathrm{old}}(s_t)`$ on a complete terminated trajectory. Intermediate values mix different estimator lengths.
 
-The usual interpretation is a bias–variance tradeoff, but two kinds of bias must be distinguished. With $\lambda=1$, an inaccurate baseline means $G_t^\gamma-V_{\mathrm{old}}(s_t)$ need not be an unbiased numerical estimate of the true advantage. Nevertheless, the baseline is action-independent at the current state, so it does not bias the on-policy policy-gradient estimate when the time weights described in Section 13.2 are used. When $\lambda<1$, errors at subsequent states can enter the expected gradient because those states depend on the current action. With an exact value function and matched sampling, every $\lambda$ has the correct conditional advantage expectation. No single $\lambda$ is best for every task.
+The usual interpretation is a bias–variance tradeoff, but two kinds of bias must be distinguished. With $`\lambda=1`$, an inaccurate baseline means $`G_t^\gamma-V_{\mathrm{old}}(s_t)`$ need not be an unbiased numerical estimate of the true advantage. Nevertheless, the baseline is action-independent at the current state, so it does not bias the on-policy policy-gradient estimate when the time weights described in Section 13.2 are used. When $`\lambda\lt1`$, errors at subsequent states can enter the expected gradient because those states depend on the current action. With an exact value function and matched sampling, every $`\lambda`$ has the correct conditional advantage expectation. No single $`\lambda`$ is best for every task.
 
 ---
 
 **Optional: Where value error enters GAE**
 
-Let $e(s)=V_{\mathrm{old}}(s)-V^{\pi_{\mathrm{old}}}(s)$, with terminal error zero. Comparing GAE formed from the approximate and exact value functions gives
+Let $`e(s)=V_{\mathrm{old}}(s)-V^{\pi_{\mathrm{old}}}(s)`$, with terminal error zero. Comparing GAE formed from the approximate and exact value functions gives
 
 ```math
 \widehat A_t[V_{\mathrm{old}}]
@@ -163,17 +163,17 @@ Let $e(s)=V_{\mathrm{old}}(s)-V^{\pi_{\mathrm{old}}}(s)$, with terminal error ze
 \sum_{l=1}^{H_t-1}(\gamma\lambda)^{l-1}e(s_{t+l}).
 ```
 
-The identity follows by collecting the value-error terms in consecutive TD residuals. The first term depends only on the current state and vanishes in expectation after multiplication by the current score function. Later terms depend on states visited after the current action, so the same cancellation generally does not apply. They all disappear when $\lambda=1$.
+The identity follows by collecting the value-error terms in consecutive TD residuals. The first term depends only on the current state and vanishes in expectation after multiplication by the current score function. Later terms depend on states visited after the current action, so the same cancellation generally does not apply. They all disappear when $`\lambda=1`$.
 
 For a segment truncated at a system boundary with nonzero continuation-value error, retain the boundary term
-$\gamma(\gamma\lambda)^{H_t-1}e(s_{t+H_t})$.
+$`\gamma(\gamma\lambda)^{H_t-1}e(s_{t+H_t})`$.
 This explains why termination semantics and bootstrap accuracy affect bias.
 
 ---
 
 ### 13.3.3 Computing advantages for three tokens
 
-Consider `R D STOP`, with terminal task reward 2. Suppose $\pi_{\mathrm{old}}=\pi_{\mathrm{ref}}$ this round, making its sampled KL penalties zero. The stepwise rewards are $(0,0,2)$. Choose the illustrative value predictions
+Consider `R D STOP`, with terminal task reward 2. Suppose $`\pi_{\mathrm{old}}=\pi_{\mathrm{ref}}`$ this round, making its sampled KL penalties zero. The stepwise rewards are $`(0,0,2)`$. Choose the illustrative value predictions
 
 ```math
 V_{\mathrm{old}}(s_1)=1.2,\qquad
@@ -182,13 +182,13 @@ V_{\mathrm{old}}(s_3)=1.8,\qquad
 V_{\mathrm{old}}(s_4)=0.
 ```
 
-With $\gamma=1$, the residuals are
+With $`\gamma=1`$, the residuals are
 
 ```math
 \delta_1=0.3,\qquad\delta_2=0.3,\qquad\delta_3=0.2.
 ```
 
-For $\lambda=0.5$, compute backward:
+For $`\lambda=0.5`$, compute backward:
 
 ```math
 \widehat A_3=0.2,\qquad
@@ -204,29 +204,29 @@ A corresponding value-learning target is
 \qquad\text{(13.8)}
 ```
 
-Here $\mathrm{sg}$ denotes stop gradient: its numerical value is retained, while the regression target is held fixed when updating the critic. The resulting targets are $(1.7,1.9,2.0)$. If $\lambda=1$, the advantages are $(0.8,0.5,0.2)$, and all three value targets equal the observed return 2. If $\lambda=0$, the advantages are simply $(0.3,0.3,0.2)$.
+Here $`\mathrm{sg}`$ denotes stop gradient: its numerical value is retained, while the regression target is held fixed when updating the critic. The resulting targets are $`(1.7,1.9,2.0)`$. If $`\lambda=1`$, the advantages are $`(0.8,0.5,0.2)`$, and all three value targets equal the observed return 2. If $`\lambda=0`$, the advantages are simply $`(0.3,0.3,0.2)`$.
 
-**How a value error changes the expected update.** Return to the entire grid tree with old response probabilities $(0.5,0.25,0.25)$ and rewards $(2,1,0)$; keep $\gamma=1$ and $\pi_{\mathrm{old}}=\pi_{\mathrm{ref}}$. At the root let $p=\sigma(\alpha)=0.75$ denote the probability of `R`. The `R` branch contains the responses with probabilities 0.5 and 0.25 and rewards 2 and 0, respectively; the `D` branch contains the response with probability 0.25 and reward 1. Thus the true continuation values are $V^\pi(R)=(0.5\times2+0.25\times0)/0.75=4/3$ and $V^\pi(D)=1$, so
+**How a value error changes the expected update.** Return to the entire grid tree with old response probabilities $`(0.5,0.25,0.25)`$ and rewards $`(2,1,0)`$; keep $`\gamma=1`$ and $`\pi_{\mathrm{old}}=\pi_{\mathrm{ref}}`$. At the root let $`p=\sigma(\alpha)=0.75`$ denote the probability of `R`. The `R` branch contains the responses with probabilities 0.5 and 0.25 and rewards 2 and 0, respectively; the `D` branch contains the response with probability 0.25 and reward 1. Thus the true continuation values are $`V^\pi(R)=(0.5\times2+0.25\times0)/0.75=4/3`$ and $`V^\pi(D)=1`$, so
 
 ```math
 \frac{\partial J}{\partial\alpha}
 =p(1-p)\left(\tfrac43-1\right)=0.0625.
 ```
 
-Now use a critic with $V_{\mathrm{old}}(s_1)=1.25$, $V_{\mathrm{old}}(R)=2$, and $V_{\mathrm{old}}(D)=1$. The first-step TD residual is $0.75$ after `R` and $-0.25$ after `D`. Its expected score-weighted update is
+Now use a critic with $`V_{\mathrm{old}}(s_1)=1.25`$, $`V_{\mathrm{old}}(R)=2`$, and $`V_{\mathrm{old}}(D)=1`$. The first-step TD residual is $`0.75`$ after `R` and $`-0.25`$ after `D`. Its expected score-weighted update is
 
 ```math
 0.75(1-0.75)(0.75)
 +0.25(-0.75)(-0.25)=0.1875.
 ```
 
-Thus $\lambda=0$ overestimates this gradient even with unlimited rollout samples. With $\lambda=1$ and complete trajectories, the subsequent value terms telescope away and the expectation returns to $0.0625$. This example isolates bootstrap bias; it does not compare the estimators' variances.
+Thus $`\lambda=0`$ overestimates this gradient even with unlimited rollout samples. With $`\lambda=1`$ and complete trajectories, the subsequent value terms telescope away and the expectation returns to $`0.0625`$. This example isolates bootstrap bias; it does not compare the estimators' variances.
 
 **Termination and truncation.** A genuine terminal EOS leaves no future reward, so the successor value is zero. If a system merely cuts a segment from an environment trajectory that will continue, the boundary generally requires bootstrapping. If the task itself defines reaching the length budget as terminal and assigns a score there, follow that task definition. A single unexplained `done` flag cannot resolve these different cases.
 
 ## 13.4 Why save an old policy?
 
-Suppose responses were generated by $\pi_{\mathrm{old}}$, but the current parameters have changed to $\theta$. Define the token probability ratio
+Suppose responses were generated by $`\pi_{\mathrm{old}}`$, but the current parameters have changed to $`\theta`$. Define the token probability ratio
 
 ```math
 \rho_t(\theta)=
@@ -243,7 +243,7 @@ w(y)=\frac{\pi_\theta(y\mid x)}{\pi_{\mathrm{old}}(y\mid x)}
 ```
 
 Under support coverage and integrability,
-$\mathbb E_{\pi_\theta}f=\mathbb E_{\pi_{\mathrm{old}}}[wf]$.
+$`\mathbb E_{\pi_\theta}f=\mathbb E_{\pi_{\mathrm{old}}}[wf]`$.
 The product of many ratios can have high variance.
 
 PPO uses a different object: a local surrogate,
@@ -255,7 +255,7 @@ L^{\mathrm{sur}}(\theta)
 \qquad\text{(13.10)}
 ```
 
-The advantages are fixed during optimization. Differentiating at $\theta=\theta_{\mathrm{old}}$, where $\rho_t=1$, gives
+The advantages are fixed during optimization. Differentiating at $`\theta=\theta_{\mathrm{old}}`$, where $`\rho_t=1`$, gives
 
 ```math
 \left.\nabla_\theta L^{\mathrm{sur}}\right|_{\theta_{\mathrm{old}}}
@@ -295,9 +295,9 @@ D_{\mathrm{KL}}\big(
 \qquad\text{(13.12)}
 ```
 
-Here $d_{\mathrm{old}}$ is a specified old-policy state-visitation distribution, with time included in the finite-horizon state, and $\eta_{\mathrm{KL}}$ is the allowed average KL change. The new policy is the denominator of this KL. This is a local update constraint, distinct from Chapter 12's objective penalty relative to a fixed reference policy.[2]
+Here $`d_{\mathrm{old}}`$ is a specified old-policy state-visitation distribution, with time included in the finite-horizon state, and $`\eta_{\mathrm{KL}}`$ is the allowed average KL change. The new policy is the denominator of this KL. This is a local update constraint, distinct from Chapter 12's objective penalty relative to a fixed reference policy.[2]
 
-Near the old parameters, let $\Delta=\theta-\theta_{\mathrm{old}}$. A first-order objective approximation and second-order KL approximation give
+Near the old parameters, let $`\Delta=\theta-\theta_{\mathrm{old}}`$. A first-order objective approximation and second-order KL approximation give
 
 ```math
 \max_\Delta g^\top\Delta,\qquad
@@ -305,7 +305,7 @@ Near the old parameters, let $\Delta=\theta-\theta_{\mathrm{old}}$. A first-orde
 \qquad\text{(13.13)}
 ```
 
-where $g$ is the surrogate gradient. Why does the KL approximation start at second order? At identical policies, KL is zero and minimized, so its first derivative vanishes.
+where $`g`$ is the surrogate gradient. Why does the KL approximation start at second order? At identical policies, KL is zero and minimized, so its first derivative vanishes.
 
 Let
 $`u(s,a)=\left.\nabla_\theta\log\pi_\theta(a\mid s)\right\rvert_{\theta_{\mathrm{old}}}`$.
@@ -316,14 +316,14 @@ F=\mathbb E_{s\sim d_{\mathrm{old}},a\sim\pi_{\mathrm{old}}}
 [u(s,a)u(s,a)^\top].
 ```
 
-This is the Fisher information matrix. The quadratic form measures the local distribution change caused by a parameter step. If $F$ is invertible and $g\ne0$, introduce a multiplier $\kappa>0$. Differentiating $g^\top\Delta-\kappa(\tfrac12\Delta^\top F\Delta-\eta_{\mathrm{KL}})$ gives
+This is the Fisher information matrix. The quadratic form measures the local distribution change caused by a parameter step. If $`F`$ is invertible and $`g\ne0`$, introduce a multiplier $`\kappa>0`$. Differentiating $`g^\top\Delta-\kappa(\tfrac12\Delta^\top F\Delta-\eta_{\mathrm{KL}})`$ gives
 
 ```math
 g-\kappa F\Delta=0,\qquad
 \Delta=\kappa^{-1}F^{-1}g.
 ```
 
-The nonzero linear objective uses the full quadratic budget, so $\tfrac{1}{2\kappa^2}g^\top F^{-1}g=\eta_{\mathrm{KL}}$. Solving for $\kappa$ gives
+The nonzero linear objective uses the full quadratic budget, so $`\tfrac{1}{2\kappa^2}g^\top F^{-1}g=\eta_{\mathrm{KL}}`$. Solving for $`\kappa`$ gives
 
 ```math
 \Delta^*
@@ -331,15 +331,15 @@ The nonzero linear objective uses the full quadratic budget, so $\tfrac{1}{2\kap
 \qquad\text{(13.14)}
 ```
 
-For a two-action prefix, write the first-action probability as $p=\sigma(\theta)$. The action score functions are $1-p$ and $-p$, so
+For a two-action prefix, write the first-action probability as $`p=\sigma(\theta)`$. The action score functions are $`1-p`$ and $`-p`$, so
 
 ```math
 F=p(1-p)^2+(1-p)p^2=p(1-p).
 ```
 
-At $p=1/2$, if only the first action receives reward 1, then $g=p(1-p)=1/4$. With $\eta_{\mathrm{KL}}=0.005$, (13.14) gives $\Delta^*=0.2$ and a new probability of approximately $0.5498$. The KL between these two Bernoulli distributions can be computed directly to check the local approximation.
+At $`p=1/2`$, if only the first action receives reward 1, then $`g=p(1-p)=1/4`$. With $`\eta_{\mathrm{KL}}=0.005`$, (13.14) gives $`\Delta^*=0.2`$ and a new probability of approximately $`0.5498`$. The KL between these two Bernoulli distributions can be computed directly to check the local approximation.
 
-If $g=0$, the local linear model supplies no improvement direction; choose $\Delta=0$ rather than evaluate (13.14) with a zero denominator. Neural-network parameter redundancy can also make $F$ singular. Practical algorithms use Fisher-vector products, approximate linear solves such as conjugate gradients, damping, and line searches, rather than explicitly forming a large inverse.
+If $`g=0`$, the local linear model supplies no improvement direction; choose $`\Delta=0`$ rather than evaluate (13.14) with a zero denominator. Neural-network parameter redundancy can also make $`F`$ singular. Practical algorithms use Fisher-vector products, approximate linear solves such as conjugate gradients, damping, and line searches, rather than explicitly forming a large inverse.
 
 TRPO's theoretical improvement analysis motivates constrained updates. The practical use of average constraints, finite samples, and approximate solves differs from the ideal assumptions in that analysis. It does not guarantee that every implemented update improves true return.
 
@@ -369,7 +369,7 @@ Normalization is part of the update definition. Dividing each response by its ow
 
 ### 13.6.1 Why use both clipping and a minimum?
 
-Hold $A$ fixed and view (13.15) as a function of $\rho$. If $A>0$,
+Hold $`A`$ fixed and view (13.15) as a function of $`\rho`$. If $`A>0`$,
 
 ```math
 \ell^{\mathrm{clip}}(\rho)=
@@ -382,12 +382,12 @@ Hold $A$ fixed and view (13.15) as a function of $\rho$. If $A>0$,
 
 Increasing a good action's probability improves this sample term until the upper threshold is reached. Beyond the threshold, the term supplies no additional benefit for increasing it.
 
-If $A<0$,
+If $`A\lt0`$,
 
 ```math
 \ell^{\mathrm{clip}}(\rho)=
 \begin{cases}
-(1-\epsilon)A,&\rho<1-\epsilon,\\
+(1-\epsilon)A,&\rho\lt1-\epsilon,\\
 \rho A,&\rho\ge1-\epsilon.
 \end{cases}
 \qquad\text{(13.18)}
@@ -395,22 +395,22 @@ If $A<0$,
 
 Reducing a bad action's probability improves the term until the lower threshold is reached. However, increasing the bad action's probability remains penalized even when the ratio exceeds the upper threshold.
 
-For $\epsilon=0.2$:
+For $`\epsilon=0.2`$:
 
-| Advantage $A$ | Ratio $\rho$ | Unclipped term $\rho A$ | Clipped objective | Interpretation |
+| Advantage $`A`$ | Ratio $`\rho`$ | Unclipped term $`\rho A`$ | Clipped objective | Interpretation |
 |---:|---:|---:|---:|---|
 | 2 | 1.4 | 2.8 | 2.4 | Further increase of a good action receives no extra benefit |
 | 2 | 0.6 | 1.2 | 1.2 | Reducing a good action remains unfavorable |
 | -2 | 0.6 | -1.2 | -1.6 | Further decrease of a bad action receives no extra benefit |
 | -2 | 1.4 | -2.8 | -2.8 | Increasing a bad action remains penalized |
 
-Using only $\mathrm{clip}(\rho)A$ would also remove some penalties in unfavorable directions. The minimum preserves those penalties.
+Using only $`\mathrm{clip}(\rho)A`$ would also remove some penalties in unfavorable directions. The minimum preserves those penalties.
 
 ### 13.6.2 What clipping does not guarantee
 
 Each clipped sample term is no larger than its corresponding unclipped term. This is a lower bound on that surrogate term, not a global lower bound on true return.
 
-PPO also does not project every probability ratio into $[1-\epsilon,1+\epsilon]$. Parameters are shared across samples. Even when one sample's own gradient becomes zero, other updates can change its probability. Probabilities of unobserved actions can change as well. Implementations may therefore monitor KL relative to the old policy and stop a round early when the observed change becomes too large.
+PPO also does not project every probability ratio into $`[1-\epsilon,1+\epsilon]`$. Parameters are shared across samples. Even when one sample's own gradient becomes zero, other updates can change its probability. Probabilities of unobserved actions can change as well. Implementations may therefore monitor KL relative to the old policy and stop a round early when the observed change becomes too large.
 
 ## 13.7 A response-level PPO calculation
 
@@ -421,9 +421,9 @@ To inspect the objective directly, temporarily treat each complete response as o
 \qquad R=(2,1,0).
 ```
 
-The old mean reward is 1.25, so exact advantages are $(0.75,-0.25,-1.25)$. Consider the candidate policy $(0.6,0.25,0.15)$, whose ratios are $(1.2,1,0.6)$.
+The old mean reward is 1.25, so exact advantages are $`(0.75,-0.25,-1.25)`$. Consider the candidate policy $`(0.6,0.25,0.15)`$, whose ratios are $`(1.2,1,0.6)`$.
 
-For $\epsilon=0.2$,
+For $`\epsilon=0.2`$,
 
 ```math
 \begin{aligned}
@@ -441,9 +441,9 @@ L^{\mathrm{clip}}
 =0.1375.
 ```
 
-The unclipped surrogate is $0.2$. Their difference comes from $y_C$: its probability has already fallen enough that its clipped term does not reward further reduction.
+The unclipped surrogate is $`0.2`$. Their difference comes from $`y_C`$: its probability has already fallen enough that its clipped term does not reward further reduction.
 
-Because this example is enumerable, we can additionally inspect the true regularized objective. With $\beta=1$, the new mean reward is $1.45$, the KL is approximately $0.032769$, and the objective is approximately $1.417231$, exceeding the old value $1.25$. This verifies the particular candidate change. It is not a guarantee about arbitrary PPO updates.
+Because this example is enumerable, we can additionally inspect the true regularized objective. With $`\beta=1`$, the new mean reward is $`1.45`$, the KL is approximately $`0.032769`$, and the objective is approximately $`1.417231`$, exceeding the old value $`1.25`$. This verifies the particular candidate change. It is not a guarantee about arbitrary PPO updates.
 
 ## 13.8 Combining the components in RLHF
 
@@ -455,11 +455,11 @@ The following five roles should be distinguished. They need not correspond to fi
 
 | Role | Updated within this round? | Purpose |
 |---|---|---|
-| Current policy $\pi_\theta$ | Yes | Computes current log probabilities and receives policy updates |
-| Old policy $\pi_{\mathrm{old}}$ | No | Generates rollouts and supplies ratio denominators |
-| Reference policy $\pi_{\mathrm{ref}}$ | No | Defines the regularization cost |
-| Reward model $r_\psi$ | Usually no | Scores completed responses |
-| Value model $V_\phi$ | Yes | Predicts remaining return and supports advantage estimation |
+| Current policy $`\pi_\theta`$ | Yes | Computes current log probabilities and receives policy updates |
+| Old policy $`\pi_{\mathrm{old}}`$ | No | Generates rollouts and supplies ratio denominators |
+| Reference policy $`\pi_{\mathrm{ref}}`$ | No | Defines the regularization cost |
+| Reward model $`r_\psi`$ | Usually no | Scores completed responses |
+| Value model $`V_\phi`$ | Yes | Predicts remaining return and supports advantage estimation |
 
 Old-policy log probabilities and old value predictions can be stored as tensors for the sampled data. A frozen old-model copy is not required for every later use of those quantities. Even if the reference and old policies coincide in the first round, they generally separate in later rounds.
 
@@ -472,7 +472,7 @@ L_V(\phi)=\frac{1}{2B}\sum_{i,t}
 \qquad\text{(13.19)}
 ```
 
-The policy loss for minimization is $L_\pi=-L^{\mathrm{clip}}$. Entropy bonuses, value clipping, reward normalization, and auxiliary supervised losses are additional choices; none is automatically contained in (13.15). If policy and value models share parameters, the value loss also affects the policy through those shared parameters.
+The policy loss for minimization is $`L_\pi=-L^{\mathrm{clip}}`$. Entropy bonuses, value clipping, reward normalization, and auxiliary supervised losses are additional choices; none is automatically contained in (13.15). If policy and value models share parameters, the value loss also affects the policy through those shared parameters.
 
 InstructGPT also studied PPO-ptx, which mixes pretraining language-model gradients into post-training.[4] In our notation,
 
@@ -484,7 +484,7 @@ J_{\mathrm{total}}(\theta)
 \qquad\text{(13.20)}
 ```
 
-The second term is still maximum likelihood on pretraining data. Combining it with an RL objective does not change the mathematical nature of that term. We use $\alpha_{\mathrm{ptx}}$ to distinguish its weight from the discount factor $\gamma$.
+The second term is still maximum likelihood on pretraining data. Combining it with an RL objective does not change the mathematical nature of that term. We use $`\alpha_{\mathrm{ptx}}`$ to distinguish its weight from the discount factor $`\gamma`$.
 
 ### Algorithm 13.1: A teaching implementation of PPO-RLHF
 
@@ -530,9 +530,9 @@ PPO is a policy optimization algorithm. RLHF describes learning from objectives 
 
 A critic supplies a value baseline and bootstrap estimates, trading extra computation and approximation error for potentially lower variance. The clipping formula itself only needs advantage estimates. They need not come from a separate critic. Chapter 15 discusses alternatives without a trained value model.
 
-**Is reducing $\epsilon$ equivalent to increasing $\beta$?**
+**Is reducing $`\epsilon`$ equivalent to increasing $`\beta`$?**
 
-No. The clipping parameter controls a local update relative to the old policy, while $\beta$ defines the objective relative to a fixed reference. Many small updates can accumulate into a large departure from that reference.
+No. The clipping parameter controls a local update relative to the old policy, while $`\beta`$ defines the objective relative to a fixed reference. Many small updates can accumulate into a large departure from that reference.
 
 **Why not recompute old log probabilities after every update?**
 
@@ -546,29 +546,29 @@ That is an initialization choice. Their subsequent objectives and roles remain d
 
 ### Exercise 13.1: The endpoints of GAE
 
-Using the rewards and values in Section 13.3.3, compute the advantages for $\lambda=0$ and $\lambda=1$ and explain their difference.
+Using the rewards and values in Section 13.3.3, compute the advantages for $`\lambda=0`$ and $`\lambda=1`$ and explain their difference.
 
-**Solution outline.** At $\lambda=0$, the result is $(0.3,0.3,0.2)$. At $\lambda=1$, it is $(0.8,0.5,0.2)$. The latter subtracts the current value from the observed return; the former uses one reward and a next-state value estimate.
+**Solution outline.** At $`\lambda=0`$, the result is $`(0.3,0.3,0.2)`$. At $`\lambda=1`$, it is $`(0.8,0.5,0.2)`$. The latter subtracts the current value from the observed return; the former uses one reward and a next-state value estimate.
 
 ### Exercise 13.2: Clipping directions
 
-Let $A=-3$ and $\epsilon=0.2$. Compute the clipped objective at $\rho=0.5$ and $\rho=1.5$.
+Let $`A=-3`$ and $`\epsilon=0.2`$. Compute the clipped objective at $`\rho=0.5`$ and $`\rho=1.5`$.
 
-**Solution outline.** The first value is $\min(-1.5,-2.4)=-2.4$; the second is $\min(-4.5,-3.6)=-4.5$. Increasing a bad action remains penalized beyond the upper clipping threshold.
+**Solution outline.** The first value is $`\min(-1.5,-2.4)=-2.4`$; the second is $`\min(-4.5,-3.6)=-4.5`$. Increasing a bad action remains penalized beyond the upper clipping threshold.
 
 ### Exercise 13.3: Token ratios and response ratios
 
-A three-token response has ratios $1.1$, $0.9$, and $1.2$. Find the exact response importance weight. Can the average ratio replace it?
+A three-token response has ratios $`1.1`$, $`0.9`$, and $`1.2`$. Find the exact response importance weight. Can the average ratio replace it?
 
-**Solution outline.** The exact weight is $1.1\times0.9\times1.2=1.188$. The average is approximately $1.0667$. They are different quantities, and the average does not satisfy the exact importance-sampling identity in general.
+**Solution outline.** The exact weight is $`1.1\times0.9\times1.2=1.188`$. The average is approximately $`1.0667`$. They are different quantities, and the average does not satisfy the exact importance-sampling identity in general.
 
 ### Exercise 13.4: The surrogate gradient at the old policy
 
 Prove
-$\nabla_\theta\rho_t(\theta)=\rho_t(\theta)\nabla_\theta\log\pi_\theta(a_t\mid s_t)$
+$`\nabla_\theta\rho_t(\theta)=\rho_t(\theta)\nabla_\theta\log\pi_\theta(a_t\mid s_t)`$
 and use it to explain (13.11).
 
-**Solution outline.** The denominator is constant during differentiation. At the old parameters, $\rho_t=1$, giving the advantage-weighted score function. The advantage must be detached in this calculation.
+**Solution outline.** The denominator is constant during differentiation. At the old parameters, $`\rho_t=1`$, giving the advantage-weighted score function. The advantage must be detached in this calculation.
 
 ### Exercise 13.5: Two roles for KL
 

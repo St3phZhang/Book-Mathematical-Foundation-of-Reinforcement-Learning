@@ -4,7 +4,7 @@
     {
       "chapter": 11,
       "file": "LLM-RL-Supplement/en/chapters/11-language-model-as-policy.md",
-      "whitespace_tokens": 3766,
+      "whitespace_tokens": 3770,
       "equation_tags": 18,
       "exercises": [
         "11.1",
@@ -47,7 +47,7 @@
     {
       "chapter": 13,
       "file": "LLM-RL-Supplement/en/chapters/13-ppo-rlhf.md",
-      "whitespace_tokens": 3984,
+      "whitespace_tokens": 3986,
       "equation_tags": 20,
       "exercises": [
         "13.1",
@@ -104,7 +104,7 @@
     {
       "chapter": 15,
       "file": "LLM-RL-Supplement/en/chapters/15-reinforce-rloo-grpo.md",
-      "whitespace_tokens": 4421,
+      "whitespace_tokens": 4422,
       "equation_tags": 22,
       "exercises": [
         "15.1",
@@ -127,7 +127,7 @@
     {
       "chapter": 16,
       "file": "LLM-RL-Supplement/en/chapters/16-stable-reasoning-optimization.md",
-      "whitespace_tokens": 4873,
+      "whitespace_tokens": 4874,
       "equation_tags": 18,
       "exercises": [
         "16.1",
@@ -172,7 +172,7 @@
     {
       "chapter": 18,
       "file": "LLM-RL-Supplement/en/chapters/18-multiturn-agent-rl.md",
-      "whitespace_tokens": 5178,
+      "whitespace_tokens": 5184,
       "equation_tags": 17,
       "exercises": [
         "18.1",
@@ -250,7 +250,7 @@
     {
       "chapter": 21,
       "file": "LLM-RL-Supplement/en/chapters/21-experiments-and-evaluation.md",
-      "whitespace_tokens": 5042,
+      "whitespace_tokens": 5043,
       "equation_tags": 13,
       "exercises": [
         "21.1",

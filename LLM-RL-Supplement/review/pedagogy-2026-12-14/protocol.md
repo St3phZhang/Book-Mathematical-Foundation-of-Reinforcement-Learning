@@ -1,41 +1,57 @@
-# Original-book comparison units and normalization
+# 本轮教材审阅与匿名对照协议
 
-This provenance record is for the disclosed audit, and is excluded from reader packets. The transcribed source excerpts themselves are not redistributed.
+执行基线：`919429c26b466da6b9e62799f222fb149e125079`；原书上游 main：`05c6c971818c1bb44ad9638b22bab12a35a976c3`。范围为中英文第 11—21 章，原书 PDF 和其他原书材料保持原样。
 
-| Local unit | Source | Complete span | PDF pages (1-based) | Printed pages | Teaching task |
-|---|---|---|---|---|---|
-| unit_alpha.md | Chapter 2 | Complete §§2.3 and 2.4 | 5–8 | 19–22 | Motivate a mathematical object, derive its recursion step by step, interpret known/unknown quantities |
-| unit_beta.md | Chapter 9 | Complete §9.4 | 20–22 | 210–212 | Translate an expectation-gradient identity into a sampled algorithm, explain its update direction and sampling assumptions |
-| unit_gamma.md | Chapter 10 | Chapter introduction's actor/critic definition paragraph plus complete §10.1 including Algorithm 10.1 | 1–3 | 215–217 | Combine a policy update with learned value estimation and state an executable algorithm |
-| unit_delta.md | Chapter 10 | Complete §10.2.1 and §10.2.2, including Box 10.1 and Algorithm 10.2 | 3–7 | 217–221 | Baseline invariance, variance minimization, approximation, then actor-critic |
-| unit_epsilon.md | Chapter 10 | Complete §10.3.1, including Figure 10.2 | 7–10 | 221–224 | Derive a sampling correction; numerical example and support failure counterexample |
+## 先确定材料，再读取评价
 
-Source files are read from fork commit `919429c26b466da6b9e62799f222fb149e125079` and remain unchanged. The original PDF pages were extracted locally as `chN-pageXX.txt`; these temporary transcriptions are not repository deliverables. Page images were visually inspected for the baseline proof and importance-sampling figure. All equations were manually reconstructed from extraction; the optimal-baseline proof was checked against the PDF image.
+主 agent 先阅读原书的策略梯度、actor-critic 与重要性采样代表性小节，再将新增章节分为 11—14、15—17、18—21 三组。各组完整检查中英文，独占修改对应正文；主 agent 负责符号、跨章衔接、格式、统一验证和整合。旧审阅记录不作为本轮盲评结果。
 
-Normalization:
+本轮借鉴 [P-Accept](https://github.com/mikutyan4/P-Accept/tree/28287898e991015d61127e95e5bf424976d86539) 的匿名来源映射隔离、随机换序和 A/B—B/A 对照方法，不运行录用概率模型。实现依据为 `src/p_accept/blind.py` 中的 `SealedPool` 和 `src/p_accept/ranking.py` 中的配对换序逻辑。教材单元必须保留完整推导，未采用原项目对超长正文的首尾截取。
 
-- Removed running headers, page numbers, chapter/section/algorithm/box/figure source numbers, bibliographic numbers and source-identifying cross references.
-- Renumbered equations locally; replaced external cross references with descriptive prerequisite/topic references rather than deleting their substantive claim.
-- Converted PDF mathematics to LaTeX, repaired ligatures and broken lines, normalized set fonts and conditional bars. Kept reasoning, examples, caveats and conclusions, including debatable original statements.
-- Inserted a clearly marked prerequisites paragraph for each unit so a self-contained packet retains the earlier context. These short paragraphs are editorial framing; the candidate units must receive equivalent framing, and reviewers must not credit that framing as authored exposition.
-- Moved algorithm boxes to the end of their sections to remove page-float interruptions without changing steps or formulas. The original A2C algorithm floats before the last sentence of §10.2.2; it is placed after that sentence here. The REINFORCE algorithm similarly appears after the section discussion here.
-- In gamma, replaced the chapter intro's opening/deictic references with neutral section references and corrected the obvious article typo “an critic” to “a critic”; no mathematical content changed. Its added intro is original-source content, not newly invented exposition.
-- Epsilon's figure is a direct PDF crop of the chart only, with its caption transcribed and identifier removed. To prevent filenames leaking roles, copy it under a new opaque name when constructing packets. If the reviewer cannot inspect images, provide equivalent accessibility text to both sides and disclose this limit.
+每章预先选择连续的完整教学小节；不是对整章做盲评。相同选段和原书对照沿各轮保留，不根据胜负换对照。两侧统一为英文 Markdown，保留数学、算法、例子与必要图形，删除来源、章号、参考文献编号及新旧身份线索，公式局部重编号。原书 PDF 的数学由人工转录，并对照页面核查；不改进原书自身的推导。双方补充清楚标记的前置知识，仅用于理解，不计入写作评价。
 
-The units deliberately preserve original caveats and imperfections. In particular, alpha reproduces the statement `p(r(s')|s,a)=p(s'|s,a)` (valid only under suitable uniqueness conditions, while the final next-state reward expectation is valid more generally). Beta reproduces the original local Taylor reasoning and its exploration discussion; it should not be silently upgraded in the reference. Gamma is shorter than other units (~550 prose words); use it only for comparably short integration/algorithm units or combine it with a matching complete unit, rather than padding it.
+## 固定配对
 
-This source map must never enter fresh-context reviewer instructions. The presence of an original flaw also does not justify copying it into new instructional material.
+| 新增章节完整单元 | 原书完整单元 | 共同教学任务 | 先验可比性 |
+|---|---|---|---|
+| 11.4—11.5 | 10.2 | 构造和解释策略学习估计器 | 中 |
+| 12.4—12.6 | 2.3—2.4 | 从价值/目标推导局部与整体关系 | 中 |
+| 13.2—13.3 | 10.2 | baseline、TD 与优势估计 | 高 |
+| 14.2—14.3 | 9.4 | 从概率恒等式导出并解释策略更新 | 中 |
+| 15.3—15.4 | 10.2 | baseline 不变性与采样更新 | 高 |
+| 16.2 | 10.3.1 | 样本权重对估计器的影响 | 中 |
+| 17.4—17.5 | 2.3—2.4 | 局部反馈与轨迹价值的关系 | 中 |
+| 18.4—18.5 | 10.2 | 信用分配推导与价值基线 | 中 |
+| 19.3—19.4 | 10.3.1 | 重要性采样、方差与支持集限制 | 高 |
+| 20.2—20.3 | 10.2 | 目标推导、近似条件与算法 | 中 |
+| 21.3—21.4 | 10.3.1 | 精确期望、数值估计与结果解释 | 中 |
 
-## Prerequisite-context correction before the final comparison
+20 章另需 Jensen/EM 前置，21 章还包含优化实验解释；这些差异降低排序的归因能力。原书对照重复出现，11 组判断也不能视为 11 个独立统计样本。
 
-An independent method audit checked the surrounding original chapters after the second reader group. The final packets add unscored source-context summaries, with both text and hashes recorded in their manifests:
+## 独立评审和修订顺序
 
-- Alpha: the preceding deterministic return/cycle examples (Chapter 2, PDF page 4, printed 18) and the continuing target-cell convention (Chapter 1, PDF/printed pages 7 and 10).
-- Beta/delta: the distinct initial-distribution value, stationary value and average-reward objectives, and their occupancy weights/approximation status (Chapter 9, PDF pages 3–8, 12–15 and 19; printed 193–198, 202–205 and 209). The trajectory-reuse sampling limitation is explicitly discussed on PDF page 22, printed 212; beta already includes that discussion.
-- Epsilon: finite-valued random variables and the already-proved i.i.d. sample-mean variance formula (Chapter 5, PDF pages 2 and 4; printed 78 and 80).
+1. 在修改前保存全部 22 章基线。第一组盲评读取该冻结版本，编辑人员可以同时依据逐章审查准备修改。
+2. 每次盲评新建两名 `fork_turns=none` agents，不复用作者、前轮评审者或其上下文。它们只收到指定匿名包、统一标准和输出位置，不收到仓库路径、来源映射、既往结果或目标一侧身份。
+3. 每组先随机决定 A/B 排列，第二名评审必交换两侧；两位评审的 11 组阅读顺序另行洗牌。后续轮次更换匿名编号和顺序。随机种子为 `831674205`，实现另外混入轮次与读者编号；保存正文 SHA-256 和实际顺序。
+4. 逐项评价清晰度、推导完整性、内容取舍、连贯性，给出相对关系与具体依据。允许相近或无法比较。数学阻断问题单独列出，不能用其他维度抵消。
+5. 解盲后主 agent核实问题，合并逐章审查和盲评意见，完成第一轮修改并提交。再次独立盲评后完成第二轮修订并提交，随后用新评审者检查剩余问题与评价稳定性。
 
-The anchor bodies remain unchanged. Criticisms caused by missing prerequisites in the earlier packets are not counted as defects of the original book. Rankings across this context correction are not a controlled measure of manuscript improvement.
+计划上限为三轮实质修订。最低为两轮审阅与修订；停止依据是已发现的关键缺陷得到处理、没有持续出现同类重大教学缺口、剩余判断趋于稳定。不要求新增材料胜过原书，也不根据排名机械增添内容。未消除的差异、分歧和未验证部分如实记录。
+
+## 范围和解释限制
+
+- 同一模型的全新上下文可以减少作者自评和前轮意见污染，仍有共同模型偏差；不等同于独立人类读者实验。
+- 来源隔离依靠评审任务约束及不提供映射；共享工作区不是操作系统权限沙箱。评审不获授权读取其他目录或网络。
+- 技术内容仍可能泄露年代或知识范围，不能声称消除了所有来源推测。
+- 原书作为教学参照，其个别表述也可被质疑；不修改原书来提高对照质量，也不把其错误复制到新增教材。
+- 盲评使用英文原文消除直接翻译比较；中文版另行逐章审阅，英文排名不能证明中文语言质量。
+- 公式编译、表格解析、局部视觉核验和有限数值实验各有范围，不证明全部数学定理或真实模型训练结果。
+- 不再公开原书长篇转录摘录。提交选段来源、匿名化方式、文本哈希、排列和原始评审结果，以便核查实际流程。
 
 ## 执行中的方法修正
 
 第一组后的回指修复和第二组后的前置知识补充均在报告中单列。最后一组恢复原书前文已给出的目标/占用权重、实际采样近似、continuing 网格与有限取值方差背景，不修改对照正文。双方无评分的 context 文字及哈希写入 manifest，正文哈希继续单独保留。原配对、四维标准、换序规则及允许不可比的原则保持不变。前两组由语境缺失放大的原书缺陷判断不作为达标证据，也不将跨轮排名变化全部归因于教材修改。
+
+## 协议文件恢复说明
+
+终检发现本文件在后续整理中被选段来源说明覆盖，现从首轮提交 `39b547f` 恢复上述完整协议，并保留执行中的方法修正。选段页码和前置补充来源单独保留于 [anchor-sources.md](anchor-sources.md)。首轮提交可证明这些规则在后续轮次之前已归档；它不单独证明第一组评审启动前存在外部时间戳登记。

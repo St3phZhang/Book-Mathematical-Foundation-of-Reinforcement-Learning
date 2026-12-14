@@ -3,7 +3,7 @@
   "version": "0.19.1",
   "language": "en",
   "scope": "Canonical chapters, appendices, and contents; no duplicated BOOK.md",
-  "github_compatibility": "Checks the observed operatorname failure and parses math fences and protected inline math; live rendering still requires separate verification.",
+  "github_compatibility": "Checks observed operatorname, raw-less-than and nested-fence failures; parses protected inline math. Live rendering still requires separate verification.",
   "files": [
     {
       "file": "README.md",
@@ -18,7 +18,7 @@
     {
       "file": "chapters/12-reward-and-kl.md",
       "display": 34,
-      "inline": 144
+      "inline": 145
     },
     {
       "file": "chapters/13-ppo-rlhf.md",
@@ -91,7 +91,7 @@
       "inline": 3
     }
   ],
-  "snippets": 1849,
+  "snippets": 1850,
   "errors": [],
   "passed": true
 }

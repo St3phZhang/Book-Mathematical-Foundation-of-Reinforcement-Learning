@@ -8,7 +8,7 @@ Chapter 11 expressed a response probability as
 
 ```math
 \pi_\theta(y\mid x)=\prod_{t=1}^{T}\pi_\theta(a_t\mid s_t),
-\qquad s_t=(x,a_{<t}).
+\qquad s_t=(x,a_{\lt t}).
 ```
 
 In supervised fine-tuning, a target response is supplied and its probability is increased. A task may provide a different kind of information: both responses are valid, but one is preferred. In the four-cell navigation task, both `R D STOP` and `D R STOP` reach the goal. A user may prefer the first because of a route constraint. Such a comparison does not specify a unique correct token at every position.
@@ -17,15 +17,15 @@ We retain the three responses but introduce a new reward.
 
 | Response | Commands | Basic task success | Route-preference reward in this chapter |
 |---|---|---:|---:|
-| $y_A$ | `R D STOP` | 1 | 2 |
-| $y_B$ | `D R STOP` | 1 | 1 |
-| $y_C$ | `R STOP` | 0 | 0 |
+| $`y_A`$ | `R D STOP` | 1 | 2 |
+| $`y_B`$ | `D R STOP` | 1 | 1 |
+| $`y_C`$ | `R STOP` | 0 | 0 |
 
-The final column defines the teaching reward $R=(2,1,0)$, replacing the success reward $(1,1,0)$ from Chapter 11. This change lets us distinguish task completion from a preferred way of completing the task. The numerical results below apply to this finite candidate set.
+The final column defines the teaching reward $`R=(2,1,0)`$, replacing the success reward $`(1,1,0)`$ from Chapter 11. This change lets us distinguish task completion from a preferred way of completing the task. The numerical results below apply to this finite candidate set.
 
 We will answer two questions.
 
-1. Can response comparisons be used to learn a scalar function $r_\psi(x,y)$ that describes preferences?
+1. Can response comparisons be used to learn a scalar function $`r_\psi(x,y)`$ that describes preferences?
 2. Once that function is learned, should the policy increase the probabilities of high-scoring responses without restriction?
 
 The first question leads to reward modeling. The second leads to KL regularization. An RLHF pipeline connects both components to policy optimization; InstructGPT provides a documented example.[1]
@@ -36,7 +36,7 @@ The separation has an earlier foundation: Christiano et al. learned rewards from
 
 ### 12.2.1 From a score difference to a comparison probability
 
-Let $y_1$ and $y_2$ be responses to the same input $x$. A common model assumes that the log odds of preferring $y_1$ equal the difference between the response scores:
+Let $`y_1`$ and $`y_2`$ be responses to the same input $`x`$. A common model assumes that the log odds of preferring $`y_1`$ equal the difference between the response scores:
 
 ```math
 \log\frac{P(y_1\succ y_2\mid x)}{1-P(y_1\succ y_2\mid x)}
@@ -44,14 +44,14 @@ Let $y_1$ and $y_2$ be responses to the same input $x$. A common model assumes t
 \qquad\text{(12.1)}
 ```
 
-Here $y_1\succ y_2$ means that the annotator prefers $y_1$. Write the probability as $p$ and the score difference as $d$. Then
+Here $`y_1\succ y_2`$ means that the annotator prefers $`y_1`$. Write the probability as $`p`$ and the score difference as $`d`$. Then
 
 ```math
 \frac{p}{1-p}=e^d,\qquad
 p=\frac{e^d}{1+e^d}=\sigma(d),
 ```
 
-where $\sigma(d)=1/(1+e^{-d})$. Hence
+where $`\sigma(d)=1/(1+e^{-d})`$. Hence
 
 ```math
 P_\psi(y_1\succ y_2\mid x)
@@ -59,9 +59,9 @@ P_\psi(y_1\succ y_2\mid x)
 \qquad\text{(12.2)}
 ```
 
-This is the Bradley–Terry model applied to response comparisons.[6] In its classical positive-strength parameterization, assigning strength $w_i=e^{r_i}$ gives $P(i\succ j)=w_i/(w_i+w_j)$, which is the same formula.
+This is the Bradley–Terry model applied to response comparisons.[6] In its classical positive-strength parameterization, assigning strength $`w_i=e^{r_i}`$ gives $`P(i\succ j)=w_i/(w_i+w_j)`$, which is the same formula.
 
-Equation (12.2) is a statistical assumption, not a definition of human preference. It allows different annotators to disagree and repeated comparisons to produce different outcomes. For scores $(2,1,0)$,
+Equation (12.2) is a statistical assumption, not a definition of human preference. It allows different annotators to disagree and repeated comparisons to produce different outcomes. For scores $`(2,1,0)`$,
 
 ```math
 P(y_A\succ y_B)=\sigma(1)\approx0.7311,\qquad
@@ -72,7 +72,7 @@ A higher-scoring response need not win every comparison. A larger score differen
 
 ### 12.2.2 From maximum likelihood to a training loss
 
-Represent a comparison as $(x,y_w,y_l)$, where $y_w$ is the preferred response and $y_l$ is the dispreferred response. Under independent observations, the likelihood is the product of their comparison probabilities. Taking the negative logarithm and dividing by the number of observations gives
+Represent a comparison as $`(x,y_w,y_l)`$, where $`y_w`$ is the preferred response and $`y_l`$ is the dispreferred response. Under independent observations, the likelihood is the product of their comparison probabilities. Taking the negative logarithm and dividing by the number of observations gives
 
 ```math
 L_{\mathrm{RM}}(\psi)
@@ -81,9 +81,9 @@ L_{\mathrm{RM}}(\psi)
 \qquad\text{(12.3)}
 ```
 
-This is a supervised learning loss. Training a reward model does not itself require a policy gradient. A differentiable $r_\psi$ can be trained using the stochastic gradient methods introduced in Chapter 6 of the original book.
+This is a supervised learning loss. Training a reward model does not itself require a policy gradient. A differentiable $`r_\psi`$ can be trained using the stochastic gradient methods introduced in Chapter 6 of the original book.
 
-For a single comparison, let $d=r_\psi(x,y_w)-r_\psi(x,y_l)$. Then
+For a single comparison, let $`d=r_\psi(x,y_w)-r_\psi(x,y_l)`$. Then
 
 ```math
 \ell(d)=\log(1+e^{-d}),\qquad
@@ -91,26 +91,26 @@ For a single comparison, let $d=r_\psi(x,y_w)-r_\psi(x,y_l)$. Then
 \qquad\text{(12.4)}
 ```
 
-If $d$ is small or negative, the model has not explained the comparison well, and the update strongly increases the score difference. If $d$ is already large, the gradient from the same observation becomes smaller. Implementations can evaluate the loss as `softplus(-d)` to avoid directly exponentiating large numbers.
+If $`d`$ is small or negative, the model has not explained the comparison well, and the update strongly increases the score difference. If $`d`$ is already large, the gradient from the same observation becomes smaller. Implementations can evaluate the loss as `softplus(-d)` to avoid directly exponentiating large numbers.
 
-**Example 12.1: Inferring a score difference from repeated comparisons.** Suppose $y_A$ wins 8 of 10 comparisons with $y_B$. With $p=\sigma(d)$, the empirical negative log-likelihood is
+**Example 12.1: Inferring a score difference from repeated comparisons.** Suppose $`y_A`$ wins 8 of 10 comparisons with $`y_B`$. With $`p=\sigma(d)`$, the empirical negative log-likelihood is
 
 ```math
 \ell(d)=-8\log\sigma(d)-2\log(1-\sigma(d)).
 ```
 
-Its derivative is $10\sigma(d)-8$. The optimum therefore satisfies
+Its derivative is $`10\sigma(d)-8`$. The optimum therefore satisfies
 
 ```math
 \sigma(d^*)=0.8,\qquad
 d^*=\log\frac{0.8}{0.2}=\log4\approx1.3863.
 ```
 
-If $y_A$ wins all 10 comparisons, the unregularized likelihood keeps improving as $d\to+\infty$, and no finite optimal difference exists. A unanimous finite dataset does not establish that the underlying score difference is infinite. Finite sampling and overfitting must still be considered.
+If $`y_A`$ wins all 10 comparisons, the unregularized likelihood keeps improving as $`d\to+\infty`$, and no finite optimal difference exists. A unanimous finite dataset does not establish that the underlying score difference is infinite. Finite sampling and overfitting must still be considered.
 
 ### 12.2.3 What can comparison data identify?
 
-For any function $c(x)$ of the input alone, replacing the reward with
+For any function $`c(x)`$ of the input alone, replacing the reward with
 
 ```math
 \widetilde r_\psi(x,y)=r_\psi(x,y)+c(x)
@@ -118,7 +118,7 @@ For any function $c(x)$ of the input alone, replacing the reward with
 
 leaves every within-input score difference unchanged. Preference data therefore do not identify an absolute reward origin. If the graph of compared responses is disconnected, the relative offsets of different connected components are also unidentified.
 
-The reward scale is different. With the sigmoid temperature fixed at 1, multiplying scores by a constant generally changes comparison probabilities. If instead we write $\sigma((r_1-r_2)/\tau)$ and learn $\tau$ as well, score scale and temperature become confounded.
+The reward scale is different. With the sigmoid temperature fixed at 1, multiplying scores by a constant generally changes comparison probabilities. If instead we write $`\sigma((r_1-r_2)/\tau)`$ and learn $`\tau`$ as well, score scale and temperature become confounded.
 
 A scalar score also cannot represent all possible preferences. Suppose the true pairwise probabilities satisfy
 
@@ -128,7 +128,7 @@ P(B\succ C)>\tfrac12,\qquad
 P(C\succ A)>\tfrac12.
 ```
 
-Equation (12.2) would require $r_A>r_B$, $r_B>r_C$, and $r_C>r_A$, a contradiction. A larger reward network does not remove this restriction. Conflicting groups of annotators, changing evaluation criteria, or cyclic preferences may require a richer feedback model.
+Equation (12.2) would require $`r_A>r_B`$, $`r_B>r_C`$, and $`r_C>r_A`$, a contradiction. A larger reward network does not remove this restriction. Conflicting groups of annotators, changing evaluation criteria, or cyclic preferences may require a richer feedback model.
 
 ## 12.3 Reward models and value models
 
@@ -136,19 +136,19 @@ A critic also outputs a number, but it answers a different question from a rewar
 
 | Object | Input and output | Question it answers | Typical training signal |
 |---|---|---|---|
-| Reward model $r_\psi(x,y)$ | Input and completed response $\to$ score | How well does this response satisfy the evaluation criterion? | Human or AI comparisons and ratings |
-| Value model $V_\phi(s_t)$ | Current prefix $\to$ expected remaining return | How much return is expected if the policy continues from this prefix? | Rollout returns or TD targets |
-| Policy $\pi_\theta(a_t\mid s_t)$ | Current prefix $\to$ token distribution | Which action should be taken next? | Policy optimization objective |
+| Reward model $`r_\psi(x,y)`$ | Input and completed response $`\to`$ score | How well does this response satisfy the evaluation criterion? | Human or AI comparisons and ratings |
+| Value model $`V_\phi(s_t)`$ | Current prefix $`\to`$ expected remaining return | How much return is expected if the policy continues from this prefix? | Rollout returns or TD targets |
+| Policy $`\pi_\theta(a_t\mid s_t)`$ | Current prefix $`\to`$ token distribution | Which action should be taken next? | Policy optimization objective |
 
 A reward model may remain frozen during a round of policy training. A value model generally has to follow changes in the policy: the expected return from the same prefix can improve as the policy improves. A model that ranks completed responses accurately is not automatically an accurate value estimator for incomplete prefixes.
 
-We consistently use $\theta$ for policy parameters, $\psi$ for reward-model parameters, and $\phi$ for value-model parameters.
+We consistently use $`\theta`$ for policy parameters, $`\psi`$ for reward-model parameters, and $`\phi`$ for value-model parameters.
 
 ## 12.4 Why add a KL penalty?
 
-If we maximize only $\mathbb E_{y\sim\pi}[r_\psi(x,y)]$, an optimal distribution over a finite response set places all its probability on highest-scoring responses. For real language tasks, a learned reward is only an approximation on limited data. Optimization can concentrate probability on its errors. Empirical reward-overoptimization studies illustrate this failure mode; their particular scaling laws depend on the experimental setting.[8]
+If we maximize only $`\mathbb E_{y\sim\pi}[r_\psi(x,y)]`$, an optimal distribution over a finite response set places all its probability on highest-scoring responses. For real language tasks, a learned reward is only an approximation on limited data. Optimization can concentrate probability on its errors. Empirical reward-overoptimization studies illustrate this failure mode; their particular scaling laws depend on the experimental setting.[8]
 
-One approach is to fix a reference policy $\pi_{\mathrm{ref}}$ and optimize
+One approach is to fix a reference policy $`\pi_{\mathrm{ref}}`$ and optimize
 
 ```math
 J_\beta(\pi)
@@ -159,7 +159,7 @@ J_\beta(\pi)
 \qquad\text{(12.5)}
 ```
 
-The reward $R$ may be a frozen reward model or a verifier. The direction of KL is specified by the formula: the expectation is under the current policy, and the denominator is the reference policy.
+The reward $`R`$ may be a frozen reward model or a verifier. The direction of KL is specified by the formula: the expectation is under the current policy, and the denominator is the reference policy.
 
 For a fixed input,
 
@@ -170,11 +170,11 @@ D_{\mathrm{KL}}(\pi\|\pi_{\mathrm{ref}})
 
 A response with zero reference probability and positive current probability gives infinite KL. We must therefore specify the support. For the derivation below, assume a finite response set, strictly positive reference probabilities, and finite rewards. In an infinite response space, additional conditions, including a finite partition function, are needed.
 
-Equation (12.5) can also be obtained as a Lagrangian for maximizing reward subject to a KL constraint. Choosing a fixed $\beta$, however, does not by itself solve the dual problem for a prescribed constraint threshold.
+Equation (12.5) can also be obtained as a Lagrangian for maximizing reward subject to a KL constraint. Choosing a fixed $`\beta`$, however, does not by itself solve the dual problem for a prescribed constraint threshold.
 
 ### 12.4.1 Deriving the optimal policy
 
-Suppress $x$ temporarily and write $p_y=\pi(y\mid x)$ and $q_y=\pi_{\mathrm{ref}}(y\mid x)$. We seek
+Suppress $`x`$ temporarily and write $`p_y=\pi(y\mid x)`$ and $`q_y=\pi_{\mathrm{ref}}(y\mid x)`$. We seek
 
 ```math
 \max_{p_y\ge0,\ \sum_y p_y=1}
@@ -182,7 +182,7 @@ Suppress $x$ temporarily and write $p_y=\pi(y\mid x)$ and $q_y=\pi_{\mathrm{ref}
 \qquad\text{(12.6)}
 ```
 
-Introduce a multiplier $\alpha$ for the normalization constraint:
+Introduce a multiplier $`\alpha`$ for the normalization constraint:
 
 ```math
 \mathcal F(p,\alpha)=\sum_y p_yR_y
@@ -196,7 +196,7 @@ At an interior stationary point,
 R_y-\beta\left(\log\frac{p_y}{q_y}+1\right)+\alpha=0.
 ```
 
-Rearranging gives $p_y=q_y\exp(R_y/\beta)\exp(\alpha/\beta-1)$. The last factor is shared by all responses. Normalization therefore yields
+Rearranging gives $`p_y=q_y\exp(R_y/\beta)\exp(\alpha/\beta-1)`$. The last factor is shared by all responses. Normalization therefore yields
 
 ```math
 \boxed{
@@ -208,13 +208,13 @@ Z(x)=\sum_y\pi_{\mathrm{ref}}(y\mid x)\exp(R(x,y)/\beta).
 \qquad\text{(12.7)}
 ```
 
-Our assumptions make every probability in (12.7) positive, consistent with the interior calculation. The optional argument below proves global optimality, including comparison with boundary distributions. This result concerns optimization over all response distributions.[2] A restricted neural-network family may not represent $\pi^*$ exactly, and gradient optimization need not find the best member of that family.
+Our assumptions make every probability in (12.7) positive, consistent with the interior calculation. The optional argument below proves global optimality, including comparison with boundary distributions. This result concerns optimization over all response distributions.[2] A restricted neural-network family may not represent $`\pi^*`$ exactly, and gradient optimization need not find the best member of that family.
 
 ---
 
 **Optional: Proving global optimality using nonnegative KL divergence**
 
-Equation (12.7) implies $\log\pi^*(y)=\log q_y+R_y/\beta-\log Z$. Thus,
+Equation (12.7) implies $`\log\pi^*(y)=\log q_y+R_y/\beta-\log Z`$. Thus,
 
 ```math
 \begin{aligned}
@@ -225,20 +225,20 @@ J_\beta(p)&=\beta\log Z-\beta D_{\mathrm{KL}}(p\|p^*).
 \end{aligned}
 ```
 
-KL divergence is nonnegative and, under the stated finite-support assumptions, vanishes only when $p=p^*$. Hence (12.7) is the unique optimum, and the optimal objective value is $\beta\log Z$.
+KL divergence is nonnegative and, under the stated finite-support assumptions, vanishes only when $`p=p^*`$. Hence (12.7) is the unique optimum, and the optimal objective value is $`\beta\log Z`$.
 
 ---
 
 ### 12.4.2 A numerical calculation
 
-Take reference probabilities $(0.5,0.25,0.25)$, rewards $(2,1,0)$, and $\beta=1$. The unnormalized weights are
+Take reference probabilities $`(0.5,0.25,0.25)`$, rewards $`(2,1,0)`$, and $`\beta=1`$. The unnormalized weights are
 
 ```math
 (0.5e^2,\ 0.25e,\ 0.25)
 \approx(3.694528,\ 0.679570,\ 0.250000).
 ```
 
-Their sum is $Z\approx4.624099$, giving
+Their sum is $`Z\approx4.624099`$, giving
 
 ```math
 \pi^*\approx(0.798973,\ 0.146963,\ 0.054065).
@@ -252,13 +252,13 @@ D_{\mathrm{KL}}(\pi^*\|\pi_{\mathrm{ref}})\approx0.213627,\quad
 J_1(\pi^*)\approx1.531281=\log Z.
 ```
 
-The reference policy's objective is $0.5\times2+0.25\times1=1.25$. A policy concentrated entirely on $y_A$ obtains reward 2, but its KL is $\log2$, so its regularized objective is about $1.306853$. This is lower than $1.531281$. The optimum balances reward and the cost of changing the distribution.
+The reference policy's objective is $`0.5\times2+0.25\times1=1.25`$. A policy concentrated entirely on $`y_A`$ obtains reward 2, but its KL is $`\log2`$, so its regularized objective is about $`1.306853`$. This is lower than $`1.531281`$. The optimum balances reward and the cost of changing the distribution.
 
 Three properties follow directly from (12.7).
 
-1. Adding the same $c(x)$ to all rewards multiplies every numerator and $Z(x)$ by $e^{c(x)/\beta}$, leaving the policy unchanged.
-2. Multiplying both rewards and $\beta$ by the same positive constant leaves the policy unchanged. Reward normalization and the KL coefficient must therefore be interpreted together.
-3. As $\beta\to\infty$, the policy approaches the reference. As $\beta\to0^+$, probability concentrates on maximum-reward responses. If several responses tie, their limiting relative probabilities follow the reference distribution.
+1. Adding the same $`c(x)`$ to all rewards multiplies every numerator and $`Z(x)`$ by $`e^{c(x)/\beta}`$, leaving the policy unchanged.
+2. Multiplying both rewards and $`\beta`$ by the same positive constant leaves the policy unchanged. Reward normalization and the KL coefficient must therefore be interpreted together.
+3. As $`\beta\to\infty`$, the policy approaches the reference. As $`\beta\to0^+`$, probability concentrates on maximum-reward responses. If several responses tie, their limiting relative probabilities follow the reference distribution.
 
 ## 12.5 From response-level KL to token-level penalties
 
@@ -271,7 +271,7 @@ Autoregressive factorization gives
 \qquad\text{(12.8)}
 ```
 
-Denote the term indexed by $t$ by $k_t$. Taking expectation over current-policy responses yields the KL chain rule:
+Denote the term indexed by $`t`$ by $`k_t`$. Taking expectation over current-policy responses yields the KL chain rule:
 
 ```math
 \begin{aligned}
@@ -283,11 +283,11 @@ D_{\mathrm{KL}}\big(\pi_\theta(\cdot\mid s)\|\pi_{\mathrm{ref}}(\cdot\mid s)\big
 \qquad\text{(12.9)}
 ```
 
-Here $d_{\theta,t}(s\mid x)=P_{\pi_\theta}(T\ge t,s_t=s\mid x)$ is the probability that generation is still active and its prefix is $s$. Its sum over $s$ is $P(T\ge t\mid x)$, which may be smaller than 1. Equation (12.9) uses a finite horizon, includes generated EOS actions, and treats all post-termination terms as zero. Both policies use the same deterministic budget rule for truncation.
+Here $`d_{\theta,t}(s\mid x)=P_{\pi_\theta}(T\ge t,s_t=s\mid x)`$ is the probability that generation is still active and its prefix is $`s`$. Its sum over $`s`$ is $`P(T\ge t\mid x)`$, which may be smaller than 1. Equation (12.9) uses a finite horizon, includes generated EOS actions, and treats all post-termination terms as zero. Both policies use the same deterministic budget rule for truncation.
 
 The prefix weights are induced by the current policy. Averaging uncorrected samples from a different behavior policy generally does not give an unbiased estimate of current-policy response KL.
 
-**Checking the chain rule on the grid.** Keep the reference distribution $(0.5,0.25,0.25)$ and consider a current policy $(0.6,0.25,0.15)$. Both choose `R` first with probability $0.75$, so the root KL is zero. After `R`, the current probabilities of `D` and `STOP` are $(0.8,0.2)$, while the reference probabilities are $(2/3,1/3)$. All other decisions are deterministic. Consequently,
+**Checking the chain rule on the grid.** Keep the reference distribution $`(0.5,0.25,0.25)`$ and consider a current policy $`(0.6,0.25,0.15)`$. Both choose `R` first with probability $`0.75`$, so the root KL is zero. After `R`, the current probabilities of `D` and `STOP` are $`(0.8,0.2)`$, while the reference probabilities are $`(2/3,1/3)`$. All other decisions are deterministic. Consequently,
 
 ```math
 D_{\mathrm{KL}}(\pi_\theta\|\pi_{\mathrm{ref}})
@@ -296,9 +296,9 @@ D_{\mathrm{KL}}(\pi_\theta\|\pi_{\mathrm{ref}})
 \approx0.032769.
 ```
 
-The direct response calculation is $0.6\log(0.6/0.5)+0.25\log1+0.15\log(0.15/0.25)$, with the same value. The factor $0.75$ is necessary: the conditional KL at prefix `R` is paid only when that prefix is reached. Chapters 13 and 14 will examine this same candidate policy using different update objectives.
+The direct response calculation is $`0.6\log(0.6/0.5)+0.25\log1+0.15\log(0.15/0.25)`$, with the same value. The factor $`0.75`$ is necessary: the conditional KL at prefix `R` is paid only when that prefix is reached. Chapters 13 and 14 will examine this same candidate policy using different update objectives.
 
-**A sample can be negative.** If a sampled token has lower current probability than reference probability, then $k_t<0$. This does not violate nonnegativity of KL, which is a property of the correctly weighted expectation.
+**A sample can be negative.** If a sampled token has lower current probability than reference probability, then $`k_t\lt0`$. This does not violate nonnegativity of KL, which is a property of the correctly weighted expectation.
 
 For a terminal task reward, define
 
@@ -308,14 +308,14 @@ r_t^{\mathrm{reg}}
 \qquad\text{(12.10)}
 ```
 
-With $\gamma=1$, the trajectory return is $R(x,y)-\beta\sum_tk_t$. Chapter 13 uses these stepwise rewards to estimate advantages. This penalty changes the optimization objective; it does not guarantee that the reward model remains reliable.
+With $`\gamma=1`$, the trajectory return is $`R(x,y)-\beta\sum_tk_t`$. Chapter 13 uses these stepwise rewards to estimate advantages. This penalty changes the optimization objective; it does not guarantee that the reward model remains reliable.
 
 ---
 
 **Optional: Differentiating an objective whose sampled reward depends on the policy**
 
-Fix $x$, the task reward $R$, and the reference policy. Let
-$k_\theta(y)=\log(\pi_\theta(y)/\pi_{\mathrm{ref}}(y))$. Differentiating both the sampling distribution and the integrand gives
+Fix $`x`$, the task reward $`R`$, and the reference policy. Let
+$`k_\theta(y)=\log(\pi_\theta(y)/\pi_{\mathrm{ref}}(y))`$. Differentiating both the sampling distribution and the integrand gives
 
 ```math
 \begin{aligned}
@@ -333,8 +333,7 @@ $k_\theta(y)=\log(\pi_\theta(y)/\pi_{\mathrm{ref}}(y))$. Differentiating both th
 ```
 
 The last equality uses
-$\mathbb E_{\pi_\theta}\nabla\log\pi_\theta
-=\nabla\sum_y\pi_\theta(y)=0$.
+$`\mathbb E_{\pi_\theta}\nabla\log\pi_\theta =\nabla\sum_y\pi_\theta(y)=0`$.
 Consequently, under matched on-policy sampling, a score-function estimator may stop gradients through the sampled regularized return and still estimate this gradient.
 
 The cancellation relies on a frozen task reward and reference policy, the correct expectation distribution, and valid differentiation. It does not justify stopping gradients through arbitrary parameter-dependent rewards. Repeated optimization on a fixed batch of old responses requires the local surrogate introduced in Chapter 13.
@@ -352,7 +351,7 @@ Q^*(s,a)=r^{\mathrm{task}}(s,a)+\mathbb E_{s'\mid s,a}[V^*(s')].
 \qquad\text{(12.11)}
 ```
 
-At state $s$, the optimal value solves
+At state $`s`$, the optimal value solves
 
 ```math
 V^*(s)=\max_{p(\cdot)}\left\{
@@ -374,15 +373,15 @@ V^*(s)=\beta\log\sum_a\pi_{\mathrm{ref}}(a\mid s)e^{Q^*(s,a)/\beta},
 
 Equations (12.11)–(12.12) are the soft Bellman optimality equations for this setting.[7] The ordinary Bellman optimality equation takes the largest action value. KL regularization replaces that maximum with a reference-weighted log-sum-exp. The finite-horizon, undiscounted derivation here is the supplement's specialization of the regularized dynamic-programming principle.
 
-**Example 12.2: Recovering the same optimal distribution on the prefix tree.** The response-level reference probabilities are $(0.5,0.25,0.25)$. Thus the first-step reference probabilities are $0.75$ for `R` and $0.25$ for `D`. After `R`, the reference probabilities of `D` and `STOP` are $2/3$ and $1/3$. All other continuations are deterministic.
+**Example 12.2: Recovering the same optimal distribution on the prefix tree.** The response-level reference probabilities are $`(0.5,0.25,0.25)`$. Thus the first-step reference probabilities are $`0.75`$ for `R` and $`0.25`$ for `D`. After `R`, the reference probabilities of `D` and `STOP` are $`2/3`$ and $`1/3`$. All other continuations are deterministic.
 
-Let $\beta=1$. After prefix `R`, continuing with `D` eventually receives reward 2, while stopping receives 0. Hence
+Let $`\beta=1`$. After prefix `R`, continuing with `D` eventually receives reward 2, while stopping receives 0. Hence
 
 ```math
 V^*(R)=\log\left(\tfrac23e^2+\tfrac13e^0\right)\approx1.660011.
 ```
 
-After prefix `D`, the only path reaches $y_B$, so $V^*(D)=1$. At the root,
+After prefix `D`, the only path reaches $`y_B`$, so $`V^*(D)=1`$. At the root,
 
 ```math
 \pi^*(R)=
@@ -390,7 +389,7 @@ After prefix `D`, the only path reaches $y_B$, so $V^*(D)=1$. At the root,
 \approx0.853037.
 ```
 
-Furthermore, $\pi^*(D\mid R)\approx0.936621$. Therefore,
+Furthermore, $`\pi^*(D\mid R)\approx0.936621`$. Therefore,
 
 ```math
 \pi^*(y_A)=0.853037\times0.936621\approx0.798973,
@@ -414,7 +413,7 @@ Gemini 2.5 documents human-preference reward models together with a prompted Cri
 
 ### 12.7.2 From a generated judgment to a reward
 
-Consider a new teaching objective for the grid: reach the goal and explain the route clearly. Let $e$ be an execution record produced by the grid simulator, and let $u$ state the explanation rubric. An evaluator sees $(x,y,e,u)$ and may generate an assessment $c$ followed by a binary verdict $v$. A bounded score is
+Consider a new teaching objective for the grid: reach the goal and explain the route clearly. Let $`e`$ be an execution record produced by the grid simulator, and let $`u`$ state the explanation rubric. An evaluator sees $`(x,y,e,u)`$ and may generate an assessment $`c`$ followed by a binary verdict $`v`$. A bounded score is
 
 ```math
 p_\psi(x,y,e,u)
@@ -436,13 +435,13 @@ This formula and its coefficients are our teaching design, not Gemini's undisclo
 
 | Response action | Independent execution reward | Evaluator's explanation score | Mixed reward |
 |---|---:|---:|---:|
-| $y_A$: `R D STOP`, with a clear explanation | 1 | 0.8 | 1.20 |
-| $y_B$: `D R STOP`, with a less clear explanation | 1 | 0.6 | 1.15 |
-| $y_C$: `R STOP`, with a persuasive but false success claim | 0 | 0.9 | 0.225 |
+| $`y_A`$: `R D STOP`, with a clear explanation | 1 | 0.8 | 1.20 |
+| $`y_B`$: `D R STOP`, with a less clear explanation | 1 | 0.6 | 1.15 |
+| $`y_C`$: `R STOP`, with a persuasive but false success claim | 0 | 0.9 | 0.225 |
 
-The erroneous judgment on $y_C$ demonstrates why evaluator output and execution evidence remain separate. Under the stated score ranges, the explanation term cannot outweigh one unit of execution success. This protection depends on a correct execution check and on the chosen weighting. It does not prove general reward reliability.
+The erroneous judgment on $`y_C`$ demonstrates why evaluator output and execution evidence remain separate. Under the stated score ranges, the explanation term cannot outweigh one unit of execution success. This protection depends on a correct execution check and on the chosen weighting. It does not prove general reward reliability.
 
-There are two different training interfaces. Freeze the evaluator and use $R_{\mathrm{mix}}$ as a terminal reward in (12.5), or compare candidates under a declared rule and store a preference pair for (12.3) or Chapter 14. A scalar score is not automatically a calibrated Bradley–Terry logit, and converting scores into hard pairs discards uncertainty. Ties and invalid judgments need explicit handling. The environment record must be supplied by the checker; a response's own claim of passing a test is not equivalent evidence.
+There are two different training interfaces. Freeze the evaluator and use $`R_{\mathrm{mix}}`$ as a terminal reward in (12.5), or compare candidates under a declared rule and store a preference pair for (12.3) or Chapter 14. A scalar score is not automatically a calibrated Bradley–Terry logit, and converting scores into hard pairs discards uncertainty. Ties and invalid judgments need explicit handling. The environment record must be supplied by the checker; a response's own claim of passing a test is not equivalent evidence.
 
 ### 12.7.3 Conditions and limits
 
@@ -479,7 +478,7 @@ Goal: obtain a frozen response reward and stepwise rollout rewards.
    Keep old rewards and old log probabilities detached.
 ```
 
-Step 3 computes this round's rewards using the sampling snapshot $\pi_{\mathrm{old}}$. The current policy equals that snapshot at the first update. Subsequent minibatch updates use a local approximation and require control of policy change. The old policy and the reference policy have different roles, even when they happen to be numerically equal initially.
+Step 3 computes this round's rewards using the sampling snapshot $`\pi_{\mathrm{old}}`$. The current policy equals that snapshot at the first update. Subsequent minibatch updates use a local approximation and require control of policy change. The old policy and the reference policy have different roles, even when they happen to be numerically equal initially.
 
 ## 12.9 Questions and answers
 
@@ -495,41 +494,41 @@ Choosing the best among generated candidates is an inference-time selection proc
 
 The derivation requires a fixed probability distribution satisfying the stated support conditions. An SFT checkpoint is one useful choice, not a mathematical requirement. Changing the reference changes the objective.
 
-**Does a larger $\beta$ always prevent capability loss?**
+**Does a larger $`\beta`$ always prevent capability loss?**
 
-No such guarantee follows. A larger $\beta$ favors staying closer to the reference and may also limit task improvement. Rewards, prompts, model capacity, and optimization jointly determine the outcome.
+No such guarantee follows. A larger $`\beta`$ favors staying closer to the reference and may also limit task improvement. Rewards, prompts, model capacity, and optimization jointly determine the outcome.
 
 ## 12.10 Exercises and solution outlines
 
 ### Exercise 12.1: The reward origin
 
-Add 100 to all three rewards for the same input. How do comparison probabilities and (12.7) change? Would the conclusion hold if only $y_A$ and $y_B$ received the increase?
+Add 100 to all three rewards for the same input. How do comparison probabilities and (12.7) change? Would the conclusion hold if only $`y_A`$ and $`y_B`$ received the increase?
 
-**Solution outline.** A common shift leaves all score differences and comparison probabilities unchanged. All unnormalized policy weights acquire the same factor $e^{100/\beta}$, which normalization cancels. Expected reward and the regularized objective increase by 100. Shifting only $y_A$ and $y_B$ preserves their mutual comparison but changes their differences from $y_C$ and changes the optimal full distribution.
+**Solution outline.** A common shift leaves all score differences and comparison probabilities unchanged. All unnormalized policy weights acquire the same factor $`e^{100/\beta}`$, which normalization cancels. Expected reward and the regularized objective increase by 100. Shifting only $`y_A`$ and $`y_B`$ preserves their mutual comparison but changes their differences from $`y_C`$ and changes the optimal full distribution.
 
 ### Exercise 12.2: Tied maximum rewards
 
-Restore rewards $(1,1,0)$ and retain reference probabilities $(0.5,0.25,0.25)$. Find the limiting optimal distribution as $\beta\to0^+$.
+Restore rewards $`(1,1,0)`$ and retain reference probabilities $`(0.5,0.25,0.25)`$. Find the limiting optimal distribution as $`\beta\to0^+`$.
 
-**Solution outline.** The highest-reward set is $\lbrace y_A,y_B\rbrace $. Their reference probabilities are in ratio $2:1$, so the limit is $(2/3,1/3,0)$. A tie does not imply a uniform limit.
+**Solution outline.** The highest-reward set is $`\lbrace y_A,y_B\rbrace`$. Their reference probabilities are in ratio $`2:1`$, so the limit is $`(2/3,1/3,0)`$. A tie does not imply a uniform limit.
 
 ### Exercise 12.3: A negative KL sample
 
-A sampled token has current probability $0.2$ and reference probability $0.4$. Compute $k_t$. Does the result show an implementation error?
+A sampled token has current probability $`0.2`$ and reference probability $`0.4`$. Compute $`k_t`$. Does the result show an implementation error?
 
-**Solution outline.** $k_t=\log0.5\approx-0.6931$. A sampled log ratio can be negative. To check KL, examine the sampling distribution, the full-vocabulary conditional KL, or an adequate sample estimate under the correct distribution.
+**Solution outline.** $`k_t=\log0.5\approx-0.6931`$. A sampled log ratio can be negative. To check KL, examine the sampling distribution, the full-vocabulary conditional KL, or an adequate sample estimate under the correct distribution.
 
 ### Exercise 12.4: Reward scaling
 
-Replace $R$ by $3R$. How should $\beta$ change to preserve the optimum in (12.7)?
+Replace $`R`$ by $`3R`$. How should $`\beta`$ change to preserve the optimum in (12.7)?
 
-**Solution outline.** Replace $\beta$ by $3\beta$, keeping $R/\beta$ unchanged. Scaling only the reward changes the effective strength of regularization.
+**Solution outline.** Replace $`\beta`$ by $`3\beta`$, keeping $`R/\beta`$ unchanged. Scaling only the reward changes the effective strength of regularization.
 
 ### Exercise 12.5: The reference distribution in a soft Bellman equation
 
-A state has two actions with reference probabilities $1/2$, action values $Q^*=(0,\log3)$, and $\beta=1$. Find the optimal action probabilities and state value.
+A state has two actions with reference probabilities $`1/2`$, action values $`Q^*=(0,\log3)`$, and $`\beta=1`$. Find the optimal action probabilities and state value.
 
-**Solution outline.** The unnormalized weights are $(1/2,3/2)$, so the policy is $(1/4,3/4)$ and $V^*=\log2$. The regularized state value includes the KL cost and is not simply the expected action value.
+**Solution outline.** The unnormalized weights are $`(1/2,3/2)`$, so the policy is $`(1/4,3/4)`$ and $`V^*=\log2`$. The regularized state value includes the KL cost and is not simply the expected action value.
 
 ## References
 

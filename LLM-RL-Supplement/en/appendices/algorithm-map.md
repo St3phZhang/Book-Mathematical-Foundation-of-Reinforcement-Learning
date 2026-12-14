@@ -14,7 +14,7 @@ The table includes core mechanisms, representative model recipes, and optional c
 | Bradley–Terry reward model | Pairwise response preferences | Logistic likelihood of reward differences | Additive reward ambiguity and distribution shift | [12](../chapters/12-reward-and-kl.md) |
 | KL-regularized policy optimization | Scalar reward | Expected reward minus KL | Reference support and relative reward/KL scales | [12](../chapters/12-reward-and-kl.md) |
 | Soft Bellman equations | Step rewards | Reference-weighted log-sum-exp | Sufficient state, termination, and discounting | [12](../chapters/12-reward-and-kl.md) |
-| GAE | Rewards and value predictions | Weighted sum of TD residuals | Bootstrap error, $\lambda$, and termination | [13](../chapters/13-ppo-rlhf.md) |
+| GAE | Rewards and value predictions | Weighted sum of TD residuals | Bootstrap error, $`\lambda`$, and termination | [13](../chapters/13-ppo-rlhf.md) |
 | TRPO | Advantages | Surrogate optimization within a trust region | KL direction and approximate constraints | [13](../chapters/13-ppo-rlhf.md) |
 | PPO | Advantages | Sign-sensitive clipped local ratio | Old-state distribution; clipping provides no hard KL guarantee | [13](../chapters/13-ppo-rlhf.md) |
 | DPO | Preferred and dispreferred response pairs | Logistic loss of an implicit reward difference | Preference model, comparison coverage, and reference policy | [14](../chapters/14-direct-preference-optimization.md) |

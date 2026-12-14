@@ -22,6 +22,10 @@ const errors = [];
 for (const file of paths) {
   let text = fs.readFileSync(file, 'utf8');
   const snippets = [];
+  if (/^[ \t]+```math\b/m.test(text)) {
+    errors.push({ file: path.relative(edition, file),
+                  error: 'GitHub compatibility: keep math fences outside indented list items; nested fences were shown as code in the live renderer.' });
+  }
   // Preserve math-fence contents before removing ordinary fenced code.
   // One pass also keeps example math fences inside a larger code fence inert.
   text = text.replace(/^[ \t]*(`{3,}|~{3,})([^\n]*)\n([\s\S]*?)^[ \t]*\1[ \t]*$/gm,
@@ -35,7 +39,7 @@ for (const file of paths) {
   });
   // GitHub's $`...`$ form protects inline TeX from Markdown emphasis.
   // Extract it before removing ordinary inline code, or it would be skipped.
-  text = text.replace(/\$`([^`\n]+)`\$/g, (_, tex) => {
+  text = text.replace(/\$`([^`]+)`\$/g, (_, tex) => {
     snippets.push({ tex, display: false });
     return '';
   });
@@ -49,6 +53,10 @@ for (const file of paths) {
     if (/\\operatorname\b/.test(snippet.tex)) {
       errors.push({ file: path.relative(edition, file), expression: snippet.tex,
                     error: 'GitHub compatibility: \\operatorname was rejected by the live renderer; use an equivalent supported form.' });
+    }
+    if (snippet.tex.includes('<')) {
+      errors.push({ file: path.relative(edition, file), expression: snippet.tex,
+                    error: 'GitHub compatibility: use \\lt in TeX; raw < caused malformed expressions in the live renderer.' });
     }
     try {
       katex.renderToString(snippet.tex, {
@@ -64,7 +72,7 @@ for (const file of paths) {
 }
 const report = { tool: 'KaTeX', version: katex.version,
                  language, scope: 'Canonical chapters, appendices, and contents; no duplicated BOOK.md',
-                 github_compatibility: 'Checks the observed operatorname failure and parses math fences and protected inline math; live rendering still requires separate verification.',
+                 github_compatibility: 'Checks observed operatorname, raw-less-than and nested-fence failures; parses protected inline math. Live rendering still requires separate verification.',
                  files, snippets: files.reduce((s, f) => s + f.display + f.inline, 0),
                  errors, passed: errors.length === 0 };
 const output = value('--output');

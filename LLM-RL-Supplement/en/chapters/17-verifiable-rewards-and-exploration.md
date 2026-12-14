@@ -4,7 +4,7 @@
 
 ## 17.1 From how to update to what to optimize
 
-In the four-cell navigation task, the model generates a command sequence and a verifier executes it. The reward is $1$ if the agent stops at the goal and $0$ otherwise. There is no need for a human to rank every response or for a reward network to be trained first. Executable task rules provide the feedback.
+In the four-cell navigation task, the model generates a command sequence and a verifier executes it. The reward is $`1`$ if the agent stops at the goal and $`0`$ otherwise. There is no need for a human to rank every response or for a reward network to be trained first. Executable task rules provide the feedback.
 
 Training with this kind of feedback is commonly called **reinforcement learning with verifiable rewards**, or **RLVR**. The name identifies a source of rewards. It does not select a unique optimizer: the same verifier can be used with REINFORCE, PPO, RLOO, or GRPO. The DeepSeek-R1 report describes rule-based reasoning rewards and distinguishes accuracy rewards from format rewards [1]. A format reward establishes compliance with an output interface, not correctness of the underlying answer.
 
@@ -22,7 +22,7 @@ J_C(\theta)=\mathbb E_{x\sim\mathcal D,\,y\sim\pi_\theta}[C(x,y)].
 \qquad\text{(17.1)}
 ```
 
-If $C=R_\star$, increasing $J_C$ improves success under that specification. If they differ, a policy-gradient algorithm may accurately optimize $J_C$ without improving $\mathbb E[R_\star]$. Correct optimization and a correct reward specification are separate requirements.
+If $`C=R_\star`$, increasing $`J_C`$ improves success under that specification. If they differ, a policy-gradient algorithm may accurately optimize $`J_C`$ without improving $`\mathbb E[R_\star]`$. Correct optimization and a correct reward specification are separate requirements.
 
 Verification is always relative to a stated criterion. Its scope should therefore be explicit.
 
@@ -47,7 +47,7 @@ y_{\mathrm{good}}=\texttt{D R STOP},\qquad
 y_{\mathrm{bad}}=\texttt{R D U STOP}.
 ```
 
-The first ends at $(1,1)$ and succeeds. The second visits the goal, moves upward, and stops at $(0,1)$, so it fails.
+The first ends at $`(1,1)`$ and succeeds. The second visits the goal, moves upward, and stops at $`(0,1)`$, so it fails.
 
 Now introduce a defective verifier that accepts any command text containing the consecutive fragment **R D**. Then
 
@@ -88,7 +88,7 @@ In more complex settings, a reward model may favor verbosity, tests may omit dif
 
 An **outcome-supervised reward model**, or **ORM**, is trained using labels attached to complete responses. It may read the prompt and the whole reasoning trace; the defining property is the source of its label.
 
-For a binary label $d\in\lbrace 0,1\rbrace $, let
+For a binary label $`d\in\lbrace 0,1\rbrace`$, let
 
 ```math
 p_\psi(x,y)=\sigma(r_\psi(x,y))
@@ -106,7 +106,7 @@ The trained probability predicts the outcome label. If a task verifier is cheap 
 
 ### 17.3.2 A process label needs a definition of correctness
 
-Divide a response into $M$ reasoning steps, with step $m$ ending at token $t_m$. A **process-supervised reward model**, or **PRM**, predicts
+Divide a response into $`M`$ reasoning steps, with step $`m`$ ending at token $`t_m`$. A **process-supervised reward model**, or **PRM**, predicts
 
 ```math
 p_{\psi,m}
@@ -142,7 +142,7 @@ S_{\mathrm{prod}}=\prod_m p_{\psi,m}.
 \qquad\text{(17.6)}
 ```
 
-Suppose every step receives score $0.9$. A two-step response has scores
+Suppose every step receives score $`0.9`$. A two-step response has scores
 
 ```math
 (S_{\mathrm{sum}},S_{\mathrm{min}},S_{\mathrm{prod}})
@@ -157,21 +157,21 @@ while a five-step response has
 
 The sum rewards additional positively scored steps, the product decreases with more such factors, and the minimum emphasizes the weakest step. These rules express different preferences.
 
-A product has a probability interpretation only under an appropriate conditional model. If factor $m$ is the probability that step $m$ is correct conditional on all earlier steps being correct, the chain rule gives the probability that all steps are correct. Multiplying arbitrary marginal step probabilities does not provide that guarantee. For reasoning that includes correction, all written steps being correct is also different from the final answer being correct.
+A product has a probability interpretation only under an appropriate conditional model. If factor $`m`$ is the probability that step $`m`$ is correct conditional on all earlier steps being correct, the chain rule gives the probability that all steps are correct. Multiplying arbitrary marginal step probabilities does not provide that guarantee. For reasoning that includes correction, all written steps being correct is also different from the final answer being correct.
 
-Alternatively, set $r_{t_m}=p_{\psi,m}$ at each step boundary and zero elsewhere, then calculate reward-to-go. This provides denser feedback, but its task objective is now the accumulated step score. Agreement with final task success must be assessed separately.
+Alternatively, set $`r_{t_m}=p_{\psi,m}`$ at each step boundary and zero elsewhere, then calculate reward-to-go. This provides denser feedback, but its task objective is now the accumulated step score. Agreement with final task success must be assessed separately.
 
 ### 17.3.4 Using a generative verifier
 
 A generative verifier produces an analysis before a score. Its output can contain a rubric assessment, a proof criticism or a comparison of answers. DeepSeekMath-V2 trains a proof generator with a learned verifier and separately checks the quality of the verifier's criticism [11]. DeepSeek-V4 also documents rubric-guided generative reward modeling for hard-to-verify tasks [12]. Chapter 12 explains the feedback-model training; here we ask how the resulting signal enters a reasoning loop.
 
-Write the verifier's analysis as $z_j\sim g_\psi(\cdot\mid x,y,\mathcal I)$, where $\mathcal I$ is the evaluation rubric, and let $s(z_j)$ extract its score. With $M$ analyses one possible terminal reward is
+Write the verifier's analysis as $`z_j\sim g_\psi(\cdot\mid x,y,\mathcal I)`$, where $`\mathcal I`$ is the evaluation rubric, and let $`s(z_j)`$ extract its score. With $`M`$ analyses one possible terminal reward is
 
 ```math
 \widehat R_\psi(x,y)=\frac1M\sum_{j=1}^M s(z_j).
 ```
 
-This is an illustrative aggregation rule, not a reconstruction of either model's exact scoring code. Independent draws from the same fixed verifier reduce Monte Carlo variance by a factor of $M$ relative to one draw. They do not remove a shared misconception. A longer criticism also does not prove that the stated error exists.
+This is an illustrative aggregation rule, not a reconstruction of either model's exact scoring code. Independent draws from the same fixed verifier reduce Monte Carlo variance by a factor of $`M`$ relative to one draw. They do not remove a shared misconception. A longer criticism also does not prove that the stated error exists.
 
 For example, a critic may reject **D R STOP** because it incorrectly requires R to precede D. Repeating that criticism consistently produces a confident wrong reward; executing the grid supplies the corrective evidence. For natural-language proofs the analogous check is harder, motivating independent assessment of both the proof and the criticism. Reward-model calibration and downstream policy evaluation are separate tasks in Chapter 21.
 
@@ -185,7 +185,7 @@ This optional derivation explains why a continuation-success label estimates the
 
 **Derivation: Soft and hard labels from a fixed continuation policy**
 
-Human review of every reasoning step can be expensive. Suppose final outcomes are automatically verifiable. Fix a continuation policy $\mu$, independently generate $m$ continuations from prefix $s$, and record terminal success indicators
+Human review of every reasoning step can be expensive. Suppose final outcomes are automatically verifiable. Fix a continuation policy $`\mu`$, independently generate $`m`$ continuations from prefix $`s`$, and record terminal success indicators
 
 ```math
 Z_1,\ldots,Z_m\in\{0,1\}.
@@ -218,7 +218,7 @@ Linearity of expectation gives the mean. Independence is additionally needed for
 With correlated continuations, the first equality includes the additional term
 
 ```math
-\frac{2}{m^2}\sum_{j<k}\mathrm{Cov}(Z_j,Z_k\mid s).
+\frac{2}{m^2}\sum_{j\lt k}\mathrm{Cov}(Z_j,Z_k\mid s).
 ```
 
 Copying one continuation four times produces four records but retains the variance of one observation. Cached copies or shared random outcomes are not independent evidence.
@@ -233,28 +233,28 @@ d_{\mathrm{hard}}(s)=\mathbb1\left\{\sum_jZ_j>0\right\},
 \qquad\text{(17.8)}
 ```
 
-The hard label's distribution depends on both the continuation policy and the sample budget. For outcomes $(1,1,0,0)$, the soft label is $1/2$ and the hard label is $1$. If the true continuation success probability is $0.1$, the probability of a positive hard label is $0.3439$ with four trials and approximately $0.8147$ with sixteen.
+The hard label's distribution depends on both the continuation policy and the sample budget. For outcomes $`(1,1,0,0)`$, the soft label is $`1/2`$ and the hard label is $`1`$. If the true continuation success probability is $`0.1`$, the probability of a positive hard label is $`0.3439`$ with four trials and approximately $`0.8147`$ with sixteen.
 
-Math-Shepherd uses these soft and hard estimation ideas [3]. In RL terms, a soft label estimates the value of the prefix under a particular continuation policy. With binary terminal rewards and $\gamma=1$, $q^\mu(s)=V^\mu(s)$. It does not directly certify the logical validity of the latest step: a weak continuation policy may fail from a correct prefix, while a stronger policy may repair an incorrect one.
+Math-Shepherd uses these soft and hard estimation ideas [3]. In RL terms, a soft label estimates the value of the prefix under a particular continuation policy. With binary terminal rewards and $`\gamma=1`$, $`q^\mu(s)=V^\mu(s)`$. It does not directly certify the logical validity of the latest step: a weak continuation policy may fail from a correct prefix, while a stronger policy may repair an incorrect one.
 
 As the policy changes, old process labels continue to describe the continuation policy that generated them. They may remain useful training data, but are not exact values of the new policy. Recording the completer version, refreshing data when appropriate, and checking labels against independently assessed steps make their meaning clearer.
 
 ---
 
-A prefix value is an estimate of the remaining outcome, so using it as an immediate reward requires another decision. For example, let a fixed completer always finish the grid task successfully from each nonterminal prefix under consideration. Then every continuation label equals $1$, even if a prefix contains redundant boundary moves. Giving a reward of $1$ after every movement assigns total learned reward $2$ to **R D STOP** and $4$ to **R U D D STOP**, although both earn the same terminal success reward. The second response stays in place on U and on its final D. Perfect value labels have still introduced a length preference. The next section derives a way to use differences of a potential while preserving the original objective.
+A prefix value is an estimate of the remaining outcome, so using it as an immediate reward requires another decision. For example, let a fixed completer always finish the grid task successfully from each nonterminal prefix under consideration. Then every continuation label equals $`1`$, even if a prefix contains redundant boundary moves. Giving a reward of $`1`$ after every movement assigns total learned reward $`2`$ to **R D STOP** and $`4`$ to **R U D D STOP**, although both earn the same terminal success reward. The second response stays in place on U and on its final D. Perfect value labels have still introduced a length preference. The next section derives a way to use differences of a potential while preserving the original objective.
 
 ## 17.5 When does dense feedback preserve the objective?
 
 A terminal reward arrives only after the response is finished. Dense feedback can help credit assignment, but arbitrary intermediate scores can change the optimal policy.
 
-One reward transformation admits a direct analysis. For a fixed state potential $\Phi(s)$, define
+One reward transformation admits a direct analysis. For a fixed state potential $`\Phi(s)`$, define
 
 ```math
 r'_t=r_t+\gamma\Phi(s_{t+1})-\Phi(s_t).
 \qquad\text{(17.9)}
 ```
 
-The discounted return along a trajectory of length $T$ is
+The discounted return along a trajectory of length $`T`$ is
 
 ```math
 \begin{aligned}
@@ -268,13 +268,13 @@ G'_1
 \qquad\text{(17.10)}
 ```
 
-The intermediate terms cancel. If every terminal state has $\Phi(s_{T+1})=0$, all returns from the same initial state change by the action-independent constant $-\Phi(s_1)$. Their ranking is preserved. This is the mechanism of potential-based reward shaping [4]. In a finite-horizon task, remaining time can be included in the state when defining the potential.
+The intermediate terms cancel. If every terminal state has $`\Phi(s_{T+1})=0`$, all returns from the same initial state change by the action-independent constant $`-\Phi(s_1)`$. Their ranking is preserved. This is the mechanism of potential-based reward shaping [4]. In a finite-horizon task, remaining time can be included in the state when defining the potential.
 
-The same cancellation from an intermediate state gives $G'_t=G_t-\Phi(s_t)$ under the zero-terminal-potential convention. At a fixed prefix, this subtracts an action-independent baseline from the return. This connects objective-preserving shaping with the baseline identity in Chapter 15. It does not make arbitrary clipped or normalized implementations identical.
+The same cancellation from an intermediate state gives $`G'_t=G_t-\Phi(s_t)`$ under the zero-terminal-potential convention. At a fixed prefix, this subtracts an action-independent baseline from the return. This connects objective-preserving shaping with the baseline identity in Chapter 15. It does not make arbitrary clipped or normalized implementations identical.
 
 ### Worked example: Distance and the terminal boundary
 
-In the four-cell grid, define the potential of a nonterminal state as the negative Manhattan distance to the goal. Define the potential of every state after STOP as zero. Let $\gamma=1$, and give task reward $1$ only when the response ends successfully.
+In the four-cell grid, define the potential of a nonterminal state as the negative Manhattan distance to the goal. Define the potential of every state after STOP as zero. Let $`\gamma=1`$, and give task reward $`1`$ only when the response ends successfully.
 
 For **R D STOP**, the potential sequence is
 
@@ -282,7 +282,7 @@ For **R D STOP**, the potential sequence is
 (-2,-1,0,0).
 ```
 
-The original rewards are $(0,0,1)$, so the shaped rewards are
+The original rewards are $`(0,0,1)`$, so the shaped rewards are
 
 ```math
 (0+1,\ 0+1,\ 1+0)=(1,1,1).
@@ -294,11 +294,11 @@ For **R STOP**, the potential sequence is
 (-2,-1,0).
 ```
 
-The original rewards are $(0,0)$ and the shaped rewards are $(1,1)$. Thus the two returns change from $(1,0)$ to $(3,2)$, preserving their difference of $1$.
+The original rewards are $`(0,0)`$ and the shaped rewards are $`(1,1)`$. Thus the two returns change from $`(1,0)`$ to $`(3,2)`$, preserving their difference of $`1`$.
 
 A positive shaping reward at unsuccessful termination is consistent with the construction. The entire trajectory return determines the objective.
 
-If the failed terminal state incorrectly retains potential $-1$, its terminal contribution is no longer the same as that of successful termination. The preceding invariance argument no longer applies. This boundary condition includes any outcome that the task defines as terminal, such as budget exhaustion; an external collection truncation requires separate treatment.
+If the failed terminal state incorrectly retains potential $`-1`$, its terminal contribution is no longer the same as that of successful termination. The preceding invariance argument no longer applies. This boundary condition includes any outcome that the task defines as terminal, such as budget exhaustion; an external collection truncation requires separate treatment.
 
 Arbitrary PRM scores usually do not have the difference form in (17.9). Even valid shaping can interact with estimation error, clipping, finite samples, and step sizes. Preserving policy rankings does not mean that every parameter update is identical. If a learned value model provides the potential, freeze it during the update and handle terminal and truncated boundaries consistently.
 
@@ -306,7 +306,7 @@ Arbitrary PRM scores usually do not have the difference form in (17.9). Even val
 
 ### 17.6.1 Finding a success and obtaining a mixed group
 
-For a fixed prompt, suppose each independent response succeeds with probability $p$. The probability of finding at least one success in $K$ trials is
+For a fixed prompt, suppose each independent response succeeds with probability $`p`$. The probability of finding at least one success in $`K`$ trials is
 
 ```math
 P_{\mathrm{success}}=1-(1-p)^K.
@@ -322,17 +322,17 @@ P_{\mathrm{mixed}}=1-p^K-(1-p)^K.
 \qquad\text{(17.12)}
 ```
 
-For $K\ge1$, the all-success and all-failure events are disjoint. In particular, $K=1$ always gives zero probability of a mixed group; a within-prompt binary comparison requires at least two responses.
+For $`K\ge1`$, the all-success and all-failure events are disjoint. In particular, $`K=1`$ always gives zero probability of a mixed group; a within-prompt binary comparison requires at least two responses.
 
-Equations (17.11) and (17.12) answer different questions. With $p=0.5$ and $K=2$, at least one response succeeds with probability $0.75$, but a mixed group occurs with probability $0.5$. An all-success group completes the task even though its group-relative task coefficients vanish.
+Equations (17.11) and (17.12) answer different questions. With $`p=0.5`$ and $`K=2`$, at least one response succeeds with probability $`0.75`$, but a mixed group occurs with probability $`0.5`$. An all-success group completes the task even though its group-relative task coefficients vanish.
 
-When success is rare, larger groups improve discovery probability at additional generation and verification cost. With $p=0.001$ and $K=32$, the probability of any success is only about 3.15%. Most such groups provide no positive terminal example.
+When success is rare, larger groups improve discovery probability at additional generation and verification cost. With $`p=0.001`$ and $`K=32`$, the probability of any success is only about 3.15%. Most such groups provide no positive terminal example.
 
 Failure to observe success in finitely many trials does not prove that every successful response has probability zero. Conversely, a nonzero probability can be too small to be useful within an available budget. Pretraining, supervised examples, curricula, prompts, and sampling rules all affect the trajectories that are practically accessible.
 
 ### 17.6.2 Temperature changes the behavior distribution
 
-For logits $z_a(s)$, temperature sampling produces
+For logits $`z_a(s)`$, temperature sampling produces
 
 ```math
 \mu_\tau(a\mid s)=
@@ -340,9 +340,9 @@ For logits $z_a(s)$, temperature sampling produces
 \qquad\text{(17.13)}
 ```
 
-A larger temperature increases the sampling opportunity for some low-probability actions, but may also produce more invalid responses. Task success is not guaranteed to improve. Top $p$ or top $k$ filtering can additionally give some actions probability zero.
+A larger temperature increases the sampling opportunity for some low-probability actions, but may also produce more invalid responses. Task success is not guaranteed to improve. Top $`p`$ or top $`k`$ filtering can additionally give some actions probability zero.
 
-Training should record the actual behavior distribution. If responses are sampled from $\mu_\tau$ but untransformed $\pi_{\mathrm{old}}$ probabilities are used as the exact sampling probabilities, the claimed importance ratio is incorrect. If behavior excludes actions that remain possible under the target policy, observed samples alone cannot provide an unbiased importance estimate over the full target support. Chapter 19 develops this issue.
+Training should record the actual behavior distribution. If responses are sampled from $`\mu_\tau`$ but untransformed $`\pi_{\mathrm{old}}`$ probabilities are used as the exact sampling probabilities, the claimed importance ratio is incorrect. If behavior excludes actions that remain possible under the target policy, observed samples alone cannot provide an unbiased importance estimate over the full target support. Chapter 19 develops this issue.
 
 Entropy regularization can encourage a more dispersed action distribution. For a finite action set, its conditional value is
 
@@ -361,17 +361,17 @@ Consider extending the grid exercises to three difficulty bands: a one-move goal
 
 | Band | Estimated success probability | Estimated mixed-group probability | Immediate teaching use |
 |---|---:|---:|---|
-| One-move goal | $0.80$ | $0.5888$ | Retain some tasks to preserve basic behavior |
-| Two-move goal | $0.30$ | $0.7518$ | Many opportunities to compare success and failure |
-| Larger grid with detours | $0.01$ | $0.0394$ | Most groups fail; explore, simplify or supply better initialization |
+| One-move goal | $`0.80`$ | $`0.5888`$ | Retain some tasks to preserve basic behavior |
+| Two-move goal | $`0.30`$ | $`0.7518`$ | Many opportunities to compare success and failure |
+| Larger grid with detours | $`0.01`$ | $`0.0394`$ | Most groups fail; explore, simplify or supply better initialization |
 
-These are illustrative estimates, not properties of grid size. A curriculum can give the middle band more training probability while retaining coverage of the others. Let $d_k$ be an adaptive distribution after pilot round $k$, let $d_{\mathrm{target}}$ be the fixed target distribution, and choose $0<\eta<1$. Sample training tasks from
+These are illustrative estimates, not properties of grid size. A curriculum can give the middle band more training probability while retaining coverage of the others. Let $`d_k`$ be an adaptive distribution after pilot round $`k`$, let $`d_{\mathrm{target}}`$ be the fixed target distribution, and choose $`0\lt\eta\lt1`$. Sample training tasks from
 
 ```math
 q_k=(1-\eta)d_k+\eta d_{\mathrm{target}}.
 ```
 
-The mixture gives every target task with nonzero target probability continued sampling opportunity. It does not make the gradient under $q_k$ equal to the target-distribution gradient. If optimizing that fixed target expectation is essential, importance weighting would additionally require known probabilities, common support and manageable variance. In many curricula the changing training distribution is intentional; fixed evaluation then measures whether the training choice transfers.
+The mixture gives every target task with nonzero target probability continued sampling opportunity. It does not make the gradient under $`q_k`$ equal to the target-distribution gradient. If optimizing that fixed target expectation is essential, importance weighting would additionally require known probabilities, common support and manageable variance. In many curricula the changing training distribution is intentional; fixed evaluation then measures whether the training choice transfers.
 
 ### Algorithm 17.1. A budgeted task curriculum
 
@@ -397,7 +397,7 @@ Dynamic sampling in Chapter 16 retains mixed groups from the current task source
 
 ## 17.7 Inference-time selection and tree search
 
-**Best-of-N** generates $N$ complete responses and selects the highest-scoring one using a verifier or reward model. Its budget is spent generating and comparing candidates. With an accurate binary verifier, the probability that a correct candidate exists follows (17.11). With an imperfect scorer, the presence of a correct candidate does not guarantee its selection.
+**Best-of-N** generates $`N`$ complete responses and selects the highest-scoring one using a verifier or reward model. Its budget is spent generating and comparing candidates. With an accurate binary verifier, the probability that a correct candidate exists follows (17.11). With an imperfect scorer, the presence of a correct candidate does not guarantee its selection.
 
 **Tree search** shares prefixes and uses intermediate evaluations to decide which branches receive additional computation. It therefore needs either an evaluation of an unfinished response or further completions from that prefix. The following educational version uses a PUCT selection rule adapted from the search method in AlphaGo Zero [5].
 
@@ -405,9 +405,9 @@ Dynamic sampling in Chapter 16 retains mixed groups from the current task source
 
 **Further discussion: Selection, expansion, evaluation, and backup in MCTS**
 
-Let a state $s$ be a token prefix and an action $a$ be the next token. A full reasoning step can also be treated as an action, provided the candidate-step generation process and prior probabilities are specified. During search, policy and value-model parameters are fixed; only tree statistics change.
+Let a state $`s`$ be a token prefix and an action $`a`$ be the next token. A full reasoning step can also be treated as an action, provided the candidate-step generation process and prior probabilities are specified. During search, policy and value-model parameters are fixed; only tree statistics change.
 
-For each edge $(s,a)$, store
+For each edge $`(s,a)`$, store
 
 ```math
 P(s,a)=\pi_\theta(a\mid s),\qquad
@@ -419,32 +419,32 @@ W(s,a)=\text{sum of evaluations backed up through the edge},\qquad
 Q(s,a)=\frac{W(s,a)}{N(s,a)}.
 ```
 
-Set $Q=0$ for an unvisited edge. One simulation consists of four steps.
+Set $`Q=0`$ for an unvisited edge. One simulation consists of four steps.
 
-1. **Selection.** Starting from the root, repeatedly choose an action maximizing
+**1. Selection.** Starting from the root, repeatedly choose an action maximizing
 
-   ```math
-   a^*=\arg\max_a\left[
-   Q(s,a)+c_{\mathrm{puct}}P(s,a)
-   \frac{\sqrt{\sum_bN(s,b)}}{1+N(s,a)}
-   \right],
-   \qquad\text{(17.14)}
-   ```
+```math
+a^*=\arg\max_a\left[
+Q(s,a)+c_{\mathrm{puct}}P(s,a)
+\frac{\sqrt{\sum_bN(s,b)}}{1+N(s,a)}
+\right],
+\qquad\text{(17.14)}
+```
 
-   until reaching an unexpanded or terminal node. The constant $c_{\mathrm{puct}}>0$ controls exploration. At any expanded node whose outgoing visit counts are all zero, choose a first edge with the largest prior probability, using a fixed rule to break ties. This convention applies both to the root and to newly expanded internal nodes.
+until reaching an unexpanded or terminal node. The constant $`c_{\mathrm{puct}}>0`$ controls exploration. At any expanded node whose outgoing visit counts are all zero, choose a first edge with the largest prior probability, using a fixed rule to break ties. This convention applies both to the root and to newly expanded internal nodes.
 
-2. **Expansion.** At a nonterminal leaf, create candidate actions and their priors. A language-model vocabulary can be large, so a practical search may expand only a subset. This restricts the branches available in that search.
+**2. Expansion.** At a nonterminal leaf, create candidate actions and their priors. A language-model vocabulary can be large, so a practical search may expand only a subset. This restricts the branches available in that search.
 
-3. **Evaluation.** At a terminal leaf, use the task verifier to obtain $v$. Otherwise, use $V_\phi(s)$ or the average terminal reward from additional completions. All evaluations must use a consistent scale.
+**3. Evaluation.** At a terminal leaf, use the task verifier to obtain $`v`$. Otherwise, use $`V_\phi(s)`$ or the average terminal reward from additional completions. All evaluations must use a consistent scale.
 
-4. **Backup.** Along the visited path, update each edge by
+**4. Backup.** Along the visited path, update each edge by
 
-   ```math
-   N\leftarrow N+1,\qquad W\leftarrow W+v,\qquad Q\leftarrow W/N.
-   \qquad\text{(17.15)}
-   ```
+```math
+N\leftarrow N+1,\qquad W\leftarrow W+v,\qquad Q\leftarrow W/N.
+\qquad\text{(17.15)}
+```
 
-   This is a single-agent, terminal-reward example with $\gamma=1$. The same outcome value is used at every depth. Alternating the sign, as in a two-player zero-sum game, would be inappropriate here.
+This is a single-agent, terminal-reward example with $`\gamma=1`$. The same outcome value is used at every depth. Alternating the sign, as in a two-player zero-sum game, would be inappropriate here.
 
 **A numerical selection and backup.** Suppose the root has candidate actions R and D, with
 
@@ -454,7 +454,7 @@ N_R=9,\quad N_D=1,\quad
 Q_R=0.5,\quad Q_D=0.6,
 ```
 
-and $c_{\mathrm{puct}}=1$. Their selection scores are
+and $`c_{\mathrm{puct}}=1`$. Their selection scores are
 
 ```math
 0.5+0.7\frac{\sqrt{10}}{10}\approx0.7214
@@ -466,7 +466,7 @@ and
 0.6+0.3\frac{\sqrt{10}}2\approx1.0743.
 ```
 
-The next simulation therefore chooses D. If its backed-up value is $v=1$, then $W_D$ changes from $0.6$ to $1.6$ and $N_D$ from $1$ to $2$, giving $Q_D=0.8$. The tree's estimate changes; the policy parameter $\theta$ does not.
+The next simulation therefore chooses D. If its backed-up value is $`v=1`$, then $`W_D`$ changes from $`0.6`$ to $`1.6`$ and $`N_D`$ from $`1`$ to $`2`$, giving $`Q_D=0.8`$. The tree's estimate changes; the policy parameter $`\theta`$ does not.
 
 After the simulation budget is exhausted, one common decision rule chooses the root action with the most visits. Another samples according to
 
@@ -538,13 +538,13 @@ It is a way to use generated data, but its loss is not automatically REINFORCE o
 
 **Question 4. Does backing up values in MCTS train the value network?**
 
-No. Equation (17.15) modifies tree statistics. Training $V_\phi$ additionally requires targets, a loss, and an optimization step on $\phi$.
+No. Equation (17.15) modifies tree statistics. Training $`V_\phi`$ additionally requires targets, a loss, and an optimization step on $`\phi`$.
 
 ## 17.10 Exercises and solutions
 
 ### Exercise 17.1. Verifier acceptance and the actual objective
 
-Let the true success probability be $p$. A verifier accepts successful responses with probability $\alpha$ and failed responses with probability $\eta$. Assume these conditional probabilities remain fixed as the policy changes. Calculate the expected verifier reward and determine when improving it agrees with improving true success.
+Let the true success probability be $`p`$. A verifier accepts successful responses with probability $`\alpha`$ and failed responses with probability $`\eta`$. Assume these conditional probabilities remain fixed as the policy changes. Calculate the expected verifier reward and determine when improving it agrees with improving true success.
 
 **Solution.**
 
@@ -553,25 +553,25 @@ Let the true success probability be $p$. A verifier accepts successful responses
 =\eta+(\alpha-\eta)p.
 ```
 
-It increases with $p$ when $\alpha>\eta$, is uninformative about $p$ when they are equal, and decreases with $p$ when $\alpha<\eta$. In practice, policy changes can alter the composition of both successful and failed responses, so the fixed-rate assumption must be checked.
+It increases with $`p`$ when $`\alpha>\eta`$, is uninformative about $`p`$ when they are equal, and decreases with $`p`$ when $`\alpha\lt\eta`$. In practice, policy changes can alter the composition of both successful and failed responses, so the fixed-rate assumption must be checked.
 
 ### Exercise 17.2. Interpreting a hard process label
 
-A fixed continuation policy succeeds from a prefix with probability $q=0.2$. Generate five independent continuations. Calculate the soft label's mean and variance and the probability that the hard label is $1$.
+A fixed continuation policy succeeds from a prefix with probability $`q=0.2`$. Generate five independent continuations. Calculate the soft label's mean and variance and the probability that the hard label is $`1`$.
 
-**Solution.** The soft mean is $0.2$ and its variance is $0.2\times0.8/5=0.032$. The probability of a positive hard label is $1-0.8^5=0.67232$. The hard label's expectation does not estimate $q$ itself.
+**Solution.** The soft mean is $`0.2`$ and its variance is $`0.2\times0.8/5=0.032`$. The probability of a positive hard label is $`1-0.8^5=0.67232`$. The hard label's expectation does not estimate $`q`$ itself.
 
 ### Exercise 17.3. The terminal potential
 
-Two trajectories start from the same state, have length $3$, and have original returns $1$ and $0$. Let $\gamma=1$, initial potential $0$, and terminal potentials $0$ and $2$. Calculate the shaped returns.
+Two trajectories start from the same state, have length $`3`$, and have original returns $`1`$ and $`0`$. Let $`\gamma=1`$, initial potential $`0`$, and terminal potentials $`0`$ and $`2`$. Calculate the shaped returns.
 
-**Solution.** Equation (17.10) gives returns $1$ and $2$, reversing their ranking. The potential-difference form alone is insufficient; the terminal boundary is part of the invariance conditions.
+**Solution.** Equation (17.10) gives returns $`1`$ and $`2`$, reversing their ranking. The potential-difference form alone is insufficient; the terminal boundary is part of the invariance conditions.
 
 ### Exercise 17.4. Discovery and mixed-group probabilities
 
-For $p=0.1$ and $K=4$, compare the probability of at least one success with the probability of a mixed group.
+For $`p=0.1`$ and $`K=4`$, compare the probability of at least one success with the probability of a mixed group.
 
-**Solution.** They are $1-0.9^4=0.3439$ and $1-0.1^4-0.9^4=0.3438$. Their difference, $0.0001$, is the probability that all four responses succeed.
+**Solution.** They are $`1-0.9^4=0.3439`$ and $`1-0.1^4-0.9^4=0.3438`$. Their difference, $`0.0001`$, is the probability that all four responses succeed.
 
 ### Exercise 17.5. Search and parameter learning
 

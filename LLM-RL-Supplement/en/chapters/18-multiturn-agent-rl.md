@@ -4,9 +4,9 @@
 
 ## 18.1 Motivating example: Choosing an action before answering
 
-In the preceding chapters, a model received an input $x$, generated a response $y$, and then received a reward. Consider a small change to our four-cell navigation task. The start is still $(0,0)$, the goal is still $(1,1)$, and the two candidate routes are still $y_A=$ `R D STOP` and $y_B=$ `D R STOP`. At the beginning of each episode, however, the environment blocks either $(0,1)$ or $(1,0)$, each with probability $1/2$. The model is initially unaware of the blocked cell.
+In the preceding chapters, a model received an input $`x`$, generated a response $`y`$, and then received a reward. Consider a small change to our four-cell navigation task. The start is still $`(0,0)`$, the goal is still $`(1,1)`$, and the two candidate routes are still $`y_A=`$ `R D STOP` and $`y_B=`$ `D R STOP`. At the beginning of each episode, however, the environment blocks either $`(0,1)`$ or $`(1,0)`$, each with probability $`1/2`$. The model is initially unaware of the blocked cell.
 
-A model that immediately selects a route can succeed with probability at most $1/2$. Alternatively, it can first call a query tool that reveals the blocked cell, then choose a route using the returned information. The query has a cost. We therefore need to evaluate the information obtained from a call together with its cost.
+A model that immediately selects a route can succeed with probability at most $`1/2`$. Alternatively, it can first call a query tool that reveals the blocked cell, then choose a route using the returned information. The query has a cost. We therefore need to evaluate the information obtained from a call together with its cost.
 
 This example raises three questions:
 
@@ -20,18 +20,18 @@ The third question connects tool use to policy gradients. A final reward must in
 
 ### 18.2.1 What the environment knows and what the model observes
 
-Let $j=1,\ldots,M$ index interaction turns, and reserve $t$ for a token position within one model call. We use the following notation.
+Let $`j=1,\ldots,M`$ index interaction turns, and reserve $`t`$ for a token position within one model call. We use the following notation.
 
 | Symbol | Meaning | Navigation example |
 |---|---|---|
-| $z_j$ | Complete environment state | Current position, blocked cell, remaining budget |
-| $o_j$ | Observation currently received | Initial instruction or query result |
-| $h_j$ | Visible history before the decision | Input, previous actions, tool results, and observed rewards |
-| $c_j=C(h_j)$ | Context actually supplied to the model | Full history or a shortened representation |
-| $u_j$ | Complete output of this model call | A query command or a route |
-| $r_j$ | Reward after executing this turn's action | Query cost or a score for reaching the goal |
+| $`z_j`$ | Complete environment state | Current position, blocked cell, remaining budget |
+| $`o_j`$ | Observation currently received | Initial instruction or query result |
+| $`h_j`$ | Visible history before the decision | Input, previous actions, tool results, and observed rewards |
+| $`c_j=C(h_j)`$ | Context actually supplied to the model | Full history or a shortened representation |
+| $`u_j`$ | Complete output of this model call | A query command or a route |
+| $`r_j`$ | Reward after executing this turn's action | Query cost or a score for reaching the goal |
 
-For analysis, $h_j$ includes observed rewards. The model input $c_j$ need not display them. In the basic derivation, the environment, query tool, and context-construction rule $C$ are fixed and independent of the trainable parameters $\theta$. We discuss trainable components later.
+For analysis, $`h_j`$ includes observed rewards. The model input $`c_j`$ need not display them. In the basic derivation, the environment, query tool, and context-construction rule $`C`$ are fixed and independent of the trainable parameters $`\theta`$. We discuss trainable components later.
 
 The complete environment state can satisfy the Markov property:
 
@@ -41,9 +41,9 @@ P(z_{j+1},o_{j+1},r_j\mid z_{1:j},u_{1:j})
 \qquad\text{(18.1)}
 ```
 
-The model may not observe $z_j$. Before a query, the blocked cell is part of the environment state but is absent from the model's information. This is a **partially observable Markov decision process**, or POMDP. The distinction between state and observation is developed in the POMDP literature. [6] A model call can be treated as a complete action regardless of the software framework implementing it.
+The model may not observe $`z_j`$. Before a query, the blocked cell is part of the environment state but is absent from the model's information. This is a **partially observable Markov decision process**, or POMDP. The distinction between state and observation is developed in the POMDP literature. [6] A model call can be treated as a complete action regardless of the software framework implementing it.
 
-The complete history $h_j$ contains the information acquired so far. With a fixed environment model and initial distribution, it determines a conditional distribution over future observations. We can therefore formulate a decision process on histories. A shortened context $c_j$ need not preserve this property.
+The complete history $`h_j`$ contains the information acquired so far. With a fixed environment model and initial distribution, it determines a conditional distribution over future observations. We can therefore formulate a decision process on histories. A shortened context $`c_j`$ need not preserve this property.
 
 For example, suppose two histories report different blocked cells. If a context organizer reduces both histories to “a query has been made,” the resulting model inputs are identical although the appropriate routes differ. Additional optimization cannot recover an observation that the input representation has discarded.
 
@@ -57,20 +57,20 @@ When an environment model is known, one way to summarize a history is its condit
 b_j(z)=P(z_j=z\mid h_j).
 ```
 
-After action $u_j$ and observation $o_{j+1}$, Bayes' rule gives, with rewards included in the observation if needed,
+After action $`u_j`$ and observation $`o_{j+1}`$, Bayes' rule gives, with rewards included in the observation if needed,
 
 ```math
 b_{j+1}(z')\propto
 \sum_z b_j(z)P(z',o_{j+1}\mid z,u_j).
 ```
 
-Normalize the right-hand side to sum to one. This belief is a sufficient information state under the specified model. [6] In our navigation task, the initial belief assigns probability $1/2$ to each blocked cell. A reliable query makes the belief concentrate on the reported cell. A language model need not explicitly store this two-entry vector, but its context must retain the information required to distinguish those cases. This example explains why a history representation and a short arbitrary summary have different mathematical guarantees.
+Normalize the right-hand side to sum to one. This belief is a sufficient information state under the specified model. [6] In our navigation task, the initial belief assigns probability $`1/2`$ to each blocked cell. A reliable query makes the belief concentrate on the reported cell. A language model need not explicitly store this two-entry vector, but its context must retain the information required to distinguish those cases. This example explains why a history representation and a short arbitrary summary have different mathematical guarantees.
 
 ---
 
 ### 18.2.2 One turn and one token
 
-Write the output of turn $j$ as
+Write the output of turn $`j`$ as
 
 ```math
 u_j=(a_{j,1},\ldots,a_{j,T_j}).
@@ -80,7 +80,7 @@ An end-of-turn token belongs to this sequence when it is actually generated. The
 
 ```math
 \pi_\theta(u_j\mid c_j)
-=\prod_{t=1}^{T_j}\pi_\theta(a_{j,t}\mid c_j,a_{j,<t}).
+=\prod_{t=1}^{T_j}\pi_\theta(a_{j,t}\mid c_j,a_{j,\lt t}).
 \qquad\text{(18.2)}
 ```
 
@@ -89,7 +89,7 @@ Consequently,
 ```math
 \nabla_\theta\log\pi_\theta(u_j\mid c_j)
 =\sum_{t=1}^{T_j}\nabla_\theta
-\log\pi_\theta(a_{j,t}\mid c_j,a_{j,<t}).
+\log\pi_\theta(a_{j,t}\mid c_j,a_{j,\lt t}).
 \qquad\text{(18.3)}
 ```
 
@@ -101,9 +101,9 @@ This probability decomposition does not itself introduce a separate high-level p
 
 Why should a tool result be excluded from the policy log probability? The answer follows from the probability of the actual interaction.
 
-Assume finite limits on the number of turns and on the number of generated tokens per turn. An EOS or end-of-turn token that the model generates is an action. An environment termination flag, or a flag indicating that a collection budget was exhausted, need not be a sampled token. These ending rules define a complete sample space, including truncated outcomes. For compact notation, a terminated episode may be padded to $M$ turns with absorbing transitions and parameter-independent no-op actions of probability one. Such padding contributes no policy gradient.
+Assume finite limits on the number of turns and on the number of generated tokens per turn. An EOS or end-of-turn token that the model generates is an action. An environment termination flag, or a flag indicating that a collection budget was exhausted, need not be a sampled token. These ending rules define a complete sample space, including truncated outcomes. For compact notation, a terminated episode may be padded to $`M`$ turns with absorbing transitions and parameter-independent no-op actions of probability one. Such padding contributes no policy gradient.
 
-Let $\tau$ be a trajectory. Denote the initial joint distribution of state and observation by $p_0$, and the environment transition and reward kernel by $P$. Then
+Let $`\tau`$ be a trajectory. Denote the initial joint distribution of state and observation by $`p_0`$, and the environment transition and reward kernel by $`P`$. Then
 
 ```math
 p_\theta(\tau\mid x)
@@ -116,7 +116,7 @@ P(z_{j+1},o_{j+1},r_j\mid z_j,u_j).
 
 We have simply written the conditional probabilities in execution order. The environment can be stochastic, and the tools need not be differentiable.
 
-Take the logarithm and differentiate. Since $p_0$ and $P$ are independent of $\theta$,
+Take the logarithm and differentiate. Since $`p_0`$ and $`P`$ are independent of $`\theta`$,
 
 ```math
 \nabla_\theta\log p_\theta(\tau\mid x)
@@ -124,9 +124,9 @@ Take the logarithm and differentiate. Since $p_0$ and $P$ are independent of $\t
 \qquad\text{(18.5)}
 ```
 
-The probability that the query tool returns “upper cell blocked” belongs to $P$. Adding a term $\log\pi_\theta(\text{tool result})$ would replace an environment probability with a policy probability and would give a different gradient.
+The probability that the query tool returns “upper cell blocked” belongs to $`P`$. Adding a term $`\log\pi_\theta(\text{tool result})`$ would replace an environment probability with a policy probability and would give a different gradient.
 
-When the interaction is stored as one token sequence, define an action-loss mask $m_t$. It is one for tokens sampled by the policy being trained, and zero for external observations, user inputs, and fixed template tokens. The policy objective sums only positions with $m_t=1$. Search-R1's retrieved-token mask illustrates this rule. [1] In production agent training, call provenance matters too: MiniMax M4's AFlow gateway separates trainable policy turns from auxiliary calls. [11] An auxiliary summary does not become a trained action merely because it appeared in an agent log.
+When the interaction is stored as one token sequence, define an action-loss mask $`m_t`$. It is one for tokens sampled by the policy being trained, and zero for external observations, user inputs, and fixed template tokens. The policy objective sums only positions with $`m_t=1`$. Search-R1's retrieved-token mask illustrates this rule. [1] In production agent training, call provenance matters too: MiniMax M4's AFlow gateway separates trainable policy turns from auxiliary calls. [11] An auxiliary summary does not become a trained action merely because it appeared in an agent log.
 
 **A minimal example.** Each row below may represent several tokens; every position must retain its origin.
 
@@ -144,7 +144,7 @@ The policy log probability is
 +\log\pi_\theta(\texttt{D R STOP}\mid c_2).
 ```
 
-Expand the second term using (18.2). The context $c_2$ contains the tool result, but the objective contains no policy-probability term for generating that result. The query cost occurs after action 2, and the success reward occurs after action 4. The next section explains how these rewards enter the corresponding returns.
+Expand the second term using (18.2). The context $`c_2`$ contains the tool result, but the objective contains no policy-probability term for generating that result. The query cost occurs after action 2, and the success reward occurs after action 4. The next section explains how these rewards enter the corresponding returns.
 
 **A loss mask differs from an attention mask.** The model must read the tool result to choose its next action. Excluding a policy-loss term for the result leaves this use of the result intact. Losses on later actions can still update parameters involved in processing the tool-result input.
 
@@ -152,7 +152,7 @@ Expand the second term using (18.2). The context $c_2$ contains the tool result,
 
 ### 18.4.1 The trajectory objective
 
-Begin with finite episodes and $\gamma=1$:
+Begin with finite episodes and $`\gamma=1`$:
 
 ```math
 J(\theta)=\mathbb E_{x\sim\mathcal D,\,\tau\sim p_\theta(\cdot\mid x)}[R(\tau)],
@@ -176,25 +176,25 @@ The log-derivative identity and (18.5) give
 \qquad\text{(18.7)}
 ```
 
-The expectation also includes $x$. A positive terminal reward supplies a positive coefficient to the log-probability gradient of each action on that trajectory, including an early tool choice. With shared parameters, gradients at different positions or on different samples may interact, so one joint update need not increase every sampled action's probability. The expression also reveals a variance problem: a lucky success or accidental failure supplies the same outcome signal to many decisions.
+The expectation also includes $`x`$. A positive terminal reward supplies a positive coefficient to the log-probability gradient of each action on that trajectory, including an early tool choice. With shared parameters, gradients at different positions or on different samples may interact, so one joint update need not increase every sampled action's probability. The expression also reveals a variance problem: a lucky success or accidental failure supplies the same outcome signal to many decisions.
 
 ### 18.4.2 Removing rewards that precede the current action
 
-Define the return from turn $j$ as
+Define the return from turn $`j`$ as
 
 ```math
 G_j=\sum_{k=j}^{M}r_k.
 \qquad\text{(18.8)}
 ```
 
-Split the total reward into past rewards and $G_j$. Conditional on $h_j$, the past rewards have already been observed and do not depend on the current sampled action. Therefore,
+Split the total reward into past rewards and $`G_j`$. Conditional on $`h_j`$, the past rewards have already been observed and do not depend on the current sampled action. Therefore,
 
 ```math
 \begin{aligned}
 &\mathbb E_{u_j\mid h_j}\left[
-\left(\sum_{k<j}r_k\right)
+\left(\sum_{k\lt j}r_k\right)
 \nabla_\theta\log\pi_\theta(u_j\mid c_j)\right]\\
-&\quad=\left(\sum_{k<j}r_k\right)
+&\quad=\left(\sum_{k\lt j}r_k\right)
 \nabla_\theta\sum_{u_j}\pi_\theta(u_j\mid c_j)=0.
 \end{aligned}
 \qquad\text{(18.9)}
@@ -215,17 +215,17 @@ We can also subtract a baseline that depends only on information available befor
 ```math
 \nabla_\theta J=\mathbb E_\tau\left[
 \sum_j\bigl(G_j-b(h_j)\bigr)
-\sum_t\nabla_\theta\log\pi_\theta(a_{j,t}\mid c_j,a_{j,<t})\right].
+\sum_t\nabla_\theta\log\pi_\theta(a_{j,t}\mid c_j,a_{j,\lt t})\right].
 \qquad\text{(18.11)}
 ```
 
-For example, $b$ can be a value prediction $V_\phi(h_j)$ held fixed during the policy update. If only $c_j$ is available, $b(c_j)$ still preserves this expectation: it is determined before $u_j$ is sampled. Using $V_\phi(c_j)$ for TD bootstrapping asks for more. The context must contain enough information for the relevant Bellman relationship. A valid action-independent baseline and a sufficient state for value learning are distinct requirements.
+For example, $`b`$ can be a value prediction $`V_\phi(h_j)`$ held fixed during the policy update. If only $`c_j`$ is available, $`b(c_j)`$ still preserves this expectation: it is determined before $`u_j`$ is sampled. Using $`V_\phi(c_j)`$ for TD bootstrapping asks for more. The context must contain enough information for the relevant Bellman relationship. A valid action-independent baseline and a sufficient state for value learning are distinct requirements.
 
 ---
 
 **Further discussion: Discounting and action duration**
 
-If the objective is instead $J=\mathbb E[\sum_j\gamma^{j-1}r_j]$, its gradient is
+If the objective is instead $`J=\mathbb E[\sum_j\gamma^{j-1}r_j]`$, its gradient is
 
 ```math
 \nabla_\theta J=\mathbb E\left[
@@ -234,9 +234,9 @@ If the objective is instead $J=\mathbb E[\sum_j\gamma^{j-1}r_j]$, its gradient i
 \qquad G_j^\gamma=\sum_{k=j}^{M}\gamma^{k-j}r_k.
 ```
 
-The outer $\gamma^{j-1}$ belongs to this starting-state discounted objective and cannot silently be omitted.
+The outer $`\gamma^{j-1}`$ belongs to this starting-state discounted objective and cannot silently be omitted.
 
-Discounting once per model call, once per token, and once per unit of elapsed time defines three different objectives. If a macro-action lasts $n_j$ primitive time steps, a semi-Markov formulation discounts the next decision by $\gamma^{n_j}$. Rewards accumulated during that action must use the same time scale. [7] For example, primitive rewards $r_{j,0},\ldots,r_{j,n_j-1}$ contribute $\sum_{\ell=0}^{n_j-1}\gamma^\ell r_{j,\ell}$ before the continuation value is added. Dividing a loss by its token count defines a separate weighting rule and does not implement this temporal discounting automatically.
+Discounting once per model call, once per token, and once per unit of elapsed time defines three different objectives. If a macro-action lasts $`n_j`$ primitive time steps, a semi-Markov formulation discounts the next decision by $`\gamma^{n_j}`$. Rewards accumulated during that action must use the same time scale. [7] For example, primitive rewards $`r_{j,0},\ldots,r_{j,n_j-1}`$ contribute $`\sum_{\ell=0}^{n_j-1}\gamma^\ell r_{j,\ell}`$ before the continuation value is added. Dividing a loss by its token count defines a separate weighting rule and does not implement this temporal discounting automatically.
 
 ---
 
@@ -244,10 +244,10 @@ Discounting once per model call, once per token, and once per unit of elapsed ti
 
 Return to navigation with one hidden blocked cell. Represent the model by two trainable probabilities:
 
-- It queries on the first call with probability $p=\sigma(\alpha)$.
-- After querying, it uses the tool result correctly with probability $q=\sigma(\xi)$.
+- It queries on the first call with probability $`p=\sigma(\alpha)`$.
+- After querying, it uses the tool result correctly with probability $`q=\sigma(\xi)`$.
 
-Without a query, it selects $y_A$ or $y_B$ with equal probability; this conditional choice is fixed in the example. Let the query cost be $c=0.1$. A successful route earns one, and an unsuccessful route earns zero. The expected net reward after choosing to query is $q-c$. The expected reward from answering immediately is $1/2$.
+Without a query, it selects $`y_A`$ or $`y_B`$ with equal probability; this conditional choice is fixed in the example. Let the query cost be $`c=0.1`$. A successful route earns one, and an unsuccessful route earns zero. The expected net reward after choosing to query is $`q-c`$. The expected reward from answering immediately is $`1/2`$.
 
 ### 18.5.1 Computing the objective and its derivatives directly
 
@@ -258,13 +258,13 @@ J(p,q)=p(q-c)+(1-p)\frac12.
 \qquad\text{(18.12)}
 ```
 
-For $p=0.4$ and $q=0.8$,
+For $`p=0.4`$ and $`q=0.8`$,
 
 ```math
 J=0.4(0.8-0.1)+0.6(0.5)=0.58.
 ```
 
-Since $\partial p/\partial\alpha=p(1-p)$,
+Since $`\partial p/\partial\alpha=p(1-p)`$,
 
 ```math
 \frac{\partial J}{\partial\alpha}
@@ -281,7 +281,7 @@ Similarly,
 \qquad\text{(18.14)}
 ```
 
-The first derivative trains the query decision; the second trains the use of the returned information. Improving $q$ makes querying more valuable, so these abilities should be learned jointly. If $q<0.6$, querying currently has lower net value than answering immediately, and the derivative with respect to $\alpha$ becomes negative.
+The first derivative trains the query decision; the second trains the use of the returned information. Improving $`q`$ makes querying more valuable, so these abilities should be learned jointly. If $`q\lt0.6`$, querying currently has lower net value than answering immediately, and the derivative with respect to $`\alpha`$ becomes negative.
 
 ### 18.5.2 Obtaining the same answer from trajectory gradients
 
@@ -289,12 +289,12 @@ After aggregating over the blocked location and the outcome of a direct guess, t
 
 | Trajectory class | Probability | Query cost | Terminal reward | Total reward |
 |---|---:|---:|---:|---:|
-| Query, then answer correctly | $pq=0.32$ | $-0.1$ | 1 | 0.9 |
-| Query, then answer incorrectly | $p(1-q)=0.08$ | $-0.1$ | 0 | $-0.1$ |
-| Answer immediately and correctly | $(1-p)/2=0.30$ | 0 | 1 | 1 |
-| Answer immediately and incorrectly | $(1-p)/2=0.30$ | 0 | 0 | 0 |
+| Query, then answer correctly | $`pq=0.32`$ | $`-0.1`$ | 1 | 0.9 |
+| Query, then answer incorrectly | $`p(1-q)=0.08`$ | $`-0.1`$ | 0 | $`-0.1`$ |
+| Answer immediately and correctly | $`(1-p)/2=0.30`$ | 0 | 1 | 1 |
+| Answer immediately and incorrectly | $`(1-p)/2=0.30`$ | 0 | 0 | 0 |
 
-For $\alpha$, the derivative of the log probability of querying is $1-p=0.6$; for answering immediately it is $-p=-0.4$. Equation (18.7) gives
+For $`\alpha`$, the derivative of the log probability of querying is $`1-p=0.6`$; for answering immediately it is $`-p=-0.4`$. Equation (18.7) gives
 
 ```math
 \begin{aligned}
@@ -306,7 +306,7 @@ For $\alpha$, the derivative of the log probability of querying is $1-p=0.6$; fo
 
 This agrees with direct differentiation.
 
-For $\xi$, a correct post-query answer has score $1-q=0.2$, and an incorrect one has score $-q=-0.8$. The second turn's return contains only the terminal reward, so
+For $`\xi`$, a correct post-query answer has score $`1-q=0.2`$, and an incorrect one has score $`-q=-0.8`$. The second turn's return contains only the terminal reward, so
 
 ```math
 \frac{\partial J}{\partial\xi}
@@ -323,14 +323,14 @@ The equality follows from (18.9). The query cost is already fixed before the sec
 
 ### 18.5.3 How a value function distinguishes the stages
 
-Before the first decision, $V(h_1)=0.58$. The query action has value $Q(h_1,\text{query})=0.7$, while answering immediately has value $Q(h_1,\text{direct})=0.5$. Their advantages are
+Before the first decision, $`V(h_1)=0.58`$. The query action has value $`Q(h_1,\text{query})=0.7`$, while answering immediately has value $`Q(h_1,\text{direct})=0.5`$. Their advantages are
 
 ```math
 A(h_1,\text{query})=0.12,\qquad
 A(h_1,\text{direct})=-0.08.
 ```
 
-After the result has arrived, $V(h_2)=0.8$. The correct and incorrect answer actions have advantages $0.2$ and $-0.8$. The two stages need different baselines because both the remaining uncertainty and the available future reward have changed.
+After the result has arrived, $`V(h_2)=0.8`$. The correct and incorrect answer actions have advantages $`0.2`$ and $`-0.8`$. The two stages need different baselines because both the remaining uncertainty and the available future reward have changed.
 
 Attaching one total score to every generated token still permits a trajectory REINFORCE estimator. It forgoes the opportunity to use this conditional information for variance reduction.
 
@@ -338,7 +338,7 @@ Attaching one total score to every generated token still permits a trajectory RE
 
 The simplest implementation of (18.11) assigns one turn-level advantage to all output tokens in that turn. This correctly expresses the score-function gradient of the complete turn action. We can introduce a value function and use turn-level TD or GAE to obtain more structured estimates.
 
-Let $d_j=1$ when turn $j$ truly terminates the episode. The following recurrences discount once per turn. For a primitive-time objective, use the duration-dependent discount $\gamma^{n_j}$ and the discounted rewards accumulated within the turn, as explained in Section 18.4. The turn-level TD residual is
+Let $`d_j=1`$ when turn $`j`$ truly terminates the episode. The following recurrences discount once per turn. For a primitive-time objective, use the duration-dependent discount $`\gamma^{n_j}`$ and the discounted rewards accumulated within the turn, as explained in Section 18.4. The turn-level TD residual is
 
 ```math
 \delta_j=r_j+\gamma(1-d_j)V_\phi(h_{j+1})-V_\phi(h_j).
@@ -352,7 +352,7 @@ GAE is computed backwards:
 \qquad\text{(18.16)}
 ```
 
-The parameter $\lambda$ controls the use of longer returns relative to shorter bootstrapped estimates. Accurate value predictions on a sufficient history representation can reduce variance. Value error and information loss introduce corresponding estimation errors; the conditions discussed in Chapter 13 still apply.
+The parameter $`\lambda`$ controls the use of longer returns relative to shorter bootstrapped estimates. Accurate value predictions on a sufficient history representation can reduce variance. Value error and information loss introduce corresponding estimation errors; the conditions discussed in Chapter 13 still apply.
 
 When these advantages are passed to PPO, the action granularity must be specified. The complete-turn ratio is
 
@@ -363,7 +363,7 @@ When these advantages are passed to PPO, the action granularity must be specifie
 \qquad\text{(18.17)}
 ```
 
-Clipping each $\rho_{j,t}$ separately and clipping (18.17) give different surrogate objectives. A shared turn-level advantage does not make the objectives equal. Token-level clipping is often convenient for long outputs. The complete-turn ratio corresponds to the macro-action probability but contains a potentially variable long product. The selected granularity is part of the algorithm definition.
+Clipping each $`\rho_{j,t}`$ separately and clipping (18.17) give different surrogate objectives. A shared turn-level advantage does not make the objectives equal. Token-level clipping is often convenient for long outputs. The complete-turn ratio corresponds to the macro-action probability but contains a potentially variable long product. The selected granularity is part of the algorithm definition.
 
 ## 18.7 Algorithm: A multi-turn REINFORCE baseline
 
@@ -396,7 +396,7 @@ Convention: exhausting M turns terminates this finite-budget task;
 6. Collect fresh episodes using the updated policy and repeat.
 ~~~
 
-The zero continuation in step 2d follows from this task-ending convention. If $M$ is only a collector window and the task continues, first resume the trajectory to obtain its complete return, or explicitly switch to a bootstrapped estimator as in Section 18.6. Substituting zero at that boundary would train a different objective.
+The zero continuation in step 2d follows from this task-ending convention. If $`M`$ is only a collector window and the task continues, first resume the trajectory to obtain its complete return, or explicitly switch to a bootstrapped estimator as in Section 18.6. Substituting zero at that boundary would train a different objective.
 
 After step 4, the old trajectories are no longer exactly on-policy for the current parameters. Reusing them for several optimization steps requires an explicitly defined surrogate or correction, such as PPO. The exact on-policy-gradient claim applies at the sampling snapshot.
 
@@ -426,9 +426,9 @@ Likewise, a temporarily unavailable service differs from a model choosing invali
 
 ### 18.8.3 Context management may be part of the policy
 
-If $C(h_j)$ is a fixed truncation rule, this chapter treats it as part of the interface. A summary produced by a frozen model can be included in a fixed stochastic environment.
+If $`C(h_j)`$ is a fixed truncation rule, this chapter treats it as part of the interface. A summary produced by a frozen model can be included in a fixed stochastic environment.
 
-If the same trainable parameters $\theta$ generate both summaries and actions, summary probabilities also depend on $\theta$. Omitting their score terms optimizes only part of the decision sequence. That can be an intentional modular-training scheme, but it is not the complete joint policy gradient.
+If the same trainable parameters $`\theta`$ generate both summaries and actions, summary probabilities also depend on $`\theta`$. Omitting their score terms optimizes only part of the decision sequence. That can be an intentional modular-training scheme, but it is not the complete joint policy gradient.
 
 This choice appears in deployed training recipes: MiniMax M2.5 includes context management in its RL interaction loop. [9] In the navigation task, a learned `SUMMARIZE` action should preserve which cell is blocked. Its eventual reward can depend on whether the retained information enables a correct route. When the summarizer is frozen instead, its output is an observation from the fixed interface; the action mask must reflect that different training problem.
 
@@ -441,7 +441,7 @@ With several simultaneously trained models, each faces other policies that may c
 <details>
 <summary>Further discussion: What should constitute a baseline group?</summary>
 
-If $K$ complete trajectories are sampled independently for the same initial task, the other trajectories' returns can form a leave-one-out baseline. Conditional on that task and the frozen policy, these returns are independent of the current trajectory's sampled actions. Chapter 15's RLOO analysis applies.
+If $`K`$ complete trajectories are sampled independently for the same initial task, the other trajectories' returns can form a leave-one-out baseline. Conditional on that task and the frozen policy, these returns are independent of the current trajectory's sampled actions. Chapter 15's RLOO analysis applies.
 
 Different turns within one trajectory are generally dependent. Later rewards can be consequences of earlier actions. Using those rewards directly as a baseline for an earlier action may make the baseline action-dependent, invalidating the zero-expectation argument.
 
@@ -461,15 +461,15 @@ For our navigation environment, specify a task by
 x=(\text{grid},\text{obstacle distribution},\text{tool reliability},\text{budget}).
 ```
 
-Suppose early training gives $q=0.4$ and query cost $0.1$. Equation (18.13) then favors answering immediately: the current policy cannot use the observation well enough to justify its cost. Successful query trajectories can still improve $q$ through (18.14), but the coupled update may meanwhile reduce the query probability $p$. A curriculum can first supply reliable tool observations and simple maps, or SFT demonstrations that connect an observation to an appropriate action. As that conditional skill improves, the same reward can make querying beneficial. A batch containing only failures supplies no success contrast for a group-centered estimator.
+Suppose early training gives $`q=0.4`$ and query cost $`0.1`$. Equation (18.13) then favors answering immediately: the current policy cannot use the observation well enough to justify its cost. Successful query trajectories can still improve $`q`$ through (18.14), but the coupled update may meanwhile reduce the query probability $`p`$. A curriculum can first supply reliable tool observations and simple maps, or SFT demonstrations that connect an observation to an appropriate action. As that conditional skill improves, the same reward can make querying beneficial. A batch containing only failures supplies no success contrast for a group-centered estimator.
 
-Let $D_k$ denote the task distribution at training stage $k$. The learning objective is now
+Let $`D_k`$ denote the task distribution at training stage $`k`$. The learning objective is now
 
 ```math
 J_k(\theta)=\mathbb E_{x\sim D_k,\,\tau\sim p_\theta(\cdot\mid x)}[R_x(\tau)].
 ```
 
-Changing $D_k$ changes the training objective. Preserve a fixed held-out task distribution when deciding whether the curriculum helped. Diagnose failures before changing difficulty:
+Changing $`D_k`$ changes the training objective. Preserve a fixed held-out task distribution when deciding whether the curriculum helped. Diagnose failures before changing difficulty:
 
 | Observed failure | What needs investigation |
 |---|---|
@@ -485,7 +485,7 @@ These diagnoses concern the probability model and feedback. They do not require 
 
 Kimi K2.5's PARL provides an actual model-training example of learning delegation. Its orchestrator is trained while workers remain frozen; auxiliary rewards for delegation and completed subtasks are annealed away, leaving the task outcome central. [8] This is a representative direction with a narrower adoption base than ordinary single-agent outcome RL.
 
-To see the mathematical consequence, extend our task: before answering, an orchestrator may request two independent map checks. Let $u_j$ be an orchestration action and $v_j$ a worker response drawn from a fixed worker policy $q$:
+To see the mathematical consequence, extend our task: before answering, an orchestrator may request two independent map checks. Let $`u_j`$ be an orchestration action and $`v_j`$ a worker response drawn from a fixed worker policy $`q`$:
 
 ```math
 p_\theta(\tau)
@@ -493,9 +493,9 @@ p_\theta(\tau)
 q(v_j\mid h_j,u_j)\,P(o_{j+1}\mid h_j,u_j,v_j).
 ```
 
-Differentiation contributes score terms only from $\pi_\theta$. Worker replies condition later decisions but supply no worker-policy gradient. If workers are trained jointly, their factors also depend on trainable parameters and the gradient must change accordingly.
+Differentiation contributes score terms only from $`\pi_\theta`$. Worker replies condition later decisions but supply no worker-policy gradient. If workers are trained jointly, their factors also depend on trainable parameters and the gradient must change accordingly.
 
-Now suppose the two checks take four and six time units and orchestration takes one. Sequential execution takes $1+4+6=11$ units; parallel execution takes $1+\max(4,6)=7$, under the assumption that resources permit both checks to run together. Starting ten unnecessary workers can increase total work without improving the completion time or answer. A useful objective therefore distinguishes success, elapsed time, and total resource use:
+Now suppose the two checks take four and six time units and orchestration takes one. Sequential execution takes $`1+4+6=11`$ units; parallel execution takes $`1+\max(4,6)=7`$, under the assumption that resources permit both checks to run together. Starting ten unnecessary workers can increase total work without improving the completion time or answer. A useful objective therefore distinguishes success, elapsed time, and total resource use:
 
 ```math
 R=R_{\mathrm{task}}-\lambda_{\mathrm{time}}C_{\mathrm{elapsed}}
@@ -526,13 +526,13 @@ No. A shared value model can condition on history, role, and stage. The relevant
 
 ## 18.11 Exercises and solutions
 
-**Exercise 18.1: The query-cost threshold.** In Section 18.5, let $q=0.75$. For which query costs does increasing the query probability improve the objective?
+**Exercise 18.1: The query-cost threshold.** In Section 18.5, let $`q=0.75`$. For which query costs does increasing the query probability improve the objective?
 
-**Solution.** Querying has value $0.75-c$, compared with $0.5$ for answering immediately. Increasing the query probability helps when $c<0.25$; the values agree at $c=0.25$. The threshold depends on the current ability $q$ to use the result.
+**Solution.** Querying has value $`0.75-c`$, compared with $`0.5`$ for answering immediately. Increasing the query probability helps when $`c\lt0.25`$; the values agree at $`c=0.25`$. The threshold depends on the current ability $`q`$ to use the result.
 
-**Exercise 18.2: Recompute the gradients.** Let $p=0.5$, $q=0.9$, and $c=0.2$. Compute $J$, $\partial J/\partial\alpha$, and $\partial J/\partial\xi$.
+**Exercise 18.2: Recompute the gradients.** Let $`p=0.5`$, $`q=0.9`$, and $`c=0.2`$. Compute $`J`$, $`\partial J/\partial\alpha`$, and $`\partial J/\partial\xi`$.
 
-**Solution.** $J=0.5(0.9-0.2)+0.5(0.5)=0.6$, $\partial J/\partial\alpha=0.5(0.5)(0.9-0.2-0.5)=0.05$, and $\partial J/\partial\xi=0.5(0.9)(0.1)=0.045$.
+**Solution.** $`J=0.5(0.9-0.2)+0.5(0.5)=0.6`$, $`\partial J/\partial\alpha=0.5(0.5)(0.9-0.2-0.5)=0.05`$, and $`\partial J/\partial\xi=0.5(0.9)(0.1)=0.045`$.
 
 **Exercise 18.3: An incorrect loss mask.** A query returns 20 tokens, and the model's final answer contains three tokens. If the returned text is included in the policy log probability, is the error caused by length weighting or by the probability decomposition?
 
@@ -542,9 +542,9 @@ No. A shared value model can condition on history, role, and stage. The relevant
 
 **Solution.** Without other distinguishing information, the conditional input is the same in both cases. The policy cannot choose different deterministic routes. It must retain the blocked location, query again, or use another memory mechanism. An optimizer change alone does not restore observability.
 
-**Exercise 18.5: Why can past rewards be removed?** Let $C_j=\sum_{k<j}r_k$. Prove $\mathbb E[C_j\nabla_\theta\log\pi_\theta(u_j\mid c_j)]=0$ and explain why $C_j$ may be random.
+**Exercise 18.5: Why can past rewards be removed?** Let $`C_j=\sum_{k\lt j}r_k`$. Prove $`\mathbb E[C_j\nabla_\theta\log\pi_\theta(u_j\mid c_j)]=0`$ and explain why $`C_j`$ may be random.
 
-**Solution.** Condition first on the pre-decision history. Given $h_j$, $C_j$ is fixed, so the inner expectation is $C_j\nabla_\theta\sum_u\pi_\theta(u\mid c_j)=0$. Taking the outer expectation proves the result. The proof requires pre-action measurability, not the same numerical cost in every episode.
+**Solution.** Condition first on the pre-decision history. Given $`h_j`$, $`C_j`$ is fixed, so the inner expectation is $`C_j\nabla_\theta\sum_u\pi_\theta(u\mid c_j)=0`$. Taking the outer expectation proves the result. The proof requires pre-action measurability, not the same numerical cost in every episode.
 
 ## References
 

@@ -23,7 +23,7 @@ We begin with original DPO on a fixed dataset and with a fixed reference policy.
 
 ### 14.2.1 The relation between a reward and its optimal policy
 
-Fix an input $x$, a reward $R$, a reference policy $\pi_{\mathrm{ref}}$, and $\beta>0$. Chapter 12 considered
+Fix an input $`x`$, a reward $`R`$, a reference policy $`\pi_{\mathrm{ref}}`$, and $`\beta>0`$. Chapter 12 considered
 
 ```math
 \max_\pi\left\{
@@ -66,7 +66,7 @@ The shared input is essential. Responses to different inputs generally have diff
 
 ### 14.2.2 Substituting into the preference likelihood
 
-For the trainable policy $\pi_\theta$, define
+For the trainable policy $`\pi_\theta`$, define
 
 ```math
 u_\theta(x,y)
@@ -77,9 +77,9 @@ h_\theta(x,y_w,y_l)
 \qquad\text{(14.4)}
 ```
 
-We are not assuming that the current model already equals an unknown optimum. Instead, $\beta\log(\pi_\theta/\pi_{\mathrm{ref}})$ parameterizes a family of reward scores. Every strictly positive policy gives such a score function, and every finite reward gives a corresponding optimal policy through (14.2), up to an input-dependent reward offset. Preference fitting selects a member of this family.
+We are not assuming that the current model already equals an unknown optimum. Instead, $`\beta\log(\pi_\theta/\pi_{\mathrm{ref}})`$ parameterizes a family of reward scores. Every strictly positive policy gives such a score function, and every finite reward gives a corresponding optimal policy through (14.2), up to an input-dependent reward offset. Preference fitting selects a member of this family.
 
-Using this policy parameterization for the reward difference makes the Bradley–Terry comparison probability $\sigma(\beta h_\theta)$. Negative log-likelihood therefore gives
+Using this policy parameterization for the reward difference makes the Bradley–Terry comparison probability $`\sigma(\beta h_\theta)`$. Negative log-likelihood therefore gives
 
 ```math
 \boxed{
@@ -90,7 +90,7 @@ L_{\mathrm{DPO}}(\theta)
 \qquad\text{(14.5)}
 ```
 
-The loss does not require evaluating $Z(x)$ or fitting a separate reward network. The current policy's implicit reward may be written
+The loss does not require evaluating $`Z(x)`$ or fitting a separate reward network. The current policy's implicit reward may be written
 
 ```math
 \widehat r_\theta(x,y)
@@ -99,8 +99,8 @@ The loss does not require evaluating $Z(x)$ or fitting a separate reward network
 ```
 
 For this score,
-$\sum_y\pi_{\mathrm{ref}}(y\mid x)e^{\widehat r_\theta(x,y)/\beta}=1$.
-Its associated regularized optimum is therefore exactly $\pi_\theta$. This is a parameterization identity. It does not establish that the current scores have recovered true human utility.
+$`\sum_y\pi_{\mathrm{ref}}(y\mid x)e^{\widehat r_\theta(x,y)/\beta}=1`$.
+Its associated regularized optimum is therefore exactly $`\pi_\theta`$. This is a parameterization identity. It does not establish that the current scores have recovered true human utility.
 
 ### 14.2.3 What does equivalence require?
 
@@ -112,7 +112,7 @@ The derivation connects two optimization formulations. It does not make all fini
 - The policy family can represent the target distribution, and optimization reaches an appropriate solution.
 - Statistical error is controlled; population conclusions do not remove finite-sample noise.
 
-To see why these conditions recover the desired policy, fix a pair $y_1,y_2$ whose true preference probability is $q\in(0,1)$, and write $h=u_\theta(x,y_1)-u_\theta(x,y_2)$. Averaging over both possible labels gives
+To see why these conditions recover the desired policy, fix a pair $`y_1,y_2`$ whose true preference probability is $`q\in(0,1)`$, and write $`h=u_\theta(x,y_1)-u_\theta(x,y_2)`$. Averaging over both possible labels gives
 
 ```math
 C(h)=-q\log\sigma(\beta h)
@@ -120,13 +120,13 @@ C(h)=-q\log\sigma(\beta h)
 C'(h)=\beta[\sigma(\beta h)-q].
 ```
 
-Its minimum satisfies $\beta h=\log(q/(1-q))$. Under Bradley–Terry this equals $R(x,y_1)-R(x,y_2)$. A connected comparison graph propagates these differences to all responses, giving $\beta u_\theta(x,y)=R(x,y)+c(x)$. Normalizing the resulting policy recovers (12.7). A disconnected graph leaves a separate undetermined offset for each component. This explains the role of coverage without assuming that every possible pair must be observed.
+Its minimum satisfies $`\beta h=\log(q/(1-q))`$. Under Bradley–Terry this equals $`R(x,y_1)-R(x,y_2)`$. A connected comparison graph propagates these differences to all responses, giving $`\beta u_\theta(x,y)=R(x,y)+c(x)`$. Normalizing the resulting policy recovers (12.7). A disconnected graph leaves a separate undetermined offset for each component. This explains the role of coverage without assuming that every possible pair must be observed.
 
 Under these conditions, the population DPO objective can recover the policy associated with (14.1). Actual DPO and a procedure that first fits a neural reward model and then runs finitely many PPO updates have different parameterizations, data distributions, approximation errors, and optimization paths. Their numerical training losses are also different functions.
 
 ## 14.3 What does the DPO gradient change?
 
-For one pair, let $z=\beta h_\theta$. Then
+For one pair, let $`z=\beta h_\theta`$. Then
 
 ```math
 \ell_{\mathrm{DPO}}=-\log\sigma(z),\qquad
@@ -159,9 +159,9 @@ The original DPO derivation does not permit silently replacing this sum with an 
 
 ### 14.3.1 A preference pair that can be checked by hand
 
-Use reference probabilities $(0.5,0.25,0.25)$ and a comparison $y_A\succ y_C$. When the current policy equals the reference, $h_\theta=0$ and the loss is $\log2\approx0.693147$.
+Use reference probabilities $`(0.5,0.25,0.25)`$ and a comparison $`y_A\succ y_C`$. When the current policy equals the reference, $`h_\theta=0`$ and the loss is $`\log2\approx0.693147`$.
 
-Now consider the policy $(0.6,0.25,0.15)$ with $\beta=1$. Then
+Now consider the policy $`(0.6,0.25,0.15)`$ with $`\beta=1`$. Then
 
 ```math
 h_\theta
@@ -169,27 +169,27 @@ h_\theta
 =\log2.
 ```
 
-The modeled comparison probability is $\sigma(\log2)=2/3$, and the loss is
+The modeled comparison probability is $`\sigma(\log2)=2/3`$, and the loss is
 
 ```math
 -\log(2/3)\approx0.405465.
 ```
 
-The partial derivatives with respect to the two response log probabilities are $-1/3$ and $+1/3$. Gradient descent pushes the relative margin upward along directions allowed by the parameterization.
+The partial derivatives with respect to the two response log probabilities are $`-1/3`$ and $`+1/3`$. Gradient descent pushes the relative margin upward along directions allowed by the parameterization.
 
-**A relative margin does not determine absolute probabilities.** Consider another policy, $(0.4,0.5,0.1)$. It also satisfies
+**A relative margin does not determine absolute probabilities.** Consider another policy, $`(0.4,0.5,0.1)`$. It also satisfies
 
 ```math
 \log\frac{0.4}{0.5}-\log\frac{0.1}{0.25}=\log2.
 ```
 
-Its loss on this pair is identical, yet the preferred response probability has fallen from $0.5$ to $0.4$. The unpaired response has gained probability.
+Its loss on this pair is identical, yet the preferred response probability has fallen from $`0.5`$ to $`0.4`$. The unpaired response has gained probability.
 
 This example shows that one preference margin does not uniquely determine the full distribution. It does not claim that every DPO gradient step follows that particular trajectory. Parameter sharing, other prompts, unobserved responses, and data coverage jointly determine the eventual behavior.
 
-### 14.3.2 Two roles for $\beta$
+### 14.3.2 Two roles for $`\beta`$
 
-In the ideal closed-form relation, $\beta$ controls the reward–reference-KL tradeoff. In finite-sample optimization, it also controls the sigmoid's input and the local gradient scale. Increasing it changes when a sample saturates. The presence of $\beta$ in front of (14.7) alone does not establish a monotone relationship between $\beta$ and the final model's distance from the reference.
+In the ideal closed-form relation, $`\beta`$ controls the reward–reference-KL tradeoff. In finite-sample optimization, it also controls the sigmoid's input and the local gradient scale. Increasing it changes when a sample saturates. The presence of $`\beta`$ in front of (14.7) alone does not establish a monotone relationship between $`\beta`$ and the final model's distance from the reference.
 
 ## 14.4 Algorithm and implementation boundaries
 
@@ -223,7 +223,7 @@ The loss has both modeling and optimization limitations. Cyclic preferences viol
 
 ## 14.5 Optional theoretical comparison: A finite target margin
 
-DPO's logistic likelihood is a modeling choice. Identity Preference Optimization (IPO) provides a short comparison in which the target is winning against responses from a behavior distribution $\mu$.[2] It is included to clarify assumptions, not as an additional required recipe used by the important models studied here.
+DPO's logistic likelihood is a modeling choice. Identity Preference Optimization (IPO) provides a short comparison in which the target is winning against responses from a behavior distribution $`\mu`$.[2] It is included to clarify assumptions, not as an additional required recipe used by the important models studied here.
 
 For a fixed input, define
 
@@ -250,7 +250,7 @@ Chapter 12 then gives the optimal log-ratio difference
 \qquad\text{(14.11)}
 ```
 
-For independently sampled candidates from the same $\mu$ and complementary preferences under pair reversal, the population fitting problem yields
+For independently sampled candidates from the same $`\mu`$ and complementary preferences under pair reversal, the population fitting problem yields
 
 ```math
 L_{\mathrm{IPO}}(\theta)
@@ -258,9 +258,9 @@ L_{\mathrm{IPO}}(\theta)
 \qquad\text{(14.12)}
 ```
 
-The factor $1/2$ follows by averaging the two pair orientations: $\tfrac12[(h-1/\tau)^2+h^2]=(h-1/(2\tau))^2+1/(4\tau^2)$. Recovering the entire ideal policy additionally requires matched support of $\mu$ and $\pi_{\mathrm{ref}}$, representability, and adequate optimization. Arbitrary pair filtering need not preserve the population argument.[2]
+The factor $`1/2`$ follows by averaging the two pair orientations: $`\tfrac12[(h-1/\tau)^2+h^2]=(h-1/(2\tau))^2+1/(4\tau^2)`$. Recovering the entire ideal policy additionally requires matched support of $`\mu`$ and $`\pi_{\mathrm{ref}}`$, representability, and adequate optimization. Arbitrary pair filtering need not preserve the population argument.[2]
 
-For one deterministic preference pair, DPO keeps favoring larger margins, whereas (14.12) has a finite minimum. With two responses, a uniform reference, and $\tau_{\mathrm{IPO}}=0.5$, the target margin is 1 and the preferred response probability is $\sigma(1)\approx0.7311$. This controls that fitted pair; it is not a universal bound on policy change or unobserved responses.
+For one deterministic preference pair, DPO keeps favoring larger margins, whereas (14.12) has a finite minimum. With two responses, a uniform reference, and $`\tau_{\mathrm{IPO}}=0.5`$, the target margin is 1 and the preferred response probability is $`\sigma(1)\approx0.7311`$. This controls that fitted pair; it is not a universal bound on policy change or unobserved responses.
 
 ## 14.6 Optional alternatives: Feedback type and response scores
 
@@ -274,13 +274,13 @@ The following alternatives illustrate changes of information or objective. The a
 
 These distinctions are useful without a second set of implementation recipes. KTO uses a bounded sigmoid utility rather than DPO's log likelihood; its practical reference-point estimate and class balance matter. ORPO combines chosen-response fitting with an odds comparison of normalized scores. SimPO compares average token log probabilities with a margin. None is specified merely by deleting DPO's reference term.[3–5]
 
-Length normalization is the shared issue worth retaining. Define $\overline\ell(y)=T^{-1}\log\pi_\theta(y\mid x)$. Its exponential is a geometric mean of token probabilities, not a normalized complete-response distribution. Total log probabilities $-3$ over three tokens and $-2.4$ over two tokens rank the shorter response higher; their averages $-1$ and $-1.2$ reverse that ranking. The original papers contain the variant-specific losses; this chapter retains the general lesson that changing a response score changes the objective.
+Length normalization is the shared issue worth retaining. Define $`\overline\ell(y)=T^{-1}\log\pi_\theta(y\mid x)`$. Its exponential is a geometric mean of token probabilities, not a normalized complete-response distribution. Total log probabilities $`-3`$ over three tokens and $`-2.4`$ over two tokens rank the shorter response higher; their averages $`-1`$ and $`-1.2`$ reverse that ranking. The original papers contain the variant-specific losses; this chapter retains the general lesson that changing a response score changes the objective.
 
 ## 14.7 A deployed DPO recipe: Selection, anchoring, and fresh data
 
 Llama 3 provides a concrete implementation of the central idea. Its recipe alternates reward-ranked response selection, SFT, and DPO, refreshing data across six rounds. During DPO, it masks formatting tokens and adds a chosen-response negative log-likelihood term.[9] This illustrates why the original objective and a production recipe must be described separately.
 
-Let $M_t$ be the declared response mask and write $\ell_M(y)=\sum_t M_t\log\pi_\theta(a_t\mid s_t)$. Define the reference score with the same mask. An illustrative combined objective is
+Let $`M_t`$ be the declared response mask and write $`\ell_M(y)=\sum_t M_t\log\pi_\theta(a_t\mid s_t)`$. Define the reference score with the same mask. An illustrative combined objective is
 
 ```math
 L_{\mathrm{pair+anchor}}
@@ -293,9 +293,9 @@ L_{\mathrm{pair+anchor}}
 
 The DPO and NLL masks can be declared independently. Equation (14.13) uses a common mask only to simplify this teaching example; the report does not establish identical masking and reduction for both terms.
 
-The extra term directly rewards fitting the chosen response. Return to the two distributions from Section 14.3.1, assume every response position is included, and choose $\alpha=0.2$. Their DPO term is equal, but their anchor terms are $-0.2\log0.6\approx0.1022$ and $-0.2\log0.4\approx0.1833$. The combined loss now favors the distribution with higher chosen-response probability. This is a calculation for our finite model, not a claim that the added term guarantees monotone improvement of every chosen probability under shared neural parameters.
+The extra term directly rewards fitting the chosen response. Return to the two distributions from Section 14.3.1, assume every response position is included, and choose $`\alpha=0.2`$. Their DPO term is equal, but their anchor terms are $`-0.2\log0.6\approx0.1022`$ and $`-0.2\log0.4\approx0.1833`$. The combined loss now favors the distribution with higher chosen-response probability. This is a calculation for our finite model, not a claim that the added term guarantees monotone improvement of every chosen probability under shared neural parameters.
 
-The published Llama 3 NLL coefficient is 0.2.[9] The numerical effect in a reproduction also depends on token reduction and masking. In particular, excluding generated formatting or termination tokens from $\ell_M$ makes it a masked score rather than the full response log probability in (14.8). The clean reward-reparameterization proof does not automatically transfer unchanged to that modified score. A stabilizing implementation choice and an exact distributional identity should be kept distinct.
+The published Llama 3 NLL coefficient is 0.2.[9] The numerical effect in a reproduction also depends on token reduction and masking. In particular, excluding generated formatting or termination tokens from $`\ell_M`$ makes it a masked score rather than the full response log probability in (14.8). The clean reward-reparameterization proof does not automatically transfer unchanged to that modified score. A stabilizing implementation choice and an exact distributional identity should be kept distinct.
 
 ```text
 Algorithm 14.2  Teaching loop inspired by iterative model recipes
@@ -334,7 +334,7 @@ The comparator can be a human, another language model, a reward model, or a proc
 
 ### 14.8.1 Online sampling does not determine the gradient
 
-Let $\ell_\theta$ be a preference loss. If we define
+Let $`\ell_\theta`$ be a preference loss. If we define
 
 ```math
 F(\theta)
@@ -357,13 +357,13 @@ the full derivative generally contains both
 
 The input is suppressed, candidates are conditionally independent, and the comparator's conditional distribution is held fixed. If it is stochastic, the expectation includes its labels as well.
 
-Practical online DPO often stops gradients through candidate generation and labeling and retains only $\nabla_\theta\ell_\theta$. OAIF explicitly specifies this choice.[6] It is an iterative procedure that resamples and then fits the current comparisons. It is not generally an unbiased estimator of the full derivative in (14.14), and online sampling alone does not make it a REINFORCE update.
+Practical online DPO often stops gradients through candidate generation and labeling and retains only $`\nabla_\theta\ell_\theta`$. OAIF explicitly specifies this choice.[6] It is an iterative procedure that resamples and then fits the current comparisons. It is not generally an unbiased estimator of the full derivative in (14.14), and online sampling alone does not make it a REINFORCE update.
 
 The procedure must be understood using its own update rule. Recording the sampling distribution, fitted loss, and gradient paths separately makes algorithm comparisons precise.
 
 ### 14.8.2 Fixed and updated reference policies
 
-With one fixed $\pi_{\mathrm{ref}}$, the reference-relative objective retains its meaning across rounds. Replacing the reference after every round with the preceding policy creates a sequence of local-reference objectives. Small changes at each stage can accumulate into a large overall change. These configurations should be distinguished when reporting “iterative DPO.”
+With one fixed $`\pi_{\mathrm{ref}}`$, the reference-relative objective retains its meaning across rounds. Replacing the reference after every round with the preceding policy creates a sequence of local-reference objectives. Small changes at each stage can accumulate into a large overall change. These configurations should be distinguished when reporting “iterative DPO.”
 
 If the feedback model also changes, policy improvement must be separated from changes in the evaluation criterion. Independent held-out evaluation, external verifiable tasks, and a fixed comparator help identify that distinction. Repeatedly scoring a model with its own changing evaluator is insufficient evidence of continued improvement.
 
@@ -405,50 +405,50 @@ Yes. Llama 3 explicitly adds chosen-response NLL during DPO.[9] Section 14.7 sho
 
 ### Exercise 14.1: Cancellation of the partition function
 
-Let $R(y_A)=2$, $R(y_B)=1$, and $\beta=1$. Using the optimal policy from Chapter 12, evaluate
+Let $`R(y_A)=2`$, $`R(y_B)=1`$, and $`\beta=1`$. Using the optimal policy from Chapter 12, evaluate
 
 ```math
 \log\frac{\pi^*(y_A)}{\pi_{\mathrm{ref}}(y_A)}
 -\log\frac{\pi^*(y_B)}{\pi_{\mathrm{ref}}(y_B)}.
 ```
 
-**Solution outline.** The terms are $2-\log Z$ and $1-\log Z$, so their difference is 1 and the comparison probability is $\sigma(1)$. Computing the difference does not require enumerating other responses or evaluating $Z$.
+**Solution outline.** The terms are $`2-\log Z`$ and $`1-\log Z`$, so their difference is 1 and the comparison probability is $`\sigma(1)`$. Computing the difference does not require enumerating other responses or evaluating $`Z`$.
 
 ### Exercise 14.2: Preference order and the full distribution
 
-Reference probabilities are $(0.5,0.25,0.25)$. Why do $(0.6,0.25,0.15)$ and $(0.4,0.5,0.1)$ have equal DPO loss on one sample $y_A\succ y_C$?
+Reference probabilities are $`(0.5,0.25,0.25)`$. Why do $`(0.6,0.25,0.15)`$ and $`(0.4,0.5,0.1)`$ have equal DPO loss on one sample $`y_A\succ y_C`$?
 
-**Solution outline.** Both policies have $\pi(y_A)/\pi(y_C)=4$, while the reference ratio is 2. Thus $h=\log2$ for both. One relative ratio does not determine the entire three-response distribution.
+**Solution outline.** Both policies have $`\pi(y_A)/\pi(y_C)=4`$, while the reference ratio is 2. Thus $`h=\log2`$ for both. One relative ratio does not determine the entire three-response distribution.
 
 ### Exercise 14.3: A finite margin (optional)
 
-Two responses have reference probability $1/2$ each. Let $\tau_{\mathrm{IPO}}=1$ and consider one deterministic preference direction. Find the preferred response probability minimizing its sample square loss.
+Two responses have reference probability $`1/2`$ each. Let $`\tau_{\mathrm{IPO}}=1`$ and consider one deterministic preference direction. Find the preferred response probability minimizing its sample square loss.
 
-**Solution outline.** The optimal margin is $h=1/2$, giving $\pi_w/\pi_l=e^{1/2}$ and $\pi_w=\sigma(1/2)\approx0.6225$.
+**Solution outline.** The optimal margin is $`h=1/2`$, giving $`\pi_w/\pi_l=e^{1/2}`$ and $`\pi_w=\sigma(1/2)\approx0.6225`$.
 
 ### Exercise 14.4: Masked scores and response probabilities
 
-Suppose a generated EOS contributes $\log\pi_\theta(\mathrm{EOS}\mid s)$ to the complete-response log probability. If that term is removed from a DPO score, can the score still be substituted unchanged into the probability identity (14.2)?
+Suppose a generated EOS contributes $`\log\pi_\theta(\mathrm{EOS}\mid s)`$ to the complete-response log probability. If that term is removed from a DPO score, can the score still be substituted unchanged into the probability identity (14.2)?
 
 **Solution outline.** No. The remaining sum omits a generated action probability. It defines a useful possible training score, but generally is not the log probability of the original complete-response event. Any equivalence claim must analyze the modified objective.
 
 ### Exercise 14.5: Complete probability and geometric mean
 
-Two responses have lengths 2 and 4, with every conditional token probability equal to $0.5$. Find their complete-response probabilities and geometric means. Does their equal geometric mean establish equal probabilities of generating the two responses?
+Two responses have lengths 2 and 4, with every conditional token probability equal to $`0.5`$. Find their complete-response probabilities and geometric means. Does their equal geometric mean establish equal probabilities of generating the two responses?
 
-**Solution outline.** The complete probabilities are $0.25$ and $0.0625$, while both geometric means are $0.5$. The equal normalized scores do not imply equal complete-response probabilities.
+**Solution outline.** The complete probabilities are $`0.25`$ and $`0.0625`$, while both geometric means are $`0.5`$. The equal normalized scores do not imply equal complete-response probabilities.
 
 ### Exercise 14.6: The gradient of online sampling
 
-Why does sampling responses from the current policy fail to establish that backpropagating only through the preference loss gives $\nabla F$?
+Why does sampling responses from the current policy fail to establish that backpropagating only through the preference loss gives $`\nabla F`$?
 
 **Solution outline.** The sampling distribution also depends on the parameters. Its derivative contributes the score-function terms in (14.14). Stopping gradients through sampling defines a different update rule that requires its own analysis.
 
 ### Exercise 14.7: A chosen-response anchor
 
-Use the two policies in Exercise 14.2 and add $-\alpha\log\pi_\theta(y_A\mid x)$ to their equal DPO losses. Which is preferred for any $\alpha>0$? Does that imply a guarantee for the next neural-network gradient step?
+Use the two policies in Exercise 14.2 and add $`-\alpha\log\pi_\theta(y_A\mid x)`$ to their equal DPO losses. Which is preferred for any $`\alpha>0`$? Does that imply a guarantee for the next neural-network gradient step?
 
-**Solution outline.** The policy assigning $0.6$ to $y_A$ has the smaller anchor loss than the one assigning $0.4$. The comparison is between two fixed distributions. Shared parameters, other pairs and finite optimization steps prevent turning it into a guarantee about each response's update.
+**Solution outline.** The policy assigning $`0.6`$ to $`y_A`$ has the smaller anchor loss than the one assigning $`0.4`$. The comparison is between two fixed distributions. Shared parameters, other pairs and finite optimization steps prevent turning it into a guarantee about each response's update.
 
 ## References
 

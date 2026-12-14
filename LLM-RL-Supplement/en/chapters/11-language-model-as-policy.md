@@ -18,10 +18,10 @@ We introduce a four-cell navigation task that will be used throughout this suppl
 
 | Coordinate | Meaning |
 |---|---|
-| $(0,0)$ | Start $S$ |
-| $(0,1)$ | Upper-right cell |
-| $(1,0)$ | Lower-left cell |
-| $(1,1)$ | Goal $G$ |
+| $`(0,0)`$ | Start $`S`$ |
+| $`(0,1)`$ | Upper-right cell |
+| $`(1,0)`$ | Lower-left cell |
+| $`(1,1)`$ | Goal $`G`$ |
 
 The commands `R`, `D`, `L`, and `U` move right, down, left, and up. An attempted move outside the grid leaves the position unchanged. The token `STOP` terminates the response and serves as the end-of-sequence token, or EOS, in this example. After generation ends, a verifier executes the command sequence. The reward is 1 if the final position is the goal and 0 otherwise.
 
@@ -29,11 +29,11 @@ For now, the model generates the entire response before receiving feedback. In [
 
 To keep the calculations small, first restrict the response space to three possibilities.
 
-| Response | Command sequence | Length $T$, including `STOP` | Reward $R(x,y)$ |
+| Response | Command sequence | Length $`T`$, including `STOP` | Reward $`R(x,y)`$ |
 |---|---|---:|---:|
-| $y_A$ | `R D STOP` | 3 | 1 |
-| $y_B$ | `D R STOP` | 3 | 1 |
-| $y_C$ | `R STOP` | 2 | 0 |
+| $`y_A`$ | `R D STOP` | 3 | 1 |
+| $`y_B`$ | `D R STOP` | 3 | 1 |
+| $`y_C`$ | `R STOP` | 2 | 0 |
 
 This restriction defines a finite teaching problem. A real language model has a much larger vocabulary and response space. The three probabilities below are a complete distribution only for the restricted problem.
 
@@ -59,12 +59,12 @@ Applying the same rule at the remaining prefixes gives the following token polic
 
 | Existing prefix | Distribution of the next token |
 |---|---|
-| Empty prefix | $P(R)=3/4,\ P(D)=1/4$ |
-| `R` | $P(D)=2/3,\ P(STOP)=1/3$ |
-| `D` | $P(R)=1$ |
-| `R D` or `D R` | $P(STOP)=1$ |
+| Empty prefix | $`P(R)=3/4,\ P(D)=1/4`$ |
+| `R` | $`P(D)=2/3,\ P(STOP)=1/3`$ |
+| `D` | $`P(R)=1`$ |
+| `R D` or `D R` | $`P(STOP)=1`$ |
 
-For example, $P(y_A)=(3/4)(2/3)(1)=1/2$. A response probability is the product of the conditional probabilities along its path. A probability at a single position is therefore insufficient to determine how likely the complete response is.
+For example, $`P(y_A)=(3/4)(2/3)(1)=1/2`$. A response probability is the product of the conditional probabilities along its path. A probability at a single position is therefore insufficient to determine how likely the complete response is.
 
 ```mermaid
 flowchart TD
@@ -79,7 +79,7 @@ The leaves include the final `STOP` action, which has probability 1 on the two s
 
 ## 11.3 A language model as a decision process
 
-Let an input be sampled as $x\sim\mathcal D$, and let the generated response be $y=(a_1,\ldots,a_T)$. At step $t$, define
+Let an input be sampled as $`x\sim\mathcal D`$, and let the generated response be $`y=(a_1,\ldots,a_T)`$. At step $`t`$, define
 
 ```math
 s_t=(x,a_1,\ldots,a_{t-1}),\qquad
@@ -99,19 +99,19 @@ Given an input, the response probability and its logarithm are
 \qquad\text{(11.3)}
 ```
 
-Assume at most $H$ actions can be generated. A response that produces EOS ends immediately. A prefix that reaches $H$ without EOS is recorded as a separate, truncated outcome. In both cases, (11.3) multiplies only the probabilities of actions that were actually sampled. The truncation flag is determined by the budget rule; we must not invent an additional EOS action and multiply by its probability. EOS-terminated and truncated outcomes together form a finite sample space whose probabilities sum to 1. An unbounded-length model would require additional conditions, such as almost-sure termination.
+Assume at most $`H`$ actions can be generated. A response that produces EOS ends immediately. A prefix that reaches $`H`$ without EOS is recorded as a separate, truncated outcome. In both cases, (11.3) multiplies only the probabilities of actions that were actually sampled. The truncation flag is determined by the budget rule; we must not invent an additional EOS action and multiply by its probability. EOS-terminated and truncated outcomes together form a finite sample space whose probabilities sum to 1. An unbounded-length model would require additional conditions, such as almost-sure termination.
 
 If the task gives a reward only when the response is complete, write
 
 ```math
-r_t=0\quad(t<T),\qquad r_T=R(x,y),\qquad
+r_t=0\quad(t\lt T),\qquad r_T=R(x,y),\qquad
 G_t=\sum_{k=t}^{T}\gamma^{k-t}r_k.
 \qquad\text{(11.4)}
 ```
 
-Throughout this supplement, $r_t$ denotes the reward received **after** action $a_t$. The original book often writes that reward as $r_{t+1}$; this is only an index shift. In our finite-horizon example, the objective is final success, and we take $\gamma=1$. Every generated position then has the same return $R(x,y)$. Long responses create difficulties in sampling and credit assignment. Introducing $\gamma<1$ also changes the objective and should be justified separately.
+Throughout this supplement, $`r_t`$ denotes the reward received **after** action $`a_t`$. The original book often writes that reward as $`r_{t+1}`$; this is only an index shift. In our finite-horizon example, the objective is final success, and we take $`\gamma=1`$. Every generated position then has the same return $`R(x,y)`$. Long responses create difficulties in sampling and credit assignment. Introducing $`\gamma\lt1`$ also changes the objective and should be justified separately.
 
-**Response-level and token-level descriptions.** We can also treat the entire response $y$ as one action in a contextual bandit. This description is useful for DPO, group baselines, and response-level KL divergence. The token-level description retains prefixes, stopping decisions, intermediate values, and process rewards. When both describe the same response distribution and terminal objective, they are consistent. Length normalization, local clipping, and other approximations can make their implemented update rules differ.
+**Response-level and token-level descriptions.** We can also treat the entire response $`y`$ as one action in a contextual bandit. This description is useful for DPO, group baselines, and response-level KL divergence. The token-level description retains prefixes, stopping decisions, intermediate values, and process rewards. When both describe the same response distribution and terminal objective, they are consistent. Length normalization, local clipping, and other approximations can make their implemented update rules differ.
 
 ## 11.4 The objectives of conventional pretraining and supervised fine-tuning
 
@@ -119,18 +119,18 @@ Sections 11.4–11.5 answer two questions in sequence: which data distribution l
 
 ### 11.4.1 The dataset supplies the next token
 
-Let a text sequence in the corpus be $z=(z_1,\ldots,z_N)$. Conventional autoregressive pretraining minimizes the negative log-likelihood
+Let a text sequence in the corpus be $`z=(z_1,\ldots,z_N)`$. Conventional autoregressive pretraining minimizes the negative log-likelihood
 
 ```math
 \mathcal L_{\mathrm{NTP}}(\theta)
 =-\mathbb E_{z\sim\mathcal D_{\mathrm{text}}}
-\left[\sum_{t=1}^{N}\log\pi_\theta(z_t\mid z_{<t})\right].
+\left[\sum_{t=1}^{N}\log\pi_\theta(z_t\mid z_{\lt t})\right].
 \qquad\text{(11.5)}
 ```
 
 Both the prefix and the target token come from the dataset. Predicting the next token from the recorded prefix is called *teacher forcing*. If the model predicts an incorrect token at one position, that prediction does not automatically replace the dataset token in subsequent training prefixes.
 
-For a fixed prefix $s$, let $p_{\mathrm{data}}(a\mid s)$ be the data distribution. Its cross-entropy with the model satisfies
+For a fixed prefix $`s`$, let $`p_{\mathrm{data}}(a\mid s)`$ be the data distribution. Its cross-entropy with the model satisfies
 
 ```math
 \begin{aligned}
@@ -142,26 +142,26 @@ H(p_{\mathrm{data}},\pi_\theta)
 \qquad\text{(11.6)}
 ```
 
-The entropy of the data distribution does not depend on $\theta$. Thus, with a sufficiently expressive model and successful optimization, minimizing cross-entropy fits the data's conditional distribution. In Chapter 12, we will compare this KL direction with the regularizer used in policy optimization.
+The entropy of the data distribution does not depend on $`\theta`$. Thus, with a sufficiently expressive model and successful optimization, minimizing cross-entropy fits the data's conditional distribution. In Chapter 12, we will compare this KL direction with the regularizer used in policy optimization.
 
 ### 11.4.2 Supervised fine-tuning changes the data and the scored positions
 
-Supervised fine-tuning, or SFT, uses an input and a demonstrated response $(x,y^*)$. A common objective is
+Supervised fine-tuning, or SFT, uses an input and a demonstrated response $`(x,y^*)`$. A common objective is
 
 ```math
 \mathcal L_{\mathrm{SFT}}(\theta)
 =-\mathbb E_{(x,y^*)\sim\mathcal D_{\mathrm{demo}}}
-\sum_t m_t\log\pi_\theta(y_t^*\mid x,y_{<t}^*).
+\sum_t m_t\log\pi_\theta(y_t^*\mid x,y_{\lt t}^*).
 \qquad\text{(11.7)}
 ```
 
-The mask $m_t$ specifies whether a position contributes to the loss. For example, a training procedure may score assistant responses while excluding user inputs, padding, and selected template positions. The mask is part of the training objective and must be specified together with the data format.
+The mask $`m_t`$ specifies whether a position contributes to the loss. For example, a training procedure may score assistant responses while excluding user inputs, padding, and selected template positions. The mask is part of the training objective and must be specified together with the data format.
 
 Conventional pretraining and SFT both use maximum likelihood. They differ in their data sources, task distributions, formatting, and loss masks. The use of Adam, SGD, or backpropagation does not determine whether a training procedure is reinforcement learning. To make that distinction, we must inspect its objective and sampling process.
 
 ### 11.4.3 A counterexample: Matching a sampled label is not maximum likelihood
 
-Suppose that, after one fixed prefix, the dataset contains token $A$ with probability $0.7$ and token $B$ with probability $0.3$. Let the model assign probability $p$ to $A$.
+Suppose that, after one fixed prefix, the dataset contains token $`A`$ with probability $`0.7`$ and token $`B`$ with probability $`0.3`$. Let the model assign probability $`p`$ to $`A`$.
 
 Maximum likelihood solves
 
@@ -170,21 +170,21 @@ Maximum likelihood solves
 \qquad\text{(11.8)}
 ```
 
-For $0<p<1$, the derivative is
+For $`0\lt p\lt1`$, the derivative is
 
 ```math
 -\frac{0.7}{p}+\frac{0.3}{1-p}
 =\frac{p-0.7}{p(1-p)}.
 ```
 
-It is negative below $0.7$ and positive above $0.7$, so the unique minimum is $p=0.7$. Now define a different experiment. The model samples a token, the dataset independently supplies a token, and the model receives reward 1 if the two match. The expected reward is
+It is negative below $`0.7`$ and positive above $`0.7`$, so the unique minimum is $`p=0.7`$. Now define a different experiment. The model samples a token, the dataset independently supplies a token, and the model receives reward 1 if the two match. The expected reward is
 
 ```math
 J_{\mathrm{match}}(p)=0.7p+0.3(1-p)=0.3+0.4p.
 \qquad\text{(11.9)}
 ```
 
-This objective is maximized at $p=1$. It rewards always selecting the more frequent token, whereas cross-entropy fits the entire conditional distribution.
+This objective is maximized at $`p=1`$. It rewards always selecting the more frequent token, whereas cross-entropy fits the entire conditional distribution.
 
 This example shows that the source of the data does not determine the objective. We next derive an update whose expectation is taken over the model’s own sampled responses. The training-stage map in Section 11.6 locates the related pretraining questions.
 
@@ -198,7 +198,7 @@ J(\theta)=\mathbb E_{x\sim\mathcal D}
 \qquad\text{(11.10)}
 ```
 
-Assume first that the reward function does not depend on $\theta$, the response space is finite, and all probabilities whose logarithms we differentiate are positive. For one fixed input,
+Assume first that the reward function does not depend on $`\theta`$, the response space is finite, and all probabilities whose logarithms we differentiate are positive. For one fixed input,
 
 ```math
 \begin{aligned}
@@ -213,9 +213,9 @@ Assume first that the reward function does not depend on $\theta$, the response 
 \qquad\text{(11.11)}
 ```
 
-The third line uses $\nabla p=p\nabla\log p$, and the last line uses (11.3). This is the REINFORCE construction from Chapter 9 of the original book, applied to language generation.[4] The reward need not be differentiable. Successful navigation or passing a program test can supply a discrete reward; the differentiated quantity is the policy probability.
+The third line uses $`\nabla p=p\nabla\log p`$, and the last line uses (11.3). This is the REINFORCE construction from Chapter 9 of the original book, applied to language generation.[4] The reward need not be differentiable. Successful navigation or passing a program test can supply a discrete reward; the differentiated quantity is the policy probability.
 
-For $B$ independent input-response samples, an estimator is
+For $`B`$ independent input-response samples, an estimator is
 
 ```math
 \widehat g=\frac1B\sum_{i=1}^{B}
@@ -232,21 +232,21 @@ An automatic differentiation system can obtain this update by minimizing
 \qquad\text{(11.13)}
 ```
 
-where $\mathrm{sg}$ means *stop gradient*: retain the numerical value, but do not differentiate through its computation. For the fixed sampled responses,
-$\nabla_\theta\widehat{\mathcal L}_{\mathrm{PG}}=-\widehat g$. Gradient descent on this sample loss therefore performs a stochastic ascent step on expected reward. The numerical sample loss is an expression for constructing the update; it is not itself the expected return $J$.
+where $`\mathrm{sg}`$ means *stop gradient*: retain the numerical value, but do not differentiate through its computation. For the fixed sampled responses,
+$`\nabla_\theta\widehat{\mathcal L}_{\mathrm{PG}}=-\widehat g`$. Gradient descent on this sample loss therefore performs a stochastic ascent step on expected reward. The numerical sample loss is an expression for constructing the update; it is not itself the expected return $`J`$.
 
 A reward can explicitly depend on the policy parameters, as happens when it contains a current-policy log probability in a KL penalty. We must then check the total derivative. We cannot assume that stopping the gradient through every parameter-dependent reward is valid. Chapter 12 will examine the relevant cancellation.
 
 ### Example 11.1: Update directions for three responses
 
-Assign logits $\theta_A,\theta_B,\theta_C$ to the three responses, and use a softmax to obtain (11.1). The derivative of a softmax probability is
+Assign logits $`\theta_A,\theta_B,\theta_C`$ to the three responses, and use a softmax to obtain (11.1). The derivative of a softmax probability is
 
 ```math
 \frac{\partial\pi_j}{\partial\theta_i}
 =\pi_j(\mathbf1\{i=j\}-\pi_i).
 ```
 
-Substituting into $J=\sum_j\pi_jR_j$ gives
+Substituting into $`J=\sum_j\pi_jR_j`$ gives
 
 ```math
 \frac{\partial J}{\partial\theta_i}
@@ -256,7 +256,7 @@ Substituting into $J=\sum_j\pi_jR_j$ gives
 \qquad\text{(11.14)}
 ```
 
-Here $J=0.5+0.25=0.75$, so
+Here $`J=0.5+0.25=0.75`$, so
 
 ```math
 \nabla_\theta J=(0.125,\ 0.0625,\ -0.1875).
@@ -265,14 +265,14 @@ Here $J=0.5+0.25=0.75$, so
 
 The logits of both successful responses increase, while the logit of the failed response decreases. The components sum to zero. This agrees with the fact that adding the same constant to all softmax logits leaves the probabilities unchanged.
 
-Now parameterize the token policy instead. Let $p$ be the probability of choosing `R` at the first position and $q$ the probability of choosing `D` after prefix `R`. All other actions remain deterministic. The three leaf probabilities are $\pi(y_A)=pq$, $\pi(y_B)=1-p$, and $\pi(y_C)=p(1-q)$. Since only $y_A$ and $y_B$ receive reward 1,
+Now parameterize the token policy instead. Let $`p`$ be the probability of choosing `R` at the first position and $`q`$ the probability of choosing `D` after prefix `R`. All other actions remain deterministic. The three leaf probabilities are $`\pi(y_A)=pq`$, $`\pi(y_B)=1-p`$, and $`\pi(y_C)=p(1-q)`$. Since only $`y_A`$ and $`y_B`$ receive reward 1,
 
 ```math
 J(p,q)=pq+(1-p)=1-p(1-q).
 \qquad\text{(11.16)}
 ```
 
-Take $p=3/4$, $q=2/3$, with $p=\sigma(\alpha)$ and $q=\sigma(\eta)$. Here $\sigma(z)=1/(1+e^{-z})$ maps an unconstrained logit to a probability and satisfies $\sigma'(z)=\sigma(z)(1-\sigma(z))$. The chain rule therefore gives
+Take $`p=3/4`$, $`q=2/3`$, with $`p=\sigma(\alpha)`$ and $`q=\sigma(\eta)`$. Here $`\sigma(z)=1/(1+e^{-z})`$ maps an unconstrained logit to a probability and satisfies $`\sigma'(z)=\sigma(z)(1-\sigma(z))`$. The chain rule therefore gives
 
 ```math
 \frac{\partial J}{\partial\alpha}
@@ -349,7 +349,7 @@ For one response, (11.11) contains the **sum** of the action log-probability gra
 \qquad\text{(11.18)}
 ```
 
-For a fixed response space and a parameter-independent terminal reward, this is the score-function estimator for the objective $\mathbb E[R(x,y)/T(y)]$. It generally differs from (11.12). Each position in a longer response receives a smaller coefficient.
+For a fixed response space and a parameter-independent terminal reward, this is the score-function estimator for the objective $`\mathbb E[R(x,y)/T(y)]`$. It generally differs from (11.12). Each position in a longer response receives a smaller coefficient.
 
 Another common choice divides by the total number of valid tokens in the batch. For one fixed batch, this multiplies the unnormalized gradient by a shared scalar. Across batches, that scalar varies with the random response lengths. It can therefore affect the effective step size and the statistical weighting of samples. Chapter 16 will examine these choices in reasoning optimization.
 
@@ -372,7 +372,7 @@ Repeat:
     Take one gradient-descent step on θ, then discard these trajectories.
 ```
 
-The generation policy must match the policy at which the gradient is evaluated. Caching trajectories, updating repeatedly on the same responses, or changing the sampling distribution through temperature or top $p$ sampling requires further analysis. Chapters 13 and 19 respectively address local policy updates and behavior-policy corrections.
+The generation policy must match the policy at which the gradient is evaluated. Caching trajectories, updating repeatedly on the same responses, or changing the sampling distribution through temperature or top $`p`$ sampling requires further analysis. Chapters 13 and 19 respectively address local policy updates and behavior-policy corrections.
 
 ## 11.8 Questions and answers
 
@@ -394,24 +394,24 @@ It is sufficient for the generation problem defined in this chapter. A tool envi
 
 ## 11.9 Exercises and solution outlines
 
-**Exercise 11.1.** Replace the probabilities in (11.1) with $(0.2,0.5,0.3)$. Construct consistent prefix probabilities and calculate the success rate.
+**Exercise 11.1.** Replace the probabilities in (11.1) with $`(0.2,0.5,0.3)`$. Construct consistent prefix probabilities and calculate the success rate.
 
-**Solution outline.** At the first position, $P(R)=0.5$ and $P(D)=0.5$. After `R`, $P(D)=0.2/0.5=0.4$ and $P(STOP)=0.6$. The remaining actions stay deterministic. The success rate is $0.2+0.5=0.7$.
+**Solution outline.** At the first position, $`P(R)=0.5`$ and $`P(D)=0.5`$. After `R`, $`P(D)=0.2/0.5=0.4`$ and $`P(STOP)=0.6`$. The remaining actions stay deterministic. The success rate is $`0.2+0.5=0.7`$.
 
 **Exercise 11.2.** Prove (11.14) for softmax probabilities. Explain why the three gradient components sum to zero.
 
 **Solution outline.** Substitute
-$\partial\pi_j/\partial\theta_i=\pi_j(\mathbf1\lbrace i=j\rbrace -\pi_i)$
-into the derivative of $J=\sum_j\pi_jR_j$. This gives $\pi_i(R_i-J)$. Summing over $i$ yields $J-J\sum_i\pi_i=0$.
+$`\partial\pi_j/\partial\theta_i=\pi_j(\mathbf1\lbrace i=j\rbrace -\pi_i)`$
+into the derivative of $`J=\sum_j\pi_jR_j`$. This gives $`\pi_i(R_i-J)`$. Summing over $`i`$ yields $`J-J\sum_i\pi_i=0`$.
 
 **Exercise 11.3.** Two responses have reward 1 and lengths 2 and 10. If a position in each has the same score-function gradient, how do the coefficients at those positions compare under per-response length averaging? Does this establish that the shorter response's total probability must increase more?
 
 **Solution outline.** The coefficients differ by a factor of 5. This does not determine the changes in complete response probabilities. The number of positions, the directions of their score-function gradients, and parameter sharing also affect the update.
 
-**Exercise 11.4.** Replace the data probabilities in (11.9) with $(q,1-q)$. Find the optimum $p$ for cross-entropy and for the matching reward.
+**Exercise 11.4.** Replace the data probabilities in (11.9) with $`(q,1-q)`$. Find the optimum $`p`$ for cross-entropy and for the matching reward.
 
-**Solution outline.** Cross-entropy is minimized at $p=q$. The matching reward is
-$1-q+p(2q-1)$, so its optimum is $p=1$ if $q>1/2$ and $p=0$ if $q<1/2$. Every $p$ is optimal when $q=1/2$. In particular, the matching reward does not uniquely reward reporting the true distribution: it is not a strictly proper scoring rule.
+**Solution outline.** Cross-entropy is minimized at $`p=q`$. The matching reward is
+$`1-q+p(2q-1)`$, so its optimum is $`p=1`$ if $`q>1/2`$ and $`p=0`$ if $`q\lt1/2`$. Every $`p`$ is optimal when $`q=1/2`$. In particular, the matching reward does not uniquely reward reporting the true distribution: it is not a strictly proper scoring rule.
 
 ## References
 

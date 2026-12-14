@@ -3,7 +3,7 @@
   "version": "0.19.1",
   "language": "cn",
   "scope": "Canonical chapters, appendices, and contents; no duplicated BOOK.md",
-  "github_compatibility": "Checks the observed operatorname failure and parses math fences and protected inline math; live rendering still requires separate verification.",
+  "github_compatibility": "Checks observed operatorname, raw-less-than and nested-fence failures; parses protected inline math. Live rendering still requires separate verification.",
   "files": [
     {
       "file": "README.md",

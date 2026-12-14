@@ -55,7 +55,7 @@
           "body_rows": 3
         },
         {
-          "line": 435,
+          "line": 436,
           "columns": 4,
           "body_rows": 3
         }
@@ -65,12 +65,12 @@
       "file": "en/chapters/13-ppo-rlhf.md",
       "tables": [
         {
-          "line": 399,
+          "line": 400,
           "columns": 5,
           "body_rows": 4
         },
         {
-          "line": 455,
+          "line": 456,
           "columns": 3,
           "body_rows": 5
         }
@@ -105,7 +105,7 @@
           "body_rows": 4
         },
         {
-          "line": 267,
+          "line": 269,
           "columns": 5,
           "body_rows": 4
         }
@@ -125,7 +125,7 @@
           "body_rows": 4
         },
         {
-          "line": 480,
+          "line": 481,
           "columns": 3,
           "body_rows": 7
         }
@@ -140,7 +140,7 @@
           "body_rows": 5
         },
         {
-          "line": 361,
+          "line": 362,
           "columns": 4,
           "body_rows": 3
         }
@@ -155,17 +155,17 @@
           "body_rows": 6
         },
         {
-          "line": 132,
+          "line": 133,
           "columns": 4,
           "body_rows": 4
         },
         {
-          "line": 288,
+          "line": 290,
           "columns": 5,
           "body_rows": 4
         },
         {
-          "line": 472,
+          "line": 474,
           "columns": 2,
           "body_rows": 5
         }
@@ -180,12 +180,12 @@
           "body_rows": 4
         },
         {
-          "line": 202,
+          "line": 203,
           "columns": 3,
           "body_rows": 3
         },
         {
-          "line": 381,
+          "line": 383,
           "columns": 2,
           "body_rows": 5
         }
@@ -195,7 +195,7 @@
       "file": "en/chapters/20-pretraining-distillation.md",
       "tables": [
         {
-          "line": 327,
+          "line": 328,
           "columns": 4,
           "body_rows": 5
         }
@@ -344,12 +344,12 @@
       "file": "cn/chapters/13-ppo-rlhf.md",
       "tables": [
         {
-          "line": 360,
+          "line": 361,
           "columns": 5,
           "body_rows": 4
         },
         {
-          "line": 410,
+          "line": 411,
           "columns": 3,
           "body_rows": 5
         }
@@ -359,7 +359,7 @@
       "file": "cn/chapters/14-direct-preference-optimization.md",
       "tables": [
         {
-          "line": 501,
+          "line": 502,
           "columns": 5,
           "body_rows": 6
         }
@@ -379,7 +379,7 @@
           "body_rows": 4
         },
         {
-          "line": 238,
+          "line": 239,
           "columns": 5,
           "body_rows": 4
         }
@@ -429,12 +429,12 @@
           "body_rows": 4
         },
         {
-          "line": 294,
+          "line": 295,
           "columns": 5,
           "body_rows": 4
         },
         {
-          "line": 469,
+          "line": 470,
           "columns": 3,
           "body_rows": 4
         }
@@ -449,7 +449,7 @@
           "body_rows": 4
         },
         {
-          "line": 215,
+          "line": 216,
           "columns": 3,
           "body_rows": 3
         }
