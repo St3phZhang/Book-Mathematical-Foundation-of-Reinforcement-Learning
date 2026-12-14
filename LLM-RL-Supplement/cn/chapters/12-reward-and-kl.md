@@ -160,7 +160,7 @@ J_\beta(\pi)
 \qquad\text{(12.5)}
 ```
 
-这里的 $`R`$ 可以是冻结的 $`r_\psi`$，也可以是校验器产生的奖励。本文所有 KL 的方向都以公式为准：期望取在当前策略下，分母是参考策略。
+这里的 $`R`$ 可以是冻结的 $`r_\psi`$，也可以是校验器产生的奖励。式 (12.5) 的 KL 在当前策略下取期望，分母是参考策略；其他用途的 KL 应分别按其公式辨认方向。
 
 对于固定 $`x`$，
 
@@ -469,7 +469,7 @@ AI 评价可能有位置偏差、长度偏差和共享错误。对同一回答�
 
 1. Ouyang et al. **Training language models to follow instructions with human feedback**，2022，arXiv v1。§3.1、§3.5、式 (1)–(2) 给出奖励建模与 PPO-ptx 流程。<https://arxiv.org/html/2203.02155v1>
 2. Rafailov et al. **Direct Preference Optimization: Your Language Model is Secretly a Reward Model**，2023；本文核对 arXiv v3，2024。§3、§4、附录 A.1 提供 BT 模型、KL 正则目标及其闭式解。本章的有限候选数字和推导组织为原创教学内容。<https://arxiv.org/html/2305.18290v3>
-3. Xie et al. **Exploratory Preference Optimization: Harnessing Implicit Q*-Approximation for Sample-Efficient RLHF**，2024，arXiv v1。§2、附录 C.4 讨论 KL 正则化 MDP 与 soft 价值关系。<https://arxiv.org/html/2405.21046v1>
+3. Geist, Scherrer, and Pietquin. **A Theory of Regularized Markov Decision Processes**，ICML 2019，PMLR 97:2160–2169。正则化 Bellman 算子与策略优化的基础分析；本章据此使用有限时域、无折扣的 KL 正则化特例。<https://proceedings.mlr.press/v97/geist19a.html>
 4. Bai et al. **Constitutional AI: Harmlessness from AI Feedback**，2022，arXiv v1。§1.2、§3–4。<https://arxiv.org/html/2212.08073v1>
 5. Lee et al. **RLAIF vs. RLHF: Scaling Reinforcement Learning from Human Feedback with AI Feedback**，2023；本文核对 arXiv v3，2024。§2.2 区分 canonical RLAIF 与 direct-RLAIF。<https://arxiv.org/html/2309.00267v3>
 

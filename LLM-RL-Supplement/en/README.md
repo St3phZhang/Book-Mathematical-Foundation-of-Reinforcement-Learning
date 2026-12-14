@@ -14,6 +14,8 @@ These are independently written learning materials prepared with AI assistance. 
 
 [中文版](../cn/README.md) · [Bilingual entry point](../README.md) · [Continuous English Markdown](BOOK.md) · [Chapter-by-chapter review](review/README.md) · [Bilingual pedagogy review](../review/pedagogy-review-2026-12-14.md)
 
+The [independent chapter recheck](../review/independent-recheck-2026-12-14/README.md) records the subsequent full-chapter audits, new anonymous comparisons, and implemented corrections. Shared mathematical corrections are applied to both languages; their optional curriculum scopes remain different.
+
 ## Contents and learning sequence
 
 | Chapter | Text | Main mathematical question |

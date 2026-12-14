@@ -1,0 +1,82 @@
+{
+  "tool": "KaTeX",
+  "version": "0.19.1",
+  "language": "cn",
+  "scope": "Canonical chapters, appendices, and contents; no duplicated BOOK.md",
+  "github_compatibility": "Checks observed operatorname, raw-less-than and nested-fence failures; parses protected inline math. Live rendering still requires separate verification.",
+  "files": [
+    {
+      "file": "README.md",
+      "display": 0,
+      "inline": 2
+    },
+    {
+      "file": "chapters/11-language-model-as-policy.md",
+      "display": 21,
+      "inline": 80
+    },
+    {
+      "file": "chapters/12-reward-and-kl.md",
+      "display": 32,
+      "inline": 141
+    },
+    {
+      "file": "chapters/13-ppo-rlhf.md",
+      "display": 38,
+      "inline": 146
+    },
+    {
+      "file": "chapters/14-direct-preference-optimization.md",
+      "display": 35,
+      "inline": 139
+    },
+    {
+      "file": "chapters/15-reinforce-rloo-grpo.md",
+      "display": 34,
+      "inline": 185
+    },
+    {
+      "file": "chapters/16-stable-reasoning-optimization.md",
+      "display": 25,
+      "inline": 168
+    },
+    {
+      "file": "chapters/17-verifiable-rewards-and-exploration.md",
+      "display": 36,
+      "inline": 121
+    },
+    {
+      "file": "chapters/18-multiturn-agent-rl.md",
+      "display": 25,
+      "inline": 124
+    },
+    {
+      "file": "chapters/19-offpolicy-and-systems.md",
+      "display": 31,
+      "inline": 137
+    },
+    {
+      "file": "chapters/20-pretraining-distillation.md",
+      "display": 28,
+      "inline": 114
+    },
+    {
+      "file": "chapters/21-experiments-and-evaluation.md",
+      "display": 17,
+      "inline": 75
+    },
+    {
+      "file": "appendices/algorithm-map.md",
+      "display": 0,
+      "inline": 0
+    },
+    {
+      "file": "appendices/notation-and-glossary.md",
+      "display": 1,
+      "inline": 82
+    }
+  ],
+  "snippets": 1837,
+  "errors": [],
+  "passed": true
+}

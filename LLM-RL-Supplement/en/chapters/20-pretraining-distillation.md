@@ -170,7 +170,7 @@ The initialization can be the previous model or a fixed base model. These choice
 
 ### 20.4.1 Distilling complete responses
 
-Let $`\pi_T`$ be a teacher and $`\pi_\theta`$ a student. Sampling complete responses from the teacher and training the student to imitate them gives
+Let $`\pi_T`$ be a teacher and $`\pi_\theta`$ a student, initially using the same response tokenization and ending convention. Sampling complete responses from the teacher and training the student to imitate them gives
 
 ```math
 \mathcal L_{\mathrm{seqKD}}
@@ -180,6 +180,15 @@ Let $`\pi_T`$ be a teacher and $`\pi_\theta`$ a student. Sampling complete respo
 ```
 
 At fixed $`x`$, this differs from $`D_{\mathrm{KL}}(\pi_T\Vert\pi_\theta)`$ only by the teacher entropy. Kim and Rush formulate this sequence-level distillation objective; their practical method uses a beam-search approximation to the teacher's mode. [9] Equation (20.9) describes the population objective or sampling version. Selecting a decoded mode is a further approximation with a different generated-data distribution.
+
+Different tokenizers require an explicit common sample space. Let a fixed map $`m`$ decode a teacher token sequence $`y_T`$ and retokenize its text for the student, with a specified ending convention. The distribution to imitate on student sequences is then
+
+```math
+q_{T\to S}(y_S\mid x)
+=\sum_{y_T:\,m(y_T)=y_S}\pi_T(y_T\mid x).
+```
+
+The cross-entropy identity now uses $`D_{\mathrm{KL}}(q_{T\to S}\Vert\pi_\theta)`$. Several teacher token sequences may map to the same student sequence, so their probabilities add. Ordinary text-based distillation can use these retokenized examples without access to teacher logits; it does not directly compare probabilities of token IDs from different vocabularies.
 
 Teacher responses can include reasoning, tool calls, or verified answers. If they are filtered, the student fits the teacher's accepted conditional distribution. A student can therefore learn behavior acquired by an RL-trained teacher while receiving only supervised updates itself. The DeepSeek-R1 distillation experiments illustrate this distinction. [8] A student's reasoning ability does not establish that it underwent the teacher's RL procedure.
 

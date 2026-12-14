@@ -191,6 +191,22 @@ This example shows that one preference margin does not uniquely determine the fu
 
 In the ideal closed-form relation, $`\beta`$ controls the reward–reference-KL tradeoff. In finite-sample optimization, it also controls the sigmoid's input and the local gradient scale. Increasing it changes when a sample saturates. The presence of $`\beta`$ in front of (14.7) alone does not establish a monotone relationship between $`\beta`$ and the final model's distance from the reference.
 
+For a calculation, restrict attention to two routes with a uniform reference. Suppose repeated comparisons prefer the first route with probability $`q=0.8`$. Write its policy probability as $`p=\sigma(\theta)`$, so the log-ratio difference is $`h=\theta`$. The population loss in Section 14.2.3 has
+
+```math
+\theta^*=\frac{\log4}{\beta},\qquad
+p^*=\sigma\!\left(\frac{\log4}{\beta}\right),\qquad
+-C'(0)=0.3\beta.
+```
+
+| $`\beta`$ | Initial update $`-C'(0)`$ | Optimal first-route probability $`p^*`$ |
+|---:|---:|---:|
+| 0.5 | 0.15 | $`16/17\approx0.9412`$ |
+| 1 | 0.30 | $`0.8`$ |
+| 2 | 0.60 | $`2/3\approx0.6667`$ |
+
+At the reference, a larger coefficient gives a larger first gradient step at a fixed learning rate. Its population optimum is nevertheless closer to the uniform reference. The gradient at one point and the location of the optimum answer different questions.
+
 ## 14.4 Algorithm and implementation boundaries
 
 ```text
@@ -258,7 +274,17 @@ L_{\mathrm{IPO}}(\theta)
 \qquad\text{(14.12)}
 ```
 
-The factor $`1/2`$ follows by averaging the two pair orientations: $`\tfrac12[(h-1/\tau)^2+h^2]=(h-1/(2\tau))^2+1/(4\tau^2)`$. Recovering the entire ideal policy additionally requires matched support of $`\mu`$ and $`\pi_{\mathrm{ref}}`$, representability, and adequate optimization. Arbitrary pair filtering need not preserve the population argument.[2]
+Write $`\tau=\tau_{\mathrm{IPO}}`$. The factor $`1/2`$ follows by treating an observed comparison and its reverse together: their labels are 1 and 0, while their log-ratio differences are $`h`$ and $`-h`$. Thus $`\tfrac12[(h-1/\tau)^2+(-h)^2]=(h-1/(2\tau))^2+1/(4\tau^2)`$.
+
+Why does this sampled loss fit (14.11)? Let $`f(y)=u_\theta(x,y)`$, so $`h(y,y')=f(y)-f(y')`$, and let $`I`$ indicate that $`y`$ wins. For $`y,y'\overset{\mathrm{iid}}\sim\mu`$ and complementary comparison probabilities,
+
+```math
+\mathbb E[hI]
+=2\,\mathrm{Cov}_\mu(f,g)
+=\mathbb E[h(g(y)-g(y'))].
+```
+
+Consequently, the squared losses with targets $`I/\tau_{\mathrm{IPO}}`$ and $`(g(y)-g(y'))/\tau_{\mathrm{IPO}}`$ have the same parameter-dependent cross-term; their difference is constant in the policy. This is an identity after averaging over candidate pairs, not an equality of the two targets for each pair. Recovering the entire ideal policy additionally requires matched support of $`\mu`$ and $`\pi_{\mathrm{ref}}`$, representability, and adequate optimization. Arbitrary pair filtering need not preserve the population argument.[2]
 
 For one deterministic preference pair, DPO keeps favoring larger margins, whereas (14.12) has a finite minimum. With two responses, a uniform reference, and $`\tau_{\mathrm{IPO}}=0.5`$, the target margin is 1 and the preferred response probability is $`\sigma(1)\approx0.7311`$. This controls that fitted pair; it is not a universal bound on policy change or unobserved responses.
 

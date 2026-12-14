@@ -34,6 +34,8 @@
 
 本轮中英文教学审阅、匿名对照与修订进展见[双语教学审阅报告](../review/pedagogy-review-2026-12-14.md)。
 
+后续[逐章独立复审](../review/independent-recheck-2026-12-14/README.md)记录新的全章检查、匿名比较、实际修订与逐轮验证；共同数学问题同步修正，保留两版已有的选读范围差异。
+
 此前审阅进展与逐章修改见 [审阅与修订报告](research/review-report.md)，匿名评审依据见 [方法与原始记录](research/review/README.md)。
 
 辅助材料：[统一符号与术语](appendices/notation-and-glossary.md) · [算法定位速查](appendices/algorithm-map.md) · [一手来源索引](research/source-index.md) · [验证说明](research/validation.md)。

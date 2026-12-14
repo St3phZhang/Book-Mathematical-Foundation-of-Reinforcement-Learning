@@ -82,6 +82,14 @@ python3 LLM-RL-Supplement/scripts/check_pedagogy_examples.py
 
 The last script independently calculates the added prefix-KL, bootstrap-bias, importance-weighted KL differentiation, finite-proposal filtering, accepted-data gradient, EM-bound, and first-update examples. Its finite differences and enumerations complement the existing 33 checks. The [pedagogy review](../../review/pedagogy-review-2026-12-14.md) records the actual round-specific results and limits. Chinese equation (14.19), the chosen-response likelihood anchor, corresponds to English equation (14.13); the integrity checker records that mapping explicitly.
 
+The subsequent independent recheck adds a standard-library script for eight further finite-example families:
+
+```bash
+python3 LLM-RL-Supplement/scripts/check_recheck_examples.py
+```
+
+It enumerates the performance-difference identity, DPO coefficient example, IPO cross-term identity, two-sample standardized gradient, shaping under truncation, a data-dependent baseline counterexample, V-trace caps, and retokenized distillation. The [round-specific records](../../review/independent-recheck-2026-12-14/README.md) distinguish these numerical checks from full-chapter audits and anonymous comparisons.
+
 The [review directory](../review/README.md) records the actual checks and independent reviews for the published revision. Any counts there apply to the specified revision rather than all future edits.
 
 ## D.4 Rebuilding the continuous edition

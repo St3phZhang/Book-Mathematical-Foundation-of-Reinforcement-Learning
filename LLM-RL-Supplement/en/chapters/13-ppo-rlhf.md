@@ -250,7 +250,7 @@ PPO uses a different object: a local surrogate,
 
 ```math
 L^{\mathrm{sur}}(\theta)
-=\mathbb E_{x,y\sim\pi_{\mathrm{old}}}
+=\mathbb E_{x\sim\mathcal D,\,y\sim\pi_{\mathrm{old}}(\cdot\mid x)}
 \left[\sum_t\rho_t(\theta)\widehat A_t\right].
 \qquad\text{(13.10)}
 ```
@@ -276,7 +276,19 @@ J(\pi)-J(\pi_{\mathrm{old}})
 =\mathbb E_{\tau\sim\pi}\sum_t A^{\pi_{\mathrm{old}}}(s_t,a_t).
 ```
 
-To verify it, substitute the old-policy Bellman definition of the advantage and take expectations. The consecutive old-value terms telescope, leaving the new-policy return minus the old-policy value at the initial state. Replacing the **new** visitation distribution in this identity by the old one gives a local surrogate of the form (13.10). The identity is presented here for a fixed reward; the old-policy KL rewards in (13.1) are frozen for the local update and are not the new policy's exact regularized objective.
+To verify it, substitute the old-policy Bellman definition of the advantage and take expectations:
+
+```math
+\begin{aligned}
+\mathbb E_{\tau\sim\pi}\sum_t A^{\pi_{\mathrm{old}}}(s_t,a_t)
+&=\mathbb E_{\tau\sim\pi}\sum_t
+\left[r_t+V^{\pi_{\mathrm{old}}}(s_{t+1})-V^{\pi_{\mathrm{old}}}(s_t)\right]\\
+&=J(\pi)-\mathbb E_{s_1}V^{\pi_{\mathrm{old}}}(s_1)
+=J(\pi)-J(\pi_{\mathrm{old}}).
+\end{aligned}
+```
+
+The terminal value is zero, and both policies use the same initial-state distribution. Replacing the **new** visitation distribution in this identity by the old one gives a local surrogate of the form (13.10). The identity is presented here for a fixed reward; the old-policy KL rewards in (13.1) are frozen for the local update and are not the new policy's exact regularized objective.
 
 Thus, away from the old policy, (13.10) generally differs from true return and from exact trajectory importance sampling. Larger updates require greater care.
 
@@ -534,9 +546,9 @@ A critic supplies a value baseline and bootstrap estimates, trading extra comput
 
 No. The clipping parameter controls a local update relative to the old policy, while $`\beta`$ defines the objective relative to a fixed reference. Many small updates can accumulate into a large departure from that reference.
 
-**Why not recompute old log probabilities after every update?**
+**Why not replace old log probabilities with current ones after every update?**
 
-They would then cease to describe the distribution that generated the batch, changing the ratio denominator and invalidating its stated interpretation. Old log probabilities must remain tied to the sampling version.
+That would change the ratio denominator so that it no longer describes the distribution that generated the batch. Recomputing probabilities with the unchanged old checkpoint is valid, but usually unnecessary when its values have been cached. What must remain fixed is the sampling distribution represented by the denominator.
 
 **Can the reward model and critic start from the same weights?**
 

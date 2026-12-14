@@ -300,6 +300,19 @@ A positive shaping reward at unsuccessful termination is consistent with the con
 
 If the failed terminal state incorrectly retains potential $`-1`$, its terminal contribution is no longer the same as that of successful termination. The preceding invariance argument no longer applies. This boundary condition includes any outcome that the task defines as terminal, such as budget exhaustion; an external collection truncation requires separate treatment.
 
+For an external collection cut after $`k`$ actions while the task continues, keep the continuing state's potential. Under a fixed continuation policy, the shaped value is $`V'(s)=V(s)-\Phi(s)`$. Bootstrap with this shaped value:
+
+```math
+\begin{aligned}
+\sum_{t=1}^{k}\gamma^{t-1}r'_t
++\gamma^k\bigl[V(s_{k+1})-\Phi(s_{k+1})\bigr]
+&=\sum_{t=1}^{k}\gamma^{t-1}r_t
++\gamma^kV(s_{k+1})-\Phi(s_1).
+\end{aligned}
+```
+
+The potential at the cut cancels against the bootstrap adjustment. Using the unshaped $`V(s_{k+1})`$ with shaped rewards would leave an extra $`\gamma^k\Phi(s_{k+1})`$ term. For example, cut **R D STOP** after R, with $`\gamma=1`$ and a continuation that certainly succeeds. Then $`V=1`$, $`\Phi=-1`$, and $`V'=2`$ at the cut. The first shaped reward is 1, giving target $`1+2=3`$, consistent with the full shaped return. A task that actually ends at this point instead uses its declared terminal reward and zero terminal potential.
+
 Arbitrary PRM scores usually do not have the difference form in (17.9). Even valid shaping can interact with estimation error, clipping, finite samples, and step sizes. Preserving policy rankings does not mean that every parameter update is identical. If a learned value model provides the potential, freeze it during the update and handle terminal and truncated boundaries consistently.
 
 ## 17.6 Exploration with sparse success rewards

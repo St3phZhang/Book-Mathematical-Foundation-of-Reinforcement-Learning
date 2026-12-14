@@ -221,6 +221,8 @@ We can also subtract a baseline that depends only on information available befor
 
 For example, $`b`$ can be a value prediction $`V_\phi(h_j)`$ held fixed during the policy update. If only $`c_j`$ is available, $`b(c_j)`$ still preserves this expectation: it is determined before $`u_j`$ is sampled. Using $`V_\phi(c_j)`$ for TD bootstrapping asks for more. The context must contain enough information for the relevant Bellman relationship. A valid action-independent baseline and a sufficient state for value learning are distinct requirements.
 
+The baseline's training data also matter. For the exact cancellation argument, its parameters can be frozen before collecting the episodes, or fitted using independent data. Fitting a baseline to the same sampled return can make its value depend statistically on that action even when its input is only $`h_j`$. At a one-step state, fitting the only observed return exactly would give $`b(h_1)=R`$ and a zero sampled advantage on every run, although the true reward gradient may be nonzero. Applying stop-gradient to this fitted value does not remove that statistical dependence. Algorithm 18.1 avoids it by fitting the baseline only after the corresponding policy update.
+
 ---
 
 **Further discussion: Discounting and action duration**
@@ -377,7 +379,7 @@ Goal: maximize expected task reward minus the specified tool costs.
 Convention: exhausting M turns terminates this finite-budget task;
             the environment supplies its stated budget-exhaustion reward.
 
-1. Freeze a sampling snapshot πold ← πθ.
+1. Freeze a sampling snapshot πold ← πθ and the baseline parameters from earlier data.
 2. For each sampled task x:
    a. Reset the environment; record its version and random seed.
    b. Construct the initial history h1.

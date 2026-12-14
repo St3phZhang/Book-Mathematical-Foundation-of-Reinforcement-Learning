@@ -197,10 +197,6 @@ Equation (15.8) is derived here for a response-level estimator. The broader theo
 
 ### 15.3.1 Optional example: A greedy-response baseline
 
----
-
-**Optional: ReMax illustrates an action-independent baseline**
-
 ReMax [5] uses a separately decoded greedy response:
 
 ```math
@@ -208,9 +204,7 @@ b(x)=R(x,y_{\mathrm{greedy}}).
 \qquad\text{(15.9)}
 ```
 
-At fixed parameters and with deterministic tie breaking, this baseline is independent of the random response used for the score gradient. It therefore satisfies (15.6) when its gradient is stopped. A successful greedy response gives a failed sampled response a negative coefficient; a failed greedy response leaves a sampled success with a positive coefficient. The extra generation has a cost and does not guarantee variance reduction. It is not an additional on-policy sample. This optional research example teaches the baseline condition; no important-model adoption is assumed.
-
----
+At fixed parameters and with deterministic tie breaking, this baseline is independent of the random response used for the score gradient. It therefore satisfies (15.6) when its gradient is stopped. A successful greedy response gives a failed sampled response a negative coefficient; a failed greedy response leaves a sampled success with a positive coefficient. The extra generation has a cost and does not guarantee variance reduction. It is not an additional on-policy sample.
 
 ## 15.4 RLOO: Other responses provide the baseline
 
@@ -361,6 +355,27 @@ For a binary-reward group with success fraction $`\hat p\in(0,1)`$,
 A successful response receives a larger positive coefficient in a group with fewer successes. This may be useful for learning from difficult prompts, but it changes the weighting of prompts and samples. It does not by itself establish lower variance or a closer approximation to the original expected-reward gradient.
 
 A large coefficient for a rare successful response also does not imply a large expected contribution from its prompt. When success is rare, most groups may contain no success at all. Both the coefficient and the probability of observing the corresponding group matter.
+
+**Can standardization change the direction even for one prompt?** Keep the three-response probabilities $`p=(1/2,1/4,1/4)`$, and use the route-preference rewards $`R=(2,1,0)`$ from Chapter 12. Independently draw $`K=2`$ responses. Evaluate at the sampling policy, omit length averaging, clipping, and KL, and take the zero-stabilizer limit, defining equal-reward groups to have zero coefficients.
+
+For two distinct responses, the standardized coefficients are $`+1,-1`$, regardless of the reward gap. Their averaged logit gradient is therefore $`(e_{\mathrm{higher}}-e_{\mathrm{lower}})/2`$. Combining the two orders of each pair gives:
+
+| Unordered sampled pair | Probability, including both orders | Standardized sample gradient |
+|---|---:|---|
+| $`A,B`$ | $`1/4`$ | $`(1/2,-1/2,0)`$ |
+| $`A,C`$ | $`1/4`$ | $`(1/2,0,-1/2)`$ |
+| $`B,C`$ | $`1/8`$ | $`(0,1/2,-1/2)`$ |
+| Two identical responses | $`3/8`$ | $`(0,0,0)`$ |
+
+Thus
+
+```math
+\mathbb E[\widehat g_{\mathrm{standardized}}]
+=(1/4,-1/16,-3/16),\qquad
+\nabla_zJ=(3/8,-1/16,-5/16).
+```
+
+The second vector follows from $`J=5/4`$ and $`\partial J/\partial z_j=p_j(R_j-J)`$. The vectors are not parallel, so a common learning-rate adjustment cannot make them equal. For $`K=2`$, standardization removes the distinction between reward gaps of one and two. This is a concrete finite-group effect; the earlier RLOO unbiasedness proof does not extend through the random standard-deviation divisor.
 
 ### 15.5.2 The sampled KL term and its conditions
 

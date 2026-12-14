@@ -10,6 +10,7 @@ An independent supplement to *Mathematical Foundations of Reinforcement Learning
 | [中文版](cn/README.md) | 中文正文、附录及原有审阅记录 |
 | [Current coverage audit / 当前覆盖审查](review/coverage-and-literature-audit-2026-12-14.md) | Curriculum decisions based on actual model adoption; [model evidence ledger](review/model-training-evidence-2026-12-14.md) |
 | [Bilingual pedagogy review / 双语教学审阅](review/pedagogy-review-2026-12-14.md) | Chapter revisions, fresh-context blind comparisons, and remaining limitations |
+| [Independent chapter recheck / 逐章独立复审](review/independent-recheck-2026-12-14/README.md) | New full-chapter audits, anonymous comparisons, actual revisions, and round-specific verification |
 | [Current independent review / 当前独立复审](review/adoption-review-2026-12-14.md) | Findings, implemented corrections, and verification for the adoption-led revision |
 | [Earlier English-edition reviews / 历史英文编写审阅](en/review/README.md) | Original English preparation, mathematical checks, and earlier revision rounds |
 | [Shared numerical examples / 配套数值实验](examples/toy_text_grid.py) | Small finite-policy experiments used by both editions |

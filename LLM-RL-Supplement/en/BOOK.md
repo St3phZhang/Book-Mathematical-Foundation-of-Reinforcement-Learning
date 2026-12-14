@@ -1383,7 +1383,7 @@ PPO uses a different object: a local surrogate,
 
 ```math
 L^{\mathrm{sur}}(\theta)
-=\mathbb E_{x,y\sim\pi_{\mathrm{old}}}
+=\mathbb E_{x\sim\mathcal D,\,y\sim\pi_{\mathrm{old}}(\cdot\mid x)}
 \left[\sum_t\rho_t(\theta)\widehat A_t\right].
 \qquad\text{(13.10)}
 ```
@@ -1409,7 +1409,19 @@ J(\pi)-J(\pi_{\mathrm{old}})
 =\mathbb E_{\tau\sim\pi}\sum_t A^{\pi_{\mathrm{old}}}(s_t,a_t).
 ```
 
-To verify it, substitute the old-policy Bellman definition of the advantage and take expectations. The consecutive old-value terms telescope, leaving the new-policy return minus the old-policy value at the initial state. Replacing the **new** visitation distribution in this identity by the old one gives a local surrogate of the form (13.10). The identity is presented here for a fixed reward; the old-policy KL rewards in (13.1) are frozen for the local update and are not the new policy's exact regularized objective.
+To verify it, substitute the old-policy Bellman definition of the advantage and take expectations:
+
+```math
+\begin{aligned}
+\mathbb E_{\tau\sim\pi}\sum_t A^{\pi_{\mathrm{old}}}(s_t,a_t)
+&=\mathbb E_{\tau\sim\pi}\sum_t
+\left[r_t+V^{\pi_{\mathrm{old}}}(s_{t+1})-V^{\pi_{\mathrm{old}}}(s_t)\right]\\
+&=J(\pi)-\mathbb E_{s_1}V^{\pi_{\mathrm{old}}}(s_1)
+=J(\pi)-J(\pi_{\mathrm{old}}).
+\end{aligned}
+```
+
+The terminal value is zero, and both policies use the same initial-state distribution. Replacing the **new** visitation distribution in this identity by the old one gives a local surrogate of the form (13.10). The identity is presented here for a fixed reward; the old-policy KL rewards in (13.1) are frozen for the local update and are not the new policy's exact regularized objective.
 
 Thus, away from the old policy, (13.10) generally differs from true return and from exact trajectory importance sampling. Larger updates require greater care.
 
@@ -1683,9 +1695,9 @@ A critic supplies a value baseline and bootstrap estimates, trading extra comput
 
 No. The clipping parameter controls a local update relative to the old policy, while $`\beta`$ defines the objective relative to a fixed reference. Many small updates can accumulate into a large departure from that reference.
 
-**Why not recompute old log probabilities after every update?**
+**Why not replace old log probabilities with current ones after every update?**
 
-They would then cease to describe the distribution that generated the batch, changing the ratio denominator and invalidating its stated interpretation. Old log probabilities must remain tied to the sampling version.
+That would change the ratio denominator so that it no longer describes the distribution that generated the batch. Recomputing probabilities with the unchanged old checkpoint is valid, but usually unnecessary when its values have been cached. What must remain fixed is the sampling distribution represented by the denominator.
 
 **Can the reward model and critic start from the same weights?**
 
@@ -1969,6 +1981,22 @@ This example shows that one preference margin does not uniquely determine the fu
 
 In the ideal closed-form relation, $`\beta`$ controls the reward–reference-KL tradeoff. In finite-sample optimization, it also controls the sigmoid's input and the local gradient scale. Increasing it changes when a sample saturates. The presence of $`\beta`$ in front of (14.7) alone does not establish a monotone relationship between $`\beta`$ and the final model's distance from the reference.
 
+For a calculation, restrict attention to two routes with a uniform reference. Suppose repeated comparisons prefer the first route with probability $`q=0.8`$. Write its policy probability as $`p=\sigma(\theta)`$, so the log-ratio difference is $`h=\theta`$. The population loss in Section 14.2.3 has
+
+```math
+\theta^*=\frac{\log4}{\beta},\qquad
+p^*=\sigma\!\left(\frac{\log4}{\beta}\right),\qquad
+-C'(0)=0.3\beta.
+```
+
+| $`\beta`$ | Initial update $`-C'(0)`$ | Optimal first-route probability $`p^*`$ |
+|---:|---:|---:|
+| 0.5 | 0.15 | $`16/17\approx0.9412`$ |
+| 1 | 0.30 | $`0.8`$ |
+| 2 | 0.60 | $`2/3\approx0.6667`$ |
+
+At the reference, a larger coefficient gives a larger first gradient step at a fixed learning rate. Its population optimum is nevertheless closer to the uniform reference. The gradient at one point and the location of the optimum answer different questions.
+
 <a id="chapter-14--144-algorithm-and-implementation-boundaries"></a>
 
 ## 14.4 Algorithm and implementation boundaries
@@ -2040,7 +2068,17 @@ L_{\mathrm{IPO}}(\theta)
 \qquad\text{(14.12)}
 ```
 
-The factor $`1/2`$ follows by averaging the two pair orientations: $`\tfrac12[(h-1/\tau)^2+h^2]=(h-1/(2\tau))^2+1/(4\tau^2)`$. Recovering the entire ideal policy additionally requires matched support of $`\mu`$ and $`\pi_{\mathrm{ref}}`$, representability, and adequate optimization. Arbitrary pair filtering need not preserve the population argument.[2]
+Write $`\tau=\tau_{\mathrm{IPO}}`$. The factor $`1/2`$ follows by treating an observed comparison and its reverse together: their labels are 1 and 0, while their log-ratio differences are $`h`$ and $`-h`$. Thus $`\tfrac12[(h-1/\tau)^2+(-h)^2]=(h-1/(2\tau))^2+1/(4\tau^2)`$.
+
+Why does this sampled loss fit (14.11)? Let $`f(y)=u_\theta(x,y)`$, so $`h(y,y')=f(y)-f(y')`$, and let $`I`$ indicate that $`y`$ wins. For $`y,y'\overset{\mathrm{iid}}\sim\mu`$ and complementary comparison probabilities,
+
+```math
+\mathbb E[hI]
+=2\,\mathrm{Cov}_\mu(f,g)
+=\mathbb E[h(g(y)-g(y'))].
+```
+
+Consequently, the squared losses with targets $`I/\tau_{\mathrm{IPO}}`$ and $`(g(y)-g(y'))/\tau_{\mathrm{IPO}}`$ have the same parameter-dependent cross-term; their difference is constant in the policy. This is an identity after averaging over candidate pairs, not an equality of the two targets for each pair. Recovering the entire ideal policy additionally requires matched support of $`\mu`$ and $`\pi_{\mathrm{ref}}`$, representability, and adequate optimization. Arbitrary pair filtering need not preserve the population argument.[2]
 
 For one deterministic preference pair, DPO keeps favoring larger margins, whereas (14.12) has a finite minimum. With two responses, a uniform reference, and $`\tau_{\mathrm{IPO}}=0.5`$, the target margin is 1 and the preferred response probability is $`\sigma(1)\approx0.7311`$. This controls that fitted pair; it is not a universal bound on policy change or unobserved responses.
 
@@ -2501,10 +2539,6 @@ Equation (15.8) is derived here for a response-level estimator. The broader theo
 
 ### 15.3.1 Optional example: A greedy-response baseline
 
----
-
-**Optional: ReMax illustrates an action-independent baseline**
-
 ReMax [5] uses a separately decoded greedy response:
 
 ```math
@@ -2512,9 +2546,7 @@ b(x)=R(x,y_{\mathrm{greedy}}).
 \qquad\text{(15.9)}
 ```
 
-At fixed parameters and with deterministic tie breaking, this baseline is independent of the random response used for the score gradient. It therefore satisfies (15.6) when its gradient is stopped. A successful greedy response gives a failed sampled response a negative coefficient; a failed greedy response leaves a sampled success with a positive coefficient. The extra generation has a cost and does not guarantee variance reduction. It is not an additional on-policy sample. This optional research example teaches the baseline condition; no important-model adoption is assumed.
-
----
+At fixed parameters and with deterministic tie breaking, this baseline is independent of the random response used for the score gradient. It therefore satisfies (15.6) when its gradient is stopped. A successful greedy response gives a failed sampled response a negative coefficient; a failed greedy response leaves a sampled success with a positive coefficient. The extra generation has a cost and does not guarantee variance reduction. It is not an additional on-policy sample.
 
 <a id="chapter-15--154-rloo-other-responses-provide-the-baseline"></a>
 
@@ -2677,6 +2709,27 @@ For a binary-reward group with success fraction $`\hat p\in(0,1)`$,
 A successful response receives a larger positive coefficient in a group with fewer successes. This may be useful for learning from difficult prompts, but it changes the weighting of prompts and samples. It does not by itself establish lower variance or a closer approximation to the original expected-reward gradient.
 
 A large coefficient for a rare successful response also does not imply a large expected contribution from its prompt. When success is rare, most groups may contain no success at all. Both the coefficient and the probability of observing the corresponding group matter.
+
+**Can standardization change the direction even for one prompt?** Keep the three-response probabilities $`p=(1/2,1/4,1/4)`$, and use the route-preference rewards $`R=(2,1,0)`$ from Chapter 12. Independently draw $`K=2`$ responses. Evaluate at the sampling policy, omit length averaging, clipping, and KL, and take the zero-stabilizer limit, defining equal-reward groups to have zero coefficients.
+
+For two distinct responses, the standardized coefficients are $`+1,-1`$, regardless of the reward gap. Their averaged logit gradient is therefore $`(e_{\mathrm{higher}}-e_{\mathrm{lower}})/2`$. Combining the two orders of each pair gives:
+
+| Unordered sampled pair | Probability, including both orders | Standardized sample gradient |
+|---|---:|---|
+| $`A,B`$ | $`1/4`$ | $`(1/2,-1/2,0)`$ |
+| $`A,C`$ | $`1/4`$ | $`(1/2,0,-1/2)`$ |
+| $`B,C`$ | $`1/8`$ | $`(0,1/2,-1/2)`$ |
+| Two identical responses | $`3/8`$ | $`(0,0,0)`$ |
+
+Thus
+
+```math
+\mathbb E[\widehat g_{\mathrm{standardized}}]
+=(1/4,-1/16,-3/16),\qquad
+\nabla_zJ=(3/8,-1/16,-5/16).
+```
+
+The second vector follows from $`J=5/4`$ and $`\partial J/\partial z_j=p_j(R_j-J)`$. The vectors are not parallel, so a common learning-rate adjustment cannot make them equal. For $`K=2`$, standardization removes the distinction between reward gaps of one and two. This is a concrete finite-group effect; the earlier RLOO unbiasedness proof does not extend through the random standard-deviation divisor.
 
 <a id="chapter-15--1552-the-sampled-kl-term-and-its-conditions"></a>
 
@@ -3892,6 +3945,19 @@ A positive shaping reward at unsuccessful termination is consistent with the con
 
 If the failed terminal state incorrectly retains potential $`-1`$, its terminal contribution is no longer the same as that of successful termination. The preceding invariance argument no longer applies. This boundary condition includes any outcome that the task defines as terminal, such as budget exhaustion; an external collection truncation requires separate treatment.
 
+For an external collection cut after $`k`$ actions while the task continues, keep the continuing state's potential. Under a fixed continuation policy, the shaped value is $`V'(s)=V(s)-\Phi(s)`$. Bootstrap with this shaped value:
+
+```math
+\begin{aligned}
+\sum_{t=1}^{k}\gamma^{t-1}r'_t
++\gamma^k\bigl[V(s_{k+1})-\Phi(s_{k+1})\bigr]
+&=\sum_{t=1}^{k}\gamma^{t-1}r_t
++\gamma^kV(s_{k+1})-\Phi(s_1).
+\end{aligned}
+```
+
+The potential at the cut cancels against the bootstrap adjustment. Using the unshaped $`V(s_{k+1})`$ with shaped rewards would leave an extra $`\gamma^k\Phi(s_{k+1})`$ term. For example, cut **R D STOP** after R, with $`\gamma=1`$ and a continuation that certainly succeeds. Then $`V=1`$, $`\Phi=-1`$, and $`V'=2`$ at the cut. The first shaped reward is 1, giving target $`1+2=3`$, consistent with the full shaped return. A task that actually ends at this point instead uses its declared terminal reward and zero terminal potential.
+
 Arbitrary PRM scores usually do not have the difference form in (17.9). Even valid shaping can interact with estimation error, clipping, finite samples, and step sizes. Preserving policy rankings does not mean that every parameter update is identical. If a learned value model provides the potential, freeze it during the update and handle terminal and truncated boundaries consistently.
 
 <a id="chapter-17--176-exploration-with-sparse-success-rewards"></a>
@@ -4470,6 +4536,8 @@ We can also subtract a baseline that depends only on information available befor
 
 For example, $`b`$ can be a value prediction $`V_\phi(h_j)`$ held fixed during the policy update. If only $`c_j`$ is available, $`b(c_j)`$ still preserves this expectation: it is determined before $`u_j`$ is sampled. Using $`V_\phi(c_j)`$ for TD bootstrapping asks for more. The context must contain enough information for the relevant Bellman relationship. A valid action-independent baseline and a sufficient state for value learning are distinct requirements.
 
+The baseline's training data also matter. For the exact cancellation argument, its parameters can be frozen before collecting the episodes, or fitted using independent data. Fitting a baseline to the same sampled return can make its value depend statistically on that action even when its input is only $`h_j`$. At a one-step state, fitting the only observed return exactly would give $`b(h_1)=R`$ and a zero sampled advantage on every run, although the true reward gradient may be nonzero. Applying stop-gradient to this fitted value does not remove that statistical dependence. Algorithm 18.1 avoids it by fitting the baseline only after the corresponding policy update.
+
 ---
 
 **Further discussion: Discounting and action duration**
@@ -4638,7 +4706,7 @@ Goal: maximize expected task reward minus the specified tool costs.
 Convention: exhausting M turns terminates this finite-budget task;
             the environment supplies its stated budget-exhaustion reward.
 
-1. Freeze a sampling snapshot πold ← πθ.
+1. Freeze a sampling snapshot πold ← πθ and the baseline parameters from earlier data.
 2. For each sampled task x:
    a. Reset the environment; record its version and random seed.
    b. Construct the initial history h1.
@@ -5245,11 +5313,11 @@ where the policy-gradient ratio $`\widetilde\rho_t^{\mathrm{pg}}`$ may have a se
 \widehat A_2^{\mathrm{VT}}=0.25.
 ```
 
-The actor uses the corrected target of the **next** state to approximate an action value, then subtracts the current baseline. Replacing this expression with $`v_t-V_\phi(s_t)`$ changes the estimator. The official RLax implementation explicitly distinguishes value errors, bootstrapped action-value estimates, and policy-gradient advantages. [5]
+The actor uses the corrected target of the **next** state to approximate an action value, then subtracts the current baseline. In this particular example, $`v_t-V_\phi(s_t)`$ gives the same numbers because $`c_t=\widetilde\rho_t=\widetilde\rho_t^{\mathrm{pg}}`$; substituting these equal coefficients into (19.14) proves the equality. It need not hold with different caps. For example, change only $`\bar c`$ to $`0.5`$. Then $`v_2=0.75`$ and $`v_1=0.625`$, so $`v_1-V_\phi(s_1)=0.225`$, while (19.16) still gives $`\widehat A_1^{\mathrm{VT}}=0.35`$. The official RLax implementation explicitly distinguishes value errors, bootstrapped action-value estimates, and policy-gradient advantages. [5]
 
-This sample's full, untruncated trajectory weight is $`2(0.5)=1`$, giving a weighted total reward of one; its V-trace target $`v_1`$ is $`0.75`$. Different estimators are not expected to coincide on every individual sample. Nor should the truncated actor coefficient in (19.16) be advertised as the exact trajectory-gradient estimator in (19.6).
+Returning to the original caps $`\bar c=\bar\rho=\bar\rho_{\mathrm{pg}}=1`$, this sample's full, untruncated trajectory weight is $`2(0.5)=1`$, giving a weighted total reward of one; its V-trace target $`v_1`$ is $`0.75`$. Different estimators are not expected to coincide on every individual sample. Nor should the truncated actor coefficient in (19.16) be advertised as the exact trajectory-gradient estimator in (19.6).
 
-To implement this classical example, evaluate current values and behavior ratios, compute (19.14) backwards, and use detached $`v_t`$ as value targets. The actor uses detached coefficients from (19.16), not $`v_t-V_\phi(s_t)`$. A fragment boundary bootstraps; true termination does not. These distinctions do not imply that a system without a learned critic should add one. For example, PipelineRL's reported configuration uses capped importance-weighted REINFORCE rather than V-trace. [2]
+To implement this classical example, evaluate current values and behavior ratios, compute (19.14) backwards, and use detached $`v_t`$ as value targets. Compute the actor's detached coefficients from (19.16); their equality to value-target errors requires the coefficient conditions just discussed. A fragment boundary bootstraps; true termination does not. These distinctions do not imply that a system without a learned critic should add one. For example, PipelineRL's reported configuration uses capped importance-weighted REINFORCE rather than V-trace. [2]
 
 ---
 
@@ -5644,7 +5712,7 @@ The initialization can be the previous model or a fixed base model. These choice
 
 ### 20.4.1 Distilling complete responses
 
-Let $`\pi_T`$ be a teacher and $`\pi_\theta`$ a student. Sampling complete responses from the teacher and training the student to imitate them gives
+Let $`\pi_T`$ be a teacher and $`\pi_\theta`$ a student, initially using the same response tokenization and ending convention. Sampling complete responses from the teacher and training the student to imitate them gives
 
 ```math
 \mathcal L_{\mathrm{seqKD}}
@@ -5654,6 +5722,15 @@ Let $`\pi_T`$ be a teacher and $`\pi_\theta`$ a student. Sampling complete respo
 ```
 
 At fixed $`x`$, this differs from $`D_{\mathrm{KL}}(\pi_T\Vert\pi_\theta)`$ only by the teacher entropy. Kim and Rush formulate this sequence-level distillation objective; their practical method uses a beam-search approximation to the teacher's mode. [9] Equation (20.9) describes the population objective or sampling version. Selecting a decoded mode is a further approximation with a different generated-data distribution.
+
+Different tokenizers require an explicit common sample space. Let a fixed map $`m`$ decode a teacher token sequence $`y_T`$ and retokenize its text for the student, with a specified ending convention. The distribution to imitate on student sequences is then
+
+```math
+q_{T\to S}(y_S\mid x)
+=\sum_{y_T:\,m(y_T)=y_S}\pi_T(y_T\mid x).
+```
+
+The cross-entropy identity now uses $`D_{\mathrm{KL}}(q_{T\to S}\Vert\pi_\theta)`$. Several teacher token sequences may map to the same student sequence, so their probabilities add. Ordinary text-based distillation can use these retokenized examples without access to teacher logits; it does not directly compare probabilities of token IDs from different vocabularies.
 
 Teacher responses can include reasoning, tool calls, or verified answers. If they are filtered, the student fits the teacher's accepted conditional distribution. A student can therefore learn behavior acquired by an RL-trained teacher while receiving only supervised updates itself. The DeepSeek-R1 distillation experiments illustrate this distinction. [8] A student's reasoning ability does not establish that it underwent the teacher's RL procedure.
 
@@ -6482,7 +6559,7 @@ The response length $`T`$ counts actions actually generated by the policy. A gen
 | $`x\sim\mathcal D`$ | An input or task | Changing the task distribution changes the objective. |
 | $`y=(a_1,\ldots,a_T)`$ | A response or recorded generation outcome | $`T`$ may be random; generated EOS is an action. |
 | $`d_{\theta,t}(s\mid x)`$ | $`P_\theta(T\ge t,s_t=s\mid x)`$ | This weight on unfinished prefixes has total mass $`P_\theta(T\ge t\mid x)`$, which need not be one. |
-| $`H`$, $`H_t`$ | Maximum generation budget and remaining number of actions | In the finite GAE derivation, $`H_t=T-t+1`$. |
+| $`H`$, $`H_t`$ | Maximum generation budget and recorded suffix length | In finite GAE, $`H_t=T-t+1`$ counts the actions from $`t`$ to the recorded endpoint; it need not equal the unused generation budget. |
 | $`s_t=(x,a_{\lt t})`$ | Token state for generation without external feedback | A finite budget is known from the state and time; interaction also requires observations and history. |
 | $`\pi_\theta`$ | Policy currently being optimized | A probability model represents the policy. |
 | $`\pi_{\mathrm{old}}`$ | Frozen snapshot for one optimization round | It has a different role from the regularization reference. |
@@ -6586,6 +6663,8 @@ For example, *online DPO with AI labels* specifies the source of feedback, the d
 
 **Baseline.** Can refer to a variance-reduction function, a reference score, or a comparison method in an experiment. Their mathematical roles differ.
 
+A sufficient condition for exact baseline cancellation is conditional independence of the fitted baseline from the scored action, given the state. A predictor that accepts only the state can still depend on that action through the data used to fit it. Detaching the predictor removes an automatic-differentiation path; it does not remove statistical dependence. Chapters 15 and 18 discuss independent samples and frozen baseline estimates.
+
 **Gradient direction.** Reward objectives are maximized, whereas training losses are usually minimized. If $`\widehat g`$ is an ascent direction, a corresponding policy-gradient loss satisfies $`\nabla\widehat{\mathcal L}_{\mathrm{PG}}=-\widehat g`$. Chapter 13 denotes some objectives to maximize by $`L^{\mathrm{sur}}`$ and $`L^{\mathrm{clip}}`$. The letter alone does not determine the update sign.
 
 **Unbiased.** Specify the estimated quantity, all sources of randomness, and the parameter value at which the expectation is evaluated. A fixed scalar multiple, a random denominator, and clipping have different effects.
@@ -6604,8 +6683,8 @@ The chapters share coordinates and commands, but sometimes change the reward or 
 
 | Location | Response or action space | Reward and feedback | What is retained |
 |---|---|---|---|
-| Chapters 11 and 15; baseline experiments in Chapter 21 | $`y_A=`$ `R D STOP`, $`y_B=`$ `D R STOP`, $`y_C=`$ `R STOP` | Success indicator $`(1,1,0)`$ | No hidden obstacle; fixed start and goal |
-| Chapters 12–14; regularization experiments in Chapter 21 | The same three responses or the equivalent prefix tree | Route-preference scores $`(2,1,0)`$, recorded separately from success | Reference probabilities $`(0.5,0.25,0.25)`$ |
+| Chapters 11 and 15's initial baseline analysis; baseline experiments in Chapter 21 | $`y_A=`$ `R D STOP`, $`y_B=`$ `D R STOP`, $`y_C=`$ `R STOP` | Success indicator $`(1,1,0)`$ | No hidden obstacle; fixed start and goal |
+| Chapters 12–14; Chapter 15's two-sample standardization counterexample; regularization experiments in Chapter 21 | The same three responses or the equivalent prefix tree | Route-preference scores $`(2,1,0)`$, recorded separately from success | Reference probabilities $`(0.5,0.25,0.25)`$ |
 | GAE example in Chapter 13 | `R D STOP`, three actual actions | Terminal reward 2; illustrative value predictions | No discounting; zero successor value after termination |
 | Length and ratio examples in Chapter 16 | An explicitly enlarged command-string space, allowing detours | Advantages are fixed in the length example; the ratio example specifies new valid conditional probabilities | Boundary behavior and inclusion of a generated `STOP` in length |
 | Exploration and process feedback in Chapter 17 | Continuations or candidate sets specified in each subsection | Success verification, process labels, or a potential function | Each new feedback assumption is stated locally |
@@ -6890,6 +6969,14 @@ python3 LLM-RL-Supplement/scripts/check_pedagogy_examples.py
 ```
 
 The last script independently calculates the added prefix-KL, bootstrap-bias, importance-weighted KL differentiation, finite-proposal filtering, accepted-data gradient, EM-bound, and first-update examples. Its finite differences and enumerations complement the existing 33 checks. The [pedagogy review](https://github.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/blob/main/LLM-RL-Supplement/review/pedagogy-review-2026-12-14.md) records the actual round-specific results and limits. Chinese equation (14.19), the chosen-response likelihood anchor, corresponds to English equation (14.13); the integrity checker records that mapping explicitly.
+
+The subsequent independent recheck adds a standard-library script for eight further finite-example families:
+
+```bash
+python3 LLM-RL-Supplement/scripts/check_recheck_examples.py
+```
+
+It enumerates the performance-difference identity, DPO coefficient example, IPO cross-term identity, two-sample standardized gradient, shaping under truncation, a data-dependent baseline counterexample, V-trace caps, and retokenized distillation. The [round-specific records](https://github.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/blob/main/LLM-RL-Supplement/review/independent-recheck-2026-12-14/README.md) distinguish these numerical checks from full-chapter audits and anonymous comparisons.
 
 The [review directory](https://github.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/blob/main/LLM-RL-Supplement/en/review/README.md) records the actual checks and independent reviews for the published revision. Any counts there apply to the specified revision rather than all future edits.
 
