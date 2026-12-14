@@ -60,6 +60,11 @@ def main() -> None:
         # with an adopted DPO recipe. The remaining equations are renumbered;
         # this explicit retirement is documented in the adoption audit.
         retired_tags = {f"14.{i}" for i in range(15, 19)} if path.name.startswith("14-") else set()
+        # The bilingual pedagogy revision adds the adopted chosen-NLL teaching
+        # equation to Chinese as 14.19. English already teaches it as 14.13.
+        # The curricula have different optional sections; record this mapping
+        # explicitly instead of duplicating or renumbering a correct equation.
+        renumbered_tags = {"14.19": "14.13"} if path.name.startswith("14-") else {}
         source = (SUPPLEMENT / "cn/chapters" / path.name).read_text(encoding="utf-8")
         expected_exercises = set(re.findall(r"习题\s*(\d+\.\d+)", source))
         exercises = set(re.findall(r"(?i)Exercise\s+(\d+\.\d+)", text))
@@ -72,8 +77,9 @@ def main() -> None:
             errors.append(f"{path.name}: missing algorithm IDs {sorted(expected_algorithms-algorithms-retired_algorithms)}")
         source_tags = set(re.findall(r"\\tag\{([^}]+)\}", source))
         tags = re.findall(r"\\tag\{([^}]+)\}", text)
-        if source_tags - set(tags) - migrated_tags - retired_tags:
-            errors.append(f"{path.name}: missing source equation tags {sorted(source_tags-set(tags)-migrated_tags-retired_tags)}")
+        mapped_source_tags = {old for old, new in renumbered_tags.items() if new in tags}
+        if source_tags - set(tags) - migrated_tags - retired_tags - mapped_source_tags:
+            errors.append(f"{path.name}: missing source equation tags {sorted(source_tags-set(tags)-migrated_tags-retired_tags-mapped_source_tags)}")
         if len(tags) != len(set(tags)):
             errors.append(f"{path.name}: repeated equation tags")
         parts = re.split(r"(?mi)^##\s+(?:Chapter\s+)?References\s*$", text, maxsplit=1)
@@ -94,6 +100,7 @@ def main() -> None:
                          "equation_tags": len(tags), "exercises": sorted(exercises),
                          "migrated_equation_tags": sorted(migrated_tags),
                          "retired_equation_tags": sorted(retired_tags),
+                         "renumbered_equation_tags": renumbered_tags,
                          "algorithms": sorted(algorithms),
                          "retired_algorithm_ids": sorted(retired_algorithms),
                          "references": len(bibliography),

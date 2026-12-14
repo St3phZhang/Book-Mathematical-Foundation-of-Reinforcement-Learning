@@ -421,7 +421,23 @@ These identities are derived here to distinguish the estimated value from the im
 
 For a small vocabulary, an educational implementation can calculate the conditional KL exactly. A reproduction of a paper must instead check its actual sample expression, weights, and stopped gradients. Exact conditional KL at old prefixes also does not automatically correct the distribution of prefixes.
 
-DeepSeek-V3.2 addresses this concrete implementation issue by multiplying the sampled KL expression by the current-to-behavior token ratio before differentiating it [11]. At a fixed recorded prefix, this recovers the required action-distribution weighting under common support; it does not by itself correct how that prefix was sampled. Chapter 19 develops the distinction.
+DeepSeek-V3.2 addresses this concrete implementation issue by multiplying the sampled KL expression by the current-to-behavior token ratio before differentiating it [11]. The ratio must participate in this differentiation. To see why, keep the prefix $s$ fixed and write $p_\theta=\pi_\theta(\cdot\mid s)$ and $q=\pi_{\mathrm{ref}}(\cdot\mid s)$. Let $\mu$ be the frozen behavior distribution, with the same strictly positive finite support as both. Define $w=p_\theta/\mu$. Then
+
+$$
+\begin{aligned}
+\mathbb E_{a\sim\mu}[w\widehat k]
+&=D_{\mathrm{KL}}(p_\theta\|q),\\
+\nabla_\theta(w\widehat k)
+&=w\log\frac{p_\theta(a)}{q(a)}
+\nabla_\theta\log p_\theta(a).
+\end{aligned}
+$$
+
+The second line follows by writing $w\widehat k=[q+p_\theta\log(p_\theta/q)-p_\theta]/\mu$ before differentiating. Averaging that derivative under the frozen $\mu$ gives the forward-KL gradient. Replacing $w$ by $\operatorname{sg}(w)$ preserves the forward value but loses this result: it leaves the direct derivative analyzed above, reweighted to $p_\theta$.
+
+For example, take $p_\theta=(0.8,0.2)$, $q=(0.5,0.5)$, and $\mu=(0.6,0.4)$, and parameterize $p_\theta(1)=\sigma(z)$. The correct forward-KL derivative is $0.8(0.2)\log4\approx0.2218$; stopping the ratio gradient instead gives $0.8-0.5=0.3$. A numerical KL value alone cannot distinguish these updates.
+
+This correction concerns the conditional action distribution at a fixed recorded prefix. It does not by itself correct how that prefix was sampled. Chapter 19 develops the distinction.
 
 Finally, $\pi_{\mathrm{old}}$ and $\pi_{\mathrm{ref}}$ have different roles. The former identifies the sampling snapshot. The latter specifies the policy toward which regularization is applied. Chapters 12 and 19 discuss these objectives and distribution corrections in greater detail.
 

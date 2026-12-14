@@ -93,7 +93,14 @@ $$
 \tag{11.1}
 $$
 
-The following token policy gives exactly these probabilities.
+We can recover the token policy by adding the probabilities of leaves that share a prefix and then conditioning. For example,
+
+$$
+P(R)=P(y_A)+P(y_C)=\tfrac34,\qquad
+P(D\mid R)=\frac{P(y_A)}{P(y_A)+P(y_C)}=\tfrac23.
+$$
+
+Applying the same rule at the remaining prefixes gives the following token policy.
 
 | Existing prefix | Distribution of the next token |
 |---|---|
@@ -216,7 +223,14 @@ $$
 \tag{11.8}
 $$
 
-Differentiating gives the optimum $p=0.7$. Now define a different experiment. The model samples a token, the dataset independently supplies a token, and the model receives reward 1 if the two match. The expected reward is
+For $0<p<1$, the derivative is
+
+$$
+-\frac{0.7}{p}+\frac{0.3}{1-p}
+=\frac{p-0.7}{p(1-p)}.
+$$
+
+It is negative below $0.7$ and positive above $0.7$, so the unique minimum is $p=0.7$. Now define a different experiment. The model samples a token, the dataset independently supplies a token, and the model receives reward 1 if the two match. The expected reward is
 
 $$
 J_{\mathrm{match}}(p)=0.7p+0.3(1-p)=0.3+0.4p.
@@ -225,7 +239,7 @@ $$
 
 This objective is maximized at $p=1$. It rewards always selecting the more frequent token, whereas cross-entropy fits the entire conditional distribution.
 
-The example shows why a next-token matching reward defines a different learning problem from next-token maximum likelihood. It also provides a diagnostic for proposals that put RL objectives into continued pretraining. Chapter 20 explains the documented pretraining, filtering, and distillation stages of important models; [Appendix E](#research-extension) collects the optional RL-pretraining research. Neither a shared dataset nor the word “pretraining” establishes that two update rules optimize the same objective.
+This example shows that the source of the data does not determine the objective. We next derive an update whose expectation is taken over the model’s own sampled responses. The training-stage map in Section 11.6 locates the related pretraining questions.
 
 <a id="chapter-11--115-deriving-a-policy-gradient-from-response-rewards"></a>
 
@@ -308,14 +322,14 @@ $$
 
 The logits of both successful responses increase, while the logit of the failed response decreases. The components sum to zero. This agrees with the fact that adding the same constant to all softmax logits leaves the probabilities unchanged.
 
-Now parameterize the token policy instead. Let $p$ be the probability of choosing `R` at the first position and $q$ the probability of choosing `D` after prefix `R`. All other actions are deterministic as in the table. Then
+Now parameterize the token policy instead. Let $p$ be the probability of choosing `R` at the first position and $q$ the probability of choosing `D` after prefix `R`. All other actions remain deterministic. The three leaf probabilities are $\pi(y_A)=pq$, $\pi(y_B)=1-p$, and $\pi(y_C)=p(1-q)$. Since only $y_A$ and $y_B$ receive reward 1,
 
 $$
 J(p,q)=pq+(1-p)=1-p(1-q).
 \tag{11.16}
 $$
 
-Take $p=3/4$, $q=2/3$, with $p=\sigma(\alpha)$ and $q=\sigma(\eta)$. Differentiating gives
+Take $p=3/4$, $q=2/3$, with $p=\sigma(\alpha)$ and $q=\sigma(\eta)$. Here $\sigma(z)=1/(1+e^{-z})$ maps an unconstrained logit to a probability and satisfies $\sigma'(z)=\sigma(z)(1-\sigma(z))$. The chain rule therefore gives
 
 $$
 \frac{\partial J}{\partial\alpha}
@@ -800,6 +814,17 @@ Here $d_{\theta,t}(s\mid x)=P_{\pi_\theta}(T\ge t,s_t=s\mid x)$ is the probabili
 
 The prefix weights are induced by the current policy. Averaging uncorrected samples from a different behavior policy generally does not give an unbiased estimate of current-policy response KL.
 
+**Checking the chain rule on the grid.** Keep the reference distribution $(0.5,0.25,0.25)$ and consider a current policy $(0.6,0.25,0.15)$. Both choose `R` first with probability $0.75$, so the root KL is zero. After `R`, the current probabilities of `D` and `STOP` are $(0.8,0.2)$, while the reference probabilities are $(2/3,1/3)$. All other decisions are deterministic. Consequently,
+
+$$
+D_{\mathrm{KL}}(\pi_\theta\|\pi_{\mathrm{ref}})
+=0.75\left[0.8\log\frac{0.8}{2/3}
++0.2\log\frac{0.2}{1/3}\right]
+\approx0.032769.
+$$
+
+The direct response calculation is $0.6\log(0.6/0.5)+0.25\log1+0.15\log(0.15/0.25)$, with the same value. The factor $0.75$ is necessary: the conditional KL at prefix `R` is paid only when that prefix is reached. Chapters 13 and 14 will examine this same candidate policy using different update objectives.
+
 **A sample can be negative.** If a sampled token has lower current probability than reference probability, then $k_t<0$. This does not violate nonnegativity of KL, which is a property of the correctly weighted expectation.
 
 For a terminal task reward, define
@@ -1182,7 +1207,13 @@ Chapter 12 checked the total derivative when a KL reward explicitly depends on p
 
 ### 13.3.1 One-step and multistep estimators
 
-Let $V_{\phi_{\mathrm{old}}}$ be the value model saved during sampling. Write it as $V_{\mathrm{old}}$ for brevity. Its one-step TD residual is
+The rewards $r_t^{\mathrm{reg}}$ in this subsection are those already constructed from the frozen old policy in (13.1). To keep the discount explicit, define
+
+$$
+G_t^\gamma=\sum_{k=t}^{T}\gamma^{k-t}r_k^{\mathrm{reg}}.
+$$
+
+Let $V_{\phi_{\mathrm{old}}}$ be the value model saved during sampling, abbreviated as $V_{\mathrm{old}}$. It estimates $\mathbb E_{\pi_{\mathrm{old}}}[G_t^\gamma\mid s_t]$ for these same rewards and discount. The main examples use $\gamma=1$. Its one-step TD residual is
 
 $$
 \delta_t
@@ -1241,9 +1272,9 @@ $$
 
 The recursion computes all advantages in linear time by traversing the trajectory backward. Initialize $\widehat A_{T+1}=0$. Reset it between responses; two adjacent batch entries are not one trajectory.
 
-At the endpoints, $\lambda=0$ retains only the one-step TD residual, while $\lambda=1$ gives $G_t-V_{\mathrm{old}}(s_t)$ on a complete terminated trajectory. Intermediate values mix different estimator lengths.
+At the endpoints, $\lambda=0$ retains only the one-step TD residual, while $\lambda=1$ gives $G_t^\gamma-V_{\mathrm{old}}(s_t)$ on a complete terminated trajectory. Intermediate values mix different estimator lengths.
 
-The usual interpretation is a bias–variance tradeoff, but two kinds of bias must be distinguished. With $\lambda=1$, an inaccurate baseline means $G_t-V_{\mathrm{old}}(s_t)$ need not be an unbiased numerical estimate of the true advantage. Nevertheless, the baseline is action-independent at the current state, so it does not bias the on-policy policy gradient. When $\lambda<1$, errors at subsequent states can enter the expected gradient because those states depend on the current action. With an exact value function and matched sampling, every $\lambda$ has the correct conditional advantage expectation. No single $\lambda$ is best for every task.
+The usual interpretation is a bias–variance tradeoff, but two kinds of bias must be distinguished. With $\lambda=1$, an inaccurate baseline means $G_t^\gamma-V_{\mathrm{old}}(s_t)$ need not be an unbiased numerical estimate of the true advantage. Nevertheless, the baseline is action-independent at the current state, so it does not bias the on-policy policy-gradient estimate when the time weights described in Section 13.2 are used. When $\lambda<1$, errors at subsequent states can enter the expected gradient because those states depend on the current action. With an exact value function and matched sampling, every $\lambda$ has the correct conditional advantage expectation. No single $\lambda$ is best for every task.
 
 <details>
 <summary>Optional: Where value error enters GAE</summary>
@@ -1301,6 +1332,22 @@ $$
 $$
 
 which gives $(1.7,1.9,2.0)$. If $\lambda=1$, the advantages are $(0.8,0.5,0.2)$, and all three value targets equal the observed return 2. If $\lambda=0$, the advantages are simply $(0.3,0.3,0.2)$.
+
+**How a value error changes the expected update.** Return to the entire grid tree with old response probabilities $(0.5,0.25,0.25)$ and rewards $(2,1,0)$; keep $\gamma=1$ and $\pi_{\mathrm{old}}=\pi_{\mathrm{ref}}$. At the root let $p=\sigma(\alpha)=0.75$ denote the probability of `R`. The true continuation values are $V^\pi(R)=4/3$ and $V^\pi(D)=1$, so
+
+$$
+\frac{\partial J}{\partial\alpha}
+=p(1-p)\left(\tfrac43-1\right)=0.0625.
+$$
+
+Now use a critic with $V_{\mathrm{old}}(s_1)=1.25$, $V_{\mathrm{old}}(R)=2$, and $V_{\mathrm{old}}(D)=1$. The first-step TD residual is $0.75$ after `R` and $-0.25$ after `D`. Its expected score-weighted update is
+
+$$
+0.75(1-0.75)(0.75)
++0.25(-0.75)(-0.25)=0.1875.
+$$
+
+Thus $\lambda=0$ overestimates this gradient even with unlimited rollout samples. With $\lambda=1$ and complete trajectories, the subsequent value terms telescope away and the expectation returns to $0.0625$. This example isolates bootstrap bias; it does not compare the estimators' variances.
 
 **Termination and truncation.** A genuine terminal EOS leaves no future reward, so the successor value is zero. If a system merely cuts a segment from an environment trajectory that will continue, the boundary generally requires bootstrapping. If the task itself defines reaching the length budget as terminal and assigns a score there, follow that task definition. A single unexplained `done` flag cannot resolve these different cases.
 
@@ -1400,7 +1447,14 @@ F=\mathbb E_{s\sim d_{\mathrm{old}},a\sim\pi_{\mathrm{old}}}
 [u(s,a)u(s,a)^\top].
 $$
 
-This is the Fisher information matrix. The quadratic form measures the local distribution change caused by a parameter step. If $F$ is invertible and $g\ne0$, the Lagrange equations make the optimal direction proportional to $F^{-1}g$. Enforcing the constraint gives
+This is the Fisher information matrix. The quadratic form measures the local distribution change caused by a parameter step. If $F$ is invertible and $g\ne0$, introduce a multiplier $\kappa>0$. Differentiating $g^\top\Delta-\kappa(\tfrac12\Delta^\top F\Delta-\eta_{\mathrm{KL}})$ gives
+
+$$
+g-\kappa F\Delta=0,\qquad
+\Delta=\kappa^{-1}F^{-1}g.
+$$
+
+The nonzero linear objective uses the full quadratic budget, so $\tfrac{1}{2\kappa^2}g^\top F^{-1}g=\eta_{\mathrm{KL}}$. Solving for $\kappa$ gives
 
 $$
 \Delta^*
@@ -1825,6 +1879,16 @@ The derivation connects two optimization formulations. It does not make all fini
 - Comparisons identify the relevant score differences; in a finite response set, adequate connectivity of the comparison graph is needed.
 - The policy family can represent the target distribution, and optimization reaches an appropriate solution.
 - Statistical error is controlled; population conclusions do not remove finite-sample noise.
+
+To see why these conditions recover the desired policy, fix a pair $y_1,y_2$ whose true preference probability is $q\in(0,1)$, and write $h=u_\theta(x,y_1)-u_\theta(x,y_2)$. Averaging over both possible labels gives
+
+$$
+C(h)=-q\log\sigma(\beta h)
+-(1-q)\log(1-\sigma(\beta h)),\qquad
+C'(h)=\beta[\sigma(\beta h)-q].
+$$
+
+Its minimum satisfies $\beta h=\log(q/(1-q))$. Under Bradley–Terry this equals $R(x,y_1)-R(x,y_2)$. A connected comparison graph propagates these differences to all responses, giving $\beta u_\theta(x,y)=R(x,y)+c(x)$. Normalizing the resulting policy recovers (12.7). A disconnected graph leaves a separate undetermined offset for each component. This explains the role of coverage without assuming that every possible pair must be observed.
 
 Under these conditions, the population DPO objective can recover the policy associated with (14.1). Actual DPO and a procedure that first fits a neural reward model and then runs finitely many PPO updates have different parameterizations, data distributions, approximation errors, and optimization paths. Their numerical training losses are also different functions.
 
@@ -2671,7 +2735,23 @@ These identities are derived here to distinguish the estimated value from the im
 
 For a small vocabulary, an educational implementation can calculate the conditional KL exactly. A reproduction of a paper must instead check its actual sample expression, weights, and stopped gradients. Exact conditional KL at old prefixes also does not automatically correct the distribution of prefixes.
 
-DeepSeek-V3.2 addresses this concrete implementation issue by multiplying the sampled KL expression by the current-to-behavior token ratio before differentiating it [11]. At a fixed recorded prefix, this recovers the required action-distribution weighting under common support; it does not by itself correct how that prefix was sampled. Chapter 19 develops the distinction.
+DeepSeek-V3.2 addresses this concrete implementation issue by multiplying the sampled KL expression by the current-to-behavior token ratio before differentiating it [11]. The ratio must participate in this differentiation. To see why, keep the prefix $s$ fixed and write $p_\theta=\pi_\theta(\cdot\mid s)$ and $q=\pi_{\mathrm{ref}}(\cdot\mid s)$. Let $\mu$ be the frozen behavior distribution, with the same strictly positive finite support as both. Define $w=p_\theta/\mu$. Then
+
+$$
+\begin{aligned}
+\mathbb E_{a\sim\mu}[w\widehat k]
+&=D_{\mathrm{KL}}(p_\theta\|q),\\
+\nabla_\theta(w\widehat k)
+&=w\log\frac{p_\theta(a)}{q(a)}
+\nabla_\theta\log p_\theta(a).
+\end{aligned}
+$$
+
+The second line follows by writing $w\widehat k=[q+p_\theta\log(p_\theta/q)-p_\theta]/\mu$ before differentiating. Averaging that derivative under the frozen $\mu$ gives the forward-KL gradient. Replacing $w$ by $\operatorname{sg}(w)$ preserves the forward value but loses this result: it leaves the direct derivative analyzed above, reweighted to $p_\theta$.
+
+For example, take $p_\theta=(0.8,0.2)$, $q=(0.5,0.5)$, and $\mu=(0.6,0.4)$, and parameterize $p_\theta(1)=\sigma(z)$. The correct forward-KL derivative is $0.8(0.2)\log4\approx0.2218$; stopping the ratio gradient instead gives $0.8-0.5=0.3$. A numerical KL value alone cannot distinguish these updates.
+
+This correction concerns the conditional action distribution at a fixed recorded prefix. It does not by itself correct how that prefix was sampled. Chapter 19 develops the distinction.
 
 Finally, $\pi_{\mathrm{old}}$ and $\pi_{\mathrm{ref}}$ have different roles. The former identifies the sampling snapshot. The latter specifies the policy toward which regularization is applied. Chapters 12 and 19 discuss these objectives and distribution corrections in greater detail.
 
@@ -2937,7 +3017,7 @@ Suppose a large batch is divided into microbatches of unequal token counts. Aver
 
 For example, let two microbatches contain $10$ and $90$ valid tokens. Giving their local averages equal weight makes a token in the first microbatch count nine times as much as one in the second. Reproducing a global token average requires accumulating unnormalized numerators and using the global valid-token count, or using mathematically equivalent weights.
 
-The displayed DAPO formula normalizes by $\sum_iT_i$ within a single prompt group. A framework may instead use all tokens in a training batch. When groups have different total lengths, these conventions differ. The comparisons below use the single-group form. Chapter 19 considers distributed aggregation.
+The DAPO objective introduced in Section 16.4 uses the token average in (16.3), with denominator $\sum_iT_i$ within a single prompt group. A framework may instead use all tokens in a training batch. When groups have different total lengths, these conventions differ. The comparisons below use the single-group form. Chapter 19 considers distributed aggregation.
 
 <a id="chapter-16--1623-how-can-a-random-denominator-change-the-mean-direction"></a>
 
@@ -3037,7 +3117,7 @@ J_{\mathrm{DAPO}}=
 \tag{16.6}
 $$
 
-where $c_i\in\{0,1\}$ denotes final-answer correctness and $\widehat A_i$ is standardized from the actual training reward.
+where $c_i\in\{0,1\}$ denotes final-answer correctness and $\widehat A_i$ is standardized from the actual training reward. Sampling and the retention decision use the frozen old policy. During an update, the retained responses, masks, lengths, and advantages are fixed; the derivative acts on the surrogate integrand. Replacing the sampling policy by the changing $\pi_\theta$ inside this conditional expectation would define a different objective, with additional derivatives of the sampling and retention probabilities.
 
 The original paper uses $+1$ for correctness and $-1$ for incorrectness. For those two rewards alone, changing to $1/0$ leaves standardized coefficients unchanged when the numerical stabilizer is ignored. Adding a length penalty breaks this simple equivalence unless all reward components are transformed consistently. The stabilizer can also prevent exact scale invariance.
 
@@ -3076,9 +3156,15 @@ $$
 
 The probability here includes both prompt sampling and response generation. Resampling separately for each prompt until it passes instead introduces prompt-dependent factors $1/h(x)$.
 
-The zero-gradient condition may fail after adding length rewards, KL, varying group sizes, new normalization, or other terms. A finite resampling cap also changes the realized distribution. Filtering should therefore be documented together with the entire objective.
+The zero-gradient condition may fail after adding length rewards, KL, varying group sizes, new normalization, or other terms. Filtering should therefore be documented together with the entire objective.
 
-A practical algorithm needs a finite generation budget and reports the retention rate and cost of discarded samples. Otherwise, prompts with extremely low success probabilities may prevent the buffer from filling.
+A finite budget also needs a precise definition. Suppose we permit at most $M$ independent, identically distributed group proposals, with acceptance probability $p_E=P(E)$. A cap on proposal count alone preserves the conditional distribution of each retained group. It changes the number retained and gives an empty buffer with probability $(1-p_E)^M$. Averaging over the actual number of retained groups gives the following expected gradient supplied to the optimizer, counting a skipped empty-buffer iteration as zero:
+
+$$
+\bigl[1-(1-p_E)^M\bigr]\mathbb E[g\mid E].
+$$
+
+This particular cap introduces a common factor in the expected gradient. A token or wall-clock budget can depend on response length, and a policy that changes during collection violates the fixed-proposal assumption. Those cases need a separate selection analysis. Reporting the retention rate, empty-buffer frequency, and cost of discarded samples makes the distinction observable.
 
 <a id="chapter-16--1643-a-length-penalty-changes-the-reward"></a>
 
@@ -3732,6 +3818,8 @@ Math-Shepherd uses these soft and hard estimation ideas [3]. In RL terms, a soft
 As the policy changes, old process labels continue to describe the continuation policy that generated them. They may remain useful training data, but are not exact values of the new policy. Recording the completer version, refreshing data when appropriate, and checking labels against independently assessed steps make their meaning clearer.
 
 </details>
+
+A prefix value is an estimate of the remaining outcome, so using it as an immediate reward requires another decision. For example, let a fixed completer always finish the grid task successfully from each nonterminal prefix under consideration. Then every continuation label equals $1$, even if a prefix contains redundant boundary moves. Giving a reward of $1$ after every movement assigns total learned reward $2$ to **R D STOP** and $4$ to **R U D D STOP**, although both earn the same terminal success reward. The second response stays in place on U and on its final D. Perfect value labels have still introduced a length preference. The next section derives a way to use differences of a potential while preserving the original objective.
 
 <a id="chapter-17--175-when-does-dense-feedback-preserve-the-objective"></a>
 
@@ -4532,8 +4620,10 @@ We first give an algorithm whose gradient is straightforward to check. It uses f
 ~~~text
 Algorithm 18.1: Multi-turn REINFORCE with turn-level reward-to-go
 
-Input: policy πθ; optional baseline bφ; task distribution D; maximum turns M.
+Input: policy πθ; optional baseline bφ; task distribution D; task turn budget M.
 Goal: maximize expected task reward minus the specified tool costs.
+Convention: exhausting M turns terminates this finite-budget task;
+            the environment supplies its stated budget-exhaustion reward.
 
 1. Freeze a sampling snapshot πold ← πθ.
 2. For each sampled task x:
@@ -4553,6 +4643,8 @@ Goal: maximize expected task reward minus the specified tool costs.
 5. If a baseline is used, update φ toward the stop-gradient return targets Gj.
 6. Collect fresh episodes using the updated policy and repeat.
 ~~~
+
+The zero continuation in step 2d follows from this task-ending convention. If $M$ is only a collector window and the task continues, first resume the trajectory to obtain its complete return, or explicitly switch to a bootstrapped estimator as in Section 18.6. Substituting zero at that boundary would train a different objective.
 
 After step 4, the old trajectories are no longer exactly on-policy for the current parameters. Reusing them for several optimization steps requires an explicitly defined surrogate or correction, such as PPO. The exact on-policy-gradient claim applies at the sampling snapshot.
 
@@ -4860,7 +4952,7 @@ w(\tau)=\frac{p_\theta(\tau)}{p_\mu(\tau)}
 \tag{19.4}
 $$
 
-The behavior policy may vary over time. Here $\mu_t$ means the conditional distribution actually used to generate that action, including all relevant history or sampler state. External tool-observation probabilities cancel because the environment is the same.
+The behavior policy may vary over time. Here $\mu_t$ means the conditional distribution actually used to generate that action, including all relevant history or sampler state. External tool-observation probabilities cancel because the environment is the same. The comparison must also use the same task horizon and ending convention. Changing a task budget or retaining only trajectories that finish before a collector deadline changes the recorded outcome distribution; this cannot generally be represented by action ratios alone.
 
 Old tool versions, different initial task distributions, or different selection rules can introduce additional differences. If a tool update changes the result of a query, the environment ratio omitted from (19.4) is no longer one. Action-probability ratios alone generally cannot correct this change.
 
@@ -5269,7 +5361,7 @@ $$
 \tag{19.18}
 $$
 
-Equal nonzero weights give $\mathrm{ESS}=N$. Concentrating weight on a few samples reduces it. The normalized form is $\mathrm{ESS}/N$. This statistic diagnoses concentration; it is not a universally exact count of independent usable samples. Duplicate trajectories, within-group dependence, reward variance, and value error can affect learning without being fully represented by ESS.
+Equal nonzero weights give $\mathrm{ESS}=N$. Concentrating weight on a few samples reduces it. If every recorded weight is zero, the denominator is zero; report that this batch has no positive target weight instead of a numerical ESS. This alone does not establish a global support violation. The normalized form is $\mathrm{ESS}/N$. This statistic diagnoses concentration; it is not a universally exact count of independent usable samples. Duplicate trajectories, within-group dependence, reward variance, and value error can affect learning without being fully represented by ESS.
 
 Inspect version-lag distributions, target-minus-behavior log probabilities, clipping rates, response lengths, zero-signal groups, and independent task success together. An average ratio near one can hide a small number of extreme weights, so quantiles are useful too.
 
@@ -5446,6 +5538,8 @@ $$
 \tag{20.6}
 $$
 
+In the grid example, the ascent gradient of accepted-data log likelihood with respect to the three softmax logits is $q-\pi_{\mathrm{old}}=(1/6,1/12,-1/4)$. The reward gradient is $(1/8,1/16,-3/16)$; dividing it by $Z=3/4$ gives exactly the accepted-data gradient. This verifies the stated scale without identifying the two loss values.
+
 This equality holds at the sampling snapshot. After several epochs on fixed samples, the sampling distribution has not followed the new parameters. The equality cannot be extended automatically to the entire optimization trajectory.
 
 <a id="chapter-20--203-star-and-rest-feeding-generated-data-into-the-next-iteration"></a>
@@ -5478,6 +5572,16 @@ $$
 $$
 
 With binary acceptance, $q$ places mass only on accepted responses, so it does not average $\log0$. The E-step sets $q$ to the accepted posterior (20.2) under the old policy. The M-step fixes $q$ and maximizes $\mathbb E_q\log\pi_\theta$. Thus, generation, filtering, and supervised updating arise from the bound. With changing support, the bound remains useful but the displayed equality requires care; the full-support softmax setting avoids that issue on finite accepted outcomes.
+
+Why choose that posterior in the E-step? Denote the right-hand side of (20.8) by $\mathcal B(\theta,q)$ and the accepted posterior under the current policy by $q_\theta$. For compatible support and $Z_\theta(x)>0$,
+
+$$
+\log Z_\theta(x)-\mathcal B(\theta,q)
+=\mathbb E_q\log\frac{q(y\mid x)}{q_\theta(y\mid x)}
+=D_{\mathrm{KL}}(q\Vert q_\theta)\geq0.
+$$
+
+Taking $q=q_{\mathrm{old}}$ makes the bound tight at the old policy. Increasing this fixed-$q$ bound in the M-step therefore raises a lower bound that started at the old log acceptance rate. This is the mathematical link between the two steps.
 
 An ideal EM improvement argument requires appropriately exact or improving steps. Real procedures use finite samples, imperfect filters, limited optimization, and shared parameters. Their task weights also depend on data aggregation. These differences prevent an unconditional claim that every SFT iteration improves global success.
 
@@ -5670,7 +5774,7 @@ For a textbook mixture with fixed data and a parameter-independent reward, write
 
 $$
 \mathcal J_{\mathrm{mix}}(\theta)
-=\mathbb E_{x,y\sim\pi_\theta}[R(x,y)]
+=\mathbb E_{x\sim\mathcal D,\,y\sim\pi_\theta(\cdot\mid x)}[R(x,y)]
 -\beta\,\mathbb E_x D_{\mathrm{KL}}(\pi_\theta\Vert\pi_{\mathrm{ref}})
 +\lambda\,\mathbb E_{u,v\sim\mathcal D_{\mathrm{text}}}
 \log\pi_\theta(v\mid u).
@@ -5940,7 +6044,14 @@ $$
 \tag{21.4}
 $$
 
-Since $\log\pi_i-\log\pi_j=\theta_i-\theta_j$, its gradient simplifies to
+The training objective gives each of the three unordered pairs weight $1/3$:
+
+$$
+\mathcal L_{\mathrm{DPO}}(\theta)
+=\frac13\left(\mathcal L_{AB}+\mathcal L_{AC}+\mathcal L_{BC}\right).
+$$
+
+The reported learning rate applies to this mean loss. Since $\log\pi_i-\log\pi_j=\theta_i-\theta_j$, each pair's gradient simplifies to
 
 $$
 \nabla_\theta\mathcal L_{ij}
@@ -5962,6 +6073,8 @@ where $e_i$ is the $i$th unit vector. Thus we can check both gradients independe
 
 Both methods use learning rate 0.3 and start from the reference policy. These numbers come from running the accompanying finite-policy script. [6]
 
+A common optimum does not imply a common update. At initialization, (21.3) gives ascent direction $(0.375,-0.0625,-0.3125)$. Negating (21.5) and averaging the three pairs instead gives approximately $(0.203952,0,-0.203952)$. These vectors are not parallel: DPO initially leaves the second logit unchanged, while the reward objective decreases it. The identical final row tests agreement of the optima under the stated assumptions, without making the learning rate or each update an equivalent unit of progress.
+
 ![Optimization of the finite candidate policy](https://raw.githubusercontent.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/main/LLM-RL-Supplement/examples/results/convergence.svg)
 
 The left panel compares the common KL-regularized objective. The right panel shows the $L_1$ distance to the closed-form solution. DPO here has a complete comparison graph, exact population preference probabilities, and a policy family that can represent the optimum. These are deliberately favorable conditions for the correspondence in Chapter 14. Sparse noisy labels, missing comparison edges, limited model capacity, or an inconsistent reward scale require a new analysis.
@@ -5977,7 +6090,16 @@ g=(0.125,0.0625,-0.1875).
 \tag{21.6}
 $$
 
-Take a group size of $K=4$. Each response has three possible outcomes, so a group has only $3^4=81$ possible outcomes. For each group, compute the estimator and weight it by that group's probability. The sum is the exact expectation; a large Monte Carlo run is unnecessary.
+Take a group size of $K=4$ and draw responses independently. There are $3^4=81$ ordered groups. Write a group as $\mathsf g=(i_1,i_2,i_3,i_4)\in\{A,B,C\}^4$, with probability $P(\mathsf g)=\prod_{k=1}^4\pi_{i_k}$. For advantages $A_k(\mathsf g)$, enumerate
+
+$$
+\widehat g(\mathsf g)=\frac14\sum_{k=1}^4
+ A_k(\mathsf g)(e_{i_k}-\pi),\qquad
+\mathbb E[\widehat g]=\sum_{\mathsf g\in\{A,B,C\}^4}
+ P(\mathsf g)\widehat g(\mathsf g).
+$$
+
+For example, $(A,B,C,C)$ has probability $(1/2)(1/4)^3=1/128$. Its rewards are $(1,1,0,0)$, with mean $1/2$ and population standard deviation $1/2$. Standardization gives advantages $(1,1,-1,-1)$, so its estimate is $(1/4,1/4,-1/2)$ and its contribution to the sum is $(1/512,1/512,-1/256)$. Repeating this calculation over all ordered groups gives the exact expectation; a large Monte Carlo run is unnecessary.
 
 | Advantage construction | First component of expected gradient | Relationship to the true gradient |
 |---|---:|---|
@@ -6363,6 +6485,7 @@ The response length $T$ counts actions actually generated by the policy. A gener
 | $w$ | Response or trajectory importance weight | With the same environment, the product of the action ratios. |
 | $q_i=w_i^{1/T_i}$ | GSPO geometric mean ratio | Generally not an exact importance weight. |
 | $q^\mu(s)$ | Success probability of a fixed continuation policy from prefix $s$ | A local notation in Chapter 17, distinct from $q_i$ in GSPO. |
+| $p_E$ | Probability of retaining a proposed group in the fixed-policy analysis | Chapter 16; distinct from the horizon $H$. |
 | $\epsilon$ | Clipping parameter | Distinct from a numerical stabilizer. |
 | $\varepsilon_{\mathrm{num}}$ | Small constant used to avoid division by zero | Does not create a missing task learning signal. |
 | $\operatorname{sg}$ | Stop-gradient operator | Preserves a value while changing its differentiation path. |
@@ -6725,15 +6848,26 @@ It checks that Chapters 11–21 are present, that exercise and algorithm identif
 
 The revised English edition has **56 exercises**: four in Chapter 11, seven in Chapter 14, and five in each other chapter. The earlier source had 55. Identifier checks establish inventory only; independent review examines the actual questions and solutions.
 
-Mathematical syntax is additionally checked with KaTeX 0.16.22 during editorial validation. Parsing can identify malformed commands or delimiters, but cannot establish a theorem's correctness. Similarly, file-link checks do not guarantee that every online source remains available or that every Markdown reader renders Mermaid diagrams and optional-reading blocks identically.
+Earlier mathematical syntax checks used KaTeX 0.16.22; the bilingual pedagogy revision uses KaTeX 0.19.1. The version is recorded with each run. Parsing can identify malformed commands or delimiters, but cannot establish a theorem's correctness. Similarly, file-link checks do not guarantee that every online source remains available or that every Markdown reader renders Mermaid diagrams and optional-reading blocks identically.
 
 The syntax check can be repeated with a separately installed KaTeX package:
 
 ```bash
-npm install --prefix /tmp/llm-rl-md-tools --no-audit --no-fund katex@0.16.22
+npm install --prefix /tmp/llm-rl-md-tools --no-audit --no-fund katex@0.19.1
 node LLM-RL-Supplement/scripts/check_math.cjs \
   --katex-module /tmp/llm-rl-md-tools/node_modules/katex
 ```
+
+The bilingual pedagogy review also checks the Chinese canonical files and table cell counts:
+
+```bash
+node LLM-RL-Supplement/scripts/check_math.cjs --language cn \
+  --katex-module /tmp/llm-rl-md-tools/node_modules/katex
+python3 LLM-RL-Supplement/scripts/check_markdown_tables.py
+python3 LLM-RL-Supplement/scripts/check_pedagogy_examples.py
+```
+
+The last script independently calculates the added prefix-KL, bootstrap-bias, importance-weighted KL differentiation, finite-proposal filtering, accepted-data gradient, EM-bound, and first-update examples. Its finite differences and enumerations complement the existing 33 checks. The [pedagogy review](https://github.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/blob/main/LLM-RL-Supplement/review/pedagogy-review-2026-12-14.md) records the actual round-specific results and limits. Chinese equation (14.19), the chosen-response likelihood anchor, corresponds to English equation (14.13); the integrity checker records that mapping explicitly.
 
 The [review directory](https://github.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/blob/main/LLM-RL-Supplement/en/review/README.md) records the actual checks and independent reviews for the published revision. Any counts there apply to the specified revision rather than all future edits.
 

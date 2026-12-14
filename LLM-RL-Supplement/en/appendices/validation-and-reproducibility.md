@@ -59,15 +59,26 @@ It checks that Chapters 11–21 are present, that exercise and algorithm identif
 
 The revised English edition has **56 exercises**: four in Chapter 11, seven in Chapter 14, and five in each other chapter. The earlier source had 55. Identifier checks establish inventory only; independent review examines the actual questions and solutions.
 
-Mathematical syntax is additionally checked with KaTeX 0.16.22 during editorial validation. Parsing can identify malformed commands or delimiters, but cannot establish a theorem's correctness. Similarly, file-link checks do not guarantee that every online source remains available or that every Markdown reader renders Mermaid diagrams and optional-reading blocks identically.
+Earlier mathematical syntax checks used KaTeX 0.16.22; the bilingual pedagogy revision uses KaTeX 0.19.1. The version is recorded with each run. Parsing can identify malformed commands or delimiters, but cannot establish a theorem's correctness. Similarly, file-link checks do not guarantee that every online source remains available or that every Markdown reader renders Mermaid diagrams and optional-reading blocks identically.
 
 The syntax check can be repeated with a separately installed KaTeX package:
 
 ```bash
-npm install --prefix /tmp/llm-rl-md-tools --no-audit --no-fund katex@0.16.22
+npm install --prefix /tmp/llm-rl-md-tools --no-audit --no-fund katex@0.19.1
 node LLM-RL-Supplement/scripts/check_math.cjs \
   --katex-module /tmp/llm-rl-md-tools/node_modules/katex
 ```
+
+The bilingual pedagogy review also checks the Chinese canonical files and table cell counts:
+
+```bash
+node LLM-RL-Supplement/scripts/check_math.cjs --language cn \
+  --katex-module /tmp/llm-rl-md-tools/node_modules/katex
+python3 LLM-RL-Supplement/scripts/check_markdown_tables.py
+python3 LLM-RL-Supplement/scripts/check_pedagogy_examples.py
+```
+
+The last script independently calculates the added prefix-KL, bootstrap-bias, importance-weighted KL differentiation, finite-proposal filtering, accepted-data gradient, EM-bound, and first-update examples. Its finite differences and enumerations complement the existing 33 checks. The [pedagogy review](../../review/pedagogy-review-2026-12-14.md) records the actual round-specific results and limits. Chinese equation (14.19), the chosen-response likelihood anchor, corresponds to English equation (14.13); the integrity checker records that mapping explicitly.
 
 The [review directory](../review/README.md) records the actual checks and independent reviews for the published revision. Any counts there apply to the specified revision rather than all future edits.
 

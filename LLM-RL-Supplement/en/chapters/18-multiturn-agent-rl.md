@@ -370,8 +370,10 @@ We first give an algorithm whose gradient is straightforward to check. It uses f
 ~~~text
 Algorithm 18.1: Multi-turn REINFORCE with turn-level reward-to-go
 
-Input: policy πθ; optional baseline bφ; task distribution D; maximum turns M.
+Input: policy πθ; optional baseline bφ; task distribution D; task turn budget M.
 Goal: maximize expected task reward minus the specified tool costs.
+Convention: exhausting M turns terminates this finite-budget task;
+            the environment supplies its stated budget-exhaustion reward.
 
 1. Freeze a sampling snapshot πold ← πθ.
 2. For each sampled task x:
@@ -391,6 +393,8 @@ Goal: maximize expected task reward minus the specified tool costs.
 5. If a baseline is used, update φ toward the stop-gradient return targets Gj.
 6. Collect fresh episodes using the updated policy and repeat.
 ~~~
+
+The zero continuation in step 2d follows from this task-ending convention. If $M$ is only a collector window and the task continues, first resume the trajectory to obtain its complete return, or explicitly switch to a bootstrapped estimator as in Section 18.6. Substituting zero at that boundary would train a different objective.
 
 After step 4, the old trajectories are no longer exactly on-policy for the current parameters. Reusing them for several optimization steps requires an explicitly defined surrogate or correction, such as PPO. The exact on-policy-gradient claim applies at the sampling snapshot.
 

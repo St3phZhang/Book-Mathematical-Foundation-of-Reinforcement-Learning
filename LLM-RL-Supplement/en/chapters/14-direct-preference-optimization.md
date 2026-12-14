@@ -112,6 +112,16 @@ The derivation connects two optimization formulations. It does not make all fini
 - The policy family can represent the target distribution, and optimization reaches an appropriate solution.
 - Statistical error is controlled; population conclusions do not remove finite-sample noise.
 
+To see why these conditions recover the desired policy, fix a pair $y_1,y_2$ whose true preference probability is $q\in(0,1)$, and write $h=u_\theta(x,y_1)-u_\theta(x,y_2)$. Averaging over both possible labels gives
+
+$$
+C(h)=-q\log\sigma(\beta h)
+-(1-q)\log(1-\sigma(\beta h)),\qquad
+C'(h)=\beta[\sigma(\beta h)-q].
+$$
+
+Its minimum satisfies $\beta h=\log(q/(1-q))$. Under Bradley–Terry this equals $R(x,y_1)-R(x,y_2)$. A connected comparison graph propagates these differences to all responses, giving $\beta u_\theta(x,y)=R(x,y)+c(x)$. Normalizing the resulting policy recovers (12.7). A disconnected graph leaves a separate undetermined offset for each component. This explains the role of coverage without assuming that every possible pair must be observed.
+
 Under these conditions, the population DPO objective can recover the policy associated with (14.1). Actual DPO and a procedure that first fits a neural reward model and then runs finitely many PPO updates have different parameterizations, data distributions, approximation errors, and optimization paths. Their numerical training losses are also different functions.
 
 ## 14.3 What does the DPO gradient change?

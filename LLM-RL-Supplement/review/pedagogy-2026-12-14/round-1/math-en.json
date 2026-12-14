@@ -1,0 +1,96 @@
+{
+  "tool": "KaTeX",
+  "version": "0.19.1",
+  "language": "en",
+  "scope": "Canonical chapters, appendices, and contents; no duplicated BOOK.md",
+  "files": [
+    {
+      "file": "README.md",
+      "display": 0,
+      "inline": 4
+    },
+    {
+      "file": "chapters/11-language-model-as-policy.md",
+      "display": 21,
+      "inline": 90
+    },
+    {
+      "file": "chapters/12-reward-and-kl.md",
+      "display": 34,
+      "inline": 144
+    },
+    {
+      "file": "chapters/13-ppo-rlhf.md",
+      "display": 39,
+      "inline": 147
+    },
+    {
+      "file": "chapters/14-direct-preference-optimization.md",
+      "display": 23,
+      "inline": 84
+    },
+    {
+      "file": "chapters/15-reinforce-rloo-grpo.md",
+      "display": 36,
+      "inline": 156
+    },
+    {
+      "file": "chapters/16-stable-reasoning-optimization.md",
+      "display": 31,
+      "inline": 169
+    },
+    {
+      "file": "chapters/17-verifiable-rewards-and-exploration.md",
+      "display": 40,
+      "inline": 132
+    },
+    {
+      "file": "chapters/18-multiturn-agent-rl.md",
+      "display": 32,
+      "inline": 134
+    },
+    {
+      "file": "chapters/19-offpolicy-and-systems.md",
+      "display": 32,
+      "inline": 134
+    },
+    {
+      "file": "chapters/20-pretraining-distillation.md",
+      "display": 22,
+      "inline": 101
+    },
+    {
+      "file": "chapters/21-experiments-and-evaluation.md",
+      "display": 21,
+      "inline": 106
+    },
+    {
+      "file": "appendices/algorithm-map.md",
+      "display": 0,
+      "inline": 2
+    },
+    {
+      "file": "appendices/notation-and-glossary.md",
+      "display": 1,
+      "inline": 82
+    },
+    {
+      "file": "appendices/rl-pretraining-research.md",
+      "display": 12,
+      "inline": 28
+    },
+    {
+      "file": "appendices/source-guide.md",
+      "display": 0,
+      "inline": 2
+    },
+    {
+      "file": "appendices/validation-and-reproducibility.md",
+      "display": 1,
+      "inline": 4
+    }
+  ],
+  "snippets": 1864,
+  "errors": [],
+  "passed": true
+}

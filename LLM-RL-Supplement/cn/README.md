@@ -2,7 +2,7 @@
 
 **《Mathematical Foundations of Reinforcement Learning》独立中文补充教材，第 11—21 章。**
 
-编写与核查日期：2026-12-13。原书核查基线：[`05c6c971818c1bb44ad9638b22bab12a35a976c3`](https://github.com/MathFoundationRL/Book-Mathematical-Foundation-of-Reinforcement-Learning/tree/05c6c971818c1bb44ad9638b22bab12a35a976c3)。
+初版编写与核查：2026-12-13；本轮双语教学修订：2026-12-14。原书核查基线：[`05c6c971818c1bb44ad9638b22bab12a35a976c3`](https://github.com/MathFoundationRL/Book-Mathematical-Foundation-of-Reinforcement-Learning/tree/05c6c971818c1bb44ad9638b22bab12a35a976c3)。
 
 本目录由本 fork 新增，文字、算例、习题与实验独立编写，经 AI 协助调研、推导和交叉核查。它承接赵世钰原书的数学教学结构，不属于原作者撰写或审定的正式章节。原书 PDF、课程材料及其权利归属保持各自原有状态。
 
@@ -32,7 +32,9 @@
 | 20 | [预训练、自训练与蒸馏的衔接](chapters/20-pretraining-distillation.md) | STaR、ReST、ReST-EM、蒸馏/GKD、RPT、Quiet-STaR、RLP |
 | 21 | [实验与评估](chapters/21-experiments-and-evaluation.md) | 可运行有限策略实验、梯度核验、pass@k、计算预算、对照设计 |
 
-审阅进展与逐章修改见 [审阅与修订报告](research/review-report.md)，匿名评审依据见 [方法与原始记录](research/review/README.md)。
+本轮中英文教学审阅、匿名对照与修订进展见[双语教学审阅报告](../review/pedagogy-review-2026-12-14.md)。
+
+此前审阅进展与逐章修改见 [审阅与修订报告](research/review-report.md)，匿名评审依据见 [方法与原始记录](research/review/README.md)。
 
 辅助材料：[统一符号与术语](appendices/notation-and-glossary.md) · [算法定位速查](appendices/algorithm-map.md) · [一手来源索引](research/source-index.md) · [验证说明](research/validation.md)。
 

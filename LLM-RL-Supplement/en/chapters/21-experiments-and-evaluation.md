@@ -85,7 +85,14 @@ $$
 \tag{21.4}
 $$
 
-Since $\log\pi_i-\log\pi_j=\theta_i-\theta_j$, its gradient simplifies to
+The training objective gives each of the three unordered pairs weight $1/3$:
+
+$$
+\mathcal L_{\mathrm{DPO}}(\theta)
+=\frac13\left(\mathcal L_{AB}+\mathcal L_{AC}+\mathcal L_{BC}\right).
+$$
+
+The reported learning rate applies to this mean loss. Since $\log\pi_i-\log\pi_j=\theta_i-\theta_j$, each pair's gradient simplifies to
 
 $$
 \nabla_\theta\mathcal L_{ij}
@@ -105,6 +112,8 @@ where $e_i$ is the $i$th unit vector. Thus we can check both gradients independe
 
 Both methods use learning rate 0.3 and start from the reference policy. These numbers come from running the accompanying finite-policy script. [6]
 
+A common optimum does not imply a common update. At initialization, (21.3) gives ascent direction $(0.375,-0.0625,-0.3125)$. Negating (21.5) and averaging the three pairs instead gives approximately $(0.203952,0,-0.203952)$. These vectors are not parallel: DPO initially leaves the second logit unchanged, while the reward objective decreases it. The identical final row tests agreement of the optima under the stated assumptions, without making the learning rate or each update an equivalent unit of progress.
+
 ![Optimization of the finite candidate policy](../../examples/results/convergence.svg)
 
 The left panel compares the common KL-regularized objective. The right panel shows the $L_1$ distance to the closed-form solution. DPO here has a complete comparison graph, exact population preference probabilities, and a policy family that can represent the optimum. These are deliberately favorable conditions for the correspondence in Chapter 14. Sparse noisy labels, missing comparison edges, limited model capacity, or an inconsistent reward scale require a new analysis.
@@ -118,7 +127,16 @@ g=(0.125,0.0625,-0.1875).
 \tag{21.6}
 $$
 
-Take a group size of $K=4$. Each response has three possible outcomes, so a group has only $3^4=81$ possible outcomes. For each group, compute the estimator and weight it by that group's probability. The sum is the exact expectation; a large Monte Carlo run is unnecessary.
+Take a group size of $K=4$ and draw responses independently. There are $3^4=81$ ordered groups. Write a group as $\mathsf g=(i_1,i_2,i_3,i_4)\in\{A,B,C\}^4$, with probability $P(\mathsf g)=\prod_{k=1}^4\pi_{i_k}$. For advantages $A_k(\mathsf g)$, enumerate
+
+$$
+\widehat g(\mathsf g)=\frac14\sum_{k=1}^4
+ A_k(\mathsf g)(e_{i_k}-\pi),\qquad
+\mathbb E[\widehat g]=\sum_{\mathsf g\in\{A,B,C\}^4}
+ P(\mathsf g)\widehat g(\mathsf g).
+$$
+
+For example, $(A,B,C,C)$ has probability $(1/2)(1/4)^3=1/128$. Its rewards are $(1,1,0,0)$, with mean $1/2$ and population standard deviation $1/2$. Standardization gives advantages $(1,1,-1,-1)$, so its estimate is $(1/4,1/4,-1/2)$ and its contribution to the sum is $(1/512,1/512,-1/256)$. Repeating this calculation over all ordered groups gives the exact expectation; a large Monte Carlo run is unnecessary.
 
 | Advantage construction | First component of expected gradient | Relationship to the true gradient |
 |---|---:|---|

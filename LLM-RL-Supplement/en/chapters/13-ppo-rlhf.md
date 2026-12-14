@@ -83,7 +83,13 @@ Chapter 12 checked the total derivative when a KL reward explicitly depends on p
 
 ### 13.3.1 One-step and multistep estimators
 
-Let $V_{\phi_{\mathrm{old}}}$ be the value model saved during sampling. Write it as $V_{\mathrm{old}}$ for brevity. Its one-step TD residual is
+The rewards $r_t^{\mathrm{reg}}$ in this subsection are those already constructed from the frozen old policy in (13.1). To keep the discount explicit, define
+
+$$
+G_t^\gamma=\sum_{k=t}^{T}\gamma^{k-t}r_k^{\mathrm{reg}}.
+$$
+
+Let $V_{\phi_{\mathrm{old}}}$ be the value model saved during sampling, abbreviated as $V_{\mathrm{old}}$. It estimates $\mathbb E_{\pi_{\mathrm{old}}}[G_t^\gamma\mid s_t]$ for these same rewards and discount. The main examples use $\gamma=1$. Its one-step TD residual is
 
 $$
 \delta_t
@@ -140,9 +146,9 @@ $$
 
 The recursion computes all advantages in linear time by traversing the trajectory backward. Initialize $\widehat A_{T+1}=0$. Reset it between responses; two adjacent batch entries are not one trajectory.
 
-At the endpoints, $\lambda=0$ retains only the one-step TD residual, while $\lambda=1$ gives $G_t-V_{\mathrm{old}}(s_t)$ on a complete terminated trajectory. Intermediate values mix different estimator lengths.
+At the endpoints, $\lambda=0$ retains only the one-step TD residual, while $\lambda=1$ gives $G_t^\gamma-V_{\mathrm{old}}(s_t)$ on a complete terminated trajectory. Intermediate values mix different estimator lengths.
 
-The usual interpretation is a bias–variance tradeoff, but two kinds of bias must be distinguished. With $\lambda=1$, an inaccurate baseline means $G_t-V_{\mathrm{old}}(s_t)$ need not be an unbiased numerical estimate of the true advantage. Nevertheless, the baseline is action-independent at the current state, so it does not bias the on-policy policy gradient. When $\lambda<1$, errors at subsequent states can enter the expected gradient because those states depend on the current action. With an exact value function and matched sampling, every $\lambda$ has the correct conditional advantage expectation. No single $\lambda$ is best for every task.
+The usual interpretation is a bias–variance tradeoff, but two kinds of bias must be distinguished. With $\lambda=1$, an inaccurate baseline means $G_t^\gamma-V_{\mathrm{old}}(s_t)$ need not be an unbiased numerical estimate of the true advantage. Nevertheless, the baseline is action-independent at the current state, so it does not bias the on-policy policy-gradient estimate when the time weights described in Section 13.2 are used. When $\lambda<1$, errors at subsequent states can enter the expected gradient because those states depend on the current action. With an exact value function and matched sampling, every $\lambda$ has the correct conditional advantage expectation. No single $\lambda$ is best for every task.
 
 <details>
 <summary>Optional: Where value error enters GAE</summary>
@@ -198,6 +204,22 @@ $$
 $$
 
 which gives $(1.7,1.9,2.0)$. If $\lambda=1$, the advantages are $(0.8,0.5,0.2)$, and all three value targets equal the observed return 2. If $\lambda=0$, the advantages are simply $(0.3,0.3,0.2)$.
+
+**How a value error changes the expected update.** Return to the entire grid tree with old response probabilities $(0.5,0.25,0.25)$ and rewards $(2,1,0)$; keep $\gamma=1$ and $\pi_{\mathrm{old}}=\pi_{\mathrm{ref}}$. At the root let $p=\sigma(\alpha)=0.75$ denote the probability of `R`. The true continuation values are $V^\pi(R)=4/3$ and $V^\pi(D)=1$, so
+
+$$
+\frac{\partial J}{\partial\alpha}
+=p(1-p)\left(\tfrac43-1\right)=0.0625.
+$$
+
+Now use a critic with $V_{\mathrm{old}}(s_1)=1.25$, $V_{\mathrm{old}}(R)=2$, and $V_{\mathrm{old}}(D)=1$. The first-step TD residual is $0.75$ after `R` and $-0.25$ after `D`. Its expected score-weighted update is
+
+$$
+0.75(1-0.75)(0.75)
++0.25(-0.75)(-0.25)=0.1875.
+$$
+
+Thus $\lambda=0$ overestimates this gradient even with unlimited rollout samples. With $\lambda=1$ and complete trajectories, the subsequent value terms telescope away and the expectation returns to $0.0625$. This example isolates bootstrap bias; it does not compare the estimators' variances.
 
 **Termination and truncation.** A genuine terminal EOS leaves no future reward, so the successor value is zero. If a system merely cuts a segment from an environment trajectory that will continue, the boundary generally requires bootstrapping. If the task itself defines reaching the length budget as terminal and assigns a score there, follow that task definition. A single unexplained `done` flag cannot resolve these different cases.
 
@@ -293,7 +315,14 @@ F=\mathbb E_{s\sim d_{\mathrm{old}},a\sim\pi_{\mathrm{old}}}
 [u(s,a)u(s,a)^\top].
 $$
 
-This is the Fisher information matrix. The quadratic form measures the local distribution change caused by a parameter step. If $F$ is invertible and $g\ne0$, the Lagrange equations make the optimal direction proportional to $F^{-1}g$. Enforcing the constraint gives
+This is the Fisher information matrix. The quadratic form measures the local distribution change caused by a parameter step. If $F$ is invertible and $g\ne0$, introduce a multiplier $\kappa>0$. Differentiating $g^\top\Delta-\kappa(\tfrac12\Delta^\top F\Delta-\eta_{\mathrm{KL}})$ gives
+
+$$
+g-\kappa F\Delta=0,\qquad
+\Delta=\kappa^{-1}F^{-1}g.
+$$
+
+The nonzero linear objective uses the full quadratic budget, so $\tfrac{1}{2\kappa^2}g^\top F^{-1}g=\eta_{\mathrm{KL}}$. Solving for $\kappa$ gives
 
 $$
 \Delta^*

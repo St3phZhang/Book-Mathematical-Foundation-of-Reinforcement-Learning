@@ -94,7 +94,7 @@ w(\tau)=\frac{p_\theta(\tau)}{p_\mu(\tau)}
 \tag{19.4}
 $$
 
-The behavior policy may vary over time. Here $\mu_t$ means the conditional distribution actually used to generate that action, including all relevant history or sampler state. External tool-observation probabilities cancel because the environment is the same.
+The behavior policy may vary over time. Here $\mu_t$ means the conditional distribution actually used to generate that action, including all relevant history or sampler state. External tool-observation probabilities cancel because the environment is the same. The comparison must also use the same task horizon and ending convention. Changing a task budget or retaining only trajectories that finish before a collector deadline changes the recorded outcome distribution; this cannot generally be represented by action ratios alone.
 
 Old tool versions, different initial task distributions, or different selection rules can introduce additional differences. If a tool update changes the result of a query, the environment ratio omitted from (19.4) is no longer one. Action-probability ratios alone generally cannot correct this change.
 
@@ -471,7 +471,7 @@ $$
 \tag{19.18}
 $$
 
-Equal nonzero weights give $\mathrm{ESS}=N$. Concentrating weight on a few samples reduces it. The normalized form is $\mathrm{ESS}/N$. This statistic diagnoses concentration; it is not a universally exact count of independent usable samples. Duplicate trajectories, within-group dependence, reward variance, and value error can affect learning without being fully represented by ESS.
+Equal nonzero weights give $\mathrm{ESS}=N$. Concentrating weight on a few samples reduces it. If every recorded weight is zero, the denominator is zero; report that this batch has no positive target weight instead of a numerical ESS. This alone does not establish a global support violation. The normalized form is $\mathrm{ESS}/N$. This statistic diagnoses concentration; it is not a universally exact count of independent usable samples. Duplicate trajectories, within-group dependence, reward variance, and value error can affect learning without being fully represented by ESS.
 
 Inspect version-lag distributions, target-minus-behavior log probabilities, clipping rates, response lengths, zero-signal groups, and independent task success together. An average ratio near one can hide a small number of extreme weights, so quantiles are useful too.
 

@@ -12,7 +12,7 @@ The English edition is based on the Chinese supplement at [`7d8b78d`](https://gi
 
 These are independently written learning materials prepared with AI assistance. They are not official chapters written or endorsed by the original author.
 
-[中文版](../cn/README.md) · [Bilingual entry point](../README.md) · [Continuous English Markdown](BOOK.md) · [Chapter-by-chapter review](review/README.md)
+[中文版](../cn/README.md) · [Bilingual entry point](../README.md) · [Continuous English Markdown](BOOK.md) · [Chapter-by-chapter review](review/README.md) · [Bilingual pedagogy review](../review/pedagogy-review-2026-12-14.md)
 
 ## Contents and learning sequence
 

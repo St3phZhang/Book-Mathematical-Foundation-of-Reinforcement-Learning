@@ -48,7 +48,14 @@ $$
 \tag{11.1}
 $$
 
-The following token policy gives exactly these probabilities.
+We can recover the token policy by adding the probabilities of leaves that share a prefix and then conditioning. For example,
+
+$$
+P(R)=P(y_A)+P(y_C)=\tfrac34,\qquad
+P(D\mid R)=\frac{P(y_A)}{P(y_A)+P(y_C)}=\tfrac23.
+$$
+
+Applying the same rule at the remaining prefixes gives the following token policy.
 
 | Existing prefix | Distribution of the next token |
 |---|---|
@@ -161,7 +168,14 @@ $$
 \tag{11.8}
 $$
 
-Differentiating gives the optimum $p=0.7$. Now define a different experiment. The model samples a token, the dataset independently supplies a token, and the model receives reward 1 if the two match. The expected reward is
+For $0<p<1$, the derivative is
+
+$$
+-\frac{0.7}{p}+\frac{0.3}{1-p}
+=\frac{p-0.7}{p(1-p)}.
+$$
+
+It is negative below $0.7$ and positive above $0.7$, so the unique minimum is $p=0.7$. Now define a different experiment. The model samples a token, the dataset independently supplies a token, and the model receives reward 1 if the two match. The expected reward is
 
 $$
 J_{\mathrm{match}}(p)=0.7p+0.3(1-p)=0.3+0.4p.
@@ -170,7 +184,7 @@ $$
 
 This objective is maximized at $p=1$. It rewards always selecting the more frequent token, whereas cross-entropy fits the entire conditional distribution.
 
-The example shows why a next-token matching reward defines a different learning problem from next-token maximum likelihood. It also provides a diagnostic for proposals that put RL objectives into continued pretraining. Chapter 20 explains the documented pretraining, filtering, and distillation stages of important models; [Appendix E](../appendices/rl-pretraining-research.md) collects the optional RL-pretraining research. Neither a shared dataset nor the word “pretraining” establishes that two update rules optimize the same objective.
+This example shows that the source of the data does not determine the objective. We next derive an update whose expectation is taken over the model’s own sampled responses. The training-stage map in Section 11.6 locates the related pretraining questions.
 
 ## 11.5 Deriving a policy gradient from response rewards
 
@@ -249,14 +263,14 @@ $$
 
 The logits of both successful responses increase, while the logit of the failed response decreases. The components sum to zero. This agrees with the fact that adding the same constant to all softmax logits leaves the probabilities unchanged.
 
-Now parameterize the token policy instead. Let $p$ be the probability of choosing `R` at the first position and $q$ the probability of choosing `D` after prefix `R`. All other actions are deterministic as in the table. Then
+Now parameterize the token policy instead. Let $p$ be the probability of choosing `R` at the first position and $q$ the probability of choosing `D` after prefix `R`. All other actions remain deterministic. The three leaf probabilities are $\pi(y_A)=pq$, $\pi(y_B)=1-p$, and $\pi(y_C)=p(1-q)$. Since only $y_A$ and $y_B$ receive reward 1,
 
 $$
 J(p,q)=pq+(1-p)=1-p(1-q).
 \tag{11.16}
 $$
 
-Take $p=3/4$, $q=2/3$, with $p=\sigma(\alpha)$ and $q=\sigma(\eta)$. Differentiating gives
+Take $p=3/4$, $q=2/3$, with $p=\sigma(\alpha)$ and $q=\sigma(\eta)$. Here $\sigma(z)=1/(1+e^{-z})$ maps an unconstrained logit to a probability and satisfies $\sigma'(z)=\sigma(z)(1-\sigma(z))$. The chain rule therefore gives
 
 $$
 \frac{\partial J}{\partial\alpha}

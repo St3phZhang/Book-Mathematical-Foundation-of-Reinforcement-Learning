@@ -80,7 +80,7 @@ Suppose a large batch is divided into microbatches of unequal token counts. Aver
 
 For example, let two microbatches contain $10$ and $90$ valid tokens. Giving their local averages equal weight makes a token in the first microbatch count nine times as much as one in the second. Reproducing a global token average requires accumulating unnormalized numerators and using the global valid-token count, or using mathematically equivalent weights.
 
-The displayed DAPO formula normalizes by $\sum_iT_i$ within a single prompt group. A framework may instead use all tokens in a training batch. When groups have different total lengths, these conventions differ. The comparisons below use the single-group form. Chapter 19 considers distributed aggregation.
+The DAPO objective introduced in Section 16.4 uses the token average in (16.3), with denominator $\sum_iT_i$ within a single prompt group. A framework may instead use all tokens in a training batch. When groups have different total lengths, these conventions differ. The comparisons below use the single-group form. Chapter 19 considers distributed aggregation.
 
 ### 16.2.3 How can a random denominator change the mean direction?
 
@@ -172,7 +172,7 @@ J_{\mathrm{DAPO}}=
 \tag{16.6}
 $$
 
-where $c_i\in\{0,1\}$ denotes final-answer correctness and $\widehat A_i$ is standardized from the actual training reward.
+where $c_i\in\{0,1\}$ denotes final-answer correctness and $\widehat A_i$ is standardized from the actual training reward. Sampling and the retention decision use the frozen old policy. During an update, the retained responses, masks, lengths, and advantages are fixed; the derivative acts on the surrogate integrand. Replacing the sampling policy by the changing $\pi_\theta$ inside this conditional expectation would define a different objective, with additional derivatives of the sampling and retention probabilities.
 
 The original paper uses $+1$ for correctness and $-1$ for incorrectness. For those two rewards alone, changing to $1/0$ leaves standardized coefficients unchanged when the numerical stabilizer is ignored. Adding a length penalty breaks this simple equivalence unless all reward components are transformed consistently. The stabilizer can also prevent exact scale invariance.
 
@@ -207,9 +207,15 @@ $$
 
 The probability here includes both prompt sampling and response generation. Resampling separately for each prompt until it passes instead introduces prompt-dependent factors $1/h(x)$.
 
-The zero-gradient condition may fail after adding length rewards, KL, varying group sizes, new normalization, or other terms. A finite resampling cap also changes the realized distribution. Filtering should therefore be documented together with the entire objective.
+The zero-gradient condition may fail after adding length rewards, KL, varying group sizes, new normalization, or other terms. Filtering should therefore be documented together with the entire objective.
 
-A practical algorithm needs a finite generation budget and reports the retention rate and cost of discarded samples. Otherwise, prompts with extremely low success probabilities may prevent the buffer from filling.
+A finite budget also needs a precise definition. Suppose we permit at most $M$ independent, identically distributed group proposals, with acceptance probability $p_E=P(E)$. A cap on proposal count alone preserves the conditional distribution of each retained group. It changes the number retained and gives an empty buffer with probability $(1-p_E)^M$. Averaging over the actual number of retained groups gives the following expected gradient supplied to the optimizer, counting a skipped empty-buffer iteration as zero:
+
+$$
+\bigl[1-(1-p_E)^M\bigr]\mathbb E[g\mid E].
+$$
+
+This particular cap introduces a common factor in the expected gradient. A token or wall-clock budget can depend on response length, and a policy that changes during collection violates the fixed-proposal assumption. Those cases need a separate selection analysis. Reporting the retention rate, empty-buffer frequency, and cost of discarded samples makes the distinction observable.
 
 ### 16.4.3 A length penalty changes the reward
 

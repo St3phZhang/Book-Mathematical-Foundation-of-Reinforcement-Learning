@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Compile canonical English Markdown math with KaTeX; this is a syntax check. */
+/* Compile canonical Markdown math with KaTeX; this is a syntax check. */
 const fs = require('fs');
 const path = require('path');
 const args = process.argv.slice(2);
@@ -8,7 +8,9 @@ const value = name => {
   return i < 0 ? null : args[i + 1];
 };
 const katex = require(value('--katex-module') || 'katex');
-const edition = path.resolve(__dirname, '../en');
+const language = value('--language') || 'en';
+if (!['en', 'cn'].includes(language)) throw new Error('--language must be en or cn');
+const edition = path.resolve(__dirname, '..', language);
 const paths = [path.join(edition, 'README.md')];
 for (const folder of ['chapters', 'appendices']) {
   for (const name of fs.readdirSync(path.join(edition, folder)).sort()) {
@@ -43,7 +45,7 @@ for (const file of paths) {
                inline: snippets.filter(x => !x.display).length });
 }
 const report = { tool: 'KaTeX', version: katex.version,
-                 scope: 'Canonical English chapters, appendices, and contents; no duplicated BOOK.md',
+                 language, scope: 'Canonical chapters, appendices, and contents; no duplicated BOOK.md',
                  files, snippets: files.reduce((s, f) => s + f.display + f.inline, 0),
                  errors, passed: errors.length === 0 };
 const output = value('--output');

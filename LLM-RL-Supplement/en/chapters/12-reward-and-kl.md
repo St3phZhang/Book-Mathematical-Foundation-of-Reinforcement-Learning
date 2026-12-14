@@ -286,6 +286,17 @@ Here $d_{\theta,t}(s\mid x)=P_{\pi_\theta}(T\ge t,s_t=s\mid x)$ is the probabili
 
 The prefix weights are induced by the current policy. Averaging uncorrected samples from a different behavior policy generally does not give an unbiased estimate of current-policy response KL.
 
+**Checking the chain rule on the grid.** Keep the reference distribution $(0.5,0.25,0.25)$ and consider a current policy $(0.6,0.25,0.15)$. Both choose `R` first with probability $0.75$, so the root KL is zero. After `R`, the current probabilities of `D` and `STOP` are $(0.8,0.2)$, while the reference probabilities are $(2/3,1/3)$. All other decisions are deterministic. Consequently,
+
+$$
+D_{\mathrm{KL}}(\pi_\theta\|\pi_{\mathrm{ref}})
+=0.75\left[0.8\log\frac{0.8}{2/3}
++0.2\log\frac{0.2}{1/3}\right]
+\approx0.032769.
+$$
+
+The direct response calculation is $0.6\log(0.6/0.5)+0.25\log1+0.15\log(0.15/0.25)$, with the same value. The factor $0.75$ is necessary: the conditional KL at prefix `R` is paid only when that prefix is reached. Chapters 13 and 14 will examine this same candidate policy using different update objectives.
+
 **A sample can be negative.** If a sampled token has lower current probability than reference probability, then $k_t<0$. This does not violate nonnegativity of KL, which is a property of the correctly weighted expectation.
 
 For a terminal task reward, define

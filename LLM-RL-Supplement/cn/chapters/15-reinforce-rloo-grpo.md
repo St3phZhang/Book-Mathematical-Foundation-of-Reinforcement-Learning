@@ -14,7 +14,7 @@
 
 ## 15.2 整段回答的策略梯度
 
-给定输入 $x$，策略生成包含终止 token 的回答
+给定输入 $x$，策略按第 11 章的有限生成预算输出回答；样本空间同时包含正常终止和明确标记的截断结果：
 
 $$
 y=(a_1,\ldots,a_T),\qquad
@@ -23,7 +23,7 @@ y=(a_1,\ldots,a_T),\qquad
 \tag{15.1}
 $$
 
-先固定 $x$，考虑目标
+长度 $T$ 只计算实际采样的动作，包含已生成的 EOS；达到预算却未生成 EOS 时，不额外补入一个动作。先固定 $x$，考虑目标
 
 $$
 J_x(\theta)=\sum_y\pi_\theta(y\mid x)R(x,y).
@@ -338,7 +338,7 @@ u_{i,t}=\frac{\pi_{\mathrm{ref}}(a_{i,t}\mid s_{i,t})}
 \tag{15.19}
 $$
 
-由于 $u-1\ge\log u$，每个样本值非负。在固定状态、动作从当前 $\pi_\theta$ 采样且满足支持集条件时，
+由于 $u-1\ge\log u$，每个样本值非负。在固定状态、当前策略与参考策略在同一个有限动作集上严格为正、动作从当前 $\pi_\theta$ 采样时，
 
 $$
 \mathbb E_{a\sim\pi_\theta}[u-\log u-1]
@@ -383,7 +383,25 @@ $$
 
 </details>
 
-为了明确教学实现，可以对小词表计算精确的条件 KL；复现论文时则需要按照原论文和所用框架核对样本 KL、停止梯度和权重方式。不要把 $\pi_{\mathrm{old}}$ 换成 $\pi_{\mathrm{ref}}$：前者记录谁生成了样本，后者规定允许策略偏离哪个模型。
+为了明确教学实现，可以对小词表计算精确的条件 KL；复现论文时需要核对样本 KL、停止梯度和权重方式。固定旧前缀处的精确条件 KL，也不会自动校正前缀本身的分布。
+
+DeepSeek-V3.2 在样本 KL 外乘当前策略与行为策略的 token 概率比，再对整体求导。[15.6] 这个概率比必须参与求导。固定前缀 $s$，记 $p_\theta=\pi_\theta(\cdot\mid s)$、$q=\pi_{\mathrm{ref}}(\cdot\mid s)$，并设 $\mu$ 为冻结的行为分布，三者在同一有限动作集上严格为正。令 $w=p_\theta/\mu$，则
+
+$$
+\begin{aligned}
+\mathbb E_{a\sim\mu}[w\widehat k]
+&=D_{\mathrm{KL}}(p_\theta\|q),\\
+\nabla_\theta(w\widehat k)
+&=w\log\frac{p_\theta(a)}{q(a)}
+\nabla_\theta\log p_\theta(a).
+\end{aligned}
+$$
+
+第二行可先把乘积写成 $w\widehat k=[q+p_\theta\log(p_\theta/q)-p_\theta]/\mu$，再逐项求导。对冻结的 $\mu$ 取期望，便得到前向 KL 的梯度。若将 $w$ 改成 $\operatorname{sg}(w)$，前向数值不变，却丢失了这一梯度性质。
+
+例如 $p_\theta=(0.8,0.2)$、$q=(0.5,0.5)$、$\mu=(0.6,0.4)$，令 $p_\theta(1)=\sigma(z)$。前向 KL 对 $z$ 的导数为 $0.8(0.2)\log4\approx0.2218$；停止概率比梯度却得到 $0.8-0.5=0.3$。仅检查 KL 数值无法区分这两个更新。
+
+这项修正只处理固定前缀处的条件动作分布；前缀分布的差异见第 19 章。$\pi_{\mathrm{old}}$ 记录谁生成了样本，$\pi_{\mathrm{ref}}$ 则规定正则化的参照，两者承担不同职责。
 
 ### 算法 15.2：终局奖励 GRPO 的基本循环
 
@@ -497,6 +515,8 @@ $$
 - **[15.3]** DeepSeek-AI, *DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning*, arXiv:2501.12948v2, 2026-01-04，§2—3。R1-Zero 与多阶段 R1 的区别。<https://arxiv.org/html/2501.12948v2>
 - **[15.4]** Hu, Liu and Wei, *REINFORCE++: An Efficient RLHF Algorithm with Robustness to Both Prompt and Reward Models*, arXiv:2501.03262v2, 2025，§3、附录 A。注意 v1 与 v2 的题名及版本变化。<https://arxiv.org/html/2501.03262v2>
 - **[15.5]** Li et al., *ReMax: A Simple, Effective, and Efficient Reinforcement Learning Method for Aligning Large Language Models*, arXiv:2310.10505v4, 2024，算法及基线设计。<https://arxiv.org/abs/2310.10505v4>
+
+- **[15.6]** DeepSeek-AI. *DeepSeek-V3.2: Pushing the Frontier of Open Large Language Models*. arXiv:2512.02556v1, 2025，§3.1、式 (7)。使用当前/行为概率比修正样本 KL；正文另行推导其梯度与支持集条件。<https://arxiv.org/html/2512.02556v1>
 
 本文中的四格导航、有限样本推导、数值例子和习题为独立编写；这些小规模分析不构成对大模型训练效果的复现实验。
 

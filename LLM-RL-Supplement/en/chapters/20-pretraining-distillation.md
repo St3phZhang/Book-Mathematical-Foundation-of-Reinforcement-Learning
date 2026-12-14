@@ -87,6 +87,8 @@ $$
 \tag{20.6}
 $$
 
+In the grid example, the ascent gradient of accepted-data log likelihood with respect to the three softmax logits is $q-\pi_{\mathrm{old}}=(1/6,1/12,-1/4)$. The reward gradient is $(1/8,1/16,-3/16)$; dividing it by $Z=3/4$ gives exactly the accepted-data gradient. This verifies the stated scale without identifying the two loss values.
+
 This equality holds at the sampling snapshot. After several epochs on fixed samples, the sampling distribution has not followed the new parameters. The equality cannot be extended automatically to the entire optimization trajectory.
 
 ## 20.3 STaR and ReST: Feeding generated data into the next iteration
@@ -117,6 +119,16 @@ $$
 $$
 
 With binary acceptance, $q$ places mass only on accepted responses, so it does not average $\log0$. The E-step sets $q$ to the accepted posterior (20.2) under the old policy. The M-step fixes $q$ and maximizes $\mathbb E_q\log\pi_\theta$. Thus, generation, filtering, and supervised updating arise from the bound. With changing support, the bound remains useful but the displayed equality requires care; the full-support softmax setting avoids that issue on finite accepted outcomes.
+
+Why choose that posterior in the E-step? Denote the right-hand side of (20.8) by $\mathcal B(\theta,q)$ and the accepted posterior under the current policy by $q_\theta$. For compatible support and $Z_\theta(x)>0$,
+
+$$
+\log Z_\theta(x)-\mathcal B(\theta,q)
+=\mathbb E_q\log\frac{q(y\mid x)}{q_\theta(y\mid x)}
+=D_{\mathrm{KL}}(q\Vert q_\theta)\geq0.
+$$
+
+Taking $q=q_{\mathrm{old}}$ makes the bound tight at the old policy. Increasing this fixed-$q$ bound in the M-step therefore raises a lower bound that started at the old log acceptance rate. This is the mathematical link between the two steps.
 
 An ideal EM improvement argument requires appropriately exact or improving steps. Real procedures use finite samples, imperfect filters, limited optimization, and shared parameters. Their task weights also depend on data aggregation. These differences prevent an unconditional claim that every SFT iteration improves global success.
 
@@ -295,7 +307,7 @@ For a textbook mixture with fixed data and a parameter-independent reward, write
 
 $$
 \mathcal J_{\mathrm{mix}}(\theta)
-=\mathbb E_{x,y\sim\pi_\theta}[R(x,y)]
+=\mathbb E_{x\sim\mathcal D,\,y\sim\pi_\theta(\cdot\mid x)}[R(x,y)]
 -\beta\,\mathbb E_x D_{\mathrm{KL}}(\pi_\theta\Vert\pi_{\mathrm{ref}})
 +\lambda\,\mathbb E_{u,v\sim\mathcal D_{\mathrm{text}}}
 \log\pi_\theta(v\mid u).

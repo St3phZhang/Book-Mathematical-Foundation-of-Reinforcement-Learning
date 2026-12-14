@@ -240,6 +240,8 @@ As the policy changes, old process labels continue to describe the continuation 
 
 </details>
 
+A prefix value is an estimate of the remaining outcome, so using it as an immediate reward requires another decision. For example, let a fixed completer always finish the grid task successfully from each nonterminal prefix under consideration. Then every continuation label equals $1$, even if a prefix contains redundant boundary moves. Giving a reward of $1$ after every movement assigns total learned reward $2$ to **R D STOP** and $4$ to **R U D D STOP**, although both earn the same terminal success reward. The second response stays in place on U and on its final D. Perfect value labels have still introduced a length preference. The next section derives a way to use differences of a potential while preserving the original objective.
+
 ## 17.5 When does dense feedback preserve the objective?
 
 A terminal reward arrives only after the response is finished. Dense feedback can help credit assignment, but arbitrary intermediate scores can change the optimal policy.
