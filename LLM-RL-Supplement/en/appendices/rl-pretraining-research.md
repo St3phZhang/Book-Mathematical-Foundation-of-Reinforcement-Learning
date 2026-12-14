@@ -10,13 +10,13 @@ Chapter 20 concentrates on conventional pretraining, filtered SFT, reasoning RL,
 
 Chapter 11 gives the conventional next-token prediction objective. Now take a text prefix $u$ and its observed next token $v$. Ask the model to generate a thought $c$ and then a prediction $\hat v$. Treat $(c,\hat v)$ as an action sequence and define
 
-$$
+```math
 J_{\mathrm{match}}(\theta)
 =\mathbb E_{(u,v)\sim\mathcal D}
 \mathbb E_{(c,\hat v)\sim\pi_\theta(\cdot\mid u)}
 [\mathbf1\{\hat v=v\}].
-\tag{20.12}
-$$
+\qquad\text{(20.12)}
+```
 
 The data provide a verifiable label, while the model provides sampled actions. The binary example in Chapter 11 shows that maximizing this match reward differs from fitting the full next-token distribution by cross-entropy.
 
@@ -26,11 +26,11 @@ Reinforcement Pre-Training, or RPT, turns text prefixes into reasoning tasks and
 
 Let $b_{\mathrm{gt}}$ be the true continuation bytes, $b_{\mathrm{pred}}$ the predicted bytes, $\ell$ their predicted length, and $\mathcal B$ the valid ground-truth token-boundary lengths. Then
 
-$$
+```math
 R_{\mathrm{RPT}}
 =\mathbf1\{b_{\mathrm{pred}}=b_{\mathrm{gt}}[1:\ell],\ \ell\in\mathcal B\}.
-\tag{20.13}
-$$
+\qquad\text{(20.13)}
+```
 
 Answer extraction, boundaries, and formatting rules therefore affect the reward. The training can use the GRPO machinery already developed in earlier chapters.
 
@@ -48,23 +48,23 @@ The true continuation $v$ must also remain unavailable to the thought-generating
 
 Binary matches can be sparse. Alternatively, ask whether a thought improves prediction of the observed continuation. Let $p_\omega(v\mid u,c)$ be a thought-conditioned predictor and $p_{\bar\omega}(v\mid u)$ a no-thought baseline. Define
 
-$$
+```math
 R_{\mathrm{gain}}(u,v,c)
 =\log p_\omega(v\mid u,c)-\log p_{\bar\omega}(v\mid u).
-\tag{20.14}
-$$
+\qquad\text{(20.14)}
+```
 
 First freeze both predictors and optimize only the thought policy $\pi_\theta(c\mid u)$. The gradient is
 
-$$
+```math
 \nabla_\theta J
 =\mathbb E[R_{\mathrm{gain}}\nabla_\theta\log\pi_\theta(c\mid u)].
-\tag{20.15}
-$$
+\qquad\text{(20.15)}
+```
 
 At fixed $u,c$, expectation over $p_{\mathrm{data}}(v\mid u)$ gives
 
-$$
+```math
 \begin{aligned}
 \mathbb E_v[R_{\mathrm{gain}}]
 &=\sum_vp_{\mathrm{data}}(v\mid u)
@@ -72,8 +72,8 @@ $$
 &=H(p_{\mathrm{data}},p_{\bar\omega})
 -H(p_{\mathrm{data}},p_\omega(\cdot\mid u,c)).
 \end{aligned}
-\tag{20.16}
-$$
+\qquad\text{(20.16)}
+```
 
 The expected score is the reduction in cross-entropy relative to the baseline. This is a scoring identity. A positive score on one sample says that the predictor assigns that sample more probability; it does not prove the thought's semantic correctness.
 
@@ -81,19 +81,19 @@ The expected score is the reduction in cross-entropy relative to the baseline. T
 
 Suppose the next command in a navigation record is `D`. Its probability without a thought is $0.25$. Thought $c_1$ changes it to $0.5$, and thought $c_2$ changes it to $0.125$. Therefore,
 
-$$
+```math
 R_1=\log2\approx0.6931,\qquad
 R_2=-\log2\approx-0.6931.
-\tag{20.17}
-$$
+\qquad\text{(20.17)}
+```
 
 If the thoughts are equally likely, mean reward is zero. With $P(c_1)=\sigma(\alpha)$, the derivative at probability $1/2$ is
 
-$$
+```math
 \frac{\partial J}{\partial\alpha}
 =\frac14(R_1-R_2)=\frac12\log2\approx0.3466.
-\tag{20.18}
-$$
+\qquad\text{(20.18)}
+```
 
 An ascent step increases the first thought's probability. The calculation concerns the specified prediction score; it provides no general guarantee that probability-improving explanations are truthful.
 
@@ -109,11 +109,11 @@ RLP, *Reinforcement as a Pretraining Objective*, v2 compares a thought-condition
 
 Its corrected group advantage is
 
-$$
+```math
 \widehat A_i=\frac{K}{K-1}(R_i-\bar R),
 \qquad\bar R=\frac1K\sum_jR_j.
-\tag{20.19}
-$$
+\qquad\text{(20.19)}
+```
 
 This equals the leave-one-out advantage. The update also uses token ratios, clipping, and thought-length normalization. Unbiasedness of the baseline component does not establish unbiasedness of the entire clipped, normalized procedure with a changing scorer.
 
@@ -121,12 +121,12 @@ This equals the leave-one-out advantage. The update also uses token ratios, clip
 
 If the scorer also uses current parameters, the reward is $R_\theta(c)$. The full derivative is
 
-$$
+```math
 \nabla_\theta\mathbb E_{c\sim\pi_\theta}[R_\theta(c)]
 =\mathbb E[R_\theta(c)\nabla_\theta\log\pi_\theta(c)]
 +\mathbb E[\nabla_\theta R_\theta(c)].
-\tag{20.20}
-$$
+\qquad\text{(20.20)}
+```
 
 Detaching the reward retains only the first term. One interpretation freezes the scored rewards for an update and optimizes behavior against them. When shared network parameters later change, the scorer may change too. This can be an intentional algorithm, but its update is not the full derivative in (20.20).
 
@@ -136,10 +136,10 @@ The cross-entropy identity (20.16), the policy-gradient property for a frozen re
 
 For one prefix, suppose the baseline score $B=\log p_{\bar\omega}(v\mid u)$ is identical for all sampled thoughts. Let their conditioned scores be $S_i$. Since $R_i=S_i-B$,
 
-$$
+```math
 R_i-\bar R=(S_i-B)-(\bar S-B)=S_i-\bar S.
-\tag{20.21}
-$$
+\qquad\text{(20.21)}
+```
 
 Thus, the common baseline cancels from a purely group-centered policy coefficient. It may still support reporting absolute improvement or an additional filtering or scaling step. To claim that it changes the centered coefficient, one must identify such an additional operation. This conclusion is an algebraic analysis of the objective.
 
@@ -148,16 +148,16 @@ Thus, the common baseline cancels from a purely group-centered policy coefficien
 
 For fixed $u,v$, define the marginal predictor
 
-$$
+```math
 \widetilde p(v\mid u)=\mathbb E_{c\sim\pi}[p_\omega(v\mid u,c)].
-$$
+```
 
 Concavity of the logarithm gives
 
-$$
+```math
 \mathbb E_c\log p_\omega(v\mid u,c)
 \leq\log\widetilde p(v\mid u).
-$$
+```
 
 Equality holds when all thoughts with positive probability assign the same probability to this $v$. Optimizing the expected sampled-thought log score can therefore be viewed as optimizing a lower bound on the marginal log score. An increase of a lower bound does not by itself imply that every finite update increases its upper-bounded quantity, especially when the scorer also changes.
 

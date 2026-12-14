@@ -10,17 +10,17 @@ Training with this kind of feedback is commonly called **reinforcement learning 
 
 Let the task specification define the desired success indicator
 
-$$
+```math
 R_\star(x,y)\in\{0,1\}.
-$$
+```
 
 The training program returns
 
-$$
+```math
 R(x,y)=C(x,y),\qquad
 J_C(\theta)=\mathbb E_{x\sim\mathcal D,\,y\sim\pi_\theta}[C(x,y)].
-\tag{17.1}
-$$
+\qquad\text{(17.1)}
+```
 
 If $C=R_\star$, increasing $J_C$ improves success under that specification. If they differ, a policy-gradient algorithm may accurately optimize $J_C$ without improving $\mathbb E[R_\star]$. Correct optimization and a correct reward specification are separate requirements.
 
@@ -42,39 +42,39 @@ This chapter therefore gives most attention to reward validity, sparse success a
 
 Consider two complete responses, both including STOP:
 
-$$
+```math
 y_{\mathrm{good}}=\texttt{D R STOP},\qquad
 y_{\mathrm{bad}}=\texttt{R D U STOP}.
-$$
+```
 
 The first ends at $(1,1)$ and succeeds. The second visits the goal, moves upward, and stops at $(0,1)$, so it fails.
 
 Now introduce a defective verifier that accepts any command text containing the consecutive fragment **R D**. Then
 
-$$
+```math
 (R_\star(y_{\mathrm{good}}),R_\star(y_{\mathrm{bad}}))=(1,0),
 \qquad
 (C(y_{\mathrm{good}}),C(y_{\mathrm{bad}}))=(0,1).
-$$
+```
 
 For this example only, define a softmax over these two candidates with equal initial probabilities. From Chapter 15,
 
-$$
+```math
 \frac{\partial J}{\partial z_i}=\pi_i(R_i-J).
-$$
+```
 
 Using the actual task reward gives
 
-$$
+```math
 \nabla_zJ_\star=(1/4,-1/4),
-$$
+```
 
 whereas using the defective verifier gives
 
-$$
+```math
 \nabla_zJ_C=(-1/4,1/4).
-\tag{17.2}
-$$
+\qquad\text{(17.2)}
+```
 
 The two gradients point in opposite directions. Larger sample groups, lower estimator variance, and improved clipping cannot repair this objective mismatch. They may make the incorrect objective easier to optimize.
 
@@ -90,17 +90,17 @@ An **outcome-supervised reward model**, or **ORM**, is trained using labels atta
 
 For a binary label $d\in\lbrace 0,1\rbrace $, let
 
-$$
+```math
 p_\psi(x,y)=\sigma(r_\psi(x,y))
-$$
+```
 
 and minimize
 
-$$
+```math
 \mathcal L_{\mathrm{ORM}}(\psi)
 =-\mathbb E\left[d\log p_\psi+(1-d)\log(1-p_\psi)\right].
-\tag{17.3}
-$$
+\qquad\text{(17.3)}
+```
 
 The trained probability predicts the outcome label. If a task verifier is cheap and accurate, running it directly is often easier to interpret. A predictive model can be useful when verification is expensive, only some examples have reference answers, or a success estimate is needed before a response is complete.
 
@@ -108,22 +108,22 @@ The trained probability predicts the outcome label. If a task verifier is cheap 
 
 Divide a response into $M$ reasoning steps, with step $m$ ending at token $t_m$. A **process-supervised reward model**, or **PRM**, predicts
 
-$$
+```math
 p_{\psi,m}
 =p_\psi(d_m=1\mid x,a_{1:t_m}).
-\tag{17.4}
-$$
+\qquad\text{(17.4)}
+```
 
 A binary teaching version uses a stepwise cross-entropy loss:
 
-$$
+```math
 \mathcal L_{\mathrm{PRM}}(\psi)
 =-\mathbb E\left[
 \sum_{m=1}^M
 \left(d_m\log p_{\psi,m}+(1-d_m)\log(1-p_{\psi,m})\right)
 \right].
-\tag{17.5}
-$$
+\qquad\text{(17.5)}
+```
 
 Real annotation schemes can include multiple labels, such as correct, incorrect, and uncertain. The number of steps also varies between responses. Averaging over steps and averaging over responses introduce the same weighting issues studied in Chapter 16.
 
@@ -135,25 +135,25 @@ The label definition must therefore precede the PRM loss. *Let's Verify Step by 
 
 A sequence of step scores requires an aggregation rule before it can rank complete responses or act as a terminal reward. Possible rules include
 
-$$
+```math
 S_{\mathrm{sum}}=\sum_m p_{\psi,m},\qquad
 S_{\mathrm{min}}=\min_m p_{\psi,m},\qquad
 S_{\mathrm{prod}}=\prod_m p_{\psi,m}.
-\tag{17.6}
-$$
+\qquad\text{(17.6)}
+```
 
 Suppose every step receives score $0.9$. A two-step response has scores
 
-$$
+```math
 (S_{\mathrm{sum}},S_{\mathrm{min}},S_{\mathrm{prod}})
 =(1.8,0.9,0.81),
-$$
+```
 
 while a five-step response has
 
-$$
+```math
 (4.5,0.9,0.59049).
-$$
+```
 
 The sum rewards additional positively scored steps, the product decreases with more such factors, and the minimum emphasizes the weakest step. These rules express different preferences.
 
@@ -167,9 +167,9 @@ A generative verifier produces an analysis before a score. Its output can contai
 
 Write the verifier's analysis as $z_j\sim g_\psi(\cdot\mid x,y,\mathcal I)$, where $\mathcal I$ is the evaluation rubric, and let $s(z_j)$ extract its score. With $M$ analyses one possible terminal reward is
 
-$$
+```math
 \widehat R_\psi(x,y)=\frac1M\sum_{j=1}^M s(z_j).
-$$
+```
 
 This is an illustrative aggregation rule, not a reconstruction of either model's exact scoring code. Independent draws from the same fixed verifier reduce Monte Carlo variance by a factor of $M$ relative to one draw. They do not remove a shared misconception. A longer criticism also does not prove that the stated error exists.
 
@@ -186,51 +186,51 @@ This optional derivation explains why a continuation-success label estimates the
 
 Human review of every reasoning step can be expensive. Suppose final outcomes are automatically verifiable. Fix a continuation policy $\mu$, independently generate $m$ continuations from prefix $s$, and record terminal success indicators
 
-$$
+```math
 Z_1,\ldots,Z_m\in\{0,1\}.
-$$
+```
 
 The success probability under this particular continuation policy is
 
-$$
+```math
 q^\mu(s)=\Pr_\mu(R_\star=1\mid s).
-$$
+```
 
 A **soft label** uses the observed success fraction:
 
-$$
+```math
 \widehat q(s)=\frac1m\sum_{j=1}^m Z_j,\qquad
 \mathbb E[\widehat q(s)\mid s]=q^\mu(s),\qquad
 \mathrm{Var}[\widehat q(s)\mid s]
 =\frac{q^\mu(s)(1-q^\mu(s))}{m}.
-\tag{17.7}
-$$
+\qquad\text{(17.7)}
+```
 
 Linearity of expectation gives the mean. Independence is additionally needed for the displayed variance:
 
-$$
+```math
 \mathrm{Var}\left(\frac1m\sum_j Z_j\;\middle|\;s\right)
 =\frac1{m^2}\sum_j\mathrm{Var}(Z_j\mid s)
 =\frac{q^\mu(s)(1-q^\mu(s))}{m}.
-$$
+```
 
 With correlated continuations, the first equality includes the additional term
 
-$$
+```math
 \frac{2}{m^2}\sum_{j<k}\mathrm{Cov}(Z_j,Z_k\mid s).
-$$
+```
 
 Copying one continuation four times produces four records but retains the variance of one observation. Cached copies or shared random outcomes are not independent evidence.
 
 These identities also assume a fixed continuation policy and accurate terminal labels. A **hard label** can instead indicate whether any continuation succeeds:
 
-$$
+```math
 d_{\mathrm{hard}}(s)=\mathbb1\left\{\sum_jZ_j>0\right\},
 \qquad
 \mathbb E[d_{\mathrm{hard}}(s)\mid s]
 =1-(1-q^\mu(s))^m.
-\tag{17.8}
-$$
+\qquad\text{(17.8)}
+```
 
 The hard label's distribution depends on both the continuation policy and the sample budget. For outcomes $(1,1,0,0)$, the soft label is $1/2$ and the hard label is $1$. If the true continuation success probability is $0.1$, the probability of a positive hard label is $0.3439$ with four trials and approximately $0.8147$ with sixteen.
 
@@ -248,14 +248,14 @@ A terminal reward arrives only after the response is finished. Dense feedback ca
 
 One reward transformation admits a direct analysis. For a fixed state potential $\Phi(s)$, define
 
-$$
+```math
 r'_t=r_t+\gamma\Phi(s_{t+1})-\Phi(s_t).
-\tag{17.9}
-$$
+\qquad\text{(17.9)}
+```
 
 The discounted return along a trajectory of length $T$ is
 
-$$
+```math
 \begin{aligned}
 G'_1
 &=\sum_{t=1}^T\gamma^{t-1}r'_t\\
@@ -264,8 +264,8 @@ G'_1
 -\gamma^{t-1}\Phi(s_t)\right]\\
 &=G_1-\Phi(s_1)+\gamma^T\Phi(s_{T+1}).
 \end{aligned}
-\tag{17.10}
-$$
+\qquad\text{(17.10)}
+```
 
 The intermediate terms cancel. If every terminal state has $\Phi(s_{T+1})=0$, all returns from the same initial state change by the action-independent constant $-\Phi(s_1)$. Their ranking is preserved. This is the mechanism of potential-based reward shaping [4]. In a finite-horizon task, remaining time can be included in the state when defining the potential.
 
@@ -277,21 +277,21 @@ In the four-cell grid, define the potential of a nonterminal state as the negati
 
 For **R D STOP**, the potential sequence is
 
-$$
+```math
 (-2,-1,0,0).
-$$
+```
 
 The original rewards are $(0,0,1)$, so the shaped rewards are
 
-$$
+```math
 (0+1,\ 0+1,\ 1+0)=(1,1,1).
-$$
+```
 
 For **R STOP**, the potential sequence is
 
-$$
+```math
 (-2,-1,0).
-$$
+```
 
 The original rewards are $(0,0)$ and the shaped rewards are $(1,1)$. Thus the two returns change from $(1,0)$ to $(3,2)$, preserving their difference of $1$.
 
@@ -307,19 +307,19 @@ Arbitrary PRM scores usually do not have the difference form in (17.9). Even val
 
 For a fixed prompt, suppose each independent response succeeds with probability $p$. The probability of finding at least one success in $K$ trials is
 
-$$
+```math
 P_{\mathrm{success}}=1-(1-p)^K.
-\tag{17.11}
-$$
+\qquad\text{(17.11)}
+```
 
 This follows by taking the complement of the all-failure event. Shared search trees, deduplication, and adaptive changes to the sampling policy can violate the independent-identically-distributed assumption and require analysis of the actual joint distribution.
 
 For a binary-reward group, the probability of observing both success and failure is
 
-$$
+```math
 P_{\mathrm{mixed}}=1-p^K-(1-p)^K.
-\tag{17.12}
-$$
+\qquad\text{(17.12)}
+```
 
 For $K\ge1$, the all-success and all-failure events are disjoint. In particular, $K=1$ always gives zero probability of a mixed group; a within-prompt binary comparison requires at least two responses.
 
@@ -333,11 +333,11 @@ Failure to observe success in finitely many trials does not prove that every suc
 
 For logits $z_a(s)$, temperature sampling produces
 
-$$
+```math
 \mu_\tau(a\mid s)=
 \frac{\exp(z_a(s)/\tau)}{\sum_b\exp(z_b(s)/\tau)}.
-\tag{17.13}
-$$
+\qquad\text{(17.13)}
+```
 
 A larger temperature increases the sampling opportunity for some low-probability actions, but may also produce more invalid responses. Task success is not guaranteed to improve. Top $p$ or top $k$ filtering can additionally give some actions probability zero.
 
@@ -345,10 +345,10 @@ Training should record the actual behavior distribution. If responses are sample
 
 Entropy regularization can encourage a more dispersed action distribution. For a finite action set, its conditional value is
 
-$$
+```math
 H(\pi_\theta(\cdot\mid s))
 =-\sum_a\pi_\theta(a\mid s)\log\pi_\theta(a\mid s).
-$$
+```
 
 High entropy measures dispersion, not the usefulness of the actions receiving probability. It can increase by assigning probability to meaningless tokens. Exploration should therefore be evaluated through valid trajectories, successful-task coverage, and computational cost.
 
@@ -366,9 +366,9 @@ Consider extending the grid exercises to three difficulty bands: a one-move goal
 
 These are illustrative estimates, not properties of grid size. A curriculum can give the middle band more training probability while retaining coverage of the others. Let $d_k$ be an adaptive distribution after pilot round $k$, let $d_{\mathrm{target}}$ be the fixed target distribution, and choose $0<\eta<1$. Sample training tasks from
 
-$$
+```math
 q_k=(1-\eta)d_k+\eta d_{\mathrm{target}}.
-$$
+```
 
 The mixture gives every target task with nonzero target probability continued sampling opportunity. It does not make the gradient under $q_k$ equal to the target-distribution gradient. If optimizing that fixed target expectation is essential, importance weighting would additionally require known probabilities, common support and manageable variance. In many curricula the changing training distribution is intentional; fixed evaluation then measures whether the training choice transfers.
 
@@ -407,27 +407,27 @@ Let a state $s$ be a token prefix and an action $a$ be the next token. A full re
 
 For each edge $(s,a)$, store
 
-$$
+```math
 P(s,a)=\pi_\theta(a\mid s),\qquad
 N(s,a)=\text{visit count},
-$$
+```
 
-$$
+```math
 W(s,a)=\text{sum of evaluations backed up through the edge},\qquad
 Q(s,a)=\frac{W(s,a)}{N(s,a)}.
-$$
+```
 
 Set $Q=0$ for an unvisited edge. One simulation consists of four steps.
 
 1. **Selection.** Starting from the root, repeatedly choose an action maximizing
 
-   $$
+   ```math
    a^*=\arg\max_a\left[
    Q(s,a)+c_{\mathrm{puct}}P(s,a)
    \frac{\sqrt{\sum_bN(s,b)}}{1+N(s,a)}
    \right],
-   \tag{17.14}
-   $$
+   \qquad\text{(17.14)}
+   ```
 
    until reaching an unexpanded or terminal node. The constant $c_{\mathrm{puct}}>0$ controls exploration. At any expanded node whose outgoing visit counts are all zero, choose a first edge with the largest prior probability, using a fixed rule to break ties. This convention applies both to the root and to newly expanded internal nodes.
 
@@ -437,41 +437,41 @@ Set $Q=0$ for an unvisited edge. One simulation consists of four steps.
 
 4. **Backup.** Along the visited path, update each edge by
 
-   $$
+   ```math
    N\leftarrow N+1,\qquad W\leftarrow W+v,\qquad Q\leftarrow W/N.
-   \tag{17.15}
-   $$
+   \qquad\text{(17.15)}
+   ```
 
    This is a single-agent, terminal-reward example with $\gamma=1$. The same outcome value is used at every depth. Alternating the sign, as in a two-player zero-sum game, would be inappropriate here.
 
 **A numerical selection and backup.** Suppose the root has candidate actions R and D, with
 
-$$
+```math
 P_R=0.7,\quad P_D=0.3,\quad
 N_R=9,\quad N_D=1,\quad
 Q_R=0.5,\quad Q_D=0.6,
-$$
+```
 
 and $c_{\mathrm{puct}}=1$. Their selection scores are
 
-$$
+```math
 0.5+0.7\frac{\sqrt{10}}{10}\approx0.7214
-$$
+```
 
 and
 
-$$
+```math
 0.6+0.3\frac{\sqrt{10}}2\approx1.0743.
-$$
+```
 
 The next simulation therefore chooses D. If its backed-up value is $v=1$, then $W_D$ changes from $0.6$ to $1.6$ and $N_D$ from $1$ to $2$, giving $Q_D=0.8$. The tree's estimate changes; the policy parameter $\theta$ does not.
 
 After the simulation budget is exhausted, one common decision rule chooses the root action with the most visits. Another samples according to
 
-$$
+```math
 \pi_{\mathrm{search}}(a\mid s)\propto
 N(s,a)^{1/\tau_{\mathrm{search}}}.
-$$
+```
 
 The search distribution generally differs from the original model distribution. Visit counts, original policy probabilities, and neural-network parameters are distinct quantities.
 
@@ -546,10 +546,10 @@ Let the true success probability be $p$. A verifier accepts successful responses
 
 **Solution.**
 
-$$
+```math
 \mathbb E[C]=\alpha p+\eta(1-p)
 =\eta+(\alpha-\eta)p.
-$$
+```
 
 It increases with $p$ when $\alpha>\eta$, is uninformative about $p$ when they are equal, and decreases with $p$ when $\alpha<\eta$. In practice, policy changes can alter the composition of both successful and failed responses, so the fixed-rate assumption must be checked.
 

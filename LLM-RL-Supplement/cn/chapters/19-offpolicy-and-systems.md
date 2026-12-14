@@ -27,13 +27,13 @@ $\pi_{\mathrm{ref}}$ 决定“偏离参考模型多少”的正则代价，通�
 
 设原始模型概率为 $\pi_{\mathrm{old}}(a\mid s)$。只应用温度 $\tau_{\mathrm{temp}}>0$ 时，
 
-$$
+```math
 \mu(a\mid s)
 =
 \frac{\pi_{\mathrm{old}}(a\mid s)^{1/\tau_{\mathrm{temp}}}}
 {\sum_b\pi_{\mathrm{old}}(b\mid s)^{1/\tau_{\mathrm{temp}}}}.
-\tag{19.1}
-$$
+\qquad\text{(19.1)}
+```
 
 温度采用另一个符号，避免与序列长度 $T$ 混淆。
 
@@ -45,13 +45,13 @@ $$
 
 top-k 或 nucleus/top-p 从部分候选 token 中采样，再在保留集合内归一化。[3] 设保留集合为 $\mathcal A_s$，则行为分布为
 
-$$
+```math
 \mu(a\mid s)
 =
 \frac{\widetilde\pi(a\mid s)\mathbf 1\{a\in\mathcal A_s\}}
 {\sum_{b\in\mathcal A_s}\widetilde\pi(b\mid s)},
-\tag{19.2}
-$$
+\qquad\text{(19.2)}
+```
 
 其中 $\widetilde\pi$ 可以已经应用温度。被排除的动作概率为零。这个零概率会决定哪些重要性采样恒等式仍然成立。
 
@@ -61,7 +61,7 @@ $$
 
 给定状态 $s$，若所有满足 $\pi(a\mid s)>0$ 的动作都满足 $\mu(a\mid s)>0$，则
 
-$$
+```math
 \begin{aligned}
 \mathbb E_{a\sim\pi}[f(a)]
 &=\sum_a\pi(a\mid s)f(a)\\
@@ -70,18 +70,18 @@ $$
 &=\mathbb E_{a\sim\mu}
 \left[\frac{\pi(a\mid s)}{\mu(a\mid s)}f(a)\right].
 \end{aligned}
-\tag{19.3}
-$$
+\qquad\text{(19.3)}
+```
 
 等式来自对同一个求和式乘除 $\mu$，不需要奖励函数具有特殊形式。支持条件则不能省略。
 
 对第 19.2 节的温度例子，修正比率为 $(1.2,0.6)$，所以
 
-$$
+```math
 \mathbb E_\mu[\text{比率}\times R]
 =
 \frac23(1.2)(0)+\frac13(0.6)(1)=0.2.
-$$
+```
 
 这恢复了原始目标策略的期望。
 
@@ -91,7 +91,7 @@ $$
 
 考虑一条包含 $T$ 个决策的完整轨迹。这里的决策既可以是 token，也可以是第 18 章的整轮动作，但前后必须使用相同粒度。假定目标策略与行为策略共享初始任务分布、环境转移和固定奖励规则，轨迹概率比为
 
-$$
+```math
 w(\tau)
 =
 \frac{p_\theta(\tau)}{p_\mu(\tau)}
@@ -99,8 +99,8 @@ w(\tau)
 \prod_{t=1}^{T}
 \frac{\pi_\theta(a_t\mid s_t)}
 {\mu_t(a_t\mid s_t)}.
-\tag{19.4}
-$$
+\qquad\text{(19.4)}
+```
 
 行为策略允许随时间变化；$\mu_t$ 应表示生成该动作时的实际条件分布，包括有关历史和采样器状态。外部工具观测的概率在分子分母中抵消，因为环境没有变。比较还须使用相同的任务时域与结束约定。改变任务预算，或只保留采集截止前完成的轨迹，会改变记录结果的分布，通常不能仅靠动作概率比修正。
 
@@ -110,14 +110,14 @@ $$
 
 对固定奖励和有限时域，在支持条件成立时，
 
-$$
+```math
 J(\theta)=\mathbb E_{\tau\sim\mu}[w(\tau)R(\tau)],
-\tag{19.5}
-$$
+\qquad\text{(19.5)}
+```
 
 以及
 
-$$
+```math
 \nabla_\theta J
 =
 \mathbb E_{\tau\sim\mu}
@@ -126,26 +126,26 @@ w(\tau)R(\tau)
 \sum_{t=1}^{T}\nabla_\theta
 \log\pi_\theta(a_t\mid s_t)
 \right].
-\tag{19.6}
-$$
+\qquad\text{(19.6)}
+```
 
 行为分布在本次更新中视为固定。式（19.6）解释了旧轨迹在数学上如何用于新策略：整条轨迹都要按新旧发生概率重新加权。
 
 实现可以直接对式（19.5）的样本目标求导，也可以构造局部损失
 
-$$
+```math
 L_{\mathrm{local}}
 =
 -\mathrm{sg}[wR]\sum_t\log\pi_\theta(a_t\mid s_t).
-\tag{19.7}
-$$
+\qquad\text{(19.7)}
+```
 
 后者的**负梯度**等于式（19.6）的样本估计：
 
-$$
+```math
 -\nabla_\theta L_{\mathrm{local}}
 =wR\sum_t\nabla_\theta\log\pi_\theta(a_t\mid s_t).
-$$
+```
 
 因此，最小化 $L_{\mathrm{local}}$ 对应沿 $J$ 的估计梯度上升。这里必须停止 $wR$ 的梯度。如果既通过 $w$ 求导，又通过额外乘上的 $\log\pi_\theta$ 求导，就会得到另一项梯度，偏离所写的估计器。
 
@@ -155,11 +155,11 @@ $$
 
 实际计算通常先累加对数：
 
-$$
+```math
 \log w=\sum_t
 \left(\log\pi_\theta(a_t\mid s_t)-\log\mu_t(a_t\mid s_t)\right).
-\tag{19.8}
-$$
+\qquad\text{(19.8)}
+```
 
 这可以减少数值溢出，却不会消除统计方差。
 
@@ -167,10 +167,10 @@ $$
 
 如果把权重裁到上限 1，期望变为
 
-$$
+```math
 0.8(0.5)(0)+0.2(1)(1)=0.2.
-\tag{19.9}
-$$
+\qquad\text{(19.9)}
+```
 
 裁剪降低大权重的影响，同时破坏原来的无偏恒等式。这个例子中的裁剪误差恰好很大；具体任务中误差大小取决于奖励和比率的联合分布。
 
@@ -179,11 +179,11 @@ $$
 
 自归一化估计器写为
 
-$$
+```math
 \widehat J_{\mathrm{SN}}
 =
 \frac{\sum_i w_iR_i}{\sum_iw_i}.
-$$
+```
 
 它可以让权重总和保持为 1，但分子分母都是随机变量，一般不具有有限样本无偏性。在适当条件下，它可以一致地逼近目标期望。若权重先被截断，极限通常对应截断后重新归一化的分布，不能再直接套用原始目标的结论。
 
@@ -197,14 +197,14 @@ $$
 
 考虑
 
-$$
+```math
 \mathbb E_{s\sim d_\mu,a\sim\mu}
 \left[
 \frac{\pi_\theta(a\mid s)}{\mu(a\mid s)}
 A_{\mathrm{old}}(s,a)
 \right].
-\tag{19.10}
-$$
+\qquad\text{(19.10)}
+```
 
 比率把 $a\mid s$ 的分布从 $\mu$ 改为 $\pi_\theta$；外层状态分布仍是 $d_\mu$，并未变为 $d_{\pi_\theta}$。PPO 使用冻结快照数据和局部代理目标，再通过裁剪控制更新幅度。[4] 在合适的同策略基点，它可以与原目标具有相应的一阶联系；这不等于对任意远离采样策略的参数都提供完整轨迹无偏修正。
 
@@ -228,38 +228,38 @@ V-trace 是 IMPALA 提出的价值估计方法。[1] 本节采用状态表征充
 
 先设某段轨迹为 $t=1,\ldots,T$。令
 
-$$
+```math
 \gamma_t=\gamma(1-d_t),
-$$
+```
 
 其中真实终止时 $d_t=1$。有限回合可以取 $\gamma=1$；无限时域的经典收敛论证使用相应折扣及覆盖条件。
 
 定义真实行为比率
 
-$$
+```math
 \varrho_t=
 \frac{\pi_\theta(a_t\mid s_t)}
 {\mu_t(a_t\mid s_t)}.
-$$
+```
 
 为了与 PPO 的 $\rho_t=\pi_\theta/\pi_{\mathrm{old}}$ 区分，这里使用 $\varrho_t$。再取两个上限，常用设置满足 $0<\bar c\leq1$、$\bar c\leq\bar\rho$：
 
-$$
+```math
 \widetilde\rho_t=\min(\bar\rho,\varrho_t),
 \qquad
 c_t=\min(\bar c,\varrho_t).
-\tag{19.11}
-$$
+\qquad\text{(19.11)}
+```
 
 截断加权的 TD 残差为
 
-$$
+```math
 \delta_t^V
 =
 \widetilde\rho_t
 \left[r_t+\gamma_tV_\phi(s_{t+1})-V_\phi(s_t)\right].
-\tag{19.12}
-$$
+\qquad\text{(19.12)}
+```
 
 $\widetilde\rho_t$ 控制本步动作样本对残差的贡献；$c_t$ 控制未来残差向更早状态传播的强度。
 
@@ -267,7 +267,7 @@ $\widetilde\rho_t$ 控制本步动作样本对残差的贡献；$c_t$ 控制未�
 
 V-trace 目标为
 
-$$
+```math
 v_s
 =
 V_\phi(s_s)
@@ -275,18 +275,18 @@ V_\phi(s_s)
 \sum_{t=s}^{T}
 \left(\prod_{i=s}^{t-1}\gamma_i c_i\right)
 \delta_t^V,
-\tag{19.13}
-$$
+\qquad\text{(19.13)}
+```
 
 空乘积定义为 1。把第一项拆开，余下部分提出 $\gamma_sc_s$，得到
 
-$$
+```math
 v_s
 =
 V_\phi(s_s)+\delta_s^V
 +\gamma_sc_s\left[v_{s+1}-V_\phi(s_{s+1})\right].
-\tag{19.14}
-$$
+\qquad\text{(19.14)}
+```
 
 式（19.14）可以从后向前计算。若这一段在真实终止状态结束，后继价值为零；若只是数据分片结束，则以该分片边界的 $V_\phi$ 自举。把两者混用会改变价值目标。
 
@@ -296,13 +296,13 @@ $$
 
 本小节另外固定目标策略 $\pi_\theta$ 和平稳行为策略 $\mu$，假设目标动作支持包含于行为支持，并采用相应的理想表格与折扣条件。此时 V-trace 的价值固定点对应
 
-$$
+```math
 \pi_{\bar\rho}(a\mid s)
 =
 \frac{\min\{\bar\rho\,\mu(a\mid s),\pi_\theta(a\mid s)\}}
 {\sum_b\min\{\bar\rho\,\mu(b\mid s),\pi_\theta(b\mid s)\}}.
-\tag{19.15}
-$$
+\qquad\text{(19.15)}
+```
 
 若不截断 $\widetilde\rho$，即 $\bar\rho\to\infty$，这个策略恢复为目标策略 $\pi_\theta$。有限的 $\bar\rho$ 一般改变固定点。$c_t$ 主要控制轨迹传播及收敛、方差性质，在上述理论条件下不会另行改变式（19.15）中的目标策略。[1]
 
@@ -314,20 +314,20 @@ $$
 
 仍用 $\mu=(0.8,0.2)$、$\pi=(0.4,0.6)$、奖励 $(0,1)$，并设 $\bar\rho=1$。式（19.15）先得到未归一化权重 $(0.4,0.2)$，再归一化为
 
-$$
+```math
 \pi_{\bar\rho}=(2/3,1/3).
-$$
+```
 
 因此单步终止问题的 V-trace 固定点价值是 $1/3$。
 
 也可以直接从更新方程求解。固定点满足
 
-$$
+```math
 0=
 \mathbb E_\mu[\widetilde\rho(R-V)]
 =
 0.2-0.6V,
-$$
+```
 
 所以 $V=1/3$。第 19.4 节直接计算的裁剪奖励平均是 $\mathbb E_\mu[\widetilde\rho R]=0.2$。二者不同，因为 V-trace 还对被减去的 $V$ 加权，并求解这个 TD 更新的零点。把它们都叫“裁剪重要性采样结果”会掩盖关键差异。
 
@@ -335,52 +335,52 @@ $$
 
 考虑一段两步轨迹，第二步后真实终止，取 $\gamma=1$：
 
-$$
+```math
 V_\phi(s_1)=0.4,\quad
 V_\phi(s_2)=0.5,\quad
 V_\phi(s_3)=0,
-$$
+```
 
-$$
+```math
 r_1=0,\quad r_2=1,\quad
 \varrho_1=2,\quad \varrho_2=0.5,
 \quad\bar\rho=\bar c=1.
-$$
+```
 
 第一步和第二步的截断比率分别为 1 和 $0.5$。先计算末尾：
 
-$$
+```math
 \delta_2^V=0.5(1-0.5)=0.25,
 \qquad
 v_2=0.5+0.25=0.75.
-$$
+```
 
 再计算前一步：
 
-$$
+```math
 \delta_1^V=1(0+0.5-0.4)=0.1,
-$$
+```
 
-$$
+```math
 v_1=0.4+0.1+1(0.75-0.5)=0.75.
-$$
+```
 
 这两个目标用于训练价值函数。actor 可以使用
 
-$$
+```math
 \widehat A_t^{\mathrm{VT}}
 =
 \widetilde\rho_t^{\mathrm{pg}}
 \left[r_t+\gamma_tv_{t+1}-V_\phi(s_t)\right],
-\tag{19.16}
-$$
+\qquad\text{(19.16)}
+```
 
 其中 $\widetilde\rho_t^{\mathrm{pg}}$ 是策略梯度使用的截断比率，可以另设上限。本例令它与 $\widetilde\rho_t$ 相同，得到
 
-$$
+```math
 \widehat A_1^{\mathrm{VT}}=0.35,\qquad
 \widehat A_2^{\mathrm{VT}}=0.25.
-$$
+```
 
 应使用下一状态的修正目标 $v_{t+1}$ 构造动作价值近似，再减当前基线。不能无说明地把 $v_t-V_\phi(s_t)$ 当成完全相同的 actor 优势。DeepMind 的 RLax 实现也明确区分价值误差、Q 值估计和策略梯度优势。[5]
 
@@ -430,12 +430,12 @@ Learner：
 
 设任务原分布为 $D(x)$。如果训练器只采用某个时间窗口内完成的任务，而任务 $x$ 在窗口内完成的概率为 $c(x)$，接收的数据分布可能近似为
 
-$$
+```math
 D_{\mathrm{received}}(x)
 =
 \frac{D(x)c(x)}{\sum_{x'}D(x')c(x')}.
-\tag{19.17}
-$$
+\qquad\text{(19.17)}
+```
 
 容易题或短回答更快完成时，它们会获得更高权重。这个推导是对选择机制的分析，并非声称所有异步实现都有此偏差。完整消费已提交任务、显式处理超时和固定评估分布，可以减少这种含义不清的分布变化。
 
@@ -467,12 +467,12 @@ $$
 
 一个常用诊断量是权重有效样本量：
 
-$$
+```math
 \mathrm{ESS}
 =
 \frac{(\sum_{i=1}^{N}w_i)^2}{\sum_{i=1}^{N}w_i^2}.
-\tag{19.18}
-$$
+\qquad\text{(19.18)}
+```
 
 权重相同且非零时 ESS 为 $N$，权重集中在少数样本时会显著减小。若全部权重为零，分母为零，应报告本批样本没有正目标权重，不能给出正常 ESS 数值；这本身还不能证明整体分布违反支持条件。归一化版本为 $\mathrm{ESS}/N$。它可以提示权重退化，但不是实际独立样本数的普遍精确等式；重复轨迹、组内相关性、奖励方差和价值误差都可能影响学习，而没有被这个单一数值完整表达。
 

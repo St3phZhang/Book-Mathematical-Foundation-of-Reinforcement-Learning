@@ -25,80 +25,82 @@ The experiment checks mathematical expressions and finite-policy optimization. I
 
 ## 21.3 Experiment 1: KL-regularized policy optimization and population DPO
 
+The next two experiments test different claims. Here we check a common analytic optimum and the paths of two optimization procedures. Section 21.4 instead freezes a policy and checks the expectation of a gradient estimator.
+
 ### 21.3.1 Establishing an independently computable answer
 
 Use the three grid responses from Chapter 11 and the reference probabilities
 
-$$
+```math
 \pi_{\mathrm{ref}}=(0.5,0.25,0.25).
-$$
+```
 
 To distinguish the two successful routes, this experiment deliberately uses the optimization reward $R=(2,1,0)$ and sets $\beta=1$. The original navigation-success indicator remains $(1,1,0)$. We record these quantities separately: a preference score and a task success rate answer different questions.
 
 By the derivation in Chapter 12, the exact optimal policy is
 
-$$
+```math
 \pi_i^*=\frac{\pi_{\mathrm{ref},i}e^{R_i}}
 {\sum_j\pi_{\mathrm{ref},j}e^{R_j}}
 \approx(0.79897261,0.14696280,0.05406459).
-\tag{21.1}
-$$
+\qquad\text{(21.1)}
+```
 
 This gives a target that can be computed without either optimization routine. We next approach it in two ways.
 
 The first method uses the exact gradient of
 
-$$
+```math
 J(\theta)=\sum_i\pi_{\theta,i}R_i
 -\beta\sum_i\pi_{\theta,i}\log\frac{\pi_{\theta,i}}{\pi_{\mathrm{ref},i}}.
-\tag{21.2}
-$$
+\qquad\text{(21.2)}
+```
 
 Let
 
-$$
+```math
 f_i=R_i-\beta\log\frac{\pi_{\theta,i}}{\pi_{\mathrm{ref},i}}.
-$$
+```
 
 For softmax logits, $\partial\pi_j/\partial\theta_i=\pi_j(\mathbf1\lbrace i=j\rbrace -\pi_i)$. Differentiating (21.2) initially gives an additional $-\beta$ inside each coefficient. This constant disappears because $\sum_j\partial\pi_j/\partial\theta_i=0$. The resulting gradient is
 
-$$
+```math
 \frac{\partial J}{\partial\theta_i}
 =\pi_{\theta,i}\left(f_i-\sum_j\pi_{\theta,j}f_j\right).
-\tag{21.3}
-$$
+\qquad\text{(21.3)}
+```
 
 The second method constructs every unordered response pair and uses its true Bradley–Terry comparison probability $q_{ij}=\sigma(R_i-R_j)$. It minimizes the *population* binary cross-entropy, rather than using one randomly drawn preference label. Define
 
-$$
+```math
 \Delta_{ij}=\beta\left[
 \log\frac{\pi_{\theta,i}}{\pi_{\mathrm{ref},i}}
 -\log\frac{\pi_{\theta,j}}{\pi_{\mathrm{ref},j}}\right].
-$$
+```
 
 The loss for a pair is
 
-$$
+```math
 \mathcal L_{ij}
 =-q_{ij}\log\sigma(\Delta_{ij})
 -(1-q_{ij})\log(1-\sigma(\Delta_{ij})).
-\tag{21.4}
-$$
+\qquad\text{(21.4)}
+```
 
 The training objective gives each of the three unordered pairs weight $1/3$:
 
-$$
+```math
 \mathcal L_{\mathrm{DPO}}(\theta)
 =\frac13\left(\mathcal L_{AB}+\mathcal L_{AC}+\mathcal L_{BC}\right).
-$$
+```
 
 The reported learning rate applies to this mean loss. Since $\log\pi_i-\log\pi_j=\theta_i-\theta_j$, each pair's gradient simplifies to
 
-$$
+```math
 \nabla_\theta\mathcal L_{ij}
 =\beta[\sigma(\Delta_{ij})-q_{ij}](e_i-e_j),
-\tag{21.5}
-$$
+\qquad\text{(21.5)}
+```
 
 where $e_i$ is the unit vector indexed by $i$. Thus we can check both gradients independently of automatic differentiation. At (21.1), $\Delta_{ij}=R_i-R_j$, so every pair has its population-optimal predicted probability. This is the conditional relationship between KL-regularized RL and DPO established in Chapter 14 and the original DPO paper. [3]
 
@@ -122,19 +124,19 @@ The left panel compares the common KL-regularized objective. The right panel sho
 
 Restore the binary task reward $R=(1,1,0)$ and fix the policy at $(0.5,0.25,0.25)$. Chapter 11 gives the exact logit gradient
 
-$$
+```math
 g=(0.125,0.0625,-0.1875).
-\tag{21.6}
-$$
+\qquad\text{(21.6)}
+```
 
 Take a group size of $K=4$ and draw responses independently. There are $3^4=81$ ordered groups. Write a group as $\mathsf g=(i_1,i_2,i_3,i_4)\in\lbrace A,B,C\rbrace ^4$, with probability $P(\mathsf g)=\prod_{k=1}^4\pi_{i_k}$. For advantages $A_k(\mathsf g)$, enumerate
 
-$$
+```math
 \widehat g(\mathsf g)=\frac14\sum_{k=1}^4
  A_k(\mathsf g)(e_{i_k}-\pi),\qquad
 \mathbb E[\widehat g]=\sum_{\mathsf g\in\{A,B,C\}^4}
  P(\mathsf g)\widehat g(\mathsf g).
-$$
+```
 
 For example, $(A,B,C,C)$ has probability $(1/2)(1/4)^3=1/128$. Its rewards are $(1,1,0,0)$, with mean $1/2$ and population standard deviation $1/2$. Standardization gives advantages $(1,1,-1,-1)$, so its estimate is $(1/4,1/4,-1/2)$ and its contribution to the sum is $(1/512,1/512,-1/256)$. Repeating this calculation over all ordered groups gives the exact expectation; a large Monte Carlo run is unnecessary.
 
@@ -161,24 +163,24 @@ Consider a trajectory segment with rewards $(0,1)$ and value estimates $(0.4,0.7
 
 If the second step truly terminates the task, its successor value is zero. Hence
 
-$$
+```math
 \delta_2=1-0.7=0.3,\qquad
 \delta_1=0+0.7-0.4=0.3,
-$$
+```
 
-$$
+```math
 \widehat A_2=0.3,\qquad
 \widehat A_1=0.3+0.9(0.3)=0.57.
-\tag{21.7}
-$$
+\qquad\text{(21.7)}
+```
 
 Suppose instead that only the collection window ends. The task permits continuation, and the boundary state has bootstrap value 0.5. Then
 
-$$
+```math
 \delta_2=1+0.5-0.7=0.8,\qquad
 (\widehat A_1,\widehat A_2)=(1.02,0.8).
-\tag{21.8}
-$$
+\qquad\text{(21.8)}
+```
 
 Either result can be correct for its task definition. If the environment's token budget defines genuine termination, the terminal treatment applies. If the training system merely cuts a continuing trajectory into fragments, the continuation value applies. A single undifferentiated “timeout” flag loses this distinction.
 
@@ -186,11 +188,11 @@ Either result can be correct for its task definition. If the environment's token
 
 Use the two-action example in Chapter 19. The behavior policy is $\mu=(0.8,0.2)$, the target policy is $\pi=(0.4,0.6)$, and the rewards are $(0,1)$. Expected reward is 0.2 under the behavior policy and 0.6 under the target. Exact importance weights are $(0.5,3)$, giving
 
-$$
+```math
 \mathbb E_\mu\left[\frac\pi\mu R\right]
 =0.8(0.5)(0)+0.2(3)(1)=0.6.
-\tag{21.9}
-$$
+\qquad\text{(21.9)}
+```
 
 Capping these weights at one changes the unnormalized weighted mean to 0.2. The V-trace fixed-point policy is a separate object. With cap one, its mass is proportional to $\min(\mu,\pi)=(0.4,0.2)$, which normalizes to $(2/3,1/3)$. Its one-step value is $1/3$, not 0.2. The unnormalized clipped reward estimate and the normalized effective policy's value must not be interchanged. The fixed-point statement also carries the tabular, stationary-policy assumptions explained in Chapter 19. [5]
 
@@ -214,29 +216,29 @@ A useful order of verification is:
 
 For a fixed input, suppose each independent generation succeeds with probability $p$. The probability that at least one of $k$ generations succeeds is
 
-$$
+```math
 \mathrm{pass}@k=1-(1-p)^k.
-\tag{21.10}
-$$
+\qquad\text{(21.10)}
+```
 
 This measures whether the candidate set contains a successful answer. A deployed system must also select an answer. If its selector cannot identify the successful candidate, the actual delivered-answer success rate can be lower. Report candidate coverage and the result of the selection procedure separately.
 
 If $n$ responses are sampled for a problem and $c$ succeed, a commonly used estimator is [1]
 
-$$
+```math
 \widehat{\mathrm{pass}@k}
 =1-\frac{\binom{n-c}{k}}{\binom nk},\qquad n\geq k.
-\tag{21.11}
-$$
+\qquad\text{(21.11)}
+```
 
 The ratio counts the fraction of subsets of size $k$ containing only failures. Subtracting it from one gives the fraction containing at least one success. If $n-c<k$, the number of all-failure subsets is zero.
 
 **Why is this an unbiased estimator of (21.10)?** Fix the problem and generation protocol. Let $X_i$ indicate success of response $i$, with $X_1,\ldots,X_n$ independently distributed as $\mathrm{Bernoulli}(p)$. For an index set $S$ of size $k$, the all-failure indicator is
 
-$$
+```math
 I_S=\prod_{i\in S}(1-X_i),\qquad
 \mathbb E[I_S]=(1-p)^k.
-$$
+```
 
 Average $I_S$ over all $\binom nk$ subsets. Its observed value is exactly $\binom{n-c}{k}/\binom nk$. By linearity of expectation, (21.11) therefore has expectation $1-(1-p)^k$. The subsets overlap, but independence *between subsets* is unnecessary for this mean calculation. Independence of the original generation outcomes supplies the product expectation.
 
@@ -272,10 +274,10 @@ For a bootstrap over problems, resample each problem together with all its assoc
 
 **Example 21.2: A paired comparison.** On 100 common problems, both models answer 60 correctly, only A answers 10 correctly, only B answers 20 correctly, and neither answers the remaining 10 correctly. A and B have success rates 0.70 and 0.80, with difference 0.10. Define
 
-$$
+```math
 d_x=\mathbf1\{\text{B succeeds on }x\}
 -\mathbf1\{\text{A succeeds on }x\}.
-$$
+```
 
 There are 20 values of $1$, 10 values of $-1$, and 70 values of $0$. A paired problem bootstrap resamples complete problem records and recomputes $\bar d$. It should not independently resample A's and B's outcomes. Keeping the pairs preserves which problems are easy for both models and which only one can solve. If all test problems are fixed and the question concerns repeated-generation variability, fresh generations or an explicit generation model are required. A problem bootstrap addresses a different source of uncertainty.
 
@@ -285,10 +287,10 @@ For an explanation or an assistant conversation, there may be no executable corr
 
 Let $N$ be the number of prompt-level comparisons, $W$ the wins of the new policy, and $T$ the ties. A tie-adjusted score is
 
-$$
+```math
 \widehat w=\frac{W+\tfrac12T}{N}.
-\tag{21.12}
-$$
+\qquad\text{(21.12)}
+```
 
 For 100 prompts with 55 wins, 20 ties, and 25 losses, $\widehat w=0.65$. It is a score under the chosen rubric and tie convention, not a 65% probability that every claim is true. If several judges score one prompt, first specify how their judgments are aggregated, and retain that prompt as the cluster when estimating uncertainty. Report tie rate and agreement rather than hiding disagreements inside one average.
 
@@ -325,10 +327,10 @@ For multi-domain or multi-teacher training, inspect each domain and effort level
 
 Candidate coverage and repeated execution reliability answer different questions. Under independent, identically configured attempts with success probability $p$, the probability that at least one of $k$ attempts succeeds is $1-(1-p)^k$, while the probability that *all* $k$ attempts succeed is
 
-$$
+```math
 P(\text{all }k\text{ attempts succeed})=p^k.
-\tag{21.13}
-$$
+\qquad\text{(21.13)}
+```
 
 At $p=0.8$ and $k=5$, these are $0.99968$ and $0.32768$. The second quantity is useful when repeated reliable execution matters. Across heterogeneous tasks, compute each task's statistic before averaging; $(\mathbb E p)^k$ generally differs from $\mathbb E[p^k]$. Shared caches, adaptive retries, or changing external services also invalidate the simple independence model.
 

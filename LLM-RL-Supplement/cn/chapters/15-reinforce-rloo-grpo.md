@@ -16,23 +16,23 @@
 
 给定输入 $x$，策略按第 11 章的有限生成预算输出回答；样本空间同时包含正常终止和明确标记的截断结果：
 
-$$
+```math
 y=(a_1,\ldots,a_T),\qquad
 \pi_\theta(y\mid x)=\prod_{t=1}^{T}\pi_\theta(a_t\mid s_t),
 \quad s_t=(x,a_{<t}).
-\tag{15.1}
-$$
+\qquad\text{(15.1)}
+```
 
 长度 $T$ 只计算实际采样的动作，包含已生成的 EOS；达到预算却未生成 EOS 时，不额外补入一个动作。先固定 $x$，考虑目标
 
-$$
+```math
 J_x(\theta)=\sum_y\pi_\theta(y\mid x)R(x,y).
-\tag{15.2}
-$$
+\qquad\text{(15.2)}
+```
 
 在可交换求和与求导的条件下，使用 $\nabla p=p\nabla\log p$ 得
 
-$$
+```math
 \begin{aligned}
 \nabla_\theta J_x
 &=\sum_y \pi_\theta(y\mid x)R(x,y)
@@ -41,8 +41,8 @@ $$
   \left[R(x,y)\sum_{t=1}^{T}
   \nabla_\theta\log\pi_\theta(a_t\mid s_t)\right].
 \end{aligned}
-\tag{15.3}
-$$
+\qquad\text{(15.3)}
+```
 
 再对 $x\sim\mathcal D$ 取期望，就得到整个训练分布上的策略梯度。这个公式允许我们先生成离散 token，计算奖励，再对这些 token 的对数概率求导。求导经过概率模型，不需要对离散采样操作或校验程序求导。
 
@@ -50,22 +50,22 @@ $$
 
 假设导航回答是 `R D STOP`，最终成功奖励为 $1$。式 (15.3) 中的梯度是
 
-$$
+```math
 \nabla\log\pi_\theta(R\mid x)
 +\nabla\log\pi_\theta(D\mid x,R)
 +\nabla\log\pi_\theta(STOP\mid x,R,D).
-$$
+```
 
 三项的系数相同，各项对应的前缀和动作不同。模型增大整条成功路径的概率，就会同时影响这些条件分布。这个估计器在期望意义上成立，但单个成功样本无法告诉我们哪一步最关键。这正是终局奖励的信用分配难点。
 
 若存在逐步奖励，利用因果关系可把整段回报替换成从当前 token 开始的收益
 
-$$
+```math
 G_t=\sum_{u=t}^{T}r_u,
 \qquad
 g=\sum_tG_t\nabla\log\pi_\theta(a_t\mid s_t).
-\tag{15.4}
-$$
+\qquad\text{(15.4)}
+```
 
 已经发生的奖励不会因后面的动作改变，因此删去这些过去奖励不改变期望梯度。只有终局任务奖励时，所有 $G_t$ 都等于 $R$；存在逐 token KL 惩罚时，各位置的收益则可能不同。
 
@@ -81,18 +81,18 @@ $$
 
 这里只用三个整段候选的 softmax 策略做手算。令 logits 为 $z_A,z_B,z_C$，概率为 $p_j=e^{z_j}/\sum_ke^{z_k}$。当前平均奖励是
 
-$$
+```math
 J=0.5+0.25=0.75.
-$$
+```
 
 由 $\partial\log p_i/\partial z_j=\mathbf1\lbrace i=j\rbrace -p_j$ 可得
 
-$$
+```math
 \frac{\partial J}{\partial z_j}=p_j(R_j-J),
 \qquad
 \nabla_zJ=(0.125,\ 0.0625,\ -0.1875).
-\tag{15.5}
-$$
+\qquad\text{(15.5)}
+```
 
 两个成功回答的 logit 都应增加，失败回答的 logit 应减少。后文各种估计器最终都应与这个明确的目标比较。对一次随机采样得到的梯度与式 (15.5) 不一致，不等于估计器有偏；有偏与否要比较重复采样后的期望。
 
@@ -100,19 +100,19 @@ $$
 
 令 $b(x)$ 不依赖当前随机回答 $y$。因为
 
-$$
+```math
 \mathbb E_y[\nabla\log\pi_\theta(y\mid x)]
 =\sum_y\nabla\pi_\theta(y\mid x)
 =\nabla1=0,
-$$
+```
 
 所以
 
-$$
+```math
 \mathbb E_y[(R(x,y)-b(x))\nabla\log\pi_\theta(y\mid x)]
 =\nabla J_x.
-\tag{15.6}
-$$
+\qquad\text{(15.6)}
+```
 
 这就是原书第 10 章基线不变性的整段版本。减去基线把“奖励有多大”转换成“奖励相对一个参照高多少”，同时保留期望梯度。
 
@@ -120,21 +120,21 @@ $$
 
 REINFORCE 的训练损失因此常写成
 
-$$
+```math
 L_{\mathrm{RF}}=-\frac1N\sum_{i=1}^{N}
 \mathrm{sg}(R_i-b_i)\log\pi_\theta(y_i\mid x_i),
-\tag{15.7}
-$$
+\qquad\text{(15.7)}
+```
 
 其中 $\mathrm{sg}$ 表示只保留数值、停止梯度。最小化此损失相当于沿估计的奖励梯度上升。
 
 基线保留了均值，为什么还值得使用？沿用式 (15.5) 的三个候选，令一次采样的梯度为 $g_b=(R-b)(e_y-p)$。把三个可能结果分别按概率 $0.5,0.25,0.25$ 加权，可以计算其总方差：
 
-$$
+```math
 \mathrm{tr}\,\mathrm{Cov}(g_b)
 =\mathbb E\|g_b\|^2-\|\mathbb E g_b\|^2
 =0.3515625-0.8125b+0.625b^2.
-$$
+```
 
 | 基线 $b$ | 梯度均值 | 总方差 |
 |---|---|---:|
@@ -150,23 +150,23 @@ $$
 
 固定 $x$，记 $u(y)=\nabla\log\pi_\theta(y\mid x)$。由于基线不改变梯度均值，最小化梯度估计的总方差等价于最小化
 
-$$
+```math
 \mathbb E[(R-b)^2\|u\|^2].
-$$
+```
 
 记上式为 $F(b)$。对 $b$ 求导得
 
-$$
+```math
 F'(b)=2\mathbb E[(b-R)\|u\|^2]
 =2b\mathbb E\|u\|^2-2\mathbb E[R\|u\|^2].
-$$
+```
 
 当 $\mathbb E\Vert u\Vert ^2>0$ 时，$F''(b)=2\mathbb E\Vert u\Vert ^2>0$，所以令 $F'(b)=0$ 得到唯一的最小值：
 
-$$
+```math
 b^*(x)=\frac{\mathbb E[R\|u\|^2]}{\mathbb E[\|u\|^2]}.
-\tag{15.8}
-$$
+\qquad\text{(15.8)}
+```
 
 当 $R$ 与 $\Vert u\Vert ^2$ 的协方差为零时，$b^\ast$ 等于普通平均奖励；梯度平方范数为常数就是一个充分条件。前面的数值例子给出 $\mathbb E[R\Vert u\Vert ^2]=0.40625$、$\mathbb E\Vert u\Vert ^2=0.625$，因此 $b^\ast=0.65$。若 $\mathbb E\Vert u\Vert ^2=0$，该状态下的 score 梯度几乎处处为零，所有基线都给出零梯度，无需使用分式。均值基线容易获得，通常有用，但不能由“接近平均奖励”直接推出“达到最小方差”。
 
@@ -176,10 +176,10 @@ $$
 
 ReMax 的核心选择是：对同一输入另行生成贪心回答 $y_{\mathrm{greedy}}$，令
 
-$$
+```math
 b(x)=R(x,y_{\mathrm{greedy}}).
-\tag{15.9}
-$$
+\qquad\text{(15.9)}
+```
 
 更新仍来自随机生成的回答，贪心回答主要用于构造基线。[15.5] 若贪心回答已经成功，其他成功回答的任务优势为零，失败回答受到负向更新；若贪心回答失败，采样到的成功回答仍获得正向更新。一次额外生成换来了一个与题目相关的基线。它不保证优于价值网络或样本均值，且不能把贪心回答同时当作未经分布修正的随机样本使用。
 
@@ -187,28 +187,28 @@ $$
 
 对一个输入 $x$，独立采样 $K\ge2$ 个回答 $y_1,\ldots,y_K$，得到奖励 $R_1,\ldots,R_K$。对第 $i$ 个回答，排除它自身后计算基线：
 
-$$
+```math
 b_{-i}=\frac1{K-1}\sum_{j\ne i}R_j,
 \qquad
 \widehat A_i^{\mathrm{LOO}}=R_i-b_{-i}.
-\tag{15.10}
-$$
+\qquad\text{(15.10)}
+```
 
 RLOO 的整段梯度估计为
 
-$$
+```math
 \widehat g_{\mathrm{LOO}}
 =\frac1K\sum_{i=1}^{K}\widehat A_i^{\mathrm{LOO}}
 \nabla\log\pi_\theta(y_i\mid x).
-\tag{15.11}
-$$
+\qquad\text{(15.11)}
+```
 
 这里的 LOO 是 leave one out。排除自身的目的，是让基线在给定 $x$ 后独立于当前回答。记 $u_i=\nabla\log\pi_\theta(y_i\mid x)$，则对于 $j\ne i$，
 
-$$
+```math
 \mathbb E[R_ju_i\mid x]
 =\mathbb E[R_j\mid x]\mathbb E[u_i\mid x]=0.
-$$
+```
 
 因此每个样本都保留正确的期望梯度，对它们求平均仍然成立。这里的结论针对同策略独立采样、固定奖励、未裁剪且未额外随机归一化的估计器。原始 RLOO 的语言模型应用由文献 [15.1] 系统讨论。
 
@@ -216,18 +216,18 @@ $$
 
 令 $\bar R=K^{-1}\sum_iR_i$。简单变形得
 
-$$
+```math
 R_i-b_{-i}=\frac{K}{K-1}(R_i-\bar R).
-\tag{15.12}
-$$
+\qquad\text{(15.12)}
+```
 
 所以如果直接使用含自身的组均值而不乘 $K/(K-1)$，其梯度期望为
 
-$$
+```math
 \mathbb E\left[\frac1K\sum_i(R_i-\bar R)u_i\right]
 =\frac{K-1}{K}\nabla J_x.
-\tag{15.13}
-$$
+\qquad\text{(15.13)}
+```
 
 固定 $K$ 时，这只是一个统一的梯度缩放，常可吸收到学习率中。但它仍然不是数值上严格无偏的原目标梯度；若不同题目的 $K$ 不同，缩放也会改变题目之间的相对权重。再除以随机组标准差，会增加另一层变化，不能继续用同一个证明。
 
@@ -244,12 +244,12 @@ $$
 
 四个 RLOO 优势之和为零。代入 $\nabla_z\log p_i=e_i-p$，共同的 $-p$ 项抵消，得到
 
-$$
+```math
 \widehat g_{\mathrm{LOO}}=(1/6,1/6,-1/3),
 \qquad
 \widehat g_{\mathrm{centered}}=(1/8,1/8,-1/4).
-\tag{15.14}
-$$
+\qquad\text{(15.14)}
+```
 
 两者相差 $4/3$，与式 (15.12) 一致。它们都不同于式 (15.5) 的真实梯度；把所有可能的独立样本组按其概率平均后，前者才恢复真实梯度。
 
@@ -273,39 +273,39 @@ $$
 
 GRPO 继续对同一输入生成一组回答，并用组内中心化和标准化代替价值网络。[15.2] 为了计算清楚，本章采用总体标准差约定：
 
-$$
+```math
 \bar R=\frac1K\sum_iR_i,\qquad
 \sigma_R=\sqrt{\frac1K\sum_i(R_i-\bar R)^2},
 \qquad
 \widehat A_i=\frac{R_i-\bar R}{\sigma_R+\varepsilon_{\mathrm{num}}}.
-\tag{15.15}
-$$
+\qquad\text{(15.15)}
+```
 
 若实现使用 $K-1$ 分母，数值会改变，必须与代码约定一致。对于只有终局奖励的版本，把 $\widehat A_i$ 赋给回答内所有生成 token。DeepSeekMath 也讨论了过程奖励版本，因此“GRPO 的优势永远在整段内恒定”只适用于此处的终局奖励设定。
 
 冻结生成样本的快照 $\pi_{\mathrm{old}}$，定义
 
-$$
+```math
 \rho_{i,t}(\theta)=
 \frac{\pi_\theta(a_{i,t}\mid s_{i,t})}
      {\pi_{\mathrm{old}}(a_{i,t}\mid s_{i,t})},
 \quad
 \ell_\epsilon(\rho,A)=
 \min\{\rho A,\mathrm{clip}(\rho,1-\epsilon,1+\epsilon)A\}.
-\tag{15.16}
-$$
+\qquad\text{(15.16)}
+```
 
 原始形式的 GRPO 代理目标可写为
 
-$$
+```math
 J_{\mathrm{GRPO}}
 =\mathbb E_{x,\,y_{1:K}\sim\pi_{\mathrm{old}}}
 \left[
 \frac1K\sum_i\frac1{T_i}\sum_{t=1}^{T_i}
 \left\{\ell_\epsilon(\rho_{i,t},\mathrm{sg}(\widehat A_i))
 -\beta\widehat k_{i,t}\right\}\right].
-\tag{15.17}
-$$
+\qquad\text{(15.17)}
+```
 
 这个式子有四项选择：组内优势、token 比率、每回答平均的长度权重、对参考策略的 KL 正则。它们承担不同职责。下一章将逐项修改，理解后续算法。
 
@@ -315,12 +315,12 @@ $$
 
 再考虑二元奖励组，设成功比例为 $\hat p\in(0,1)$，则
 
-$$
+```math
 \sigma_R=\sqrt{\hat p(1-\hat p)},\qquad
 \widehat A_{\mathrm{success}}=\sqrt{\frac{1-\hat p}{\hat p}},\quad
 \widehat A_{\mathrm{failure}}=-\sqrt{\frac{\hat p}{1-\hat p}}.
-\tag{15.18}
-$$
+\qquad\text{(15.18)}
+```
 
 同一个成功回答，若位于成功稀少的组，会得到较大的正系数。这个性质可以有利于学习困难题，也会改变训练分布上不同题目的权重；它不自动代表更低方差或更接近原始平均奖励目标。
 
@@ -330,21 +330,21 @@ $$
 
 DeepSeekMath 使用如下非负样本表达式：
 
-$$
+```math
 \widehat k_{i,t}=u_{i,t}-\log u_{i,t}-1,
 \qquad
 u_{i,t}=\frac{\pi_{\mathrm{ref}}(a_{i,t}\mid s_{i,t})}
               {\pi_\theta(a_{i,t}\mid s_{i,t})}.
-\tag{15.19}
-$$
+\qquad\text{(15.19)}
+```
 
 由于 $u-1\ge\log u$，每个样本值非负。在固定状态、当前策略与参考策略在同一个有限动作集上严格为正、动作从当前 $\pi_\theta$ 采样时，
 
-$$
+```math
 \mathbb E_{a\sim\pi_\theta}[u-\log u-1]
 =D_{\mathrm{KL}}(\pi_\theta(\cdot\mid s)\|\pi_{\mathrm{ref}}(\cdot\mid s)).
-\tag{15.20}
-$$
+\qquad\text{(15.20)}
+```
 
 证明只需注意 $\mathbb E_{\pi_\theta}u=\sum_a\pi_{\mathrm{ref}}(a\mid s)=1$。但 GRPO 的旧样本通常来自 $\pi_{\mathrm{old}}$，多次更新之后式 (15.20) 的采样条件已不严格满足。而且“KL 数值的无偏估计”与“冻结样本后直接反向传播得到 KL 总梯度”是两个问题；后者还涉及采样分布对参数的依赖。第 12、19 章分别讨论正则目标和分布修正。
 
@@ -353,14 +353,14 @@ $$
 
 固定状态，局部记 $p_\theta(a)=\pi_\theta(a\mid s)$、$q(a)=\pi_{\mathrm{ref}}(a\mid s)$，并假定二者在相同的有限动作集上严格为正。对已采到的动作求导，$u=q/p_\theta$ 满足
 
-$$
+```math
 \nabla_\theta(u-\log u-1)
 =(1-u)\nabla_\theta\log p_\theta(a).
-$$
+```
 
 即使动作恰好从当前 $p_\theta$ 采样，直接求导后的期望仍是
 
-$$
+```math
 \begin{aligned}
 \mathbb E_{p_\theta}[\nabla_\theta\widehat k]
 &=\mathbb E_{p_\theta}[\nabla_\theta\log p_\theta]
@@ -368,16 +368,16 @@ $$
 &=-\mathbb E_q[\nabla_\theta\log p_\theta]
 =\nabla_\theta D_{\mathrm{KL}}(q\|p_\theta).
 \end{aligned}
-$$
+```
 
 它一般不同于 $\nabla_\theta D_{\mathrm{KL}}(p_\theta\Vert q)$。式 (15.20) 两边求总导数时，还需要补上采样分布的 score 项：
 
-$$
+```math
 \nabla_\theta\mathbb E_{p_\theta}[\widehat k]
 =\mathbb E_{p_\theta}\left[
 \nabla_\theta\widehat k+
 \widehat k\nabla_\theta\log p_\theta\right].
-$$
+```
 
 这是“一个样本表达式估计什么数值”和“实现对什么目标求导”的明确区别。若样本来自旧策略，连上面的反向 KL 等式也不能直接套用；需要从实际样本权重重新计算。
 
@@ -387,7 +387,7 @@ $$
 
 DeepSeek-V3.2 在样本 KL 外乘当前策略与行为策略的 token 概率比，再对整体求导。[15.6] 这个概率比必须参与求导。固定前缀 $s$，记 $p_\theta=\pi_\theta(\cdot\mid s)$、$q=\pi_{\mathrm{ref}}(\cdot\mid s)$，并设 $\mu$ 为冻结的行为分布，三者在同一有限动作集上严格为正。令 $w=p_\theta/\mu$，则
 
-$$
+```math
 \begin{aligned}
 \mathbb E_{a\sim\mu}[w\widehat k]
 &=D_{\mathrm{KL}}(p_\theta\|q),\\
@@ -395,7 +395,7 @@ $$
 &=w\log\frac{p_\theta(a)}{q(a)}
 \nabla_\theta\log p_\theta(a).
 \end{aligned}
-$$
+```
 
 第二行可先把乘积写成 $w\widehat k=[q+p_\theta\log(p_\theta/q)-p_\theta]/\mu$，再逐项求导。对冻结的 $\mu$ 取期望，便得到前向 KL 的梯度。若将 $w$ 改成 $\mathrm{sg}(w)$，前向数值不变，却丢失了这一梯度性质。
 
@@ -429,11 +429,11 @@ $$
 
 假定某题每次独立回答成功概率为 $p$，二元奖励的一组样本同时包含成功与失败的概率为
 
-$$
+```math
 P_{\mathrm{informative}}
 =1-p^K-(1-p)^K.
-\tag{15.21}
-$$
+\qquad\text{(15.21)}
+```
 
 例如 $p=0.1$、$K=4$ 时，该概率为 $1-0.0001-0.6561=0.3438$。提高到 $K=8$ 后约为 $0.5695$，但生成量也翻倍。若 $p=0$，任何有限 $K$ 都不会产生成功样本。对完全无法探索到正确路径的题目，需要改善初始策略、任务课程、采样分布或反馈形式；只更换标准差公式不能解决问题。
 
@@ -443,7 +443,7 @@ $$
 
 REINFORCE++ 的一个基本版本对每个输入采一个回答，不训练价值网络，利用终局奖励与从当前位置开始的 KL 惩罚构造收益，再在全批次有效 token 上标准化，配合 PPO 式裁剪。[15.4] 按本书符号，可表示为
 
-$$
+```math
 \widetilde G_{i,t}=R_i-\beta\sum_{u=t}^{T_i}
 \log\frac{\pi_{\mathrm{old}}(a_{i,u}\mid s_{i,u})}
               {\pi_{\mathrm{ref}}(a_{i,u}\mid s_{i,u})},
@@ -451,8 +451,8 @@ $$
 \widehat A_{i,t}=
 \frac{\widetilde G_{i,t}-m_{\mathrm{batch}}}
      {s_{\mathrm{batch}}+\varepsilon_{\mathrm{num}}}.
-\tag{15.22}
-$$
+\qquad\text{(15.22)}
+```
 
 它使不同输入共享批次统计量，改变了每道题重复采样与覆盖更多题目的计算分配。论文还给出 REINFORCE++-baseline 版本：保留输入内的均值基线，把标准差缩放放到全批次。读者应查看具体版本，不能把所有实现都概括为“每题永远只采一个回答”。
 

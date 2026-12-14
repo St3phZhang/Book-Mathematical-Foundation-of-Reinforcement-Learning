@@ -27,12 +27,12 @@ The reference policy defines a regularization cost for moving away from a specif
 
 Let $\pi_{\mathrm{old}}(a\mid s)$ be the original model distribution. If the only decoding modification is a temperature $\tau_{\mathrm{temp}}>0$, the behavior distribution is
 
-$$
+```math
 \mu(a\mid s)=
 \frac{\pi_{\mathrm{old}}(a\mid s)^{1/\tau_{\mathrm{temp}}}}
 {\sum_b\pi_{\mathrm{old}}(b\mid s)^{1/\tau_{\mathrm{temp}}}}.
-\tag{19.1}
-$$
+\qquad\text{(19.1)}
+```
 
 We use $\tau_{\mathrm{temp}}$ to avoid confusing temperature with the response length $T$.
 
@@ -44,12 +44,12 @@ Thus, even when no parameter update has occurred and $\pi_\theta=\pi_{\mathrm{ol
 
 Top $k$ and nucleus, or top $p$, sampling keep a subset of candidate tokens and renormalize within that subset. [3] Let the retained set at state $s$ be $\mathcal A_s$. Then
 
-$$
+```math
 \mu(a\mid s)=
 \frac{\widetilde\pi(a\mid s)\mathbf1\{a\in\mathcal A_s\}}
 {\sum_{b\in\mathcal A_s}\widetilde\pi(b\mid s)},
-\tag{19.2}
-$$
+\qquad\text{(19.2)}
+```
 
 where $\widetilde\pi$ may already incorporate temperature. Excluded actions have probability zero. These zero probabilities determine whether importance-sampling identities remain available.
 
@@ -59,7 +59,7 @@ where $\widetilde\pi$ may already incorporate temperature. Excluded actions have
 
 For a fixed state $s$, assume that $\mu(a\mid s)>0$ whenever $\pi(a\mid s)>0$. Then
 
-$$
+```math
 \begin{aligned}
 \mathbb E_{a\sim\pi}[f(a)]
 &=\sum_a\pi(a\mid s)f(a)\\
@@ -67,17 +67,17 @@ $$
 &=\mathbb E_{a\sim\mu}\left[
 \frac{\pi(a\mid s)}{\mu(a\mid s)}f(a)\right].
 \end{aligned}
-\tag{19.3}
-$$
+\qquad\text{(19.3)}
+```
 
 The derivation multiplies and divides the same sum by $\mu$. No special reward form is required. The support condition, however, is essential.
 
 In the temperature example, the ratios are $(1.2,0.6)$. Therefore,
 
-$$
+```math
 \mathbb E_\mu[\text{ratio}\times R]
 =\frac23(1.2)(0)+\frac13(0.6)(1)=0.2,
-$$
+```
 
 which recovers the target expectation.
 
@@ -87,12 +87,12 @@ Now consider a target distribution $(0.6,0.3,0.1)$ with reward one only for the 
 
 Consider a complete trajectory containing $T$ decisions. A decision can be a token or a complete turn as in Chapter 18, provided the granularity is consistent. Assume the target and behavior processes have the same initial task distribution, environment transitions, and fixed reward rule. Their trajectory-probability ratio is
 
-$$
+```math
 w(\tau)=\frac{p_\theta(\tau)}{p_\mu(\tau)}
 =\prod_{t=1}^{T}
 \frac{\pi_\theta(a_t\mid s_t)}{\mu_t(a_t\mid s_t)}.
-\tag{19.4}
-$$
+\qquad\text{(19.4)}
+```
 
 The behavior policy may vary over time. Here $\mu_t$ means the conditional distribution actually used to generate that action, including all relevant history or sampler state. External tool-observation probabilities cancel because the environment is the same. The comparison must also use the same task horizon and ending convention. Changing a task budget or retaining only trajectories that finish before a collector deadline changes the recorded outcome distribution; this cannot generally be represented by action ratios alone.
 
@@ -102,37 +102,37 @@ Old tool versions, different initial task distributions, or different selection 
 
 With a fixed reward, finite horizon, and the support condition,
 
-$$
+```math
 J(\theta)=\mathbb E_{\tau\sim\mu}[w(\tau)R(\tau)],
-\tag{19.5}
-$$
+\qquad\text{(19.5)}
+```
 
 and
 
-$$
+```math
 \nabla_\theta J=
 \mathbb E_{\tau\sim\mu}\left[
  w(\tau)R(\tau)\sum_{t=1}^{T}
  \nabla_\theta\log\pi_\theta(a_t\mid s_t)\right].
-\tag{19.6}
-$$
+\qquad\text{(19.6)}
+```
 
 The behavior distribution is held fixed during this update. Each old trajectory is weighted by its probability under the new policy relative to its probability at collection.
 
 An implementation can differentiate the sample version of (19.5) directly. Alternatively, it can construct the local loss
 
-$$
+```math
 L_{\mathrm{local}}=-\mathrm{sg}[wR]
 \sum_t\log\pi_\theta(a_t\mid s_t).
-\tag{19.7}
-$$
+\qquad\text{(19.7)}
+```
 
 Its negative gradient is
 
-$$
+```math
 -\nabla_\theta L_{\mathrm{local}}
 =wR\sum_t\nabla_\theta\log\pi_\theta(a_t\mid s_t),
-$$
+```
 
 the sample estimator in (19.6). Minimizing the local loss thus ascends the estimated reward objective. In this construction, $wR$ must be detached. Differentiating both $w$ and the extra log-probability factor produces an additional term and a different estimator.
 
@@ -142,11 +142,11 @@ Equation (19.4) multiplies many ratios. Small deviations can accumulate: $1.02^{
 
 For numerical stability, one usually accumulates
 
-$$
+```math
 \log w=\sum_t\left[
 \log\pi_\theta(a_t\mid s_t)-\log\mu_t(a_t\mid s_t)\right].
-\tag{19.8}
-$$
+\qquad\text{(19.8)}
+```
 
 Working in log space helps with overflow but does not remove statistical variance.
 
@@ -154,10 +154,10 @@ Take behavior probabilities $\mu=(0.8,0.2)$, target probabilities $\pi=(0.4,0.6)
 
 Clip the weights at one. The expectation becomes
 
-$$
+```math
 0.8(0.5)(0)+0.2(1)(1)=0.2.
-\tag{19.9}
-$$
+\qquad\text{(19.9)}
+```
 
 Clipping reduces the influence of large weights and breaks the unbiased identity. The resulting bias is large in this example. In general, it depends on the joint distribution of rewards and ratios.
 
@@ -166,9 +166,9 @@ Clipping reduces the influence of large weights and breaks the unbiased identity
 
 The self-normalized estimator is
 
-$$
+```math
 \widehat J_{\mathrm{SN}}=\frac{\sum_iw_iR_i}{\sum_iw_i}.
-$$
+```
 
 Its normalized weights sum to one when the denominator is positive. Because both numerator and denominator are random, it is generally biased at finite sample sizes. Under suitable integrability, support, and sampling conditions, it is consistent for the target expectation. If the weights are first clipped, the limiting distribution generally becomes the clipped and renormalized distribution instead.
 
@@ -182,20 +182,20 @@ At a fixed state, (19.3) exactly corrects the conditional action distribution. I
 
 Consider
 
-$$
+```math
 \mathbb E_{s\sim d_\mu,\,a\sim\mu}\left[
 \frac{\pi_\theta(a\mid s)}{\mu(a\mid s)}
 A_{\mathrm{old}}(s,a)\right].
-\tag{19.10}
-$$
+\qquad\text{(19.10)}
+```
 
 The ratio changes $a\mid s$ from $\mu$ to $\pi_\theta$. The outer state distribution remains $d_\mu$, rather than becoming $d_{\pi_\theta}$. PPO uses frozen-snapshot data and a local surrogate, with clipping to modify the update incentive. [4] At an appropriate on-policy base point, the surrogate can have the required first-order relation to the objective. This does not make it a complete, unbiased trajectory correction at arbitrarily distant parameters.
 
 **A two-step example.** At the first step, the behavior policy chooses left and right prefixes with probabilities $(0.9,0.1)$, while the target uses $(0.1,0.9)$. At the second step, each policy has only one possible action. The left branch earns zero and the right branch earns one. Every second-step local ratio is one, so weighting rewards by only that ratio still gives expectation $0.1$. The target expectation is $0.9$. The full weight also includes the first-step ratios $(1/9,9)$, recovering
 
-$$
+```math
 0.9(1/9)(0)+0.1(9)(1)=0.9.
-$$
+```
 
 The missing correction was the probability of reaching the second-step prefix.
 
@@ -220,33 +220,33 @@ This discussion assumes a sufficient state representation. In a partially observ
 
 Consider a trajectory fragment indexed by $t=1,\ldots,T$. Define
 
-$$
+```math
 \gamma_t=\gamma(1-d_t),
-$$
+```
 
 where $d_t=1$ at true termination. Finite episodic examples may use $\gamma=1$. Classical infinite-horizon convergence results require their specified discounting and coverage conditions.
 
 Define the actual behavior ratio
 
-$$
+```math
 \varrho_t=\frac{\pi_\theta(a_t\mid s_t)}{\mu_t(a_t\mid s_t)}.
-$$
+```
 
 The symbol $\varrho_t$ distinguishes this ratio from the PPO snapshot ratio $\rho_t=\pi_\theta/\pi_{\mathrm{old}}$. Choose caps commonly satisfying $0<\bar c\leq1$ and $\bar c\leq\bar\rho$, and set
 
-$$
+```math
 \widetilde\rho_t=\min(\bar\rho,\varrho_t),
 \qquad c_t=\min(\bar c,\varrho_t).
-\tag{19.11}
-$$
+\qquad\text{(19.11)}
+```
 
 The weighted TD residual is
 
-$$
+```math
 \delta_t^V=\widetilde\rho_t
 \left[r_t+\gamma_tV_\phi(s_{t+1})-V_\phi(s_t)\right].
-\tag{19.12}
-$$
+\qquad\text{(19.12)}
+```
 
 The factor $\widetilde\rho_t$ weights this action's contribution to the residual. The trace coefficient $c_t$ controls how strongly later residuals propagate to earlier states.
 
@@ -254,19 +254,19 @@ The factor $\widetilde\rho_t$ weights this action's contribution to the residual
 
 For a starting index $s$, the target is
 
-$$
+```math
 v_s=V_\phi(s_s)+\sum_{t=s}^{T}
 \left(\prod_{i=s}^{t-1}\gamma_ic_i\right)\delta_t^V,
-\tag{19.13}
-$$
+\qquad\text{(19.13)}
+```
 
 where an empty product is one. Separate the first residual and factor $\gamma_sc_s$ from the remaining terms:
 
-$$
+```math
 v_s=V_\phi(s_s)+\delta_s^V
 +\gamma_sc_s\left[v_{s+1}-V_\phi(s_{s+1})\right].
-\tag{19.14}
-$$
+\qquad\text{(19.14)}
+```
 
 This equation is evaluated backwards. At a genuinely terminal endpoint, the continuation value is zero. At a collection-fragment boundary, initialize the continuation with the corresponding $V_\phi$. These are different boundary conditions.
 
@@ -276,12 +276,12 @@ If behavior and target policies agree and both caps are at least one, all ratios
 
 For this subsection, fix a target policy $\pi_\theta$ and a stationary behavior policy $\mu$, assume that behavior support covers target support, and adopt the ideal tabular and discounted conditions of the theorem. The V-trace value fixed point corresponds to
 
-$$
+```math
 \pi_{\bar\rho}(a\mid s)=
 \frac{\min\{\bar\rho\mu(a\mid s),\pi_\theta(a\mid s)\}}
 {\sum_b\min\{\bar\rho\mu(b\mid s),\pi_\theta(b\mid s)\}}.
-\tag{19.15}
-$$
+\qquad\text{(19.15)}
+```
 
 Without truncating $\widetilde\rho$, that is, as $\bar\rho\to\infty$, this policy becomes $\pi_\theta$. A finite $\bar\rho$ generally changes the fixed point. Under these theoretical conditions, the coefficients $c_t$ affect propagation, convergence behavior, and variance without further changing the policy in (19.15). [1]
 
@@ -293,17 +293,17 @@ The result also does not establish convergence for arbitrary neural-network trai
 
 Again take $\mu=(0.8,0.2)$, $\pi=(0.4,0.6)$, rewards $(0,1)$, and $\bar\rho=1$. Equation (19.15) gives unnormalized masses $(0.4,0.2)$, hence
 
-$$
+```math
 \pi_{\bar\rho}=(2/3,1/3).
-$$
+```
 
 The value fixed point of this one-step terminal problem is therefore $1/3$.
 
 We can also solve the expected TD update directly:
 
-$$
+```math
 0=\mathbb E_\mu[\widetilde\rho(R-V)]=0.2-0.6V.
-$$
+```
 
 Thus $V=1/3$. By contrast, the clipped reward mean from Section 19.4 is $\mathbb E_\mu[\widetilde\rho R]=0.2$. V-trace also weights the subtracted value and solves for a zero of the expected update. These two mathematical objects need not give the same number.
 
@@ -311,48 +311,48 @@ Thus $V=1/3$. By contrast, the clipped reward mean from Section 19.4 is $\mathbb
 
 Consider a two-step fragment that truly terminates after step two. Set $\gamma=1$ and
 
-$$
+```math
 V_\phi(s_1)=0.4,\quad V_\phi(s_2)=0.5,\quad V_\phi(s_3)=0,
-$$
+```
 
-$$
+```math
 r_1=0,\quad r_2=1,\quad
 \varrho_1=2,\quad\varrho_2=0.5,\quad
 \bar\rho=\bar c=1.
-$$
+```
 
 The truncated ratios are one and $0.5$. Starting at the end,
 
-$$
+```math
 \delta_2^V=0.5(1-0.5)=0.25,
 \qquad v_2=0.5+0.25=0.75.
-$$
+```
 
 At the first step,
 
-$$
+```math
 \delta_1^V=1(0+0.5-0.4)=0.1,
-$$
+```
 
-$$
+```math
 v_1=0.4+0.1+1(0.75-0.5)=0.75.
-$$
+```
 
 These are value-training targets. A corresponding actor coefficient is
 
-$$
+```math
 \widehat A_t^{\mathrm{VT}}=
 \widetilde\rho_t^{\mathrm{pg}}
 \left[r_t+\gamma_tv_{t+1}-V_\phi(s_t)\right],
-\tag{19.16}
-$$
+\qquad\text{(19.16)}
+```
 
 where the policy-gradient ratio $\widetilde\rho_t^{\mathrm{pg}}$ may have a separate cap. Taking it equal to $\widetilde\rho_t$ in this example gives
 
-$$
+```math
 \widehat A_1^{\mathrm{VT}}=0.35,\qquad
 \widehat A_2^{\mathrm{VT}}=0.25.
-$$
+```
 
 The actor uses the corrected target of the **next** state to approximate an action value, then subtracts the current baseline. Replacing this expression with $v_t-V_\phi(s_t)$ changes the estimator. The official RLax implementation explicitly distinguishes value errors, bootstrapped action-value estimates, and policy-gradient advantages. [5]
 
@@ -428,11 +428,11 @@ There is also an implementation consistency problem. Two engines with identical 
 
 Let $D(x)$ be the intended task distribution. If the learner uses only tasks completed within a time window, and task $x$ completes in that window with probability $c(x)$, the received distribution can take the form
 
-$$
+```math
 D_{\mathrm{received}}(x)=
 \frac{D(x)c(x)}{\sum_{x'}D(x')c(x')}.
-\tag{19.17}
-$$
+\qquad\text{(19.17)}
+```
 
 Tasks with shorter responses or easier completion may receive more weight. This is an analysis of a specified selection mechanism, not a claim that every asynchronous system has this bias. Consuming all submitted tasks, explicitly handling timeouts, and maintaining a fixed evaluation distribution help make the resulting objective clear.
 
@@ -466,10 +466,10 @@ Greater throughput can coexist with larger policy mismatch and lower sample effi
 
 A common weight-degeneracy diagnostic is
 
-$$
+```math
 \mathrm{ESS}=\frac{(\sum_{i=1}^{N}w_i)^2}{\sum_{i=1}^{N}w_i^2}.
-\tag{19.18}
-$$
+\qquad\text{(19.18)}
+```
 
 Equal nonzero weights give $\mathrm{ESS}=N$. Concentrating weight on a few samples reduces it. If every recorded weight is zero, the denominator is zero; report that this batch has no positive target weight instead of a numerical ESS. This alone does not establish a global support violation. The normalized form is $\mathrm{ESS}/N$. This statistic diagnoses concentration; it is not a universally exact count of independent usable samples. Duplicate trajectories, within-group dependence, reward variance, and value error can affect learning without being fully represented by ESS.
 

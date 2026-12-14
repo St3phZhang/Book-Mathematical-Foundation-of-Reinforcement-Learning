@@ -1,0 +1,549 @@
+{
+  "round": 3,
+  "seed": 831674205,
+  "pair_selection_frozen": true,
+  "readers": {
+    "1": {
+      "order": [
+        "87060ed529b2",
+        "533fa63771a2",
+        "ff624178887f",
+        "c9200ed99311",
+        "1a2f2b8aa871",
+        "3e6d09c51d0d",
+        "d3dee2a285ad",
+        "05f06f9b0cae",
+        "0ce080384ccc",
+        "c6a44d00b03a",
+        "55e5b4a71832"
+      ],
+      "assignments": {
+        "87060ed529b2": {
+          "candidate_side": "B",
+          "packet_sha256": "018508f8627e2f0dfd6ac85c345101730f654e24e3a33ed5229b51a28f5c44ac",
+          "anchor": {
+            "normalized_sha256": "f02b814703ecfa9469551cd5f6183c8d2b8259b8f12faa6b329a16eceac03b9e",
+            "whitespace_tokens": 970,
+            "editorial_context": "A differentiable stochastic policy $\\pi(a\\mid s,\\theta)$, state and action values $v_\\pi,q_\\pi$, and the policy-gradient identity $\\nabla_\\theta J=\\mathbb E_{S\\sim\\eta,A\\sim\\pi}[\\nabla_\\theta\\ln\\pi(A\\mid S,\\theta)q_\\pi(S,A)]$. The distribution or weighting $\\eta$ is the state weighting in that identity. Temporal-difference learning estimates values from a one-step reward and a successor value. Earlier definitions distinguish fixed-initial-weight value J=sum_s d0(s)v_pi(s), stationary average value, and average reward. The first uses discounted occupancy weights rho_pi(s)=sum_{k>=0} gamma^k Pr(S_k=s|S_0~d0). Stationary formulations use d_pi; the discounted formula is explicitly an approximation, while the undiscounted average-reward theorem uses differential values. The generic policy-gradient notation summarizes these distinct cases, rather than fixing one universal J and eta. The earlier sampling discussion explicitly says that reusing every sample of an episode for parameter updates does not strictly follow ideal S~eta, A~pi sampling. The running grid task permits continued actions and rewards at its target. Reaching the target is therefore not automatically the end of all future rewards.",
+            "editorial_context_sha256": "1e3cd46639a9502a07a8c62eb3d8c0b19a2cd59181446ea4c47273e14f4c41aa"
+          },
+          "candidate": {
+            "normalized_sha256": "f2f13c5c60f1f94af39ace561c1713e3570ae9c8f6bd2909979a3f839119a2bf",
+            "whitespace_tokens": 1101,
+            "editorial_context": "A finite response has token states s_t=(x,a_<t); r_t is observed after a_t. The main objective uses gamma=1. Q^pi, V^pi, and A^pi=Q^pi-V^pi are known concepts. A learned critic V_phi approximates value; pi_old is a frozen sampling snapshot. The regularized reward is r_t^reg=r_t^task-beta log[pi_old(a_t|s_t)/pi_ref(a_t|s_t)], frozen during updating; the critic uses this same reward. True termination and a cut collection segment have different continuation values.",
+            "editorial_context_sha256": "a36942daf65a6b7e4bad1c226b736d108b8a298305d551f8191103a91dcbdf5c"
+          }
+        },
+        "533fa63771a2": {
+          "candidate_side": "A",
+          "packet_sha256": "ca36e96e565fee517d845487f5b5a2fb57bafcbb0c670f9f75fa1d2cfa61ca3d",
+          "candidate": {
+            "normalized_sha256": "5e3f0d3646e5ac41f1dcca0dfb0bcfcfd78d5fc204d4a27e2d11131ceef13b81",
+            "whitespace_tokens": 964,
+            "editorial_context": "A turn action u_j is a complete model output with probability equal to the product of its token probabilities. h_j is visible history and c_j=C(h_j) a fixed context rule. The environment and initial-state probabilities are theta-independent, so grad log p_theta(tau)=sum_j grad log pi_theta(u_j|c_j). The navigation task has one of two intermediate cells blocked with equal probability; QUERY reveals it, at cost c. A direct route guess succeeds with probability 1/2.",
+            "editorial_context_sha256": "79da367b06603555d323b02ac6177c6d9409bdde995dcec08909bf578ed322f2"
+          },
+          "anchor": {
+            "normalized_sha256": "f02b814703ecfa9469551cd5f6183c8d2b8259b8f12faa6b329a16eceac03b9e",
+            "whitespace_tokens": 970,
+            "editorial_context": "A differentiable stochastic policy $\\pi(a\\mid s,\\theta)$, state and action values $v_\\pi,q_\\pi$, and the policy-gradient identity $\\nabla_\\theta J=\\mathbb E_{S\\sim\\eta,A\\sim\\pi}[\\nabla_\\theta\\ln\\pi(A\\mid S,\\theta)q_\\pi(S,A)]$. The distribution or weighting $\\eta$ is the state weighting in that identity. Temporal-difference learning estimates values from a one-step reward and a successor value. Earlier definitions distinguish fixed-initial-weight value J=sum_s d0(s)v_pi(s), stationary average value, and average reward. The first uses discounted occupancy weights rho_pi(s)=sum_{k>=0} gamma^k Pr(S_k=s|S_0~d0). Stationary formulations use d_pi; the discounted formula is explicitly an approximation, while the undiscounted average-reward theorem uses differential values. The generic policy-gradient notation summarizes these distinct cases, rather than fixing one universal J and eta. The earlier sampling discussion explicitly says that reusing every sample of an episode for parameter updates does not strictly follow ideal S~eta, A~pi sampling. The running grid task permits continued actions and rewards at its target. Reaching the target is therefore not automatically the end of all future rewards.",
+            "editorial_context_sha256": "1e3cd46639a9502a07a8c62eb3d8c0b19a2cd59181446ea4c47273e14f4c41aa"
+          }
+        },
+        "ff624178887f": {
+          "candidate_side": "A",
+          "packet_sha256": "bf825a05dc4dde11dc97560306409f7dc80c3331f66326cea4f754d62c3689d2",
+          "candidate": {
+            "normalized_sha256": "ff93c11f130439cc2d772bf1c7f49529a1f5c861b31a861f2ad238c3f82be3c2",
+            "whitespace_tokens": 1150,
+            "editorial_context": "pi_old is a frozen generator; pi_theta is the policy to fit. x is a task and y a complete response, including STOP. The three-route distribution is (1/2,1/4,1/4), with binary rewards (1,1,0). Maximum likelihood minimizes cross-entropy. Jensen's inequality for concave log is log E[Z] >= E[log Z]. In expectation-maximization, the E-step forms a latent posterior at a frozen parameter, and the M-step fits with that posterior held fixed.",
+            "editorial_context_sha256": "b055e778b98d7cd3387b68033a36d32696feabc934654a8088cf95d9bd7dcda6"
+          },
+          "anchor": {
+            "normalized_sha256": "f02b814703ecfa9469551cd5f6183c8d2b8259b8f12faa6b329a16eceac03b9e",
+            "whitespace_tokens": 970,
+            "editorial_context": "A differentiable stochastic policy $\\pi(a\\mid s,\\theta)$, state and action values $v_\\pi,q_\\pi$, and the policy-gradient identity $\\nabla_\\theta J=\\mathbb E_{S\\sim\\eta,A\\sim\\pi}[\\nabla_\\theta\\ln\\pi(A\\mid S,\\theta)q_\\pi(S,A)]$. The distribution or weighting $\\eta$ is the state weighting in that identity. Temporal-difference learning estimates values from a one-step reward and a successor value. Earlier definitions distinguish fixed-initial-weight value J=sum_s d0(s)v_pi(s), stationary average value, and average reward. The first uses discounted occupancy weights rho_pi(s)=sum_{k>=0} gamma^k Pr(S_k=s|S_0~d0). Stationary formulations use d_pi; the discounted formula is explicitly an approximation, while the undiscounted average-reward theorem uses differential values. The generic policy-gradient notation summarizes these distinct cases, rather than fixing one universal J and eta. The earlier sampling discussion explicitly says that reusing every sample of an episode for parameter updates does not strictly follow ideal S~eta, A~pi sampling. The running grid task permits continued actions and rewards at its target. Reaching the target is therefore not automatically the end of all future rewards.",
+            "editorial_context_sha256": "1e3cd46639a9502a07a8c62eb3d8c0b19a2cd59181446ea4c47273e14f4c41aa"
+          }
+        },
+        "c9200ed99311": {
+          "candidate_side": "B",
+          "packet_sha256": "91c8f4c58394a3297ae0ac282ed67de0dbb04f1c73d109e62a00e116ddca3b92",
+          "anchor": {
+            "normalized_sha256": "f02b814703ecfa9469551cd5f6183c8d2b8259b8f12faa6b329a16eceac03b9e",
+            "whitespace_tokens": 970,
+            "editorial_context": "A differentiable stochastic policy $\\pi(a\\mid s,\\theta)$, state and action values $v_\\pi,q_\\pi$, and the policy-gradient identity $\\nabla_\\theta J=\\mathbb E_{S\\sim\\eta,A\\sim\\pi}[\\nabla_\\theta\\ln\\pi(A\\mid S,\\theta)q_\\pi(S,A)]$. The distribution or weighting $\\eta$ is the state weighting in that identity. Temporal-difference learning estimates values from a one-step reward and a successor value. Earlier definitions distinguish fixed-initial-weight value J=sum_s d0(s)v_pi(s), stationary average value, and average reward. The first uses discounted occupancy weights rho_pi(s)=sum_{k>=0} gamma^k Pr(S_k=s|S_0~d0). Stationary formulations use d_pi; the discounted formula is explicitly an approximation, while the undiscounted average-reward theorem uses differential values. The generic policy-gradient notation summarizes these distinct cases, rather than fixing one universal J and eta. The earlier sampling discussion explicitly says that reusing every sample of an episode for parameter updates does not strictly follow ideal S~eta, A~pi sampling. The running grid task permits continued actions and rewards at its target. Reaching the target is therefore not automatically the end of all future rewards.",
+            "editorial_context_sha256": "1e3cd46639a9502a07a8c62eb3d8c0b19a2cd59181446ea4c47273e14f4c41aa"
+          },
+          "candidate": {
+            "normalized_sha256": "ad272b1474e4825fdcf0033c20508e80f0c197f311120a154e675a6ae68bcb4a",
+            "whitespace_tokens": 978,
+            "editorial_context": "Inputs are x, complete responses y=(a_1,...,a_T), and pi_theta is a differentiable policy. The finite example has responses R D STOP, D R STOP, R STOP with probabilities (1/2,1/4,1/4), binary rewards (1,1,0), and softmax logits. STOP is generated and counted. A response probability is the product of token probabilities.",
+            "editorial_context_sha256": "29fae4898274ea8243f201276f234838d7157b9cec78e8a4dfad5db5e8ee52b1"
+          }
+        },
+        "1a2f2b8aa871": {
+          "candidate_side": "B",
+          "packet_sha256": "dee9ae829ecc2b66da0127c584a083f820af5e0518608fa23fb5667bbe8210d4",
+          "anchor": {
+            "normalized_sha256": "f02b814703ecfa9469551cd5f6183c8d2b8259b8f12faa6b329a16eceac03b9e",
+            "whitespace_tokens": 970,
+            "editorial_context": "A differentiable stochastic policy $\\pi(a\\mid s,\\theta)$, state and action values $v_\\pi,q_\\pi$, and the policy-gradient identity $\\nabla_\\theta J=\\mathbb E_{S\\sim\\eta,A\\sim\\pi}[\\nabla_\\theta\\ln\\pi(A\\mid S,\\theta)q_\\pi(S,A)]$. The distribution or weighting $\\eta$ is the state weighting in that identity. Temporal-difference learning estimates values from a one-step reward and a successor value. Earlier definitions distinguish fixed-initial-weight value J=sum_s d0(s)v_pi(s), stationary average value, and average reward. The first uses discounted occupancy weights rho_pi(s)=sum_{k>=0} gamma^k Pr(S_k=s|S_0~d0). Stationary formulations use d_pi; the discounted formula is explicitly an approximation, while the undiscounted average-reward theorem uses differential values. The generic policy-gradient notation summarizes these distinct cases, rather than fixing one universal J and eta. The earlier sampling discussion explicitly says that reusing every sample of an episode for parameter updates does not strictly follow ideal S~eta, A~pi sampling. The running grid task permits continued actions and rewards at its target. Reaching the target is therefore not automatically the end of all future rewards.",
+            "editorial_context_sha256": "1e3cd46639a9502a07a8c62eb3d8c0b19a2cd59181446ea4c47273e14f4c41aa"
+          },
+          "candidate": {
+            "normalized_sha256": "3fb74bdb4de791d4f3629265f46bc6a7a80fb2f9e589a92cb0fd789ce44d246f",
+            "whitespace_tokens": 1142,
+            "editorial_context": "Fix x, a differentiable policy, and a parameter-independent reward. K responses are sampled conditionally independently. R_i is a response reward and u_i=grad log pi_theta(y_i|x) its score. In the three-route example p=(1/2,1/4,1/4), R=(1,1,0), J=3/4, and the exact softmax-logit gradient is (1/8,1/16,-3/16). Baseline coefficients are held fixed while differentiating the policy loss.",
+            "editorial_context_sha256": "265c8a23f286d9e31c623237f75cae734b0d9f01f2dac535b5de505e18d0d5b4"
+          }
+        },
+        "3e6d09c51d0d": {
+          "candidate_side": "B",
+          "packet_sha256": "491a3a59ac2b2f7895de4e49ec531755fd4c51836eafef24c67364d54896ec9c",
+          "anchor": {
+            "normalized_sha256": "2d5e08c23979d983306da0ac2c21b2df609792ddc36976fbe57a0680ba2eb9dd",
+            "whitespace_tokens": 607,
+            "editorial_context": "A differentiable stochastic policy $\\pi(a\\mid s,\\theta)$; the state/action values; Monte Carlo return estimation; and $\\nabla_\\theta J=\\mathbb E_{S\\sim\\eta,A\\sim\\pi}[\\nabla_\\theta\\ln\\pi(A\\mid S,\\theta)q_\\pi(S,A)]$. Here $\\eta$ is the state weighting for the chosen policy-gradient objective. $d_\\pi$ denotes a stationary state distribution, and $\\rho_\\pi$ a discounted occupancy weighting. Earlier definitions distinguish fixed-initial-weight value J=sum_s d0(s)v_pi(s), stationary average value, and average reward. The first uses discounted occupancy weights rho_pi(s)=sum_{k>=0} gamma^k Pr(S_k=s|S_0~d0). Stationary formulations use d_pi; the discounted formula is explicitly an approximation, while the undiscounted average-reward theorem uses differential values. The generic policy-gradient notation summarizes these distinct cases, rather than fixing one universal J and eta. The running grid task can continue after reaching its target.",
+            "editorial_context_sha256": "067e90d3dfc9b6798dba9a9d9582ddc4fba46dc6a253a062286ab50d6ed47d79"
+          },
+          "candidate": {
+            "normalized_sha256": "ba5d4fc5fd1245b163fdd50a304bb83f4c2bf272acc6c72ba7ebc1e8490a6ad8",
+            "whitespace_tokens": 906,
+            "editorial_context": "For fixed x, preferences satisfy P(y_i preferred to y_j)=sigma(R_i-R_j), with sigma(z)=1/(1+exp(-z)). The KL-regularized optimum, proved earlier, is pi*(y|x)=pi_ref(y|x) exp(R(x,y)/beta)/Z(x), beta>0. The three-route reference is (1/2,1/4,1/4), and route scores are (2,1,0). All relevant probabilities have common support.",
+            "editorial_context_sha256": "c214f0964aee2364cbe26ffaae4e58ca253740804c9a23a087adfebdf40f75a0"
+          }
+        },
+        "d3dee2a285ad": {
+          "candidate_side": "A",
+          "packet_sha256": "f10ddf74689b8935bef56fd5eec389fda53aa970a25e9b058255883c66313125",
+          "candidate": {
+            "normalized_sha256": "617ab18d0ec904c7f3dc3b636467008c222de6dedf70272d3b97ac6083aa5faa",
+            "whitespace_tokens": 695,
+            "editorial_context": "Data come from frozen pi_old. rho_i,t=pi_theta(a_i,t|s_i,t)/pi_old(a_i,t|s_i,t). Advantages A_i are detached coefficients. Before clipping, a token contribution may be rho_i,t A_i. The four-cell grid starts at (0,0), ends at (1,1), uses R/D/L/U/STOP, and leaves the agent in place on an attempted boundary crossing. STOP counts toward response length.",
+            "editorial_context_sha256": "f3759a1a9310bddac1fc6639ddc0231a429b81d1abc232fdd07787989b2270cb"
+          },
+          "anchor": {
+            "normalized_sha256": "0dacd87bd3966197be8746808dcf2fd7b9f28119153678daab507e6ee877c917",
+            "whitespace_tokens": 702,
+            "editorial_context": "Discrete random variables, expectations, independent identically distributed samples, and the law of large numbers. Earlier mean-estimation material considered a random variable taking values in a finite set of real numbers and derived E[xbar]=E[X] and Var(xbar)=Var(X)/n for i.i.d. samples. The two-point example below is within that setting. Any claim extending beyond this finite setting should be assessed separately.",
+            "editorial_context_sha256": "b65c9c4042e5489b4ab30b8624026a74e3ef6687641b345586632c085c07d11e"
+          }
+        },
+        "05f06f9b0cae": {
+          "candidate_side": "A",
+          "packet_sha256": "7a4ef4d030563102dba29fae4abed9859794daa2c0fba015d4aa36670e511b5c",
+          "candidate": {
+            "normalized_sha256": "69134238264935f7ca112400996218577a60e905790918e4700552205fa7c9ae",
+            "whitespace_tokens": 1321,
+            "editorial_context": "For a fixed input x, pi_ref=(1/2,1/4,1/4) has full support on R D STOP, D R STOP, R STOP. Route-preference rewards are (2,1,0), distinct from binary success. beta>0. KL(p||q)=sum_y p(y) log[p(y)/q(y)]. Finite token prefixes are states, and the terminal continuation value is zero.",
+            "editorial_context_sha256": "89373c76a33f93568b8e8c07c70388bf8d1c4d9131d085d4b9e8e33d6b91d03e"
+          },
+          "anchor": {
+            "normalized_sha256": "3163b9ce555168fcbf3dd92606387fdb511c9fd0d495cbe1db3f913de36d5331",
+            "whitespace_tokens": 1119,
+            "editorial_context": "States $s\\in\\mathcal S$, actions $a\\in\\mathcal A$, a stationary policy $\\pi(a\\mid s)$, a time-homogeneous Markov environment, the transition probabilities $p(s'\\mid s,a)$ and reward probabilities $p(r\\mid s,a)$, discounted returns with $0<\\gamma<1$, and conditional expectations. Returns have previously been used to compare deterministic trajectories. The preceding deterministic examples compared discounted returns and expressed a four-state cycle as simultaneous relations v_i=r_i+gamma v_next. The running grid convention permits continued actions and rewards at the target; reaching that target does not impose zero continuation value.",
+            "editorial_context_sha256": "a1df97989afd28ae5bf1b253dfb80a53d71f12e816bbc9feb77fad34e4c863fd"
+          }
+        },
+        "0ce080384ccc": {
+          "candidate_side": "B",
+          "packet_sha256": "b6c8f6d2db792fe4365386af2784bb48cd52b3f74cf0258e3d3a4e2dfbcb410b",
+          "anchor": {
+            "normalized_sha256": "0dacd87bd3966197be8746808dcf2fd7b9f28119153678daab507e6ee877c917",
+            "whitespace_tokens": 702,
+            "editorial_context": "Discrete random variables, expectations, independent identically distributed samples, and the law of large numbers. Earlier mean-estimation material considered a random variable taking values in a finite set of real numbers and derived E[xbar]=E[X] and Var(xbar)=Var(X)/n for i.i.d. samples. The two-point example below is within that setting. Any claim extending beyond this finite setting should be assessed separately.",
+            "editorial_context_sha256": "b65c9c4042e5489b4ab30b8624026a74e3ef6687641b345586632c085c07d11e"
+          },
+          "candidate": {
+            "normalized_sha256": "73583b2ec369c35ed62bb54c1a06c2155dfcae642353c5c68796b917282572ff",
+            "whitespace_tokens": 879,
+            "editorial_context": "The finite policy is a softmax over R D STOP, D R STOP, R STOP. pi_ref=(1/2,1/4,1/4). Binary navigation success is (1,1,0), while preference scores may be (2,1,0). Bradley-Terry uses sigma(R_i-R_j). The analytical KL-regularized optimum is proportional to pi_ref exp(R/beta). RLOO subtracts the mean reward of the other independent samples. The figures report finite-policy teaching calculations, not actual language-model training.",
+            "editorial_context_sha256": "3bb1ba3c770460d746b7fb4e6c67e243726c8161cdb4ee92013863c782862023"
+          }
+        },
+        "c6a44d00b03a": {
+          "candidate_side": "B",
+          "packet_sha256": "9122375b6d8026758789301819b46db557407625655743ed9ee4f7a0b67c54a1",
+          "anchor": {
+            "normalized_sha256": "0dacd87bd3966197be8746808dcf2fd7b9f28119153678daab507e6ee877c917",
+            "whitespace_tokens": 702,
+            "editorial_context": "Discrete random variables, expectations, independent identically distributed samples, and the law of large numbers. Earlier mean-estimation material considered a random variable taking values in a finite set of real numbers and derived E[xbar]=E[X] and Var(xbar)=Var(X)/n for i.i.d. samples. The two-point example below is within that setting. Any claim extending beyond this finite setting should be assessed separately.",
+            "editorial_context_sha256": "b65c9c4042e5489b4ab30b8624026a74e3ef6687641b345586632c085c07d11e"
+          },
+          "candidate": {
+            "normalized_sha256": "68b3f59e2ff86acdfd3766d162a07358c6d252581e4a8d4fbab9b22d05c57912",
+            "whitespace_tokens": 722,
+            "editorial_context": "pi_theta is the target policy and mu the actual fixed behavior distribution, including decoding choices. For the initial temperature example, target probabilities (0.8,0.2) are sampled with temperature two, giving mu=(2/3,1/3); only the second action earns one. s may denote a complete observable history. The finite environment and initial task distribution are the same unless explicitly stated. sg denotes stop-gradient.",
+            "editorial_context_sha256": "4013f03e4aa94e8c27e0e29e9a55700a17e1c053b8f049ff2491849b2721b923"
+          }
+        },
+        "55e5b4a71832": {
+          "candidate_side": "B",
+          "packet_sha256": "40eeb44b50dca5054073d8290c4574223ebee609a9aea720e319b2f617fc4f68",
+          "anchor": {
+            "normalized_sha256": "3163b9ce555168fcbf3dd92606387fdb511c9fd0d495cbe1db3f913de36d5331",
+            "whitespace_tokens": 1119,
+            "editorial_context": "States $s\\in\\mathcal S$, actions $a\\in\\mathcal A$, a stationary policy $\\pi(a\\mid s)$, a time-homogeneous Markov environment, the transition probabilities $p(s'\\mid s,a)$ and reward probabilities $p(r\\mid s,a)$, discounted returns with $0<\\gamma<1$, and conditional expectations. Returns have previously been used to compare deterministic trajectories. The preceding deterministic examples compared discounted returns and expressed a four-state cycle as simultaneous relations v_i=r_i+gamma v_next. The running grid convention permits continued actions and rewards at the target; reaching that target does not impose zero continuation value.",
+            "editorial_context_sha256": "a1df97989afd28ae5bf1b253dfb80a53d71f12e816bbc9feb77fad34e4c863fd"
+          },
+          "candidate": {
+            "normalized_sha256": "9b5c5a6d89e64fc9009dcbbfab64af4002ffa5630f4756007670051f7c01f521",
+            "whitespace_tokens": 916,
+            "editorial_context": "The basic task is four-cell navigation with final binary success R. Prefixes determine unfinished states and a fixed continuation policy is mu. A dense feedback may be added after each action. r_t is reward after action t; gamma is a discount. A finite episode stops at T, including an unsuccessful stop or budget termination. Earlier discussion distinguished a label of local validity from the chance of eventually succeeding.",
+            "editorial_context_sha256": "3e472124367505de5e66d893fe3372f0270b966efaec142647a01cc191b017ae"
+          }
+        }
+      }
+    },
+    "2": {
+      "order": [
+        "3e6d09c51d0d",
+        "55e5b4a71832",
+        "87060ed529b2",
+        "c6a44d00b03a",
+        "d3dee2a285ad",
+        "0ce080384ccc",
+        "c9200ed99311",
+        "533fa63771a2",
+        "1a2f2b8aa871",
+        "ff624178887f",
+        "05f06f9b0cae"
+      ],
+      "assignments": {
+        "3e6d09c51d0d": {
+          "candidate_side": "A",
+          "packet_sha256": "45168bbbe68319e6f5ae30e5fc15b537d2aa48d4a0e306edd8ee03d7486fdf9e",
+          "candidate": {
+            "normalized_sha256": "ba5d4fc5fd1245b163fdd50a304bb83f4c2bf272acc6c72ba7ebc1e8490a6ad8",
+            "whitespace_tokens": 906,
+            "editorial_context": "For fixed x, preferences satisfy P(y_i preferred to y_j)=sigma(R_i-R_j), with sigma(z)=1/(1+exp(-z)). The KL-regularized optimum, proved earlier, is pi*(y|x)=pi_ref(y|x) exp(R(x,y)/beta)/Z(x), beta>0. The three-route reference is (1/2,1/4,1/4), and route scores are (2,1,0). All relevant probabilities have common support.",
+            "editorial_context_sha256": "c214f0964aee2364cbe26ffaae4e58ca253740804c9a23a087adfebdf40f75a0"
+          },
+          "anchor": {
+            "normalized_sha256": "2d5e08c23979d983306da0ac2c21b2df609792ddc36976fbe57a0680ba2eb9dd",
+            "whitespace_tokens": 607,
+            "editorial_context": "A differentiable stochastic policy $\\pi(a\\mid s,\\theta)$; the state/action values; Monte Carlo return estimation; and $\\nabla_\\theta J=\\mathbb E_{S\\sim\\eta,A\\sim\\pi}[\\nabla_\\theta\\ln\\pi(A\\mid S,\\theta)q_\\pi(S,A)]$. Here $\\eta$ is the state weighting for the chosen policy-gradient objective. $d_\\pi$ denotes a stationary state distribution, and $\\rho_\\pi$ a discounted occupancy weighting. Earlier definitions distinguish fixed-initial-weight value J=sum_s d0(s)v_pi(s), stationary average value, and average reward. The first uses discounted occupancy weights rho_pi(s)=sum_{k>=0} gamma^k Pr(S_k=s|S_0~d0). Stationary formulations use d_pi; the discounted formula is explicitly an approximation, while the undiscounted average-reward theorem uses differential values. The generic policy-gradient notation summarizes these distinct cases, rather than fixing one universal J and eta. The running grid task can continue after reaching its target.",
+            "editorial_context_sha256": "067e90d3dfc9b6798dba9a9d9582ddc4fba46dc6a253a062286ab50d6ed47d79"
+          }
+        },
+        "55e5b4a71832": {
+          "candidate_side": "A",
+          "packet_sha256": "b7b5ad251d45bdb8fad3cccd62f2123ed24397173438ecdb45be54e1c13e3594",
+          "candidate": {
+            "normalized_sha256": "9b5c5a6d89e64fc9009dcbbfab64af4002ffa5630f4756007670051f7c01f521",
+            "whitespace_tokens": 916,
+            "editorial_context": "The basic task is four-cell navigation with final binary success R. Prefixes determine unfinished states and a fixed continuation policy is mu. A dense feedback may be added after each action. r_t is reward after action t; gamma is a discount. A finite episode stops at T, including an unsuccessful stop or budget termination. Earlier discussion distinguished a label of local validity from the chance of eventually succeeding.",
+            "editorial_context_sha256": "3e472124367505de5e66d893fe3372f0270b966efaec142647a01cc191b017ae"
+          },
+          "anchor": {
+            "normalized_sha256": "3163b9ce555168fcbf3dd92606387fdb511c9fd0d495cbe1db3f913de36d5331",
+            "whitespace_tokens": 1119,
+            "editorial_context": "States $s\\in\\mathcal S$, actions $a\\in\\mathcal A$, a stationary policy $\\pi(a\\mid s)$, a time-homogeneous Markov environment, the transition probabilities $p(s'\\mid s,a)$ and reward probabilities $p(r\\mid s,a)$, discounted returns with $0<\\gamma<1$, and conditional expectations. Returns have previously been used to compare deterministic trajectories. The preceding deterministic examples compared discounted returns and expressed a four-state cycle as simultaneous relations v_i=r_i+gamma v_next. The running grid convention permits continued actions and rewards at the target; reaching that target does not impose zero continuation value.",
+            "editorial_context_sha256": "a1df97989afd28ae5bf1b253dfb80a53d71f12e816bbc9feb77fad34e4c863fd"
+          }
+        },
+        "87060ed529b2": {
+          "candidate_side": "A",
+          "packet_sha256": "2405c5cf2f2d288341e28af67b8a9462522b791c1c8c187399d00699220f5a72",
+          "candidate": {
+            "normalized_sha256": "f2f13c5c60f1f94af39ace561c1713e3570ae9c8f6bd2909979a3f839119a2bf",
+            "whitespace_tokens": 1101,
+            "editorial_context": "A finite response has token states s_t=(x,a_<t); r_t is observed after a_t. The main objective uses gamma=1. Q^pi, V^pi, and A^pi=Q^pi-V^pi are known concepts. A learned critic V_phi approximates value; pi_old is a frozen sampling snapshot. The regularized reward is r_t^reg=r_t^task-beta log[pi_old(a_t|s_t)/pi_ref(a_t|s_t)], frozen during updating; the critic uses this same reward. True termination and a cut collection segment have different continuation values.",
+            "editorial_context_sha256": "a36942daf65a6b7e4bad1c226b736d108b8a298305d551f8191103a91dcbdf5c"
+          },
+          "anchor": {
+            "normalized_sha256": "f02b814703ecfa9469551cd5f6183c8d2b8259b8f12faa6b329a16eceac03b9e",
+            "whitespace_tokens": 970,
+            "editorial_context": "A differentiable stochastic policy $\\pi(a\\mid s,\\theta)$, state and action values $v_\\pi,q_\\pi$, and the policy-gradient identity $\\nabla_\\theta J=\\mathbb E_{S\\sim\\eta,A\\sim\\pi}[\\nabla_\\theta\\ln\\pi(A\\mid S,\\theta)q_\\pi(S,A)]$. The distribution or weighting $\\eta$ is the state weighting in that identity. Temporal-difference learning estimates values from a one-step reward and a successor value. Earlier definitions distinguish fixed-initial-weight value J=sum_s d0(s)v_pi(s), stationary average value, and average reward. The first uses discounted occupancy weights rho_pi(s)=sum_{k>=0} gamma^k Pr(S_k=s|S_0~d0). Stationary formulations use d_pi; the discounted formula is explicitly an approximation, while the undiscounted average-reward theorem uses differential values. The generic policy-gradient notation summarizes these distinct cases, rather than fixing one universal J and eta. The earlier sampling discussion explicitly says that reusing every sample of an episode for parameter updates does not strictly follow ideal S~eta, A~pi sampling. The running grid task permits continued actions and rewards at its target. Reaching the target is therefore not automatically the end of all future rewards.",
+            "editorial_context_sha256": "1e3cd46639a9502a07a8c62eb3d8c0b19a2cd59181446ea4c47273e14f4c41aa"
+          }
+        },
+        "c6a44d00b03a": {
+          "candidate_side": "A",
+          "packet_sha256": "9523c7f079d764ba2bd59e9536ba2eea580745d3642af581d95d868bf126622f",
+          "candidate": {
+            "normalized_sha256": "68b3f59e2ff86acdfd3766d162a07358c6d252581e4a8d4fbab9b22d05c57912",
+            "whitespace_tokens": 722,
+            "editorial_context": "pi_theta is the target policy and mu the actual fixed behavior distribution, including decoding choices. For the initial temperature example, target probabilities (0.8,0.2) are sampled with temperature two, giving mu=(2/3,1/3); only the second action earns one. s may denote a complete observable history. The finite environment and initial task distribution are the same unless explicitly stated. sg denotes stop-gradient.",
+            "editorial_context_sha256": "4013f03e4aa94e8c27e0e29e9a55700a17e1c053b8f049ff2491849b2721b923"
+          },
+          "anchor": {
+            "normalized_sha256": "0dacd87bd3966197be8746808dcf2fd7b9f28119153678daab507e6ee877c917",
+            "whitespace_tokens": 702,
+            "editorial_context": "Discrete random variables, expectations, independent identically distributed samples, and the law of large numbers. Earlier mean-estimation material considered a random variable taking values in a finite set of real numbers and derived E[xbar]=E[X] and Var(xbar)=Var(X)/n for i.i.d. samples. The two-point example below is within that setting. Any claim extending beyond this finite setting should be assessed separately.",
+            "editorial_context_sha256": "b65c9c4042e5489b4ab30b8624026a74e3ef6687641b345586632c085c07d11e"
+          }
+        },
+        "d3dee2a285ad": {
+          "candidate_side": "B",
+          "packet_sha256": "2c856c9c02f6e78b0140614432724ac69178c5dc9dbd03d71f2e13c5718b422d",
+          "anchor": {
+            "normalized_sha256": "0dacd87bd3966197be8746808dcf2fd7b9f28119153678daab507e6ee877c917",
+            "whitespace_tokens": 702,
+            "editorial_context": "Discrete random variables, expectations, independent identically distributed samples, and the law of large numbers. Earlier mean-estimation material considered a random variable taking values in a finite set of real numbers and derived E[xbar]=E[X] and Var(xbar)=Var(X)/n for i.i.d. samples. The two-point example below is within that setting. Any claim extending beyond this finite setting should be assessed separately.",
+            "editorial_context_sha256": "b65c9c4042e5489b4ab30b8624026a74e3ef6687641b345586632c085c07d11e"
+          },
+          "candidate": {
+            "normalized_sha256": "617ab18d0ec904c7f3dc3b636467008c222de6dedf70272d3b97ac6083aa5faa",
+            "whitespace_tokens": 695,
+            "editorial_context": "Data come from frozen pi_old. rho_i,t=pi_theta(a_i,t|s_i,t)/pi_old(a_i,t|s_i,t). Advantages A_i are detached coefficients. Before clipping, a token contribution may be rho_i,t A_i. The four-cell grid starts at (0,0), ends at (1,1), uses R/D/L/U/STOP, and leaves the agent in place on an attempted boundary crossing. STOP counts toward response length.",
+            "editorial_context_sha256": "f3759a1a9310bddac1fc6639ddc0231a429b81d1abc232fdd07787989b2270cb"
+          }
+        },
+        "0ce080384ccc": {
+          "candidate_side": "A",
+          "packet_sha256": "175774192903f207a242da6d0b9e9d2d510a0c4f08706717f6e5f3f5ff5e89fc",
+          "candidate": {
+            "normalized_sha256": "73583b2ec369c35ed62bb54c1a06c2155dfcae642353c5c68796b917282572ff",
+            "whitespace_tokens": 879,
+            "editorial_context": "The finite policy is a softmax over R D STOP, D R STOP, R STOP. pi_ref=(1/2,1/4,1/4). Binary navigation success is (1,1,0), while preference scores may be (2,1,0). Bradley-Terry uses sigma(R_i-R_j). The analytical KL-regularized optimum is proportional to pi_ref exp(R/beta). RLOO subtracts the mean reward of the other independent samples. The figures report finite-policy teaching calculations, not actual language-model training.",
+            "editorial_context_sha256": "3bb1ba3c770460d746b7fb4e6c67e243726c8161cdb4ee92013863c782862023"
+          },
+          "anchor": {
+            "normalized_sha256": "0dacd87bd3966197be8746808dcf2fd7b9f28119153678daab507e6ee877c917",
+            "whitespace_tokens": 702,
+            "editorial_context": "Discrete random variables, expectations, independent identically distributed samples, and the law of large numbers. Earlier mean-estimation material considered a random variable taking values in a finite set of real numbers and derived E[xbar]=E[X] and Var(xbar)=Var(X)/n for i.i.d. samples. The two-point example below is within that setting. Any claim extending beyond this finite setting should be assessed separately.",
+            "editorial_context_sha256": "b65c9c4042e5489b4ab30b8624026a74e3ef6687641b345586632c085c07d11e"
+          }
+        },
+        "c9200ed99311": {
+          "candidate_side": "A",
+          "packet_sha256": "cebbdb0ee69f15e0a45c29cc39732f24e8ed05a646eff6aecefcaa4d93076be3",
+          "candidate": {
+            "normalized_sha256": "ad272b1474e4825fdcf0033c20508e80f0c197f311120a154e675a6ae68bcb4a",
+            "whitespace_tokens": 978,
+            "editorial_context": "Inputs are x, complete responses y=(a_1,...,a_T), and pi_theta is a differentiable policy. The finite example has responses R D STOP, D R STOP, R STOP with probabilities (1/2,1/4,1/4), binary rewards (1,1,0), and softmax logits. STOP is generated and counted. A response probability is the product of token probabilities.",
+            "editorial_context_sha256": "29fae4898274ea8243f201276f234838d7157b9cec78e8a4dfad5db5e8ee52b1"
+          },
+          "anchor": {
+            "normalized_sha256": "f02b814703ecfa9469551cd5f6183c8d2b8259b8f12faa6b329a16eceac03b9e",
+            "whitespace_tokens": 970,
+            "editorial_context": "A differentiable stochastic policy $\\pi(a\\mid s,\\theta)$, state and action values $v_\\pi,q_\\pi$, and the policy-gradient identity $\\nabla_\\theta J=\\mathbb E_{S\\sim\\eta,A\\sim\\pi}[\\nabla_\\theta\\ln\\pi(A\\mid S,\\theta)q_\\pi(S,A)]$. The distribution or weighting $\\eta$ is the state weighting in that identity. Temporal-difference learning estimates values from a one-step reward and a successor value. Earlier definitions distinguish fixed-initial-weight value J=sum_s d0(s)v_pi(s), stationary average value, and average reward. The first uses discounted occupancy weights rho_pi(s)=sum_{k>=0} gamma^k Pr(S_k=s|S_0~d0). Stationary formulations use d_pi; the discounted formula is explicitly an approximation, while the undiscounted average-reward theorem uses differential values. The generic policy-gradient notation summarizes these distinct cases, rather than fixing one universal J and eta. The earlier sampling discussion explicitly says that reusing every sample of an episode for parameter updates does not strictly follow ideal S~eta, A~pi sampling. The running grid task permits continued actions and rewards at its target. Reaching the target is therefore not automatically the end of all future rewards.",
+            "editorial_context_sha256": "1e3cd46639a9502a07a8c62eb3d8c0b19a2cd59181446ea4c47273e14f4c41aa"
+          }
+        },
+        "533fa63771a2": {
+          "candidate_side": "B",
+          "packet_sha256": "721f46b7df9d584cc57829fb3f41b637fe745e551a9a53d6b9587bf3814cc465",
+          "anchor": {
+            "normalized_sha256": "f02b814703ecfa9469551cd5f6183c8d2b8259b8f12faa6b329a16eceac03b9e",
+            "whitespace_tokens": 970,
+            "editorial_context": "A differentiable stochastic policy $\\pi(a\\mid s,\\theta)$, state and action values $v_\\pi,q_\\pi$, and the policy-gradient identity $\\nabla_\\theta J=\\mathbb E_{S\\sim\\eta,A\\sim\\pi}[\\nabla_\\theta\\ln\\pi(A\\mid S,\\theta)q_\\pi(S,A)]$. The distribution or weighting $\\eta$ is the state weighting in that identity. Temporal-difference learning estimates values from a one-step reward and a successor value. Earlier definitions distinguish fixed-initial-weight value J=sum_s d0(s)v_pi(s), stationary average value, and average reward. The first uses discounted occupancy weights rho_pi(s)=sum_{k>=0} gamma^k Pr(S_k=s|S_0~d0). Stationary formulations use d_pi; the discounted formula is explicitly an approximation, while the undiscounted average-reward theorem uses differential values. The generic policy-gradient notation summarizes these distinct cases, rather than fixing one universal J and eta. The earlier sampling discussion explicitly says that reusing every sample of an episode for parameter updates does not strictly follow ideal S~eta, A~pi sampling. The running grid task permits continued actions and rewards at its target. Reaching the target is therefore not automatically the end of all future rewards.",
+            "editorial_context_sha256": "1e3cd46639a9502a07a8c62eb3d8c0b19a2cd59181446ea4c47273e14f4c41aa"
+          },
+          "candidate": {
+            "normalized_sha256": "5e3f0d3646e5ac41f1dcca0dfb0bcfcfd78d5fc204d4a27e2d11131ceef13b81",
+            "whitespace_tokens": 964,
+            "editorial_context": "A turn action u_j is a complete model output with probability equal to the product of its token probabilities. h_j is visible history and c_j=C(h_j) a fixed context rule. The environment and initial-state probabilities are theta-independent, so grad log p_theta(tau)=sum_j grad log pi_theta(u_j|c_j). The navigation task has one of two intermediate cells blocked with equal probability; QUERY reveals it, at cost c. A direct route guess succeeds with probability 1/2.",
+            "editorial_context_sha256": "79da367b06603555d323b02ac6177c6d9409bdde995dcec08909bf578ed322f2"
+          }
+        },
+        "1a2f2b8aa871": {
+          "candidate_side": "A",
+          "packet_sha256": "a64684ac61b674236692cdc813490d12351d1f1c6d567ac7cd36ee6b3b83dc71",
+          "candidate": {
+            "normalized_sha256": "3fb74bdb4de791d4f3629265f46bc6a7a80fb2f9e589a92cb0fd789ce44d246f",
+            "whitespace_tokens": 1142,
+            "editorial_context": "Fix x, a differentiable policy, and a parameter-independent reward. K responses are sampled conditionally independently. R_i is a response reward and u_i=grad log pi_theta(y_i|x) its score. In the three-route example p=(1/2,1/4,1/4), R=(1,1,0), J=3/4, and the exact softmax-logit gradient is (1/8,1/16,-3/16). Baseline coefficients are held fixed while differentiating the policy loss.",
+            "editorial_context_sha256": "265c8a23f286d9e31c623237f75cae734b0d9f01f2dac535b5de505e18d0d5b4"
+          },
+          "anchor": {
+            "normalized_sha256": "f02b814703ecfa9469551cd5f6183c8d2b8259b8f12faa6b329a16eceac03b9e",
+            "whitespace_tokens": 970,
+            "editorial_context": "A differentiable stochastic policy $\\pi(a\\mid s,\\theta)$, state and action values $v_\\pi,q_\\pi$, and the policy-gradient identity $\\nabla_\\theta J=\\mathbb E_{S\\sim\\eta,A\\sim\\pi}[\\nabla_\\theta\\ln\\pi(A\\mid S,\\theta)q_\\pi(S,A)]$. The distribution or weighting $\\eta$ is the state weighting in that identity. Temporal-difference learning estimates values from a one-step reward and a successor value. Earlier definitions distinguish fixed-initial-weight value J=sum_s d0(s)v_pi(s), stationary average value, and average reward. The first uses discounted occupancy weights rho_pi(s)=sum_{k>=0} gamma^k Pr(S_k=s|S_0~d0). Stationary formulations use d_pi; the discounted formula is explicitly an approximation, while the undiscounted average-reward theorem uses differential values. The generic policy-gradient notation summarizes these distinct cases, rather than fixing one universal J and eta. The earlier sampling discussion explicitly says that reusing every sample of an episode for parameter updates does not strictly follow ideal S~eta, A~pi sampling. The running grid task permits continued actions and rewards at its target. Reaching the target is therefore not automatically the end of all future rewards.",
+            "editorial_context_sha256": "1e3cd46639a9502a07a8c62eb3d8c0b19a2cd59181446ea4c47273e14f4c41aa"
+          }
+        },
+        "ff624178887f": {
+          "candidate_side": "B",
+          "packet_sha256": "660c139ade40db3fdbcbe69b478be9cc5916994c0601adc7fef649ff930c0607",
+          "anchor": {
+            "normalized_sha256": "f02b814703ecfa9469551cd5f6183c8d2b8259b8f12faa6b329a16eceac03b9e",
+            "whitespace_tokens": 970,
+            "editorial_context": "A differentiable stochastic policy $\\pi(a\\mid s,\\theta)$, state and action values $v_\\pi,q_\\pi$, and the policy-gradient identity $\\nabla_\\theta J=\\mathbb E_{S\\sim\\eta,A\\sim\\pi}[\\nabla_\\theta\\ln\\pi(A\\mid S,\\theta)q_\\pi(S,A)]$. The distribution or weighting $\\eta$ is the state weighting in that identity. Temporal-difference learning estimates values from a one-step reward and a successor value. Earlier definitions distinguish fixed-initial-weight value J=sum_s d0(s)v_pi(s), stationary average value, and average reward. The first uses discounted occupancy weights rho_pi(s)=sum_{k>=0} gamma^k Pr(S_k=s|S_0~d0). Stationary formulations use d_pi; the discounted formula is explicitly an approximation, while the undiscounted average-reward theorem uses differential values. The generic policy-gradient notation summarizes these distinct cases, rather than fixing one universal J and eta. The earlier sampling discussion explicitly says that reusing every sample of an episode for parameter updates does not strictly follow ideal S~eta, A~pi sampling. The running grid task permits continued actions and rewards at its target. Reaching the target is therefore not automatically the end of all future rewards.",
+            "editorial_context_sha256": "1e3cd46639a9502a07a8c62eb3d8c0b19a2cd59181446ea4c47273e14f4c41aa"
+          },
+          "candidate": {
+            "normalized_sha256": "ff93c11f130439cc2d772bf1c7f49529a1f5c861b31a861f2ad238c3f82be3c2",
+            "whitespace_tokens": 1150,
+            "editorial_context": "pi_old is a frozen generator; pi_theta is the policy to fit. x is a task and y a complete response, including STOP. The three-route distribution is (1/2,1/4,1/4), with binary rewards (1,1,0). Maximum likelihood minimizes cross-entropy. Jensen's inequality for concave log is log E[Z] >= E[log Z]. In expectation-maximization, the E-step forms a latent posterior at a frozen parameter, and the M-step fits with that posterior held fixed.",
+            "editorial_context_sha256": "b055e778b98d7cd3387b68033a36d32696feabc934654a8088cf95d9bd7dcda6"
+          }
+        },
+        "05f06f9b0cae": {
+          "candidate_side": "B",
+          "packet_sha256": "16df7ea0a18519a04f504f47a986e3381165e3c58eecdf51db952397b8c18b92",
+          "anchor": {
+            "normalized_sha256": "3163b9ce555168fcbf3dd92606387fdb511c9fd0d495cbe1db3f913de36d5331",
+            "whitespace_tokens": 1119,
+            "editorial_context": "States $s\\in\\mathcal S$, actions $a\\in\\mathcal A$, a stationary policy $\\pi(a\\mid s)$, a time-homogeneous Markov environment, the transition probabilities $p(s'\\mid s,a)$ and reward probabilities $p(r\\mid s,a)$, discounted returns with $0<\\gamma<1$, and conditional expectations. Returns have previously been used to compare deterministic trajectories. The preceding deterministic examples compared discounted returns and expressed a four-state cycle as simultaneous relations v_i=r_i+gamma v_next. The running grid convention permits continued actions and rewards at the target; reaching that target does not impose zero continuation value.",
+            "editorial_context_sha256": "a1df97989afd28ae5bf1b253dfb80a53d71f12e816bbc9feb77fad34e4c863fd"
+          },
+          "candidate": {
+            "normalized_sha256": "69134238264935f7ca112400996218577a60e905790918e4700552205fa7c9ae",
+            "whitespace_tokens": 1321,
+            "editorial_context": "For a fixed input x, pi_ref=(1/2,1/4,1/4) has full support on R D STOP, D R STOP, R STOP. Route-preference rewards are (2,1,0), distinct from binary success. beta>0. KL(p||q)=sum_y p(y) log[p(y)/q(y)]. Finite token prefixes are states, and the terminal continuation value is zero.",
+            "editorial_context_sha256": "89373c76a33f93568b8e8c07c70388bf8d1c4d9131d085d4b9e8e33d6b91d03e"
+          }
+        }
+      }
+    }
+  },
+  "pairs": [
+    {
+      "pair_id": "c9200ed99311",
+      "chapter": 11,
+      "sections": [
+        4,
+        5
+      ],
+      "anchor": "delta",
+      "task": "derive and interpret a policy-learning estimator",
+      "planned_comparability": "medium",
+      "candidate_path": "en/chapters/11-language-model-as-policy.md",
+      "anchor_path": "unit_delta.md (local transcription; see anchor-sources.md)",
+      "candidate_first_reader_1": false
+    },
+    {
+      "pair_id": "05f06f9b0cae",
+      "chapter": 12,
+      "sections": [
+        4,
+        6
+      ],
+      "anchor": "alpha",
+      "task": "derive a value/policy relation and connect local to global quantities",
+      "planned_comparability": "medium",
+      "candidate_path": "en/chapters/12-reward-and-kl.md",
+      "anchor_path": "unit_alpha.md (local transcription; see anchor-sources.md)",
+      "candidate_first_reader_1": true
+    },
+    {
+      "pair_id": "87060ed529b2",
+      "chapter": 13,
+      "sections": [
+        2,
+        3
+      ],
+      "anchor": "delta",
+      "task": "construct a baseline/TD advantage estimator",
+      "planned_comparability": "high",
+      "candidate_path": "en/chapters/13-ppo-rlhf.md",
+      "anchor_path": "unit_delta.md (local transcription; see anchor-sources.md)",
+      "candidate_first_reader_1": false
+    },
+    {
+      "pair_id": "3e6d09c51d0d",
+      "chapter": 14,
+      "sections": [
+        2,
+        3
+      ],
+      "anchor": "beta",
+      "task": "derive a policy update and interpret its gradient",
+      "planned_comparability": "medium",
+      "candidate_path": "en/chapters/14-direct-preference-optimization.md",
+      "anchor_path": "unit_beta.md (local transcription; see anchor-sources.md)",
+      "candidate_first_reader_1": false
+    },
+    {
+      "pair_id": "1a2f2b8aa871",
+      "chapter": 15,
+      "sections": [
+        3,
+        4
+      ],
+      "anchor": "delta",
+      "task": "prove baseline invariance and build a sampled update",
+      "planned_comparability": "high",
+      "candidate_path": "en/chapters/15-reinforce-rloo-grpo.md",
+      "anchor_path": "unit_delta.md (local transcription; see anchor-sources.md)",
+      "candidate_first_reader_1": false
+    },
+    {
+      "pair_id": "d3dee2a285ad",
+      "chapter": 16,
+      "sections": [
+        2,
+        2
+      ],
+      "anchor": "epsilon",
+      "task": "explain how sample weights change an estimator",
+      "planned_comparability": "medium",
+      "candidate_path": "en/chapters/16-stable-reasoning-optimization.md",
+      "anchor_path": "unit_epsilon.md (local transcription; see anchor-sources.md)",
+      "candidate_first_reader_1": true
+    },
+    {
+      "pair_id": "55e5b4a71832",
+      "chapter": 17,
+      "sections": [
+        4,
+        5
+      ],
+      "anchor": "alpha",
+      "task": "derive how local feedback relates to a trajectory value",
+      "planned_comparability": "medium",
+      "candidate_path": "en/chapters/17-verifiable-rewards-and-exploration.md",
+      "anchor_path": "unit_alpha.md (local transcription; see anchor-sources.md)",
+      "candidate_first_reader_1": false
+    },
+    {
+      "pair_id": "533fa63771a2",
+      "chapter": 18,
+      "sections": [
+        4,
+        5
+      ],
+      "anchor": "delta",
+      "task": "derive credit assignment and connect it to value baselines",
+      "planned_comparability": "medium",
+      "candidate_path": "en/chapters/18-multiturn-agent-rl.md",
+      "anchor_path": "unit_delta.md (local transcription; see anchor-sources.md)",
+      "candidate_first_reader_1": true
+    },
+    {
+      "pair_id": "c6a44d00b03a",
+      "chapter": 19,
+      "sections": [
+        3,
+        4
+      ],
+      "anchor": "epsilon",
+      "task": "derive a change-of-measure estimator and its limits",
+      "planned_comparability": "high",
+      "candidate_path": "en/chapters/19-offpolicy-and-systems.md",
+      "anchor_path": "unit_epsilon.md (local transcription; see anchor-sources.md)",
+      "candidate_first_reader_1": false
+    },
+    {
+      "pair_id": "ff624178887f",
+      "chapter": 20,
+      "sections": [
+        2,
+        3
+      ],
+      "anchor": "delta",
+      "task": "derive a learning objective, explain approximations, and give an algorithm",
+      "planned_comparability": "medium",
+      "candidate_path": "en/chapters/20-pretraining-distillation.md",
+      "anchor_path": "unit_delta.md (local transcription; see anchor-sources.md)",
+      "candidate_first_reader_1": true
+    },
+    {
+      "pair_id": "0ce080384ccc",
+      "chapter": 21,
+      "sections": [
+        3,
+        4
+      ],
+      "anchor": "epsilon",
+      "task": "use an exact expectation to interpret a numerical estimator comparison",
+      "planned_comparability": "medium",
+      "candidate_path": "en/chapters/21-experiments-and-evaluation.md",
+      "anchor_path": "unit_epsilon.md (local transcription; see anchor-sources.md)",
+      "candidate_first_reader_1": false
+    }
+  ]
+}

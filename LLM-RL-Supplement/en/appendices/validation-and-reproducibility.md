@@ -39,9 +39,9 @@ Passing these checks supports the expressions used in the finite examples. It do
 
 The program also runs 3,000 steps of exact KL-regularized policy optimization and 3,000 steps of population DPO. The reference distribution is $(0.5,0.25,0.25)$, rewards are $(2,1,0)$, and the KL coefficient is 1. Both procedures approach the analytic optimum
 
-$$
+```math
 \pi^*=(0.7989726093,\;0.1469627985,\;0.0540645922).
-$$
+```
 
 The preference probabilities are exact Bradley–Terry population probabilities on a complete comparison graph. The policy can represent any interior distribution on the three candidates. These assumptions are essential to the agreement. The result does not imply identical optimization trajectories, finite-data behavior, or large-model performance.
 
@@ -61,7 +61,7 @@ The revised English edition has **56 exercises**: four in Chapter 11, seven in C
 
 Earlier mathematical syntax checks used KaTeX 0.16.22; the bilingual pedagogy revision uses KaTeX 0.19.1. The version is recorded with each run. Parsing can identify malformed commands or delimiters, but cannot establish a theorem's correctness. Similarly, file-link checks do not guarantee that every online source remains available or that every Markdown reader renders Mermaid diagrams and optional-reading blocks identically.
 
-Live GitHub inspection during the second pedagogy revision found formulas that passed KaTeX but failed on the published page: GitHub rejected the `operatorname` macro, and Markdown interfered with a few inline expressions. The revision uses equivalent supported notation and protects the affected inline expressions with GitHub's documented delimiters. The checker now recognizes those delimiters and flags the observed macro incompatibility. The [review report](../../review/pedagogy-review-2026-12-14.md) distinguishes mathematical compilation from actual webpage inspection; neither check alone proves portability to every renderer.
+Live GitHub inspection during the second pedagogy revision found formulas that passed KaTeX but failed on the published page: GitHub rejected the `operatorname` macro, and Markdown interfered with a few inline expressions. The revision uses equivalent supported notation and protects the affected inline expressions with GitHub's documented delimiters. The checker now recognizes those delimiters and flags the observed macro incompatibility. A further live check found mislaid numbered formulas and consumed TeX escapes in dollar-delimited display blocks. The maintained files therefore use [GitHub math fences](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/writing-mathematical-expressions) and explicit visible equation numbers. The numbering inventory is still checked, and the display expressions were compared before and after this formatting conversion. The [review report](../../review/pedagogy-review-2026-12-14.md) distinguishes mathematical compilation from actual webpage inspection; neither check alone proves portability to every renderer.
 
 The syntax check can be repeated with a separately installed KaTeX package:
 

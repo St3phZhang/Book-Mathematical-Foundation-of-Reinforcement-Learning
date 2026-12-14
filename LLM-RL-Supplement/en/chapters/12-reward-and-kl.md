@@ -6,10 +6,10 @@
 
 Chapter 11 expressed a response probability as
 
-$$
+```math
 \pi_\theta(y\mid x)=\prod_{t=1}^{T}\pi_\theta(a_t\mid s_t),
 \qquad s_t=(x,a_{<t}).
-$$
+```
 
 In supervised fine-tuning, a target response is supplied and its probability is increased. A task may provide a different kind of information: both responses are valid, but one is preferred. In the four-cell navigation task, both `R D STOP` and `D R STOP` reach the goal. A user may prefer the first because of a route constraint. Such a comparison does not specify a unique correct token at every position.
 
@@ -38,35 +38,35 @@ The separation has an earlier foundation: Christiano et al. learned rewards from
 
 Let $y_1$ and $y_2$ be responses to the same input $x$. A common model assumes that the log odds of preferring $y_1$ equal the difference between the response scores:
 
-$$
+```math
 \log\frac{P(y_1\succ y_2\mid x)}{1-P(y_1\succ y_2\mid x)}
 =r_\psi(x,y_1)-r_\psi(x,y_2).
-\tag{12.1}
-$$
+\qquad\text{(12.1)}
+```
 
 Here $y_1\succ y_2$ means that the annotator prefers $y_1$. Write the probability as $p$ and the score difference as $d$. Then
 
-$$
+```math
 \frac{p}{1-p}=e^d,\qquad
 p=\frac{e^d}{1+e^d}=\sigma(d),
-$$
+```
 
 where $\sigma(d)=1/(1+e^{-d})$. Hence
 
-$$
+```math
 P_\psi(y_1\succ y_2\mid x)
 =\sigma\big(r_\psi(x,y_1)-r_\psi(x,y_2)\big).
-\tag{12.2}
-$$
+\qquad\text{(12.2)}
+```
 
 This is the Bradley–Terry model applied to response comparisons.[6] In its classical positive-strength parameterization, assigning strength $w_i=e^{r_i}$ gives $P(i\succ j)=w_i/(w_i+w_j)$, which is the same formula.
 
 Equation (12.2) is a statistical assumption, not a definition of human preference. It allows different annotators to disagree and repeated comparisons to produce different outcomes. For scores $(2,1,0)$,
 
-$$
+```math
 P(y_A\succ y_B)=\sigma(1)\approx0.7311,\qquad
 P(y_A\succ y_C)=\sigma(2)\approx0.8808.
-$$
+```
 
 A higher-scoring response need not win every comparison. A larger score difference makes its modeled probability of winning closer to 1.
 
@@ -74,37 +74,37 @@ A higher-scoring response need not win every comparison. A larger score differen
 
 Represent a comparison as $(x,y_w,y_l)$, where $y_w$ is the preferred response and $y_l$ is the dispreferred response. Under independent observations, the likelihood is the product of their comparison probabilities. Taking the negative logarithm and dividing by the number of observations gives
 
-$$
+```math
 L_{\mathrm{RM}}(\psi)
 =-\frac1N\sum_{i=1}^{N}
 \log\sigma\big(r_\psi(x_i,y_{w,i})-r_\psi(x_i,y_{l,i})\big).
-\tag{12.3}
-$$
+\qquad\text{(12.3)}
+```
 
 This is a supervised learning loss. Training a reward model does not itself require a policy gradient. A differentiable $r_\psi$ can be trained using the stochastic gradient methods introduced in Chapter 6 of the original book.
 
 For a single comparison, let $d=r_\psi(x,y_w)-r_\psi(x,y_l)$. Then
 
-$$
+```math
 \ell(d)=\log(1+e^{-d}),\qquad
 \frac{d\ell}{dd}=\sigma(d)-1.
-\tag{12.4}
-$$
+\qquad\text{(12.4)}
+```
 
 If $d$ is small or negative, the model has not explained the comparison well, and the update strongly increases the score difference. If $d$ is already large, the gradient from the same observation becomes smaller. Implementations can evaluate the loss as `softplus(-d)` to avoid directly exponentiating large numbers.
 
 **Example 12.1: Inferring a score difference from repeated comparisons.** Suppose $y_A$ wins 8 of 10 comparisons with $y_B$. With $p=\sigma(d)$, the empirical negative log-likelihood is
 
-$$
+```math
 \ell(d)=-8\log\sigma(d)-2\log(1-\sigma(d)).
-$$
+```
 
 Its derivative is $10\sigma(d)-8$. The optimum therefore satisfies
 
-$$
+```math
 \sigma(d^*)=0.8,\qquad
 d^*=\log\frac{0.8}{0.2}=\log4\approx1.3863.
-$$
+```
 
 If $y_A$ wins all 10 comparisons, the unregularized likelihood keeps improving as $d\to+\infty$, and no finite optimal difference exists. A unanimous finite dataset does not establish that the underlying score difference is infinite. Finite sampling and overfitting must still be considered.
 
@@ -112,9 +112,9 @@ If $y_A$ wins all 10 comparisons, the unregularized likelihood keeps improving a
 
 For any function $c(x)$ of the input alone, replacing the reward with
 
-$$
+```math
 \widetilde r_\psi(x,y)=r_\psi(x,y)+c(x)
-$$
+```
 
 leaves every within-input score difference unchanged. Preference data therefore do not identify an absolute reward origin. If the graph of compared responses is disconnected, the relative offsets of different connected components are also unidentified.
 
@@ -122,11 +122,11 @@ The reward scale is different. With the sigmoid temperature fixed at 1, multiply
 
 A scalar score also cannot represent all possible preferences. Suppose the true pairwise probabilities satisfy
 
-$$
+```math
 P(A\succ B)>\tfrac12,\qquad
 P(B\succ C)>\tfrac12,\qquad
 P(C\succ A)>\tfrac12.
-$$
+```
 
 Equation (12.2) would require $r_A>r_B$, $r_B>r_C$, and $r_C>r_A$, a contradiction. A larger reward network does not remove this restriction. Conflicting groups of annotators, changing evaluation criteria, or cyclic preferences may require a richer feedback model.
 
@@ -150,23 +150,23 @@ If we maximize only $\mathbb E_{y\sim\pi}[r_\psi(x,y)]$, an optimal distribution
 
 One approach is to fix a reference policy $\pi_{\mathrm{ref}}$ and optimize
 
-$$
+```math
 J_\beta(\pi)
 =\mathbb E_{x\sim\mathcal D}\left[
 \mathbb E_{y\sim\pi(\cdot\mid x)}R(x,y)
 -\beta D_{\mathrm{KL}}\big(\pi(\cdot\mid x)\|\pi_{\mathrm{ref}}(\cdot\mid x)\big)
 \right],\quad\beta>0.
-\tag{12.5}
-$$
+\qquad\text{(12.5)}
+```
 
 The reward $R$ may be a frozen reward model or a verifier. The direction of KL is specified by the formula: the expectation is under the current policy, and the denominator is the reference policy.
 
 For a fixed input,
 
-$$
+```math
 D_{\mathrm{KL}}(\pi\|\pi_{\mathrm{ref}})
 =\sum_y\pi(y\mid x)\log\frac{\pi(y\mid x)}{\pi_{\mathrm{ref}}(y\mid x)}.
-$$
+```
 
 A response with zero reference probability and positive current probability gives infinite KL. We must therefore specify the support. For the derivation below, assume a finite response set, strictly positive reference probabilities, and finite rewards. In an infinite response space, additional conditions, including a finite partition function, are needed.
 
@@ -176,37 +176,37 @@ Equation (12.5) can also be obtained as a Lagrangian for maximizing reward subje
 
 Suppress $x$ temporarily and write $p_y=\pi(y\mid x)$ and $q_y=\pi_{\mathrm{ref}}(y\mid x)$. We seek
 
-$$
+```math
 \max_{p_y\ge0,\ \sum_y p_y=1}
 \left[\sum_y p_yR_y-\beta\sum_y p_y\log\frac{p_y}{q_y}\right].
-\tag{12.6}
-$$
+\qquad\text{(12.6)}
+```
 
 Introduce a multiplier $\alpha$ for the normalization constraint:
 
-$$
+```math
 \mathcal F(p,\alpha)=\sum_y p_yR_y
 -\beta\sum_y p_y\log\frac{p_y}{q_y}
 +\alpha\left(\sum_y p_y-1\right).
-$$
+```
 
 At an interior stationary point,
 
-$$
+```math
 R_y-\beta\left(\log\frac{p_y}{q_y}+1\right)+\alpha=0.
-$$
+```
 
 Rearranging gives $p_y=q_y\exp(R_y/\beta)\exp(\alpha/\beta-1)$. The last factor is shared by all responses. Normalization therefore yields
 
-$$
+```math
 \boxed{
 \pi^*(y\mid x)
 =\frac{\pi_{\mathrm{ref}}(y\mid x)\exp(R(x,y)/\beta)}{Z(x)},
 \quad
 Z(x)=\sum_y\pi_{\mathrm{ref}}(y\mid x)\exp(R(x,y)/\beta).
 }
-\tag{12.7}
-$$
+\qquad\text{(12.7)}
+```
 
 Our assumptions make every probability in (12.7) positive, consistent with the interior calculation. The optional argument below proves global optimality, including comparison with boundary distributions. This result concerns optimization over all response distributions.[2] A restricted neural-network family may not represent $\pi^*$ exactly, and gradient optimization need not find the best member of that family.
 
@@ -215,14 +215,14 @@ Our assumptions make every probability in (12.7) positive, consistent with the i
 
 Equation (12.7) implies $\log\pi^*(y)=\log q_y+R_y/\beta-\log Z$. Thus,
 
-$$
+```math
 \begin{aligned}
 \beta D_{\mathrm{KL}}(p\|p^*)
 &=\beta\sum_y p_y\log\frac{p_y}{q_y}
 -\sum_y p_yR_y+\beta\log Z,\\
 J_\beta(p)&=\beta\log Z-\beta D_{\mathrm{KL}}(p\|p^*).
 \end{aligned}
-$$
+```
 
 KL divergence is nonnegative and, under the stated finite-support assumptions, vanishes only when $p=p^*$. Hence (12.7) is the unique optimum, and the optimal objective value is $\beta\log Z$.
 
@@ -232,24 +232,24 @@ KL divergence is nonnegative and, under the stated finite-support assumptions, v
 
 Take reference probabilities $(0.5,0.25,0.25)$, rewards $(2,1,0)$, and $\beta=1$. The unnormalized weights are
 
-$$
+```math
 (0.5e^2,\ 0.25e,\ 0.25)
 \approx(3.694528,\ 0.679570,\ 0.250000).
-$$
+```
 
 Their sum is $Z\approx4.624099$, giving
 
-$$
+```math
 \pi^*\approx(0.798973,\ 0.146963,\ 0.054065).
-$$
+```
 
 Further calculation gives
 
-$$
+```math
 \mathbb E_{\pi^*}R\approx1.744908,\quad
 D_{\mathrm{KL}}(\pi^*\|\pi_{\mathrm{ref}})\approx0.213627,\quad
 J_1(\pi^*)\approx1.531281=\log Z.
-$$
+```
 
 The reference policy's objective is $0.5\times2+0.25\times1=1.25$. A policy concentrated entirely on $y_A$ obtains reward 2, but its KL is $\log2$, so its regularized objective is about $1.306853$. This is lower than $1.531281$. The optimum balances reward and the cost of changing the distribution.
 
@@ -263,24 +263,24 @@ Three properties follow directly from (12.7).
 
 Autoregressive factorization gives
 
-$$
+```math
 \log\frac{\pi_\theta(y\mid x)}{\pi_{\mathrm{ref}}(y\mid x)}
 =\sum_{t=1}^{T}
 \log\frac{\pi_\theta(a_t\mid s_t)}{\pi_{\mathrm{ref}}(a_t\mid s_t)}.
-\tag{12.8}
-$$
+\qquad\text{(12.8)}
+```
 
 Denote the term indexed by $t$ by $k_t$. Taking expectation over current-policy responses yields the KL chain rule:
 
-$$
+```math
 \begin{aligned}
 D_{\mathrm{KL}}\big(\pi_\theta(y\mid x)\|\pi_{\mathrm{ref}}(y\mid x)\big)
 &=\mathbb E_{y\sim\pi_\theta}\left[\sum_t k_t\right]\\
 &=\sum_{t=1}^{H}\sum_s d_{\theta,t}(s\mid x)
 D_{\mathrm{KL}}\big(\pi_\theta(\cdot\mid s)\|\pi_{\mathrm{ref}}(\cdot\mid s)\big).
 \end{aligned}
-\tag{12.9}
-$$
+\qquad\text{(12.9)}
+```
 
 Here $d_{\theta,t}(s\mid x)=P_{\pi_\theta}(T\ge t,s_t=s\mid x)$ is the probability that generation is still active and its prefix is $s$. Its sum over $s$ is $P(T\ge t\mid x)$, which may be smaller than 1. Equation (12.9) uses a finite horizon, includes generated EOS actions, and treats all post-termination terms as zero. Both policies use the same deterministic budget rule for truncation.
 
@@ -288,12 +288,12 @@ The prefix weights are induced by the current policy. Averaging uncorrected samp
 
 **Checking the chain rule on the grid.** Keep the reference distribution $(0.5,0.25,0.25)$ and consider a current policy $(0.6,0.25,0.15)$. Both choose `R` first with probability $0.75$, so the root KL is zero. After `R`, the current probabilities of `D` and `STOP` are $(0.8,0.2)$, while the reference probabilities are $(2/3,1/3)$. All other decisions are deterministic. Consequently,
 
-$$
+```math
 D_{\mathrm{KL}}(\pi_\theta\|\pi_{\mathrm{ref}})
 =0.75\left[0.8\log\frac{0.8}{2/3}
 +0.2\log\frac{0.2}{1/3}\right]
 \approx0.032769.
-$$
+```
 
 The direct response calculation is $0.6\log(0.6/0.5)+0.25\log1+0.15\log(0.15/0.25)$, with the same value. The factor $0.75$ is necessary: the conditional KL at prefix `R` is paid only when that prefix is reached. Chapters 13 and 14 will examine this same candidate policy using different update objectives.
 
@@ -301,11 +301,11 @@ The direct response calculation is $0.6\log(0.6/0.5)+0.25\log1+0.15\log(0.15/0.2
 
 For a terminal task reward, define
 
-$$
+```math
 r_t^{\mathrm{reg}}
 =\mathbf1\{t=T\}R(x,y)-\beta k_t.
-\tag{12.10}
-$$
+\qquad\text{(12.10)}
+```
 
 With $\gamma=1$, the trajectory return is $R(x,y)-\beta\sum_tk_t$. Chapter 13 uses these stepwise rewards to estimate advantages. This penalty changes the optimization objective; it does not guarantee that the reward model remains reliable.
 
@@ -315,7 +315,7 @@ With $\gamma=1$, the trajectory return is $R(x,y)-\beta\sum_tk_t$. Chapter 13 us
 Fix $x$, the task reward $R$, and the reference policy. Let
 $k_\theta(y)=\log(\pi_\theta(y)/\pi_{\mathrm{ref}}(y))$. Differentiating both the sampling distribution and the integrand gives
 
-$$
+```math
 \begin{aligned}
 \nabla_\theta J_\beta
 &=\mathbb E_{\pi_\theta}\left[
@@ -328,7 +328,7 @@ $$
 \big(R(y)-\beta k_\theta(y)\big)
 \right].
 \end{aligned}
-$$
+```
 
 The last equality uses
 $\mathbb E_{\pi_\theta}\nabla\log\pi_\theta
@@ -345,30 +345,30 @@ Equation (12.7) is simple, but enumerating all responses is infeasible for a rea
 
 Consider a finite horizon, include remaining time in the state, and assign value zero to terminal states. Define
 
-$$
+```math
 Q^*(s,a)=r^{\mathrm{task}}(s,a)+\mathbb E_{s'\mid s,a}[V^*(s')].
-\tag{12.11}
-$$
+\qquad\text{(12.11)}
+```
 
 At state $s$, the optimal value solves
 
-$$
+```math
 V^*(s)=\max_{p(\cdot)}\left\{
 \sum_a p(a)Q^*(s,a)
 -\beta\sum_a p(a)\log\frac{p(a)}{\pi_{\mathrm{ref}}(a\mid s)}
 \right\}.
-$$
+```
 
 This has the same form as (12.6). Replacing responses with actions and rewards with action values gives
 
-$$
+```math
 \boxed{
 V^*(s)=\beta\log\sum_a\pi_{\mathrm{ref}}(a\mid s)e^{Q^*(s,a)/\beta},
 \quad
 \pi^*(a\mid s)=\pi_{\mathrm{ref}}(a\mid s)e^{(Q^*(s,a)-V^*(s))/\beta}.
 }
-\tag{12.12}
-$$
+\qquad\text{(12.12)}
+```
 
 Equations (12.11)–(12.12) are the soft Bellman optimality equations for this setting.[7] The ordinary Bellman optimality equation takes the largest action value. KL regularization replaces that maximum with a reference-weighted log-sum-exp. The finite-horizon, undiscounted derivation here is the supplement's specialization of the regularized dynamic-programming principle.
 
@@ -376,23 +376,23 @@ Equations (12.11)–(12.12) are the soft Bellman optimality equations for this s
 
 Let $\beta=1$. After prefix `R`, continuing with `D` eventually receives reward 2, while stopping receives 0. Hence
 
-$$
+```math
 V^*(R)=\log\left(\tfrac23e^2+\tfrac13e^0\right)\approx1.660011.
-$$
+```
 
 After prefix `D`, the only path reaches $y_B$, so $V^*(D)=1$. At the root,
 
-$$
+```math
 \pi^*(R)=
 \frac{0.75e^{1.660011}}{0.75e^{1.660011}+0.25e^1}
 \approx0.853037.
-$$
+```
 
 Furthermore, $\pi^*(D\mid R)\approx0.936621$. Therefore,
 
-$$
+```math
 \pi^*(y_A)=0.853037\times0.936621\approx0.798973,
-$$
+```
 
 which agrees with the response-level solution (12.7).
 
@@ -414,21 +414,21 @@ Gemini 2.5 documents human-preference reward models together with a prompted Cri
 
 Consider a new teaching objective for the grid: reach the goal and explain the route clearly. Let $e$ be an execution record produced by the grid simulator, and let $u$ state the explanation rubric. An evaluator sees $(x,y,e,u)$ and may generate an assessment $c$ followed by a binary verdict $v$. A bounded score is
 
-$$
+```math
 p_\psi(x,y,e,u)
 =\sum_c q_\psi(c\mid x,y,e,u)
 q_\psi(v=\mathrm{yes}\mid x,y,e,u,c).
-\tag{12.13}
-$$
+\qquad\text{(12.13)}
+```
 
 This is the evaluator's probability of a positive verdict, marginalizing its generated assessment. It is not automatically the probability that the answer is truly good. Sampling several assessments and averaging their conditional verdict probabilities estimates this quantity; averaging sampled binary verdicts is another estimator. Both add evaluation cost, and correlated systematic errors survive averaging.
 
 For this example only, choose
 
-$$
+```math
 R_{\mathrm{mix}}(x,y)=R_{\mathrm{exec}}(x,y)+0.25p_\psi(x,y,e,u).
-\tag{12.14}
-$$
+\qquad\text{(12.14)}
+```
 
 This formula and its coefficients are our teaching design, not Gemini's undisclosed mixing rule.
 

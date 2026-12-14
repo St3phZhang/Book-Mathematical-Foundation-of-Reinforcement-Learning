@@ -1,0 +1,21 @@
+{
+  "provenance": "Main-agent record of actual collaboration.spawn_agent calls; not an independently signed tool-access log.",
+  "round": 3,
+  "material_commit": "1af867cd0ec9a2510d867a44c94698531608d8db",
+  "launches": [
+    {
+      "task_name": "reader_cedar",
+      "returned_task_name": "/root/reader_cedar",
+      "fork_turns": "none",
+      "model_override": null,
+      "message": "你是独立的匿名教学材料评审者。只允许阅读 /workspace/scratch/fdc058a0fe5c/blind-r3/reader-1/ 目录内的 RUBRIC.md、INDEX.md、INDEX列出的完整pair材料及其中引用的本地图片。不要读取目录外文件、仓库、其他评审、来源映射或网络，也不要猜测材料身份。先读统一RUBRIC，再严格按INDEX顺序阅读全部11组完整材料，必要时用图片查看工具看图。遵照RUBRIC对四个维度给具体依据和相对关系，允许tie/incomparable；注意区分无评分前置栏与作者正文，不因篇幅或主题更先进自动加分，不虚构缺陷。不得修改材料。只在 /workspace/scratch/fdc058a0fe5c/blind-r3/reader-1/review.json 写入RUBRIC要求的完整JSON，包含所有pair_id、问题位置/后果/改法及实际阅读范围限制。完成后报告保存位置。"
+    },
+    {
+      "task_name": "reader_harbor",
+      "returned_task_name": "/root/reader_harbor",
+      "fork_turns": "none",
+      "model_override": null,
+      "message": "你是独立的匿名教学材料评审者。只允许阅读 /workspace/scratch/fdc058a0fe5c/blind-r3/reader-2/ 目录内的 RUBRIC.md、INDEX.md、INDEX列出的完整pair材料及其中引用的本地图片。不要读取目录外文件、仓库、其他评审、来源映射或网络，也不要猜测材料身份。先读统一RUBRIC，再严格按INDEX顺序阅读全部11组完整材料，必要时用图片查看工具看图。遵照RUBRIC对四个维度给具体依据和相对关系，允许tie/incomparable；注意区分无评分前置栏与作者正文，不因篇幅或主题更先进自动加分，不虚构缺陷。不得修改材料。只在 /workspace/scratch/fdc058a0fe5c/blind-r3/reader-2/review.json 写入RUBRIC要求的完整JSON，包含所有pair_id、问题位置/后果/改法及实际阅读范围限制。完成后报告保存位置。"
+    }
+  ]
+}

@@ -39,10 +39,10 @@
 
 完整回答概率始终为条件概率的乘积：
 
-$$
+```math
 \pi_\theta(y\mid x)=\prod_t\pi_\theta(a_t\mid s_t),
 \qquad\log\pi_\theta(y\mid x)=\sum_t\log\pi_\theta(a_t\mid s_t).
-$$
+```
 
 平均 token log probability 是另一个量。使用它时必须显式写出 $1/T$，不能把几何均值称为完整回答的归一化概率。
 

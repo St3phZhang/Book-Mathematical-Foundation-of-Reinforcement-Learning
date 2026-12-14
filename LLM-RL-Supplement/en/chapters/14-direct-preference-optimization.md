@@ -6,10 +6,10 @@
 
 The previous chapter first fitted a reward model, then generated responses, and finally updated a policy using their rewards. Now suppose we already have comparison data
 
-$$
+```math
 D_{\mathrm{pref}}
 =\{(x_i,y_{w,i},y_{l,i})\}_{i=1}^{N}.
-$$
+```
 
 Can these comparisons directly determine how to adjust response probabilities?
 
@@ -25,42 +25,42 @@ We begin with original DPO on a fixed dataset and with a fixed reference policy.
 
 Fix an input $x$, a reward $R$, a reference policy $\pi_{\mathrm{ref}}$, and $\beta>0$. Chapter 12 considered
 
-$$
+```math
 \max_\pi\left\{
 \mathbb E_{y\sim\pi}[R(x,y)]
 -\beta D_{\mathrm{KL}}\big(
 \pi(\cdot\mid x)\|\pi_{\mathrm{ref}}(\cdot\mid x)
 \big)
 \right\}.
-\tag{14.1}
-$$
+\qquad\text{(14.1)}
+```
 
 For a finite response space with positive reference probabilities and finite rewards,
 
-$$
+```math
 \pi^*(y\mid x)
 =\frac{\pi_{\mathrm{ref}}(y\mid x)e^{R(x,y)/\beta}}{Z(x)}.
-$$
+```
 
 Take logarithms and solve for the reward:
 
-$$
+```math
 R(x,y)
 =\beta\log\frac{\pi^*(y\mid x)}{\pi_{\mathrm{ref}}(y\mid x)}
 +\beta\log Z(x).
-\tag{14.2}
-$$
+\qquad\text{(14.2)}
+```
 
 For two responses to the same input, subtraction cancels the partition-function term:
 
-$$
+```math
 R(x,y_w)-R(x,y_l)
 =\beta\left[
 \log\frac{\pi^*(y_w\mid x)}{\pi_{\mathrm{ref}}(y_w\mid x)}
 -\log\frac{\pi^*(y_l\mid x)}{\pi_{\mathrm{ref}}(y_l\mid x)}
 \right].
-\tag{14.3}
-$$
+\qquad\text{(14.3)}
+```
 
 The shared input is essential. Responses to different inputs generally have different partition functions, so arbitrary cross-input pairing does not permit this cancellation.
 
@@ -68,35 +68,35 @@ The shared input is essential. Responses to different inputs generally have diff
 
 For the trainable policy $\pi_\theta$, define
 
-$$
+```math
 u_\theta(x,y)
 =\log\frac{\pi_\theta(y\mid x)}{\pi_{\mathrm{ref}}(y\mid x)},
 \qquad
 h_\theta(x,y_w,y_l)
 =u_\theta(x,y_w)-u_\theta(x,y_l).
-\tag{14.4}
-$$
+\qquad\text{(14.4)}
+```
 
 We are not assuming that the current model already equals an unknown optimum. Instead, $\beta\log(\pi_\theta/\pi_{\mathrm{ref}})$ parameterizes a family of reward scores. Every strictly positive policy gives such a score function, and every finite reward gives a corresponding optimal policy through (14.2), up to an input-dependent reward offset. Preference fitting selects a member of this family.
 
 Using this policy parameterization for the reward difference makes the Bradley–Terry comparison probability $\sigma(\beta h_\theta)$. Negative log-likelihood therefore gives
 
-$$
+```math
 \boxed{
 L_{\mathrm{DPO}}(\theta)
 =-\mathbb E_{(x,y_w,y_l)\sim\mathcal D_{\mathrm{pref}}}
 \left[\log\sigma\big(\beta h_\theta(x,y_w,y_l)\big)\right].
 }
-\tag{14.5}
-$$
+\qquad\text{(14.5)}
+```
 
 The loss does not require evaluating $Z(x)$ or fitting a separate reward network. The current policy's implicit reward may be written
 
-$$
+```math
 \widehat r_\theta(x,y)
 =\beta\log\frac{\pi_\theta(y\mid x)}{\pi_{\mathrm{ref}}(y\mid x)}.
-\tag{14.6}
-$$
+\qquad\text{(14.6)}
+```
 
 For this score,
 $\sum_y\pi_{\mathrm{ref}}(y\mid x)e^{\widehat r_\theta(x,y)/\beta}=1$.
@@ -114,11 +114,11 @@ The derivation connects two optimization formulations. It does not make all fini
 
 To see why these conditions recover the desired policy, fix a pair $y_1,y_2$ whose true preference probability is $q\in(0,1)$, and write $h=u_\theta(x,y_1)-u_\theta(x,y_2)$. Averaging over both possible labels gives
 
-$$
+```math
 C(h)=-q\log\sigma(\beta h)
 -(1-q)\log(1-\sigma(\beta h)),\qquad
 C'(h)=\beta[\sigma(\beta h)-q].
-$$
+```
 
 Its minimum satisfies $\beta h=\log(q/(1-q))$. Under Bradley–Terry this equals $R(x,y_1)-R(x,y_2)$. A connected comparison graph propagates these differences to all responses, giving $\beta u_\theta(x,y)=R(x,y)+c(x)$. Normalizing the resulting policy recovers (12.7). A disconnected graph leaves a separate undetermined offset for each component. This explains the role of coverage without assuming that every possible pair must be observed.
 
@@ -128,32 +128,32 @@ Under these conditions, the population DPO objective can recover the policy asso
 
 For one pair, let $z=\beta h_\theta$. Then
 
-$$
+```math
 \ell_{\mathrm{DPO}}=-\log\sigma(z),\qquad
 \frac{d\ell}{dz}=-\sigma(-z).
-$$
+```
 
 Because the reference policy is frozen,
 
-$$
+```math
 \nabla_\theta\ell_{\mathrm{DPO}}
 =-\beta\sigma(-\beta h_\theta)
 \left[
 \nabla_\theta\log\pi_\theta(y_w\mid x)
 -\nabla_\theta\log\pi_\theta(y_l\mid x)
 \right].
-\tag{14.7}
-$$
+\qquad\text{(14.7)}
+```
 
 A pair whose ordering is poorly explained receives a larger coefficient. A pair with a large positive margin receives a smaller one. The update favors an increase in the preferred response's log ratio relative to the dispreferred response's log ratio.
 
 The complete response log probability is still a sum:
 
-$$
+```math
 \log\pi_\theta(y\mid x)
 =\sum_{t=1}^{T}\log\pi_\theta(a_t\mid s_t).
-\tag{14.8}
-$$
+\qquad\text{(14.8)}
+```
 
 The original DPO derivation does not permit silently replacing this sum with an average token log probability. Some later methods deliberately normalize by length; that changes the objective.
 
@@ -163,25 +163,25 @@ Use reference probabilities $(0.5,0.25,0.25)$ and a comparison $y_A\succ y_C$. W
 
 Now consider the policy $(0.6,0.25,0.15)$ with $\beta=1$. Then
 
-$$
+```math
 h_\theta
 =\log\frac{0.6}{0.5}-\log\frac{0.15}{0.25}
 =\log2.
-$$
+```
 
 The modeled comparison probability is $\sigma(\log2)=2/3$, and the loss is
 
-$$
+```math
 -\log(2/3)\approx0.405465.
-$$
+```
 
 The partial derivatives with respect to the two response log probabilities are $-1/3$ and $+1/3$. Gradient descent pushes the relative margin upward along directions allowed by the parameterization.
 
 **A relative margin does not determine absolute probabilities.** Consider another policy, $(0.4,0.5,0.1)$. It also satisfies
 
-$$
+```math
 \log\frac{0.4}{0.5}-\log\frac{0.1}{0.25}=\log2.
-$$
+```
 
 Its loss on this pair is identical, yet the preferred response probability has fallen from $0.5$ to $0.4$. The unpaired response has gained probability.
 
@@ -227,36 +227,36 @@ DPO's logistic likelihood is a modeling choice. Identity Preference Optimization
 
 For a fixed input, define
 
-$$
+```math
 g(y)=\mathbb E_{y'\sim\mu}[P(y\succ y'\mid x)].
-\tag{14.9}
-$$
+\qquad\text{(14.9)}
+```
 
 Optimize the bounded preference score with reference regularization:
 
-$$
+```math
 \max_\pi\left\{\mathbb E_{y\sim\pi}g(y)
 -\tau_{\mathrm{IPO}}D_{\mathrm{KL}}(\pi\|\pi_{\mathrm{ref}})\right\},
 \qquad \tau_{\mathrm{IPO}}>0.
-\tag{14.10}
-$$
+\qquad\text{(14.10)}
+```
 
 Chapter 12 then gives the optimal log-ratio difference
 
-$$
+```math
 \log\frac{\pi^*(y)/\pi_{\mathrm{ref}}(y)}
 {\pi^*(y')/\pi_{\mathrm{ref}}(y')}
 =\frac{g(y)-g(y')}{\tau_{\mathrm{IPO}}}.
-\tag{14.11}
-$$
+\qquad\text{(14.11)}
+```
 
 For independently sampled candidates from the same $\mu$ and complementary preferences under pair reversal, the population fitting problem yields
 
-$$
+```math
 L_{\mathrm{IPO}}(\theta)
 =\mathbb E\left(h_\theta(x,y_w,y_l)-\frac{1}{2\tau_{\mathrm{IPO}}}\right)^2.
-\tag{14.12}
-$$
+\qquad\text{(14.12)}
+```
 
 The factor $1/2$ follows by averaging the two pair orientations: $\tfrac12[(h-1/\tau)^2+h^2]=(h-1/(2\tau))^2+1/(4\tau^2)$. Recovering the entire ideal policy additionally requires matched support of $\mu$ and $\pi_{\mathrm{ref}}$, representability, and adequate optimization. Arbitrary pair filtering need not preserve the population argument.[2]
 
@@ -282,14 +282,14 @@ Llama 3 provides a concrete implementation of the central idea. Its recipe alter
 
 Let $M_t$ be the declared response mask and write $\ell_M(y)=\sum_t M_t\log\pi_\theta(a_t\mid s_t)$. Define the reference score with the same mask. An illustrative combined objective is
 
-$$
+```math
 L_{\mathrm{pair+anchor}}
 =-\log\sigma\!\left(\beta\left[
 \ell_M(y_w)-\ell_{M,\mathrm{ref}}(y_w)
 -\ell_M(y_l)+\ell_{M,\mathrm{ref}}(y_l)\right]\right)
 +\alpha[-\ell_M(y_w)].
-\tag{14.13}
-$$
+\qquad\text{(14.13)}
+```
 
 The DPO and NLL masks can be declared independently. Equation (14.13) uses a common mask only to simplify this teaching example; the report does not establish identical masking and reduction for both terms.
 
@@ -336,14 +336,14 @@ The comparator can be a human, another language model, a reward model, or a proc
 
 Let $\ell_\theta$ be a preference loss. If we define
 
-$$
+```math
 F(\theta)
 =\mathbb E_{y_1,y_2\sim\pi_\theta}[\ell_\theta(y_1,y_2)],
-$$
+```
 
 the full derivative generally contains both
 
-$$
+```math
 \nabla F
 =\mathbb E\left[
 \nabla_\theta\ell_\theta
@@ -352,8 +352,8 @@ $$
 +\nabla_\theta\log\pi_\theta(y_2)
 \right)
 \right].
-\tag{14.14}
-$$
+\qquad\text{(14.14)}
+```
 
 The input is suppressed, candidates are conditionally independent, and the comparator's conditional distribution is held fixed. If it is stochastic, the expectation includes its labels as well.
 
@@ -407,10 +407,10 @@ Yes. Llama 3 explicitly adds chosen-response NLL during DPO.[9] Section 14.7 sho
 
 Let $R(y_A)=2$, $R(y_B)=1$, and $\beta=1$. Using the optimal policy from Chapter 12, evaluate
 
-$$
+```math
 \log\frac{\pi^*(y_A)}{\pi_{\mathrm{ref}}(y_A)}
 -\log\frac{\pi^*(y_B)}{\pi_{\mathrm{ref}}(y_B)}.
-$$
+```
 
 **Solution outline.** The terms are $2-\log Z$ and $1-\log Z$, so their difference is 1 and the comparison probability is $\sigma(1)$. Computing the difference does not require enumerating other responses or evaluating $Z$.
 

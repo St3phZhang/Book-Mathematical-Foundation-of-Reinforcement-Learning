@@ -16,29 +16,29 @@
 
 固定一个输入 $x$。用旧策略 $\pi_{\mathrm{old}}$ 生成回答，并以概率 $a(x,y)\in[0,1]$ 接受它。定义接受率
 
-$$
+```math
 Z(x)=\sum_y\pi_{\mathrm{old}}(y\mid x)a(x,y).
-\tag{20.1}
-$$
+\qquad\text{(20.1)}
+```
 
 若 $Z(x)>0$，接受后的回答分布是
 
-$$
+```math
 q(y\mid x,\mathrm{accept})
 =\frac{\pi_{\mathrm{old}}(y\mid x)a(x,y)}{Z(x)}.
-\tag{20.2}
-$$
+\qquad\text{(20.2)}
+```
 
 证明只需条件概率公式：分子是生成 $y$ 且接受的联合概率，分母是接受事件的概率。若验证器给出二值正确性，可直接取 $a(x,y)=R(x,y)$。
 
 随后对接受的回答做 SFT。本节按完整回答的对数概率求和，回答内部不另除长度，理想总体目标为
 
-$$
+```math
 \mathcal L_{\mathrm{accepted}}(\theta)
 =-\mathbb E_{y\sim q}\log\pi_\theta(y\mid x)
 =H(q)+D_{\mathrm{KL}}(q\Vert\pi_\theta).
-\tag{20.3}
-$$
+\qquad\text{(20.3)}
+```
 
 模型足够表达且充分优化时，新的策略会逼近 $q$。当 $a=R$ 是准确的二值成功标记时，$q$ 只在成功回答上分配质量，这解释了理想筛选为何能够提高成功率。一般接受函数并不保证这一点：若它偏爱格式而忽略正确性，拟合 $q$ 也可能降低真实成功率。两种情形都有同一个限制：接受分布仍受旧策略支持集限制。旧策略从不产生的解法，不会凭空出现在筛选数据里。
 
@@ -46,10 +46,10 @@ $$
 
 沿用第 11 章的三个回答，令旧概率为 $(0.5,0.25,0.25)$，二值奖励为 $(1,1,0)$。接受率是 $Z=0.75$，于是
 
-$$
+```math
 q=(2/3,\ 1/3,\ 0).
-\tag{20.4}
-$$
+\qquad\text{(20.4)}
+```
 
 理想化地完全拟合这个分布，成功率变成 1，但两条成功路线仍保持原来 $2:1$ 的概率比。只知道“成功”无法决定它们哪一条更值得偏好。有限参数 softmax 无法给出严格的零概率，只能接近式 (20.4)。
 
@@ -59,32 +59,32 @@ $$
 
 本节固定输入 $x$，将当前策略的期望奖励记为 $J(\theta)=\mathbb E_{y\sim\pi_\theta(\cdot\mid x)}[R(x,y)]$。固定一次采样快照，再定义奖励加权对数似然
 
-$$
+```math
 F(\theta;\theta_{\mathrm{old}})
 =\mathbb E_{y\sim\pi_{\mathrm{old}}}
 [R(x,y)\log\pi_\theta(y\mid x)].
-\tag{20.5}
-$$
+\qquad\text{(20.5)}
+```
 
 当接受规则取 $a=R$ 且 $Z(x)>0$ 时，式 (20.3) 与式 (20.5) 的关系是
 
-$$
+```math
 F(\theta;\theta_{\mathrm{old}})
 =Z(x)\mathbb E_{y\sim q}\log\pi_\theta(y\mid x)
 =-Z(x)\mathcal L_{\mathrm{accepted}}(\theta).
-$$
+```
 
 这里 $Z(x)$ 由冻结的采样快照决定，不随本次优化的 $\theta$ 改变。最小化接受样本的损失，对应最大化 $F/Z(x)$。对单个输入，这是固定尺度；若每个输入各自归一化后等权聚合，就会引入随任务变化的 $1/Z(x)$ 权重。
 
 在 $\theta=\theta_{\mathrm{old}}$ 且奖励与参数无关时，
 
-$$
+```math
 \left.\nabla_\theta F\right|_{\theta_{\mathrm{old}}}
 =\mathbb E_{\pi_{\mathrm{old}}}
 [R\nabla_\theta\log\pi_\theta]
 =\left.\nabla_\theta J\right|_{\theta_{\mathrm{old}}}.
-\tag{20.6}
-$$
+\qquad\text{(20.6)}
+```
 
 在网格算例中，接受数据的对数似然对三个 softmax logits 的上升梯度为 $q-\pi_{\mathrm{old}}=(1/6,1/12,-1/4)$。原奖励梯度是 $(1/8,1/16,-3/16)$；将它除以 $Z=3/4$，恰好得到前一个向量。这核对了梯度尺度关系，并不把两个损失值当成相同量。
 
@@ -92,37 +92,39 @@ $$
 
 ## 20.3 STaR 与 ReST：反馈怎样进入下一轮数据
 
+本节考察反复生成、筛选和拟合究竟改进哪个目标：先推导单任务下界，再区分任务平均与直接汇集接受样本的权重。初始化和验证设置则说明这个理想循环如何落到实际训练。
+
 STaR 的基本过程是让模型生成推理与答案，筛选答案正确的轨迹，再用这些轨迹微调。对于原本答错的问题，原方法还尝试在给定正确答案的条件下生成解释，并筛选能够产生正确答案的解释。[1] 这额外使用了答案信息，应在数据构造记录里明确保留。
 
 ReST 家族把生成与改进分开。$\mathrm{ReST}^{\mathrm{EM}}$ 进一步用一个隐变量解释这种交替过程。[2] 为便于推导，令 $O=1$ 表示回答被接受，其条件概率是 $a(x,y)$。我们希望提高
 
-$$
+```math
 \log P_\theta(O=1\mid x)
 =\log\sum_y\pi_\theta(y\mid x)a(x,y).
-\tag{20.7}
-$$
+\qquad\text{(20.7)}
+```
 
 引入任意满足必要支持条件的分布 $q(y\mid x)$，由 Jensen 不等式得到
 
-$$
+```math
 \begin{aligned}
 \log P_\theta(O=1\mid x)
 &=\log\mathbb E_q\left[\frac{\pi_\theta(y\mid x)a(x,y)}{q(y\mid x)}\right]\\
 &\geq\mathbb E_q\left[\log\pi_\theta(y\mid x)
 +\log a(x,y)-\log q(y\mid x)\right].
 \end{aligned}
-\tag{20.8}
-$$
+\qquad\text{(20.8)}
+```
 
 若 $a$ 为 0/1，$q$ 只在成功回答上分配概率，避免对 $\log0$ 求期望。E 步取式 (20.2) 的后验分布，M 步固定 $q$ 后最大化 $\mathbb E_q\log\pi_\theta$，从而得到生成、筛选、监督更新的结构。
 
 E 步为何选择这个后验？把式（20.8）的右端记为 $\mathcal B(\theta,q)$，把当前策略的接受后验记为 $q_\theta$。在支持条件相容且 $Z_\theta(x)>0$ 时，
 
-$$
+```math
 \log Z_\theta(x)-\mathcal B(\theta,q)
 =\mathbb E_q\log\frac{q(y\mid x)}{q_\theta(y\mid x)}
 =D_{\mathrm{KL}}(q\Vert q_\theta)\geq0.
-$$
+```
 
 取 $q=q_{\mathrm{old}}$，下界就在旧策略处取等号。M 步固定这个 $q$ 后提高下界，因此提高的是一个从旧对数接受率出发的下界。这给出了两步之间的数学联系。
 
@@ -130,13 +132,13 @@ $$
 
 跨任务时还要保留条件分布的归一化。若目标是按固定 $\mathcal D(x)$ 平均式 (20.7)，对应的 M 步为
 
-$$
+```math
 \max_\theta\ \mathbb E_{x\sim\mathcal D}
 \left[\frac1{Z_{\mathrm{old}}(x)}
 \mathbb E_{y\sim\pi_{\mathrm{old}}(\cdot\mid x)}
 [a(x,y)\log\pi_\theta(y\mid x)]\right].
-\tag{20.8a}
-$$
+\qquad\text{(20.8a)}
+```
 
 这里优化的是 $\mathbb E_x[\log Z_\theta(x)]$，与平均成功率 $\mathbb E_x[Z_\theta(x)]$ 还差一层目标选择。即使精确提高前者，也不能直接宣称后者提高。例如，两道等权任务的成功率由 $(0.9,0.1)$ 变为 $(0.5,0.25)$，平均对数成功率从 $\tfrac12\log0.09$ 提高到 $\tfrac12\log0.125$，平均成功率却从 $0.5$ 降为 $0.375$。这个反例只比较两个目标，未声称某次 EM 更新必然走向这组数值；它说明共享参数下需要分别报告二者。单题且 $Z>0$ 时，对数的单调性才使这两个优化目标等价。
 
@@ -164,12 +166,12 @@ for m = 0,...,M−1：
 
 设教师策略为 $\pi_T$，学生策略为 $\pi_\theta$。从教师采样回答并让学生模仿，目标是
 
-$$
+```math
 \mathcal L_{\mathrm{seqKD}}
 =-\mathbb E_{x}\mathbb E_{y\sim\pi_T(\cdot\mid x)}
 \log\pi_\theta(y\mid x).
-\tag{20.9}
-$$
+\qquad\text{(20.9)}
+```
 
 固定输入时，它与 $D_{\mathrm{KL}}(\pi_T\Vert\pi_\theta)$ 只差教师熵。教师产生的数据可以包含推理、工具调用或经过验证的答案。若数据又经过筛选，学生拟合的是“教师生成且被接受”的条件分布。
 
@@ -179,12 +181,12 @@ $$
 
 若教师与学生使用相同的动作词表，并能取得教师在同一前缀 $s$ 上的完整分布，可以最小化
 
-$$
+```math
 D_{\mathrm{KL}}(\pi_T(\cdot\mid s)\Vert\pi_\theta(\cdot\mid s))
 =\sum_a\pi_T(a\mid s)
 \log\frac{\pi_T(a\mid s)}{\pi_\theta(a\mid s)}.
-\tag{20.10}
-$$
+\qquad\text{(20.10)}
+```
 
 教师由此对多个候选 token 提供信息，而不仅给出一个离散标签。温度蒸馏会先用温度缩放 logits；此时应写清教师和学生是否都使用相同温度，以及损失缩放约定。[6]
 
@@ -196,12 +198,12 @@ $$
 
 一个教学用表达是
 
-$$
+```math
 \widehat{\mathcal L}_{\mathrm{GKD}}
 =\frac1B\sum_{i=1}^{B}\frac1{T_i}\sum_{t=1}^{T_i}
 D(\pi_T(\cdot\mid s_{i,t}),\pi_\theta(\cdot\mid s_{i,t})).
-\tag{20.11}
-$$
+\qquad\text{(20.11)}
+```
 
 这里 $B$ 是学生生成的回答数，$T_i$ 是第 $i$ 条回答的有效长度，$s_{i,t}$ 是其第 $t$ 个前缀；每条回答等权，内部按位置平均。在这次更新中，把采到的前缀集合当作固定数据，对局部蒸馏损失求导。“on-policy”描述这些前缀由谁生成，不意味着算法必然对生成整条前缀的概率再乘一项 REINFORCE 梯度。
 
@@ -213,13 +215,13 @@ $$
 
 常规 NTP 已在第 11 章给出。现在取文本前缀 $u$ 和真实后续 token $v$，让模型先生成一段推理 $c$，再给出预测 $\hat v$。把完整输出 $(c,\hat v)$ 看作动作序列，可定义
 
-$$
+```math
 J_{\mathrm{match}}(\theta)
 =\mathbb E_{(u,v)\sim\mathcal D}
 \mathbb E_{(c,\hat v)\sim\pi_\theta(\cdot\mid u)}
 [\mathbf1\{\hat v=v\}].
-\tag{20.12}
-$$
+\qquad\text{(20.12)}
+```
 
 这是一种自监督来源的可验证奖励：标签来自语料，但动作来自模型。第 11 章的二分类反例说明，它并不等同于拟合完整下一 token 分布的交叉熵。
 
@@ -229,11 +231,11 @@ Reinforcement Pre-Training（RPT）将前缀变成推理任务，再用预测是
 
 设真实后续字节串为 $b_{\mathrm{gt}}$，预测字节串为 $b_{\mathrm{pred}}$，长度为 $\ell$，合法边界集合为 $\mathcal B$。其奖励可写为
 
-$$
+```math
 R_{\mathrm{RPT}}
 =\mathbf1\{b_{\mathrm{pred}}=b_{\mathrm{gt}}[1:\ell],\ \ell\in\mathcal B\}.
-\tag{20.13}
-$$
+\qquad\text{(20.13)}
+```
 
 边界、答案抽取和格式规则会直接影响奖励。训练方案可以调用前面介绍的 GRPO，不需要为“预训练”重新发明一套策略梯度。
 
@@ -251,23 +253,23 @@ $$
 
 二值匹配可能稀疏。另一种思路是评估“这段推理是否让模型更容易预测实际后续文本”。设 $p_{\omega}(v\mid u,c)$ 为带推理的预测器，$p_{\bar\omega}(v\mid u)$ 为不带推理的基准，定义
 
-$$
+```math
 R_{\mathrm{gain}}(u,v,c)
 =\log p_{\omega}(v\mid u,c)-\log p_{\bar\omega}(v\mid u).
-\tag{20.14}
-$$
+\qquad\text{(20.14)}
+```
 
 为便于先看清数学，暂时把两个预测器参数冻结，只优化生成推理的策略 $\pi_\theta(c\mid u)$。于是可直接使用
 
-$$
+```math
 \nabla_\theta J
 =\mathbb E[R_{\mathrm{gain}}\nabla_\theta\log\pi_\theta(c\mid u)].
-\tag{20.15}
-$$
+\qquad\text{(20.15)}
+```
 
 若对真实条件分布 $p_{\mathrm{data}}(v\mid u)$ 取期望，
 
-$$
+```math
 \begin{aligned}
 \mathbb E_v[R_{\mathrm{gain}}]
 &=\sum_v p_{\mathrm{data}}(v\mid u)
@@ -275,8 +277,8 @@ $$
 &=H(p_{\mathrm{data}},p_{\bar\omega})
 -H(p_{\mathrm{data}},p_\omega(\cdot\mid u,c)).
 \end{aligned}
-\tag{20.16}
-$$
+\qquad\text{(20.16)}
+```
 
 因此，该期望奖励等于相对基准的交叉熵下降。这是一个评分恒等式。单个样本的正奖励只说明它提高了该样本的预测概率，不等于已经证明整段推理在语义上正确。
 
@@ -284,19 +286,19 @@ $$
 
 在某条导航记录里，下一 token 是 `D`。不带推理时预测概率为 $0.25$；推理 $c_1$ 后变成 $0.5$，推理 $c_2$ 后变成 $0.125$。因此
 
-$$
+```math
 R_1=\log2\approx0.6931,\qquad
 R_2=-\log2\approx-0.6931.
-\tag{20.17}
-$$
+\qquad\text{(20.17)}
+```
 
 若策略以相同概率生成两段推理，平均奖励为零。令 $P(c_1)=\sigma(\alpha)$，在 $P(c_1)=1/2$ 处，梯度为
 
-$$
+```math
 \frac{\partial J}{\partial\alpha}
 =\frac14(R_1-R_2)=\frac12\log2\approx0.3466.
-\tag{20.18}
-$$
+\qquad\text{(20.18)}
+```
 
 一个梯度上升步会增加第一段推理的概率。这里的正确性来自数值目标，不能推导出“所有增加预测概率的自然语言解释都真实可信”。
 
@@ -310,11 +312,11 @@ RLP（Reinforcement as a Pretraining Objective）v2 使用带推理的预测概�
 
 RLP v2 的组优势采用
 
-$$
+```math
 \widehat A_i=\frac{K}{K-1}(R_i-\bar R),\qquad
 \bar R=\frac1K\sum_jR_j.
-\tag{20.19}
-$$
+\qquad\text{(20.19)}
+```
 
 它等于留一基线优势，抵消第 15 章讨论的包含自身组均值缩放。随后使用 token 比率、裁剪和推理长度归一化。留一基线的无偏性质并不能自动使整个带裁剪、长度权重和移动评分器的训练过程无偏。
 
@@ -322,12 +324,12 @@ $$
 
 若评分器也使用当前参数，奖励是 $R_\theta(c)$，完整目标的总导数为
 
-$$
+```math
 \nabla_\theta\mathbb E_{c\sim\pi_\theta}[R_\theta(c)]
 =\mathbb E[R_\theta(c)\nabla_\theta\log\pi_\theta(c)]
 +\mathbb E[\nabla_\theta R_\theta(c)].
-\tag{20.20}
-$$
+\qquad\text{(20.20)}
+```
 
 停止奖励路径的梯度只保留第一项。可以把一次更新理解为：先用当前评分器冻结一批奖励，再优化这批奖励下的行为。下一次共享网络变化后，评分函数也可能变化。这种做法可以有合理的算法动机，但不等于对式 (20.20) 的完整目标求精确梯度。
 
@@ -337,10 +339,10 @@ $$
 
 对同一前缀，若基准分数 $B=\log p_{\bar\omega}(v\mid u)$ 对所有推理相同，记带推理分数为 $S_i$。由于 $R_i=S_i-B$，有
 
-$$
+```math
 R_i-\bar R=(S_i-B)-(\bar S-B)=S_i-\bar S.
-\tag{20.21}
-$$
+\qquad\text{(20.21)}
+```
 
 所以在纯粹依赖组中心化优势的策略损失中，这个共同基准会代数消去。基准仍可用于报告绝对预测增益，或参与额外筛选、尺度处理等机制；若要声称它改变了该组优势的数值，则必须指出额外步骤。这是从目标公式直接得到的分析，不依赖作者对基准作用的文字解释。
 
@@ -351,17 +353,17 @@ $$
 
 对固定 $u,v$，定义边缘预测概率
 
-$$
+```math
 \widetilde p(v\mid u)
 =\mathbb E_{c\sim\pi}[p_\omega(v\mid u,c)].
-$$
+```
 
 由对数的凹性，
 
-$$
+```math
 \mathbb E_c\log p_\omega(v\mid u,c)
 \leq\log\widetilde p(v\mid u).
-$$
+```
 
 等号在所有有正概率的推理对该 $v$ 给出相同预测概率时成立。因而优化每次采样推理的平均 log score，可以解释为优化边缘预测 log score 的一个下界。下界的值上升不意味着每一次有限参数更新都使右侧上升；尤其不能跨越评分器更新和近似优化条件直接声称保证。
 
@@ -373,14 +375,14 @@ best-of-N、树搜索和多次验证可以在模型权重不变时提高最终�
 
 于是一个常见的闭环可以写成：
 
-$$
+```math
 \text{生成与搜索}
 \longrightarrow\text{验证或比较}
 \longrightarrow\text{构造训练信号}
 \longrightarrow\text{更新模型}
 \longrightarrow\text{重新评估}.
-\tag{20.22}
-$$
+\qquad\text{(20.22)}
+```
 
 每条边都可能损失信息。只保留最优答案会丢弃失败模式；只保留“成功”标记会丢弃解题成本；用教师答案训练会把教师盲点带给学生；用同一个验证器既筛选又评估，可能隐藏对验证器的过拟合。
 

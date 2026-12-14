@@ -6,10 +6,10 @@
 
 第 11 章把完整回答的概率写成
 
-$$
+```math
 \pi_\theta(y\mid x)=\prod_{t=1}^{T}\pi_\theta(a_t\mid s_t),
 \qquad s_t=(x,a_{<t}).
-$$
+```
 
 在监督微调中，我们给定一个目标回答，增加它的概率。实际任务还会提供另一种信息：两个回答都能执行，但用户更喜欢其中一个。例如，在四格导航任务中，`R D STOP` 与 `D R STOP` 都能到达目标，用户可能由于路线约束而更喜欢前者。这样的比较没有指定每个 token 的唯一正确答案。
 
@@ -36,37 +36,37 @@ $$
 
 设 $y_1,y_2$ 是同一输入 $x$ 下的两个回答。一个常用假设是：偏好的对数几率等于两个回答的分数差，
 
-$$
+```math
 \log\frac{P(y_1\succ y_2\mid x)}{1-P(y_1\succ y_2\mid x)}
 =r_\psi(x,y_1)-r_\psi(x,y_2).
-\tag{12.1}
-$$
+\qquad\text{(12.1)}
+```
 
 这里 $y_1\succ y_2$ 表示标注者更喜欢 $y_1$。令分数差为 $d$，从式 (12.1) 得到
 
-$$
+```math
 \frac{p}{1-p}=e^d,
 \qquad
 p=\frac{e^d}{1+e^d}=\sigma(d),
-$$
+```
 
 其中 $\sigma(d)=1/(1+e^{-d})$。因此
 
-$$
+```math
 P_\psi(y_1\succ y_2\mid x)
 =\sigma\big(r_\psi(x,y_1)-r_\psi(x,y_2)\big).
-\tag{12.2}
-$$
+\qquad\text{(12.2)}
+```
 
 这就是 Bradley–Terry 模型在回答比较中的形式。[2] 式 (12.2) 是统计建模假设。它允许相同问题的不同标注者给出不同判断，也允许相同标注者在重复比较时产生噪声。
 
 对于教学奖励 $(2,1,0)$，模型给出的比较概率为
 
-$$
+```math
 P(y_A\succ y_B)=\sigma(1)\approx0.7311,
 \qquad
 P(y_A\succ y_C)=\sigma(2)\approx0.8808.
-$$
+```
 
 即使 $y_A$ 的分数较高，它也不必在每次比较中获胜。分数差越大，获胜概率越接近 1。
 
@@ -74,38 +74,38 @@ $$
 
 把每个比较整理为 $(x,y_w,y_l)$，其中 $y_w$ 是获胜回答，$y_l$ 是较不受偏好的回答。假设训练样本独立，整份数据的似然是各比较概率之积。取负对数、除以样本数，得到
 
-$$
+```math
 L_{\mathrm{RM}}(\psi)
 =-\frac1N\sum_{i=1}^{N}
 \log\sigma\big(r_\psi(x_i,y_{w,i})-r_\psi(x_i,y_{l,i})\big).
-\tag{12.3}
-$$
+\qquad\text{(12.3)}
+```
 
 这是一项监督学习损失。训练奖励模型本身不需要策略梯度。只要 $r_\psi$ 对参数可微，就可以使用原书第 6 章介绍的随机梯度下降。
 
 对单个比较令 $d=r_\psi(x,y_w)-r_\psi(x,y_l)$。其损失和导数是
 
-$$
+```math
 \ell(d)=\log(1+e^{-d}),
 \qquad
 \frac{d\ell}{dd}=\sigma(d)-1.
-\tag{12.4}
-$$
+\qquad\text{(12.4)}
+```
 
 当 $d$ 很小甚至为负，模型尚未正确解释比较，更新会较强地增加分数差；当 $d$ 已经很大，同一样本的梯度逐渐减小。实现时可使用稳定的 `softplus(-d)`，避免直接计算很大的指数。
 
 **例 12.1：从重复比较反推分数差。** 假设 $y_A$ 与 $y_B$ 比较 10 次，$y_A$ 获胜 8 次。令 $p=\sigma(d)$，经验负对数似然为
 
-$$
+```math
 \ell(d)=-8\log\sigma(d)-2\log(1-\sigma(d)).
-$$
+```
 
 求导得到 $10\sigma(d)-8$。因此最优分数差满足
 
-$$
+```math
 \sigma(d^*)=0.8,
 \qquad d^*=\log\frac{0.8}{0.2}=\log4\approx1.3863.
-$$
+```
 
 如果 10 次比较全部由 $y_A$ 获胜，这个无正则模型的似然随 $d\to+\infty$ 持续提高，没有有限的最优分数差。确定性的标签不意味着潜在的真实分数差无限大；训练集有限和模型过拟合都可能造成这种现象。
 
@@ -113,9 +113,9 @@ $$
 
 对于任意仅依赖输入的函数 $c(x)$，把所有回答分数变成
 
-$$
+```math
 \widetilde r_\psi(x,y)=r_\psi(x,y)+c(x)
-$$
+```
 
 不会改变任何同一输入下的分数差。因此，偏好数据不能单独确定奖励的绝对零点。如果回答比较图不连通，不同连通分量之间的相对偏移也无法由这些比较确定。
 
@@ -123,11 +123,11 @@ $$
 
 标量奖励也不能表示所有偏好。若三个回答的真实比较概率同时满足
 
-$$
+```math
 P(A\succ B)>\tfrac12,\quad
 P(B\succ C)>\tfrac12,\quad
 P(C\succ A)>\tfrac12,
-$$
+```
 
 式 (12.2) 将分别要求 $r_A>r_B$、$r_B>r_C$、$r_C>r_A$，三者矛盾。遇到群体偏好冲突、评价维度变化或明显的循环偏好时，增加奖励网络规模不能自动消除这种建模限制。
 
@@ -151,23 +151,23 @@ $$
 
 一种处理方法是固定参考策略 $\pi_{\mathrm{ref}}$，通常由一个已有模型给出，并优化
 
-$$
+```math
 J_\beta(\pi)
 =\mathbb E_{x\sim\mathcal D}\left[
 \mathbb E_{y\sim\pi(\cdot\mid x)}R(x,y)
 -\beta D_{\mathrm{KL}}\big(\pi(\cdot\mid x)\|\pi_{\mathrm{ref}}(\cdot\mid x)\big)
 \right],\quad \beta>0.
-\tag{12.5}
-$$
+\qquad\text{(12.5)}
+```
 
 这里的 $R$ 可以是冻结的 $r_\psi$，也可以是校验器产生的奖励。本文所有 KL 的方向都以公式为准：期望取在当前策略下，分母是参考策略。
 
 对于固定 $x$，
 
-$$
+```math
 D_{\mathrm{KL}}(\pi\|\pi_{\mathrm{ref}})
 =\sum_y\pi(y\mid x)\log\frac{\pi(y\mid x)}{\pi_{\mathrm{ref}}(y\mid x)}.
-$$
+```
 
 如果参考概率为零而当前概率为正，对应 KL 为无穷。因此必须说明支持集。下面先假设候选集有限、参考概率严格为正、奖励有限。这些条件使推导清楚，也保证归一化常数存在。对无限回答空间，还需要分区函数有限等条件。
 
@@ -177,37 +177,37 @@ $$
 
 暂时省略 $x$，令 $p_y=\pi(y\mid x)$、$q_y=\pi_{\mathrm{ref}}(y\mid x)$。我们要解
 
-$$
+```math
 \max_{p_y\ge0,\,\sum_y p_y=1}
 \left[\sum_y p_yR_y-\beta\sum_y p_y\log\frac{p_y}{q_y}\right].
-\tag{12.6}
-$$
+\qquad\text{(12.6)}
+```
 
 对概率和约束加入乘子 $\alpha$，拉格朗日函数为
 
-$$
+```math
 \mathcal F(p,\alpha)=\sum_y p_yR_y
 -\beta\sum_y p_y\log\frac{p_y}{q_y}
 +\alpha\left(\sum_y p_y-1\right).
-$$
+```
 
 先寻找所有 $p_y>0$ 的驻点，对 $p_y$ 求导并令其为零，
 
-$$
+```math
 R_y-\beta\left(\log\frac{p_y}{q_y}+1\right)+\alpha=0.
-$$
+```
 
 整理得到 $p_y=q_y\exp(R_y/\beta)\exp(\alpha/\beta-1)$。最后一个因子对所有回答相同，用概率和为 1 的条件确定它，就得到
 
-$$
+```math
 \boxed{
 \pi^*(y\mid x)
 =\frac{\pi_{\mathrm{ref}}(y\mid x)\exp(R(x,y)/\beta)}{Z(x)},
 \quad
 Z(x)=\sum_y\pi_{\mathrm{ref}}(y\mid x)\exp(R(x,y)/\beta).
 }
-\tag{12.7}
-$$
+\qquad\text{(12.7)}
+```
 
 因为 $q_y>0$、$R_y$ 有限、$\beta>0$，式 (12.7) 给出的每个概率都严格为正，满足刚才求导使用的内部点条件。下面的 KL 非负性验证进一步排除了边界分布得到更大目标值的可能。这个结果适用于在完整概率分布上进行的优化。若策略被限制在某个神经网络参数族中，网络未必能够精确表示 $\pi^*$，梯度法也未必找到全局最优点。[2]
 
@@ -216,14 +216,14 @@ $$
 
 由式 (12.7)，$\log\pi^*(y)=\log q_y+R_y/\beta-\log Z$。因此
 
-$$
+```math
 \begin{aligned}
 \beta D_{\mathrm{KL}}(p\|p^*)
 &=\beta\sum_y p_y\log\frac{p_y}{q_y}
 -\sum_y p_yR_y+\beta\log Z,\\
 J_\beta(p)&=\beta\log Z-\beta D_{\mathrm{KL}}(p\|p^*).
 \end{aligned}
-$$
+```
 
 KL 非负，且在本节的有限支持条件下仅当 $p=p^*$ 时为零，所以式 (12.7) 是唯一的最优分布。这个验证还说明，最优目标值为 $\beta\log Z$。
 
@@ -233,24 +233,24 @@ KL 非负，且在本节的有限支持条件下仅当 $p=p^*$ 时为零，所�
 
 令参考概率为 $(0.5,0.25,0.25)$，奖励为 $(2,1,0)$，取 $\beta=1$。三个未归一化权重是
 
-$$
+```math
 (0.5e^2,\ 0.25e, 0.25)
 \approx(3.694528,\ 0.679570,\ 0.250000).
-$$
+```
 
 它们的和是 $Z\approx4.624099$，所以
 
-$$
+```math
 \pi^*\approx(0.798973,\ 0.146963,\ 0.054065).
-$$
+```
 
 对这个分布进一步计算，
 
-$$
+```math
 \mathbb E_{\pi^*}R\approx1.744908,
 \quad D_{\mathrm{KL}}(\pi^*\|\pi_{\mathrm{ref}})\approx0.213627,
 \quad J_1(\pi^*)\approx1.531281=\log Z.
-$$
+```
 
 参考策略自身的目标值为 $0.5\times2+0.25\times1=1.25$。把全部概率集中到 $y_A$ 的策略虽然得到奖励 2，其 KL 为 $\log2$，目标值约为 $1.306853$，低于 $1.531281$。这说明正则化目标确实在比较奖励与分布变化的共同效果。
 
@@ -264,33 +264,33 @@ $$
 
 根据自回归分解，单条完整回答的对数概率比为
 
-$$
+```math
 \log\frac{\pi_\theta(y\mid x)}{\pi_{\mathrm{ref}}(y\mid x)}
 =\sum_{t=1}^{T}
 \log\frac{\pi_\theta(a_t\mid s_t)}{\pi_{\mathrm{ref}}(a_t\mid s_t)}.
-\tag{12.8}
-$$
+\qquad\text{(12.8)}
+```
 
 设 $k_t$ 为右边的第 $t$ 项。对当前策略生成的完整回答取期望，得到
 
-$$
+```math
 D_{\mathrm{KL}}\big(\pi_\theta(y\mid x)\|\pi_{\mathrm{ref}}(y\mid x)\big)
 =\mathbb E_{y\sim\pi_\theta}\left[\sum_t k_t\right]
 =\sum_{t=1}^{H}\sum_s d_{\theta,t}(s\mid x)
 D_{\mathrm{KL}}\big(\pi_\theta(\cdot\mid s)\|\pi_{\mathrm{ref}}(\cdot\mid s)\big).
-\tag{12.9}
-$$
+\qquad\text{(12.9)}
+```
 
 这里 $d_{\theta,t}(s\mid x)=P_{\pi_\theta}(T\ge t,s_t=s\mid x)$ 是“回答尚未结束且前缀为 $s$”的概率，其对 $s$ 求和为 $P(T\ge t\mid x)$，未必等于 1。式 (12.9) 采用有限时域，计入实际生成的 EOS，并把终止后的项视为零；这正是随机长度回答仍能使用 KL 链式法则的原因。最后一项的前缀权重由当前策略诱导。若用另一个行为策略的回答直接求平均，通常不能把结果称为当前策略 KL 的无偏估计。
 
 **在网格上验证链式法则。** 保留参考分布 $(0.5,0.25,0.25)$，考虑当前策略 $(0.6,0.25,0.15)$。二者第一步选择 `R` 的概率都是 $0.75$，所以根状态的 KL 为零。在前缀 `R` 后，当前策略选择 `D`、`STOP` 的概率是 $(0.8,0.2)$，参考概率是 $(2/3,1/3)$。其他决策均确定，因此
 
-$$
+```math
 D_{\mathrm{KL}}(\pi_\theta\|\pi_{\mathrm{ref}})
 =0.75\left[0.8\log\frac{0.8}{2/3}
 +0.2\log\frac{0.2}{1/3}\right]
 \approx0.032769.
-$$
+```
 
 直接在回答空间计算，结果为 $0.6\log(0.6/0.5)+0.25\log1+0.15\log(0.15/0.25)$，数值相同。前面的 $0.75$ 不能省去：只有到达前缀 `R` 时，才会发生该条件分布上的 KL 代价。第 13、14 章还会使用这个候选策略，比较不同更新目标。
 
@@ -298,11 +298,11 @@ $$
 
 对于仅在回答结束时给出的任务奖励，可以构造
 
-$$
+```math
 r_t^{\mathrm{reg}}
 =\mathbf1\{t=T\}R(x,y)-\beta k_t.
-\tag{12.10}
-$$
+\qquad\text{(12.10)}
+```
 
 默认 $\gamma=1$，这条轨迹的总收益为 $R(x,y)-\beta\sum_t k_t$。下一章将利用这些逐步奖励估计优势。KL 惩罚不能保证奖励模型永远可靠，它只改变优化偏好和分布偏移的代价。
 
@@ -311,7 +311,7 @@ $$
 
 固定 $x$、$R$ 与参考策略，记 $k_\theta(y)=\log(\pi_\theta(y)/\pi_{\mathrm{ref}}(y))$。直接对目标求导，
 
-$$
+```math
 \begin{aligned}
 \nabla_\theta J_\beta
 &=\mathbb E_{\pi_\theta}\left[
@@ -324,7 +324,7 @@ $$
 \big(R(y)-\beta k_\theta(y)\big)
 \right].
 \end{aligned}
-$$
+```
 
 最后一步使用 $\mathbb E_{\pi_\theta}\nabla\log\pi_\theta=\nabla\sum_y\pi_\theta(y)=0$。因此在正确的 on-policy 条件下，可把采样到的正则化回报停止梯度后，用 score-function 估计这个梯度。这个消去依赖于奖励模型和参考策略冻结、期望分布匹配等条件；不能推断任意依赖参数的奖励都可以停止梯度。固定一批旧样本反复更新时，还需要下一章的局部替代目标。
 
@@ -336,30 +336,30 @@ $$
 
 在有限时域中，把剩余时间包含在状态里，令终止状态的价值为零。对当前状态 $s$ 和动作 $a$ 定义
 
-$$
+```math
 Q^*(s,a)=r^{\mathrm{task}}(s,a)+\mathbb E_{s'\mid s,a}[V^*(s')].
-\tag{12.11}
-$$
+\qquad\text{(12.11)}
+```
 
 固定当前状态后，需要求解
 
-$$
+```math
 V^*(s)=\max_{p(\cdot)}\left\{
 \sum_a p(a)Q^*(s,a)
 -\beta\sum_a p(a)\log\frac{p(a)}{\pi_{\mathrm{ref}}(a\mid s)}
 \right\}.
-$$
+```
 
 这与式 (12.6) 形式相同。把回答替换为动作、奖励替换为 $Q^*$，立刻得到
 
-$$
+```math
 \boxed{
 V^*(s)=\beta\log\sum_a\pi_{\mathrm{ref}}(a\mid s)e^{Q^*(s,a)/\beta},
 \quad
 \pi^*(a\mid s)=\pi_{\mathrm{ref}}(a\mid s)e^{(Q^*(s,a)-V^*(s))/\beta}.
 }
-\tag{12.12}
-$$
+\qquad\text{(12.12)}
+```
 
 式 (12.11) 与 (12.12) 构成这里的 soft Bellman 最优方程。[3] 普通 Bellman 最优方程选取最大的动作价值；加入 KL 正则项后，状态价值由相对于参考分布的加权 log-sum-exp 给出。
 
@@ -367,22 +367,22 @@ $$
 
 取 $\beta=1$。在前缀 `R` 后，继续选择 `D` 最终获得奖励 2，选择 `STOP` 获得奖励 0，所以
 
-$$
+```math
 V^*(R)=\log\left(\tfrac23e^2+\tfrac13e^0\right)\approx1.660011.
-$$
+```
 
 前缀 `D` 后只有到达 $y_B$ 的路径，故 $V^*(D)=1$。在根状态，
 
-$$
+```math
 \pi^*(R)=\frac{0.75e^{1.660011}}{0.75e^{1.660011}+0.25e^1}
 \approx0.853037,
-$$
+```
 
 而 $\pi^*(D\mid R)\approx0.936621$。因此
 
-$$
+```math
 \pi^*(y_A)=0.853037\times0.936621\approx0.798973,
-$$
+```
 
 与式 (12.7) 的整段计算一致。这个例子只有确定性的前缀扩展；对于带随机外部观测的智能体，策略不能自由改变环境转移分布，不能直接把任意整段环境轨迹都当成独立可选回答来套用式 (12.7)。第 18 章会重新明确这种建模差别。
 

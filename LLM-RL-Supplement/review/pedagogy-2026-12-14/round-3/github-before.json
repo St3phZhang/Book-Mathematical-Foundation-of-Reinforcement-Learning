@@ -1,0 +1,28 @@
+{
+  "observed_commit": "1af867cd0ec9a2510d867a44c94698531608d8db",
+  "date": "2026-12-14",
+  "page": "en/chapters/13-ppo-rlhf.md",
+  "method": "Live GitHub screenshot, full accessibility state, and read-only inspection of DOM-backed MathML.",
+  "explicit_error_messages": 0,
+  "unparsed_dollar_lines": 0,
+  "visual_findings": [
+    {
+      "location": "equation 13.8",
+      "description": "Numbered single-line equation visibly stacked vertically; MathML contains mlabeledtr.",
+      "rendered_height_px": 91
+    },
+    {
+      "location": "equation 13.12",
+      "description": "Numbered formula occupies unexpectedly tall layout in the same renderer.",
+      "rendered_height_px": 359
+    },
+    {
+      "location": "equation 13.1",
+      "description": "Literal set-brace escapes in the maintained TeX were consumed before the rendered MathML input.",
+      "source_fragment": "\\mathbf1\\{t=T\\}",
+      "dom_data_latex_fragment": "\\mathbf1{t=T}"
+    }
+  ],
+  "decision": "Protect display TeX with documented math fences and use equivalent explicit visible equation numbers instead of tag-generated labeled rows. Preserve all formula contents, numbers, and cross-references.",
+  "limits": "Zero error messages did not imply correct layout. These observations were made on the named page; later whole-edition checks must be recorded separately."
+}

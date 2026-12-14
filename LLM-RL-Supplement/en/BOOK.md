@@ -86,19 +86,19 @@ This restriction defines a finite teaching problem. A real language model has a 
 
 Suppose the response probabilities are
 
-$$
+```math
 \pi(y_A\mid x)=\frac12,\qquad
 \pi(y_B\mid x)=\frac14,\qquad
 \pi(y_C\mid x)=\frac14.
-\tag{11.1}
-$$
+\qquad\text{(11.1)}
+```
 
 We can recover the token policy by adding the probabilities of leaves that share a prefix and then conditioning. For example,
 
-$$
+```math
 P(R)=P(y_A)+P(y_C)=\tfrac34,\qquad
 P(D\mid R)=\frac{P(y_A)}{P(y_A)+P(y_C)}=\tfrac23.
-$$
+```
 
 Applying the same rule at the remaining prefixes gives the following token policy.
 
@@ -128,33 +128,33 @@ The leaves include the final `STOP` action, which has probability 1 on the two s
 
 Let an input be sampled as $x\sim\mathcal D$, and let the generated response be $y=(a_1,\ldots,a_T)$. At step $t$, define
 
-$$
+```math
 s_t=(x,a_1,\ldots,a_{t-1}),\qquad
 a_t\sim\pi_\theta(\cdot\mid s_t).
-\tag{11.2}
-$$
+\qquad\text{(11.2)}
+```
 
 An action is a token. The state contains the input and the tokens generated so far. In this single-turn problem, there is no external feedback during generation, so the transition is deterministic: append the new token to the prefix. A Transformer may represent the policy, but the policy gradient derivation does not depend on its internal architecture.
 
 Given an input, the response probability and its logarithm are
 
-$$
+```math
 \pi_\theta(y\mid x)
 =\prod_{t=1}^{T}\pi_\theta(a_t\mid s_t),\qquad
 \log\pi_\theta(y\mid x)
 =\sum_{t=1}^{T}\log\pi_\theta(a_t\mid s_t).
-\tag{11.3}
-$$
+\qquad\text{(11.3)}
+```
 
 Assume at most $H$ actions can be generated. A response that produces EOS ends immediately. A prefix that reaches $H$ without EOS is recorded as a separate, truncated outcome. In both cases, (11.3) multiplies only the probabilities of actions that were actually sampled. The truncation flag is determined by the budget rule; we must not invent an additional EOS action and multiply by its probability. EOS-terminated and truncated outcomes together form a finite sample space whose probabilities sum to 1. An unbounded-length model would require additional conditions, such as almost-sure termination.
 
 If the task gives a reward only when the response is complete, write
 
-$$
+```math
 r_t=0\quad(t<T),\qquad r_T=R(x,y),\qquad
 G_t=\sum_{k=t}^{T}\gamma^{k-t}r_k.
-\tag{11.4}
-$$
+\qquad\text{(11.4)}
+```
 
 Throughout this supplement, $r_t$ denotes the reward received **after** action $a_t$. The original book often writes that reward as $r_{t+1}$; this is only an index shift. In our finite-horizon example, the objective is final success, and we take $\gamma=1$. Every generated position then has the same return $R(x,y)$. Long responses create difficulties in sampling and credit assignment. Introducing $\gamma<1$ also changes the objective and should be justified separately.
 
@@ -164,32 +164,34 @@ Throughout this supplement, $r_t$ denotes the reward received **after** action $
 
 ## 11.4 The objectives of conventional pretraining and supervised fine-tuning
 
+Sections 11.4–11.5 answer two questions in sequence: which data distribution likelihood training fits, and how sampled reward defines a policy gradient. Establishing the pretraining/SFT objective first lets us compare both the training signal and the source of the samples.
+
 <a id="chapter-11--1141-the-dataset-supplies-the-next-token"></a>
 
 ### 11.4.1 The dataset supplies the next token
 
 Let a text sequence in the corpus be $z=(z_1,\ldots,z_N)$. Conventional autoregressive pretraining minimizes the negative log-likelihood
 
-$$
+```math
 \mathcal L_{\mathrm{NTP}}(\theta)
 =-\mathbb E_{z\sim\mathcal D_{\mathrm{text}}}
 \left[\sum_{t=1}^{N}\log\pi_\theta(z_t\mid z_{<t})\right].
-\tag{11.5}
-$$
+\qquad\text{(11.5)}
+```
 
 Both the prefix and the target token come from the dataset. Predicting the next token from the recorded prefix is called *teacher forcing*. If the model predicts an incorrect token at one position, that prediction does not automatically replace the dataset token in subsequent training prefixes.
 
 For a fixed prefix $s$, let $p_{\mathrm{data}}(a\mid s)$ be the data distribution. Its cross-entropy with the model satisfies
 
-$$
+```math
 \begin{aligned}
 H(p_{\mathrm{data}},\pi_\theta)
 &=-\sum_a p_{\mathrm{data}}(a\mid s)\log\pi_\theta(a\mid s)\\
 &=H(p_{\mathrm{data}})
 +D_{\mathrm{KL}}(p_{\mathrm{data}}\Vert\pi_\theta).
 \end{aligned}
-\tag{11.6}
-$$
+\qquad\text{(11.6)}
+```
 
 The entropy of the data distribution does not depend on $\theta$. Thus, with a sufficiently expressive model and successful optimization, minimizing cross-entropy fits the data's conditional distribution. In Chapter 12, we will compare this KL direction with the regularizer used in policy optimization.
 
@@ -199,12 +201,12 @@ The entropy of the data distribution does not depend on $\theta$. Thus, with a s
 
 Supervised fine-tuning, or SFT, uses an input and a demonstrated response $(x,y^*)$. A common objective is
 
-$$
+```math
 \mathcal L_{\mathrm{SFT}}(\theta)
 =-\mathbb E_{(x,y^*)\sim\mathcal D_{\mathrm{demo}}}
 \sum_t m_t\log\pi_\theta(y_t^*\mid x,y_{<t}^*).
-\tag{11.7}
-$$
+\qquad\text{(11.7)}
+```
 
 The mask $m_t$ specifies whether a position contributes to the loss. For example, a training procedure may score assistant responses while excluding user inputs, padding, and selected template positions. The mask is part of the training objective and must be specified together with the data format.
 
@@ -218,24 +220,24 @@ Suppose that, after one fixed prefix, the dataset contains token $A$ with probab
 
 Maximum likelihood solves
 
-$$
+```math
 \min_p\ -0.7\log p-0.3\log(1-p).
-\tag{11.8}
-$$
+\qquad\text{(11.8)}
+```
 
 For $0<p<1$, the derivative is
 
-$$
+```math
 -\frac{0.7}{p}+\frac{0.3}{1-p}
 =\frac{p-0.7}{p(1-p)}.
-$$
+```
 
 It is negative below $0.7$ and positive above $0.7$, so the unique minimum is $p=0.7$. Now define a different experiment. The model samples a token, the dataset independently supplies a token, and the model receives reward 1 if the two match. The expected reward is
 
-$$
+```math
 J_{\mathrm{match}}(p)=0.7p+0.3(1-p)=0.3+0.4p.
-\tag{11.9}
-$$
+\qquad\text{(11.9)}
+```
 
 This objective is maximized at $p=1$. It rewards always selecting the more frequent token, whereas cross-entropy fits the entire conditional distribution.
 
@@ -247,15 +249,15 @@ This example shows that the source of the data does not determine the objective.
 
 We now let the model generate its own responses and maximize
 
-$$
+```math
 J(\theta)=\mathbb E_{x\sim\mathcal D}
 \mathbb E_{y\sim\pi_\theta(\cdot\mid x)}[R(x,y)].
-\tag{11.10}
-$$
+\qquad\text{(11.10)}
+```
 
 Assume first that the reward function does not depend on $\theta$, the response space is finite, and all probabilities whose logarithms we differentiate are positive. For one fixed input,
 
-$$
+```math
 \begin{aligned}
 \nabla_\theta J_x
 &=\nabla_\theta\sum_y\pi_\theta(y\mid x)R(x,y)\\
@@ -265,27 +267,27 @@ $$
 &=\mathbb E_{y\sim\pi_\theta}
 \left[R(x,y)\sum_t\nabla_\theta\log\pi_\theta(a_t\mid s_t)\right].
 \end{aligned}
-\tag{11.11}
-$$
+\qquad\text{(11.11)}
+```
 
 The third line uses $\nabla p=p\nabla\log p$, and the last line uses (11.3). This is the REINFORCE construction from Chapter 9 of the original book, applied to language generation.[4] The reward need not be differentiable. Successful navigation or passing a program test can supply a discrete reward; the differentiated quantity is the policy probability.
 
 For $B$ independent input-response samples, an estimator is
 
-$$
+```math
 \widehat g=\frac1B\sum_{i=1}^{B}
 R(x_i,y_i)\sum_{t=1}^{T_i}\nabla_\theta\log\pi_\theta(a_{i,t}\mid s_{i,t}).
-\tag{11.12}
-$$
+\qquad\text{(11.12)}
+```
 
 An automatic differentiation system can obtain this update by minimizing
 
-$$
+```math
 \widehat{\mathcal L}_{\mathrm{PG}}
 =-\frac1B\sum_i\mathrm{sg}[R(x_i,y_i)]
 \sum_t\log\pi_\theta(a_{i,t}\mid s_{i,t}),
-\tag{11.13}
-$$
+\qquad\text{(11.13)}
+```
 
 where $\mathrm{sg}$ means *stop gradient*: retain the numerical value, but do not differentiate through its computation. For the fixed sampled responses,
 $\nabla_\theta\widehat{\mathcal L}_{\mathrm{PG}}=-\widehat g$. Gradient descent on this sample loss therefore performs a stochastic ascent step on expected reward. The numerical sample loss is an expression for constructing the update; it is not itself the expected return $J$.
@@ -298,46 +300,46 @@ A reward can explicitly depend on the policy parameters, as happens when it cont
 
 Assign logits $\theta_A,\theta_B,\theta_C$ to the three responses, and use a softmax to obtain (11.1). The derivative of a softmax probability is
 
-$$
+```math
 \frac{\partial\pi_j}{\partial\theta_i}
 =\pi_j(\mathbf1\{i=j\}-\pi_i).
-$$
+```
 
 Substituting into $J=\sum_j\pi_jR_j$ gives
 
-$$
+```math
 \frac{\partial J}{\partial\theta_i}
 =\sum_jR_j\pi_j(\mathbf1\{i=j\}-\pi_i)
 =\pi_iR_i-\pi_i\sum_j\pi_jR_j
 =\pi_i(R_i-J).
-\tag{11.14}
-$$
+\qquad\text{(11.14)}
+```
 
 Here $J=0.5+0.25=0.75$, so
 
-$$
+```math
 \nabla_\theta J=(0.125,\ 0.0625,\ -0.1875).
-\tag{11.15}
-$$
+\qquad\text{(11.15)}
+```
 
 The logits of both successful responses increase, while the logit of the failed response decreases. The components sum to zero. This agrees with the fact that adding the same constant to all softmax logits leaves the probabilities unchanged.
 
 Now parameterize the token policy instead. Let $p$ be the probability of choosing `R` at the first position and $q$ the probability of choosing `D` after prefix `R`. All other actions remain deterministic. The three leaf probabilities are $\pi(y_A)=pq$, $\pi(y_B)=1-p$, and $\pi(y_C)=p(1-q)$. Since only $y_A$ and $y_B$ receive reward 1,
 
-$$
+```math
 J(p,q)=pq+(1-p)=1-p(1-q).
-\tag{11.16}
-$$
+\qquad\text{(11.16)}
+```
 
 Take $p=3/4$, $q=2/3$, with $p=\sigma(\alpha)$ and $q=\sigma(\eta)$. Here $\sigma(z)=1/(1+e^{-z})$ maps an unconstrained logit to a probability and satisfies $\sigma'(z)=\sigma(z)(1-\sigma(z))$. The chain rule therefore gives
 
-$$
+```math
 \frac{\partial J}{\partial\alpha}
 =-p(1-p)(1-q)=-\frac1{16},\qquad
 \frac{\partial J}{\partial\eta}
 =pq(1-q)=\frac16.
-\tag{11.17}
-$$
+\qquad\text{(11.17)}
+```
 
 Under the present policy, choosing `D` first always succeeds. The update therefore reduces the first-step probability of `R`, while also increasing the probability of continuing with `D` after `R`. Both changes improve expected success. Different parameterizations have different coordinate gradients, so the individual entries of (11.15) and (11.17) should not be compared directly.
 
@@ -408,11 +410,11 @@ EOS is also a generated decision. Removing it from a response probability can di
 
 For one response, (11.11) contains the **sum** of the action log-probability gradients. Replacing that sum with an average within each response gives
 
-$$
+```math
 \frac1B\sum_i R_i\frac1{T_i}
 \sum_t\nabla\log\pi_\theta(a_{i,t}\mid s_{i,t}).
-\tag{11.18}
-$$
+\qquad\text{(11.18)}
+```
 
 For a fixed response space and a parameter-independent terminal reward, this is the score-function estimator for the objective $\mathbb E[R(x,y)/T(y)]$. It generally differs from (11.12). Each position in a longer response receives a smaller coefficient.
 
@@ -516,10 +518,10 @@ The grid, probability tables, and numerical derivations in this chapter are orig
 
 Chapter 11 expressed a response probability as
 
-$$
+```math
 \pi_\theta(y\mid x)=\prod_{t=1}^{T}\pi_\theta(a_t\mid s_t),
 \qquad s_t=(x,a_{<t}).
-$$
+```
 
 In supervised fine-tuning, a target response is supplied and its probability is increased. A task may provide a different kind of information: both responses are valid, but one is preferred. In the four-cell navigation task, both `R D STOP` and `D R STOP` reach the goal. A user may prefer the first because of a route constraint. Such a comparison does not specify a unique correct token at every position.
 
@@ -552,35 +554,35 @@ The separation has an earlier foundation: Christiano et al. learned rewards from
 
 Let $y_1$ and $y_2$ be responses to the same input $x$. A common model assumes that the log odds of preferring $y_1$ equal the difference between the response scores:
 
-$$
+```math
 \log\frac{P(y_1\succ y_2\mid x)}{1-P(y_1\succ y_2\mid x)}
 =r_\psi(x,y_1)-r_\psi(x,y_2).
-\tag{12.1}
-$$
+\qquad\text{(12.1)}
+```
 
 Here $y_1\succ y_2$ means that the annotator prefers $y_1$. Write the probability as $p$ and the score difference as $d$. Then
 
-$$
+```math
 \frac{p}{1-p}=e^d,\qquad
 p=\frac{e^d}{1+e^d}=\sigma(d),
-$$
+```
 
 where $\sigma(d)=1/(1+e^{-d})$. Hence
 
-$$
+```math
 P_\psi(y_1\succ y_2\mid x)
 =\sigma\big(r_\psi(x,y_1)-r_\psi(x,y_2)\big).
-\tag{12.2}
-$$
+\qquad\text{(12.2)}
+```
 
 This is the Bradley–Terry model applied to response comparisons.[6] In its classical positive-strength parameterization, assigning strength $w_i=e^{r_i}$ gives $P(i\succ j)=w_i/(w_i+w_j)$, which is the same formula.
 
 Equation (12.2) is a statistical assumption, not a definition of human preference. It allows different annotators to disagree and repeated comparisons to produce different outcomes. For scores $(2,1,0)$,
 
-$$
+```math
 P(y_A\succ y_B)=\sigma(1)\approx0.7311,\qquad
 P(y_A\succ y_C)=\sigma(2)\approx0.8808.
-$$
+```
 
 A higher-scoring response need not win every comparison. A larger score difference makes its modeled probability of winning closer to 1.
 
@@ -590,37 +592,37 @@ A higher-scoring response need not win every comparison. A larger score differen
 
 Represent a comparison as $(x,y_w,y_l)$, where $y_w$ is the preferred response and $y_l$ is the dispreferred response. Under independent observations, the likelihood is the product of their comparison probabilities. Taking the negative logarithm and dividing by the number of observations gives
 
-$$
+```math
 L_{\mathrm{RM}}(\psi)
 =-\frac1N\sum_{i=1}^{N}
 \log\sigma\big(r_\psi(x_i,y_{w,i})-r_\psi(x_i,y_{l,i})\big).
-\tag{12.3}
-$$
+\qquad\text{(12.3)}
+```
 
 This is a supervised learning loss. Training a reward model does not itself require a policy gradient. A differentiable $r_\psi$ can be trained using the stochastic gradient methods introduced in Chapter 6 of the original book.
 
 For a single comparison, let $d=r_\psi(x,y_w)-r_\psi(x,y_l)$. Then
 
-$$
+```math
 \ell(d)=\log(1+e^{-d}),\qquad
 \frac{d\ell}{dd}=\sigma(d)-1.
-\tag{12.4}
-$$
+\qquad\text{(12.4)}
+```
 
 If $d$ is small or negative, the model has not explained the comparison well, and the update strongly increases the score difference. If $d$ is already large, the gradient from the same observation becomes smaller. Implementations can evaluate the loss as `softplus(-d)` to avoid directly exponentiating large numbers.
 
 **Example 12.1: Inferring a score difference from repeated comparisons.** Suppose $y_A$ wins 8 of 10 comparisons with $y_B$. With $p=\sigma(d)$, the empirical negative log-likelihood is
 
-$$
+```math
 \ell(d)=-8\log\sigma(d)-2\log(1-\sigma(d)).
-$$
+```
 
 Its derivative is $10\sigma(d)-8$. The optimum therefore satisfies
 
-$$
+```math
 \sigma(d^*)=0.8,\qquad
 d^*=\log\frac{0.8}{0.2}=\log4\approx1.3863.
-$$
+```
 
 If $y_A$ wins all 10 comparisons, the unregularized likelihood keeps improving as $d\to+\infty$, and no finite optimal difference exists. A unanimous finite dataset does not establish that the underlying score difference is infinite. Finite sampling and overfitting must still be considered.
 
@@ -630,9 +632,9 @@ If $y_A$ wins all 10 comparisons, the unregularized likelihood keeps improving a
 
 For any function $c(x)$ of the input alone, replacing the reward with
 
-$$
+```math
 \widetilde r_\psi(x,y)=r_\psi(x,y)+c(x)
-$$
+```
 
 leaves every within-input score difference unchanged. Preference data therefore do not identify an absolute reward origin. If the graph of compared responses is disconnected, the relative offsets of different connected components are also unidentified.
 
@@ -640,11 +642,11 @@ The reward scale is different. With the sigmoid temperature fixed at 1, multiply
 
 A scalar score also cannot represent all possible preferences. Suppose the true pairwise probabilities satisfy
 
-$$
+```math
 P(A\succ B)>\tfrac12,\qquad
 P(B\succ C)>\tfrac12,\qquad
 P(C\succ A)>\tfrac12.
-$$
+```
 
 Equation (12.2) would require $r_A>r_B$, $r_B>r_C$, and $r_C>r_A$, a contradiction. A larger reward network does not remove this restriction. Conflicting groups of annotators, changing evaluation criteria, or cyclic preferences may require a richer feedback model.
 
@@ -672,23 +674,23 @@ If we maximize only $\mathbb E_{y\sim\pi}[r_\psi(x,y)]$, an optimal distribution
 
 One approach is to fix a reference policy $\pi_{\mathrm{ref}}$ and optimize
 
-$$
+```math
 J_\beta(\pi)
 =\mathbb E_{x\sim\mathcal D}\left[
 \mathbb E_{y\sim\pi(\cdot\mid x)}R(x,y)
 -\beta D_{\mathrm{KL}}\big(\pi(\cdot\mid x)\|\pi_{\mathrm{ref}}(\cdot\mid x)\big)
 \right],\quad\beta>0.
-\tag{12.5}
-$$
+\qquad\text{(12.5)}
+```
 
 The reward $R$ may be a frozen reward model or a verifier. The direction of KL is specified by the formula: the expectation is under the current policy, and the denominator is the reference policy.
 
 For a fixed input,
 
-$$
+```math
 D_{\mathrm{KL}}(\pi\|\pi_{\mathrm{ref}})
 =\sum_y\pi(y\mid x)\log\frac{\pi(y\mid x)}{\pi_{\mathrm{ref}}(y\mid x)}.
-$$
+```
 
 A response with zero reference probability and positive current probability gives infinite KL. We must therefore specify the support. For the derivation below, assume a finite response set, strictly positive reference probabilities, and finite rewards. In an infinite response space, additional conditions, including a finite partition function, are needed.
 
@@ -700,37 +702,37 @@ Equation (12.5) can also be obtained as a Lagrangian for maximizing reward subje
 
 Suppress $x$ temporarily and write $p_y=\pi(y\mid x)$ and $q_y=\pi_{\mathrm{ref}}(y\mid x)$. We seek
 
-$$
+```math
 \max_{p_y\ge0,\ \sum_y p_y=1}
 \left[\sum_y p_yR_y-\beta\sum_y p_y\log\frac{p_y}{q_y}\right].
-\tag{12.6}
-$$
+\qquad\text{(12.6)}
+```
 
 Introduce a multiplier $\alpha$ for the normalization constraint:
 
-$$
+```math
 \mathcal F(p,\alpha)=\sum_y p_yR_y
 -\beta\sum_y p_y\log\frac{p_y}{q_y}
 +\alpha\left(\sum_y p_y-1\right).
-$$
+```
 
 At an interior stationary point,
 
-$$
+```math
 R_y-\beta\left(\log\frac{p_y}{q_y}+1\right)+\alpha=0.
-$$
+```
 
 Rearranging gives $p_y=q_y\exp(R_y/\beta)\exp(\alpha/\beta-1)$. The last factor is shared by all responses. Normalization therefore yields
 
-$$
+```math
 \boxed{
 \pi^*(y\mid x)
 =\frac{\pi_{\mathrm{ref}}(y\mid x)\exp(R(x,y)/\beta)}{Z(x)},
 \quad
 Z(x)=\sum_y\pi_{\mathrm{ref}}(y\mid x)\exp(R(x,y)/\beta).
 }
-\tag{12.7}
-$$
+\qquad\text{(12.7)}
+```
 
 Our assumptions make every probability in (12.7) positive, consistent with the interior calculation. The optional argument below proves global optimality, including comparison with boundary distributions. This result concerns optimization over all response distributions.[2] A restricted neural-network family may not represent $\pi^*$ exactly, and gradient optimization need not find the best member of that family.
 
@@ -739,14 +741,14 @@ Our assumptions make every probability in (12.7) positive, consistent with the i
 
 Equation (12.7) implies $\log\pi^*(y)=\log q_y+R_y/\beta-\log Z$. Thus,
 
-$$
+```math
 \begin{aligned}
 \beta D_{\mathrm{KL}}(p\|p^*)
 &=\beta\sum_y p_y\log\frac{p_y}{q_y}
 -\sum_y p_yR_y+\beta\log Z,\\
 J_\beta(p)&=\beta\log Z-\beta D_{\mathrm{KL}}(p\|p^*).
 \end{aligned}
-$$
+```
 
 KL divergence is nonnegative and, under the stated finite-support assumptions, vanishes only when $p=p^*$. Hence (12.7) is the unique optimum, and the optimal objective value is $\beta\log Z$.
 
@@ -758,24 +760,24 @@ KL divergence is nonnegative and, under the stated finite-support assumptions, v
 
 Take reference probabilities $(0.5,0.25,0.25)$, rewards $(2,1,0)$, and $\beta=1$. The unnormalized weights are
 
-$$
+```math
 (0.5e^2,\ 0.25e,\ 0.25)
 \approx(3.694528,\ 0.679570,\ 0.250000).
-$$
+```
 
 Their sum is $Z\approx4.624099$, giving
 
-$$
+```math
 \pi^*\approx(0.798973,\ 0.146963,\ 0.054065).
-$$
+```
 
 Further calculation gives
 
-$$
+```math
 \mathbb E_{\pi^*}R\approx1.744908,\quad
 D_{\mathrm{KL}}(\pi^*\|\pi_{\mathrm{ref}})\approx0.213627,\quad
 J_1(\pi^*)\approx1.531281=\log Z.
-$$
+```
 
 The reference policy's objective is $0.5\times2+0.25\times1=1.25$. A policy concentrated entirely on $y_A$ obtains reward 2, but its KL is $\log2$, so its regularized objective is about $1.306853$. This is lower than $1.531281$. The optimum balances reward and the cost of changing the distribution.
 
@@ -791,24 +793,24 @@ Three properties follow directly from (12.7).
 
 Autoregressive factorization gives
 
-$$
+```math
 \log\frac{\pi_\theta(y\mid x)}{\pi_{\mathrm{ref}}(y\mid x)}
 =\sum_{t=1}^{T}
 \log\frac{\pi_\theta(a_t\mid s_t)}{\pi_{\mathrm{ref}}(a_t\mid s_t)}.
-\tag{12.8}
-$$
+\qquad\text{(12.8)}
+```
 
 Denote the term indexed by $t$ by $k_t$. Taking expectation over current-policy responses yields the KL chain rule:
 
-$$
+```math
 \begin{aligned}
 D_{\mathrm{KL}}\big(\pi_\theta(y\mid x)\|\pi_{\mathrm{ref}}(y\mid x)\big)
 &=\mathbb E_{y\sim\pi_\theta}\left[\sum_t k_t\right]\\
 &=\sum_{t=1}^{H}\sum_s d_{\theta,t}(s\mid x)
 D_{\mathrm{KL}}\big(\pi_\theta(\cdot\mid s)\|\pi_{\mathrm{ref}}(\cdot\mid s)\big).
 \end{aligned}
-\tag{12.9}
-$$
+\qquad\text{(12.9)}
+```
 
 Here $d_{\theta,t}(s\mid x)=P_{\pi_\theta}(T\ge t,s_t=s\mid x)$ is the probability that generation is still active and its prefix is $s$. Its sum over $s$ is $P(T\ge t\mid x)$, which may be smaller than 1. Equation (12.9) uses a finite horizon, includes generated EOS actions, and treats all post-termination terms as zero. Both policies use the same deterministic budget rule for truncation.
 
@@ -816,12 +818,12 @@ The prefix weights are induced by the current policy. Averaging uncorrected samp
 
 **Checking the chain rule on the grid.** Keep the reference distribution $(0.5,0.25,0.25)$ and consider a current policy $(0.6,0.25,0.15)$. Both choose `R` first with probability $0.75$, so the root KL is zero. After `R`, the current probabilities of `D` and `STOP` are $(0.8,0.2)$, while the reference probabilities are $(2/3,1/3)$. All other decisions are deterministic. Consequently,
 
-$$
+```math
 D_{\mathrm{KL}}(\pi_\theta\|\pi_{\mathrm{ref}})
 =0.75\left[0.8\log\frac{0.8}{2/3}
 +0.2\log\frac{0.2}{1/3}\right]
 \approx0.032769.
-$$
+```
 
 The direct response calculation is $0.6\log(0.6/0.5)+0.25\log1+0.15\log(0.15/0.25)$, with the same value. The factor $0.75$ is necessary: the conditional KL at prefix `R` is paid only when that prefix is reached. Chapters 13 and 14 will examine this same candidate policy using different update objectives.
 
@@ -829,11 +831,11 @@ The direct response calculation is $0.6\log(0.6/0.5)+0.25\log1+0.15\log(0.15/0.2
 
 For a terminal task reward, define
 
-$$
+```math
 r_t^{\mathrm{reg}}
 =\mathbf1\{t=T\}R(x,y)-\beta k_t.
-\tag{12.10}
-$$
+\qquad\text{(12.10)}
+```
 
 With $\gamma=1$, the trajectory return is $R(x,y)-\beta\sum_tk_t$. Chapter 13 uses these stepwise rewards to estimate advantages. This penalty changes the optimization objective; it does not guarantee that the reward model remains reliable.
 
@@ -843,7 +845,7 @@ With $\gamma=1$, the trajectory return is $R(x,y)-\beta\sum_tk_t$. Chapter 13 us
 Fix $x$, the task reward $R$, and the reference policy. Let
 $k_\theta(y)=\log(\pi_\theta(y)/\pi_{\mathrm{ref}}(y))$. Differentiating both the sampling distribution and the integrand gives
 
-$$
+```math
 \begin{aligned}
 \nabla_\theta J_\beta
 &=\mathbb E_{\pi_\theta}\left[
@@ -856,7 +858,7 @@ $$
 \big(R(y)-\beta k_\theta(y)\big)
 \right].
 \end{aligned}
-$$
+```
 
 The last equality uses
 $\mathbb E_{\pi_\theta}\nabla\log\pi_\theta
@@ -875,30 +877,30 @@ Equation (12.7) is simple, but enumerating all responses is infeasible for a rea
 
 Consider a finite horizon, include remaining time in the state, and assign value zero to terminal states. Define
 
-$$
+```math
 Q^*(s,a)=r^{\mathrm{task}}(s,a)+\mathbb E_{s'\mid s,a}[V^*(s')].
-\tag{12.11}
-$$
+\qquad\text{(12.11)}
+```
 
 At state $s$, the optimal value solves
 
-$$
+```math
 V^*(s)=\max_{p(\cdot)}\left\{
 \sum_a p(a)Q^*(s,a)
 -\beta\sum_a p(a)\log\frac{p(a)}{\pi_{\mathrm{ref}}(a\mid s)}
 \right\}.
-$$
+```
 
 This has the same form as (12.6). Replacing responses with actions and rewards with action values gives
 
-$$
+```math
 \boxed{
 V^*(s)=\beta\log\sum_a\pi_{\mathrm{ref}}(a\mid s)e^{Q^*(s,a)/\beta},
 \quad
 \pi^*(a\mid s)=\pi_{\mathrm{ref}}(a\mid s)e^{(Q^*(s,a)-V^*(s))/\beta}.
 }
-\tag{12.12}
-$$
+\qquad\text{(12.12)}
+```
 
 Equations (12.11)–(12.12) are the soft Bellman optimality equations for this setting.[7] The ordinary Bellman optimality equation takes the largest action value. KL regularization replaces that maximum with a reference-weighted log-sum-exp. The finite-horizon, undiscounted derivation here is the supplement's specialization of the regularized dynamic-programming principle.
 
@@ -906,23 +908,23 @@ Equations (12.11)–(12.12) are the soft Bellman optimality equations for this s
 
 Let $\beta=1$. After prefix `R`, continuing with `D` eventually receives reward 2, while stopping receives 0. Hence
 
-$$
+```math
 V^*(R)=\log\left(\tfrac23e^2+\tfrac13e^0\right)\approx1.660011.
-$$
+```
 
 After prefix `D`, the only path reaches $y_B$, so $V^*(D)=1$. At the root,
 
-$$
+```math
 \pi^*(R)=
 \frac{0.75e^{1.660011}}{0.75e^{1.660011}+0.25e^1}
 \approx0.853037.
-$$
+```
 
 Furthermore, $\pi^*(D\mid R)\approx0.936621$. Therefore,
 
-$$
+```math
 \pi^*(y_A)=0.853037\times0.936621\approx0.798973,
-$$
+```
 
 which agrees with the response-level solution (12.7).
 
@@ -950,21 +952,21 @@ Gemini 2.5 documents human-preference reward models together with a prompted Cri
 
 Consider a new teaching objective for the grid: reach the goal and explain the route clearly. Let $e$ be an execution record produced by the grid simulator, and let $u$ state the explanation rubric. An evaluator sees $(x,y,e,u)$ and may generate an assessment $c$ followed by a binary verdict $v$. A bounded score is
 
-$$
+```math
 p_\psi(x,y,e,u)
 =\sum_c q_\psi(c\mid x,y,e,u)
 q_\psi(v=\mathrm{yes}\mid x,y,e,u,c).
-\tag{12.13}
-$$
+\qquad\text{(12.13)}
+```
 
 This is the evaluator's probability of a positive verdict, marginalizing its generated assessment. It is not automatically the probability that the answer is truly good. Sampling several assessments and averaging their conditional verdict probabilities estimates this quantity; averaging sampled binary verdicts is another estimator. Both add evaluation cost, and correlated systematic errors survive averaging.
 
 For this example only, choose
 
-$$
+```math
 R_{\mathrm{mix}}(x,y)=R_{\mathrm{exec}}(x,y)+0.25p_\psi(x,y,e,u).
-\tag{12.14}
-$$
+\qquad\text{(12.14)}
+```
 
 This formula and its coefficients are our teaching design, not Gemini's undisclosed mixing rule.
 
@@ -1132,13 +1134,13 @@ We will introduce advantage estimation, a surrogate evaluated on old-policy data
 
 Our default setting is a finite horizon with $\gamma=1$. A generation state is $s_t=(x,a_{<t})$. Freeze the reward model $r_\psi$ and reference policy $\pi_{\mathrm{ref}}$, and construct the regularized reward
 
-$$
+```math
 r_t^{\mathrm{reg}}
 =\mathbf1\{t=T\}r_\psi(x,y)
 -\beta\log\frac{\pi_{\mathrm{old}}(a_t\mid s_t)}
 {\pi_{\mathrm{ref}}(a_t\mid s_t)}.
-\tag{13.1}
-$$
+\qquad\text{(13.1)}
+```
 
 The policy $\pi_{\mathrm{old}}$ is a snapshot taken before this round of sampling. Initially, we assume responses are actually sampled from this distribution. Chapter 19 treats changes caused by temperature, top $p$ sampling, and asynchronous policy versions.
 
@@ -1148,13 +1150,13 @@ The policy $\pi_{\mathrm{old}}$ is a snapshot taken before this round of samplin
 
 For a terminal task reward that does not explicitly depend on the policy parameters,
 
-$$
+```math
 J(\theta)=\mathbb E_{x\sim\mathcal D,y\sim\pi_\theta}[R(x,y)].
-$$
+```
 
 Expanding over a finite response space gives
 
-$$
+```math
 \begin{aligned}
 \nabla_\theta J
 &=\mathbb E_x\sum_y\nabla_\theta\pi_\theta(y\mid x)R(x,y)\\
@@ -1162,38 +1164,38 @@ $$
 &=\mathbb E_{x,y}\left[\sum_{t=1}^{T}
 R(x,y)\nabla_\theta\log\pi_\theta(a_t\mid s_t)\right].
 \end{aligned}
-\tag{13.2}
-$$
+\qquad\text{(13.2)}
+```
 
 For general stepwise rewards, action $a_t$ cannot change rewards already received. Conditional expectation removes the product of past rewards with the current score function, giving the reward-to-go form
 
-$$
+```math
 \nabla_\theta J
 =\mathbb E\left[\sum_t
 \nabla_\theta\log\pi_\theta(a_t\mid s_t)G_t\right],
 \qquad G_t=\sum_{k=t}^{T}r_k.
-\tag{13.3}
-$$
+\qquad\text{(13.3)}
+```
 
 There is no discount in (13.3). If the objective is instead
 $J=\mathbb E[\sum_t\gamma^{t-1}r_t]$, the corresponding expansion includes an outer factor $\gamma^{t-1}$ multiplying the gradient term at time $t$. Some presentations absorb this factor into the state-visitation measure. Adding discount only inside $G_t$ does not establish the gradient of the same start-state objective.
 
 For a fixed state, any action-independent baseline $b(s)$ satisfies
 
-$$
+```math
 \begin{aligned}
 \mathbb E_{a\sim\pi_\theta(\cdot\mid s)}
 [b(s)\nabla_\theta\log\pi_\theta(a\mid s)]
 &=b(s)\sum_a\nabla_\theta\pi_\theta(a\mid s)\\
 &=b(s)\nabla_\theta1=0.
 \end{aligned}
-$$
+```
 
 We may therefore replace $G_t$ with $G_t-b(s_t)$ without changing the expected policy gradient. Taking the baseline to be the state value leads to
 
-$$
+```math
 A^\pi(s,a)=Q^\pi(s,a)-V^\pi(s).
-$$
+```
 
 An advantage compares the selected action with the average performance at its state. We need an estimator of this quantity, and its design affects bias, variance, and computational cost.
 
@@ -1209,37 +1211,37 @@ Chapter 12 checked the total derivative when a KL reward explicitly depends on p
 
 The rewards $r_t^{\mathrm{reg}}$ in this subsection are those already constructed from the frozen old policy in (13.1). To keep the discount explicit, define
 
-$$
+```math
 G_t^\gamma=\sum_{k=t}^{T}\gamma^{k-t}r_k^{\mathrm{reg}}.
-$$
+```
 
 Let $V_{\phi_{\mathrm{old}}}$ be the value model saved during sampling, abbreviated as $V_{\mathrm{old}}$. It estimates $\mathbb E_{\pi_{\mathrm{old}}}[G_t^\gamma\mid s_t]$ for these same rewards and discount. The main examples use $\gamma=1$. Its one-step TD residual is
 
-$$
+```math
 \delta_t
 =r_t^{\mathrm{reg}}+\gamma V_{\mathrm{old}}(s_{t+1})
 -V_{\mathrm{old}}(s_t).
-\tag{13.4}
-$$
+\qquad\text{(13.4)}
+```
 
 After true termination, set $V_{\mathrm{old}}(s_{T+1})=0$. If $V_{\mathrm{old}}$ equals the true old-policy value, the conditional expectation of $\delta_t$ given $(s_t,a_t)$ is the old-policy advantage. An inaccurate value function can introduce error into this estimate.
 
 An $n$-step estimator is
 
-$$
+```math
 \widehat A_t^{(n)}
 =\sum_{l=0}^{n-1}\gamma^l r_{t+l}^{\mathrm{reg}}
 +\gamma^nV_{\mathrm{old}}(s_{t+n})-V_{\mathrm{old}}(s_t).
-\tag{13.5}
-$$
+\qquad\text{(13.5)}
+```
 
 Adding consecutive TD residuals causes the intermediate value terms to cancel:
 
-$$
+```math
 \widehat A_t^{(n)}
 =\sum_{l=0}^{n-1}\gamma^l\delta_{t+l}.
-\tag{13.6}
-$$
+\qquad\text{(13.6)}
+```
 
 Short estimators rely more heavily on the value model. Longer estimators use more observed rewards but are exposed to more future randomness. Generalized advantage estimation, or GAE, combines these estimators using $\lambda\in[0,1]$.[1]
 
@@ -1249,17 +1251,17 @@ Short estimators rely more heavily on the value model. Longer estimators use mor
 
 Suppose $H_t=T-t+1$ actions remain before termination. Assign weight $(1-\lambda)\lambda^{n-1}$ to the $n$-step estimator for $n<H_t$, and weight $\lambda^{H_t-1}$ to the final $H_t$-step estimator. These weights sum to 1. Substituting (13.6), the total coefficient of $\delta_{t+l}$ is
 
-$$
+```math
 \gamma^l\left[
 (1-\lambda)\sum_{n=l+1}^{H_t-1}\lambda^{n-1}
 +\lambda^{H_t-1}
 \right]
 =(\gamma\lambda)^l.
-$$
+```
 
 Thus,
 
-$$
+```math
 \boxed{
 \widehat A_t^{\mathrm{GAE}}
 =\sum_{l=0}^{T-t}(\gamma\lambda)^l\delta_{t+l},
@@ -1267,8 +1269,8 @@ $$
 \widehat A_t^{\mathrm{GAE}}
 =\delta_t+\gamma\lambda\widehat A_{t+1}^{\mathrm{GAE}}.
 }
-\tag{13.7}
-$$
+\qquad\text{(13.7)}
+```
 
 The recursion computes all advantages in linear time by traversing the trajectory backward. Initialize $\widehat A_{T+1}=0$. Reset it between responses; two adjacent batch entries are not one trajectory.
 
@@ -1281,12 +1283,12 @@ The usual interpretation is a bias–variance tradeoff, but two kinds of bias mu
 
 Let $e(s)=V_{\mathrm{old}}(s)-V^{\pi_{\mathrm{old}}}(s)$, with terminal error zero. Comparing GAE formed from the approximate and exact value functions gives
 
-$$
+```math
 \widehat A_t[V_{\mathrm{old}}]
 -\widehat A_t[V^{\pi_{\mathrm{old}}}]
 =-e(s_t)+\gamma(1-\lambda)
 \sum_{l=1}^{H_t-1}(\gamma\lambda)^{l-1}e(s_{t+l}).
-$$
+```
 
 The identity follows by collecting the value-error terms in consecutive TD residuals. The first term depends only on the current state and vanishes in expectation after multiplication by the current score function. Later terms depend on states visited after the current action, so the same cancellation generally does not apply. They all disappear when $\lambda=1$.
 
@@ -1302,50 +1304,50 @@ This explains why termination semantics and bootstrap accuracy affect bias.
 
 Consider `R D STOP`, with terminal task reward 2. Suppose $\pi_{\mathrm{old}}=\pi_{\mathrm{ref}}$ this round, making its sampled KL penalties zero. The stepwise rewards are $(0,0,2)$. Choose the illustrative value predictions
 
-$$
+```math
 V_{\mathrm{old}}(s_1)=1.2,\qquad
 V_{\mathrm{old}}(s_2)=1.5,\qquad
 V_{\mathrm{old}}(s_3)=1.8,\qquad
 V_{\mathrm{old}}(s_4)=0.
-$$
+```
 
 With $\gamma=1$, the residuals are
 
-$$
+```math
 \delta_1=0.3,\qquad\delta_2=0.3,\qquad\delta_3=0.2.
-$$
+```
 
 For $\lambda=0.5$, compute backward:
 
-$$
+```math
 \widehat A_3=0.2,\qquad
 \widehat A_2=0.3+0.5\times0.2=0.4,\qquad
 \widehat A_1=0.3+0.5\times0.4=0.5.
-$$
+```
 
 A corresponding value-learning target is
 
-$$
+```math
 \widehat V_t
 =\mathrm{sg}\left(\widehat A_t+V_{\mathrm{old}}(s_t)\right),
-\tag{13.8}
-$$
+\qquad\text{(13.8)}
+```
 
-which gives $(1.7,1.9,2.0)$. If $\lambda=1$, the advantages are $(0.8,0.5,0.2)$, and all three value targets equal the observed return 2. If $\lambda=0$, the advantages are simply $(0.3,0.3,0.2)$.
+Here $\mathrm{sg}$ denotes stop gradient: its numerical value is retained, while the regression target is held fixed when updating the critic. The resulting targets are $(1.7,1.9,2.0)$. If $\lambda=1$, the advantages are $(0.8,0.5,0.2)$, and all three value targets equal the observed return 2. If $\lambda=0$, the advantages are simply $(0.3,0.3,0.2)$.
 
 **How a value error changes the expected update.** Return to the entire grid tree with old response probabilities $(0.5,0.25,0.25)$ and rewards $(2,1,0)$; keep $\gamma=1$ and $\pi_{\mathrm{old}}=\pi_{\mathrm{ref}}$. At the root let $p=\sigma(\alpha)=0.75$ denote the probability of `R`. The `R` branch contains the responses with probabilities 0.5 and 0.25 and rewards 2 and 0, respectively; the `D` branch contains the response with probability 0.25 and reward 1. Thus the true continuation values are $V^\pi(R)=(0.5\times2+0.25\times0)/0.75=4/3$ and $V^\pi(D)=1$, so
 
-$$
+```math
 \frac{\partial J}{\partial\alpha}
 =p(1-p)\left(\tfrac43-1\right)=0.0625.
-$$
+```
 
 Now use a critic with $V_{\mathrm{old}}(s_1)=1.25$, $V_{\mathrm{old}}(R)=2$, and $V_{\mathrm{old}}(D)=1$. The first-step TD residual is $0.75$ after `R` and $-0.25$ after `D`. Its expected score-weighted update is
 
-$$
+```math
 0.75(1-0.75)(0.75)
 +0.25(-0.75)(-0.25)=0.1875.
-$$
+```
 
 Thus $\lambda=0$ overestimates this gradient even with unlimited rollout samples. With $\lambda=1$ and complete trajectories, the subsequent value terms telescope away and the expectation returns to $0.0625$. This example isolates bootstrap bias; it does not compare the estimators' variances.
 
@@ -1357,19 +1359,19 @@ Thus $\lambda=0$ overestimates this gradient even with unlimited rollout samples
 
 Suppose responses were generated by $\pi_{\mathrm{old}}$, but the current parameters have changed to $\theta$. Define the token probability ratio
 
-$$
+```math
 \rho_t(\theta)=
 \frac{\pi_\theta(a_t\mid s_t)}
 {\pi_{\mathrm{old}}(a_t\mid s_t)}.
-\tag{13.9}
-$$
+\qquad\text{(13.9)}
+```
 
 The exact importance-sampling ratio for an entire response is
 
-$$
+```math
 w(y)=\frac{\pi_\theta(y\mid x)}{\pi_{\mathrm{old}}(y\mid x)}
 =\prod_t\rho_t(\theta).
-$$
+```
 
 Under support coverage and integrability,
 $\mathbb E_{\pi_\theta}f=\mathbb E_{\pi_{\mathrm{old}}}[wf]$.
@@ -1377,22 +1379,22 @@ The product of many ratios can have high variance.
 
 PPO uses a different object: a local surrogate,
 
-$$
+```math
 L^{\mathrm{sur}}(\theta)
 =\mathbb E_{x,y\sim\pi_{\mathrm{old}}}
 \left[\sum_t\rho_t(\theta)\widehat A_t\right].
-\tag{13.10}
-$$
+\qquad\text{(13.10)}
+```
 
 The advantages are fixed during optimization. Differentiating at $\theta=\theta_{\mathrm{old}}$, where $\rho_t=1$, gives
 
-$$
+```math
 \left.\nabla_\theta L^{\mathrm{sur}}\right|_{\theta_{\mathrm{old}}}
 =\mathbb E_{\pi_{\mathrm{old}}}\left[
 \sum_t\nabla_\theta\log\pi_\theta(a_t\mid s_t)\widehat A_t
 \right]_{\theta_{\mathrm{old}}}.
-\tag{13.11}
-$$
+\qquad\text{(13.11)}
+```
 
 The surrogate therefore has the desired advantage-weighted gradient at the sampling point, subject to the accuracy conditions for the advantage estimator.
 
@@ -1400,10 +1402,10 @@ Why is it only local? Equation (13.10) retains the old-policy distribution of pr
 
 We can see the missing change through an exact identity. For fixed, parameter-independent rewards, exact old-policy advantages, and complete finite-horizon trajectories,
 
-$$
+```math
 J(\pi)-J(\pi_{\mathrm{old}})
 =\mathbb E_{\tau\sim\pi}\sum_t A^{\pi_{\mathrm{old}}}(s_t,a_t).
-$$
+```
 
 To verify it, substitute the old-policy Bellman definition of the advantage and take expectations. The consecutive old-value terms telescope, leaving the new-policy return minus the old-policy value at the initial state. Replacing the **new** visitation distribution in this identity by the old one gives a local surrogate of the form (13.10). The identity is presented here for a fixed reward; the old-policy KL rewards in (13.1) are frozen for the local update and are not the new policy's exact regularized objective.
 
@@ -1415,7 +1417,7 @@ Thus, away from the old policy, (13.10) generally differs from true return and f
 
 Trust Region Policy Optimization, or TRPO, improves a surrogate while limiting policy change. A practical formulation is
 
-$$
+```math
 \max_\theta L^{\mathrm{sur}}(\theta),\qquad
 \mathbb E_{s\sim d_{\mathrm{old}}}
 D_{\mathrm{KL}}\big(
@@ -1423,18 +1425,18 @@ D_{\mathrm{KL}}\big(
 \pi_\theta(\cdot\mid s)
 \big)
 \le\eta_{\mathrm{KL}}.
-\tag{13.12}
-$$
+\qquad\text{(13.12)}
+```
 
 Here $d_{\mathrm{old}}$ is a specified old-policy state-visitation distribution, with time included in the finite-horizon state, and $\eta_{\mathrm{KL}}$ is the allowed average KL change. The new policy is the denominator of this KL. This is a local update constraint, distinct from Chapter 12's objective penalty relative to a fixed reference policy.[2]
 
 Near the old parameters, let $\Delta=\theta-\theta_{\mathrm{old}}$. A first-order objective approximation and second-order KL approximation give
 
-$$
+```math
 \max_\Delta g^\top\Delta,\qquad
 \tfrac12\Delta^\top F\Delta\le\eta_{\mathrm{KL}},
-\tag{13.13}
-$$
+\qquad\text{(13.13)}
+```
 
 where $g$ is the surrogate gradient. Why does the KL approximation start at second order? At identical policies, KL is zero and minimized, so its first derivative vanishes.
 
@@ -1442,31 +1444,31 @@ Let
 $`u(s,a)=\left.\nabla_\theta\log\pi_\theta(a\mid s)\right\rvert_{\theta_{\mathrm{old}}}`$.
 Under fixed finite support and valid interchange of differentiation and summation,
 
-$$
+```math
 F=\mathbb E_{s\sim d_{\mathrm{old}},a\sim\pi_{\mathrm{old}}}
 [u(s,a)u(s,a)^\top].
-$$
+```
 
 This is the Fisher information matrix. The quadratic form measures the local distribution change caused by a parameter step. If $F$ is invertible and $g\ne0$, introduce a multiplier $\kappa>0$. Differentiating $g^\top\Delta-\kappa(\tfrac12\Delta^\top F\Delta-\eta_{\mathrm{KL}})$ gives
 
-$$
+```math
 g-\kappa F\Delta=0,\qquad
 \Delta=\kappa^{-1}F^{-1}g.
-$$
+```
 
 The nonzero linear objective uses the full quadratic budget, so $\tfrac{1}{2\kappa^2}g^\top F^{-1}g=\eta_{\mathrm{KL}}$. Solving for $\kappa$ gives
 
-$$
+```math
 \Delta^*
 =\sqrt{\frac{2\eta_{\mathrm{KL}}}{g^\top F^{-1}g}}\,F^{-1}g.
-\tag{13.14}
-$$
+\qquad\text{(13.14)}
+```
 
 For a two-action prefix, write the first-action probability as $p=\sigma(\theta)$. The action score functions are $1-p$ and $-p$, so
 
-$$
+```math
 F=p(1-p)^2+(1-p)p^2=p(1-p).
-$$
+```
 
 At $p=1/2$, if only the first action receives reward 1, then $g=p(1-p)=1/4$. With $\eta_{\mathrm{KL}}=0.005$, (13.14) gives $\Delta^*=0.2$ and a new probability of approximately $0.5498$. The KL between these two Bernoulli distributions can be computed directly to check the local approximation.
 
@@ -1480,23 +1482,23 @@ TRPO's theoretical improvement analysis motivates constrained updates. The pract
 
 PPO-Clip uses an objective suitable for first-order optimization.[3] For a sample, define
 
-$$
+```math
 \ell_t^{\mathrm{clip}}(\theta)
 =\min\left(
 \rho_t(\theta)\widehat A_t,\,
 \mathrm{clip}(\rho_t(\theta),1-\epsilon,1+\epsilon)\widehat A_t
 \right).
-\tag{13.15}
-$$
+\qquad\text{(13.15)}
+```
 
 We maximize a specified aggregation of these terms. To match the finite-horizon response objective, our default is to sum token terms within each response and average across responses:
 
-$$
+```math
 L^{\mathrm{clip}}(\theta)
 =\frac1B\sum_{i=1}^{B}\sum_{t=1}^{T_i}
 \ell_{i,t}^{\mathrm{clip}}(\theta).
-\tag{13.16}
-$$
+\qquad\text{(13.16)}
+```
 
 Normalization is part of the update definition. Dividing each response by its own length changes relative weights across lengths. Dividing the full batch by its total token count rather than its response count changes only a common scale within that fixed batch, but the scale varies across batches and changes the relative strength of other losses. Chapter 16 studies these effects.
 
@@ -1506,27 +1508,27 @@ Normalization is part of the update definition. Dividing each response by its ow
 
 Hold $A$ fixed and view (13.15) as a function of $\rho$. If $A>0$,
 
-$$
+```math
 \ell^{\mathrm{clip}}(\rho)=
 \begin{cases}
 \rho A,&\rho\le1+\epsilon,\\
 (1+\epsilon)A,&\rho>1+\epsilon.
 \end{cases}
-\tag{13.17}
-$$
+\qquad\text{(13.17)}
+```
 
 Increasing a good action's probability improves this sample term until the upper threshold is reached. Beyond the threshold, the term supplies no additional benefit for increasing it.
 
 If $A<0$,
 
-$$
+```math
 \ell^{\mathrm{clip}}(\rho)=
 \begin{cases}
 (1-\epsilon)A,&\rho<1-\epsilon,\\
 \rho A,&\rho\ge1-\epsilon.
 \end{cases}
-\tag{13.18}
-$$
+\qquad\text{(13.18)}
+```
 
 Reducing a bad action's probability improves the term until the lower threshold is reached. However, increasing the bad action's probability remains penalized even when the ratio exceeds the upper threshold.
 
@@ -1555,30 +1557,30 @@ PPO also does not project every probability ratio into $[1-\epsilon,1+\epsilon]$
 
 To inspect the objective directly, temporarily treat each complete response as one contextual-bandit action. Let
 
-$$
+```math
 \pi_{\mathrm{old}}=\pi_{\mathrm{ref}}=(0.5,0.25,0.25),
 \qquad R=(2,1,0).
-$$
+```
 
 The old mean reward is 1.25, so exact advantages are $(0.75,-0.25,-1.25)$. Consider the candidate policy $(0.6,0.25,0.15)$, whose ratios are $(1.2,1,0.6)$.
 
 For $\epsilon=0.2$,
 
-$$
+```math
 \begin{aligned}
 \ell_A&=\min(1.2\times0.75,1.2\times0.75)=0.9,\\
 \ell_B&=\min(1\times(-0.25),1\times(-0.25))=-0.25,\\
 \ell_C&=\min(0.6\times(-1.25),0.8\times(-1.25))=-1.
 \end{aligned}
-$$
+```
 
 Taking expectation under the old policy gives
 
-$$
+```math
 L^{\mathrm{clip}}
 =0.5\times0.9+0.25\times(-0.25)+0.25\times(-1)
 =0.1375.
-$$
+```
 
 The unclipped surrogate is $0.2$. Their difference comes from $y_C$: its probability has already fallen enough that its clipped term does not reward further reduction.
 
@@ -1606,24 +1608,24 @@ Old-policy log probabilities and old value predictions can be stored as tensors 
 
 A value loss is
 
-$$
+```math
 L_V(\phi)=\frac{1}{2B}\sum_{i,t}
 \left(V_\phi(s_{i,t})-\widehat V_{i,t}\right)^2,
 \qquad \widehat V_{i,t}\text{ is detached}.
-\tag{13.19}
-$$
+\qquad\text{(13.19)}
+```
 
 The policy loss for minimization is $L_\pi=-L^{\mathrm{clip}}$. Entropy bonuses, value clipping, reward normalization, and auxiliary supervised losses are additional choices; none is automatically contained in (13.15). If policy and value models share parameters, the value loss also affects the policy through those shared parameters.
 
 InstructGPT also studied PPO-ptx, which mixes pretraining language-model gradients into post-training.[4] In our notation,
 
-$$
+```math
 J_{\mathrm{total}}(\theta)
 =J_\beta(\theta)+\alpha_{\mathrm{ptx}}
 \mathbb E_{z\sim\mathcal D_{\mathrm{pretrain}}}[\log\pi_\theta(z)],
 \qquad \alpha_{\mathrm{ptx}}\ge0.
-\tag{13.20}
-$$
+\qquad\text{(13.20)}
+```
 
 The second term is still maximum likelihood on pretraining data. Combining it with an RL objective does not change the mathematical nature of that term. We use $\alpha_{\mathrm{ptx}}$ to distinguish its weight from the discount factor $\gamma$.
 
@@ -1766,10 +1768,10 @@ The finite-horizon GAE expansion, value-error decomposition, Bernoulli trust-reg
 
 The previous chapter first fitted a reward model, then generated responses, and finally updated a policy using their rewards. Now suppose we already have comparison data
 
-$$
+```math
 D_{\mathrm{pref}}
 =\{(x_i,y_{w,i},y_{l,i})\}_{i=1}^{N}.
-$$
+```
 
 Can these comparisons directly determine how to adjust response probabilities?
 
@@ -1789,42 +1791,42 @@ We begin with original DPO on a fixed dataset and with a fixed reference policy.
 
 Fix an input $x$, a reward $R$, a reference policy $\pi_{\mathrm{ref}}$, and $\beta>0$. Chapter 12 considered
 
-$$
+```math
 \max_\pi\left\{
 \mathbb E_{y\sim\pi}[R(x,y)]
 -\beta D_{\mathrm{KL}}\big(
 \pi(\cdot\mid x)\|\pi_{\mathrm{ref}}(\cdot\mid x)
 \big)
 \right\}.
-\tag{14.1}
-$$
+\qquad\text{(14.1)}
+```
 
 For a finite response space with positive reference probabilities and finite rewards,
 
-$$
+```math
 \pi^*(y\mid x)
 =\frac{\pi_{\mathrm{ref}}(y\mid x)e^{R(x,y)/\beta}}{Z(x)}.
-$$
+```
 
 Take logarithms and solve for the reward:
 
-$$
+```math
 R(x,y)
 =\beta\log\frac{\pi^*(y\mid x)}{\pi_{\mathrm{ref}}(y\mid x)}
 +\beta\log Z(x).
-\tag{14.2}
-$$
+\qquad\text{(14.2)}
+```
 
 For two responses to the same input, subtraction cancels the partition-function term:
 
-$$
+```math
 R(x,y_w)-R(x,y_l)
 =\beta\left[
 \log\frac{\pi^*(y_w\mid x)}{\pi_{\mathrm{ref}}(y_w\mid x)}
 -\log\frac{\pi^*(y_l\mid x)}{\pi_{\mathrm{ref}}(y_l\mid x)}
 \right].
-\tag{14.3}
-$$
+\qquad\text{(14.3)}
+```
 
 The shared input is essential. Responses to different inputs generally have different partition functions, so arbitrary cross-input pairing does not permit this cancellation.
 
@@ -1834,35 +1836,35 @@ The shared input is essential. Responses to different inputs generally have diff
 
 For the trainable policy $\pi_\theta$, define
 
-$$
+```math
 u_\theta(x,y)
 =\log\frac{\pi_\theta(y\mid x)}{\pi_{\mathrm{ref}}(y\mid x)},
 \qquad
 h_\theta(x,y_w,y_l)
 =u_\theta(x,y_w)-u_\theta(x,y_l).
-\tag{14.4}
-$$
+\qquad\text{(14.4)}
+```
 
 We are not assuming that the current model already equals an unknown optimum. Instead, $\beta\log(\pi_\theta/\pi_{\mathrm{ref}})$ parameterizes a family of reward scores. Every strictly positive policy gives such a score function, and every finite reward gives a corresponding optimal policy through (14.2), up to an input-dependent reward offset. Preference fitting selects a member of this family.
 
 Using this policy parameterization for the reward difference makes the Bradley–Terry comparison probability $\sigma(\beta h_\theta)$. Negative log-likelihood therefore gives
 
-$$
+```math
 \boxed{
 L_{\mathrm{DPO}}(\theta)
 =-\mathbb E_{(x,y_w,y_l)\sim\mathcal D_{\mathrm{pref}}}
 \left[\log\sigma\big(\beta h_\theta(x,y_w,y_l)\big)\right].
 }
-\tag{14.5}
-$$
+\qquad\text{(14.5)}
+```
 
 The loss does not require evaluating $Z(x)$ or fitting a separate reward network. The current policy's implicit reward may be written
 
-$$
+```math
 \widehat r_\theta(x,y)
 =\beta\log\frac{\pi_\theta(y\mid x)}{\pi_{\mathrm{ref}}(y\mid x)}.
-\tag{14.6}
-$$
+\qquad\text{(14.6)}
+```
 
 For this score,
 $\sum_y\pi_{\mathrm{ref}}(y\mid x)e^{\widehat r_\theta(x,y)/\beta}=1$.
@@ -1882,11 +1884,11 @@ The derivation connects two optimization formulations. It does not make all fini
 
 To see why these conditions recover the desired policy, fix a pair $y_1,y_2$ whose true preference probability is $q\in(0,1)$, and write $h=u_\theta(x,y_1)-u_\theta(x,y_2)$. Averaging over both possible labels gives
 
-$$
+```math
 C(h)=-q\log\sigma(\beta h)
 -(1-q)\log(1-\sigma(\beta h)),\qquad
 C'(h)=\beta[\sigma(\beta h)-q].
-$$
+```
 
 Its minimum satisfies $\beta h=\log(q/(1-q))$. Under Bradley–Terry this equals $R(x,y_1)-R(x,y_2)$. A connected comparison graph propagates these differences to all responses, giving $\beta u_\theta(x,y)=R(x,y)+c(x)$. Normalizing the resulting policy recovers (12.7). A disconnected graph leaves a separate undetermined offset for each component. This explains the role of coverage without assuming that every possible pair must be observed.
 
@@ -1898,32 +1900,32 @@ Under these conditions, the population DPO objective can recover the policy asso
 
 For one pair, let $z=\beta h_\theta$. Then
 
-$$
+```math
 \ell_{\mathrm{DPO}}=-\log\sigma(z),\qquad
 \frac{d\ell}{dz}=-\sigma(-z).
-$$
+```
 
 Because the reference policy is frozen,
 
-$$
+```math
 \nabla_\theta\ell_{\mathrm{DPO}}
 =-\beta\sigma(-\beta h_\theta)
 \left[
 \nabla_\theta\log\pi_\theta(y_w\mid x)
 -\nabla_\theta\log\pi_\theta(y_l\mid x)
 \right].
-\tag{14.7}
-$$
+\qquad\text{(14.7)}
+```
 
 A pair whose ordering is poorly explained receives a larger coefficient. A pair with a large positive margin receives a smaller one. The update favors an increase in the preferred response's log ratio relative to the dispreferred response's log ratio.
 
 The complete response log probability is still a sum:
 
-$$
+```math
 \log\pi_\theta(y\mid x)
 =\sum_{t=1}^{T}\log\pi_\theta(a_t\mid s_t).
-\tag{14.8}
-$$
+\qquad\text{(14.8)}
+```
 
 The original DPO derivation does not permit silently replacing this sum with an average token log probability. Some later methods deliberately normalize by length; that changes the objective.
 
@@ -1935,25 +1937,25 @@ Use reference probabilities $(0.5,0.25,0.25)$ and a comparison $y_A\succ y_C$. W
 
 Now consider the policy $(0.6,0.25,0.15)$ with $\beta=1$. Then
 
-$$
+```math
 h_\theta
 =\log\frac{0.6}{0.5}-\log\frac{0.15}{0.25}
 =\log2.
-$$
+```
 
 The modeled comparison probability is $\sigma(\log2)=2/3$, and the loss is
 
-$$
+```math
 -\log(2/3)\approx0.405465.
-$$
+```
 
 The partial derivatives with respect to the two response log probabilities are $-1/3$ and $+1/3$. Gradient descent pushes the relative margin upward along directions allowed by the parameterization.
 
 **A relative margin does not determine absolute probabilities.** Consider another policy, $(0.4,0.5,0.1)$. It also satisfies
 
-$$
+```math
 \log\frac{0.4}{0.5}-\log\frac{0.1}{0.25}=\log2.
-$$
+```
 
 Its loss on this pair is identical, yet the preferred response probability has fallen from $0.5$ to $0.4$. The unpaired response has gained probability.
 
@@ -2005,36 +2007,36 @@ DPO's logistic likelihood is a modeling choice. Identity Preference Optimization
 
 For a fixed input, define
 
-$$
+```math
 g(y)=\mathbb E_{y'\sim\mu}[P(y\succ y'\mid x)].
-\tag{14.9}
-$$
+\qquad\text{(14.9)}
+```
 
 Optimize the bounded preference score with reference regularization:
 
-$$
+```math
 \max_\pi\left\{\mathbb E_{y\sim\pi}g(y)
 -\tau_{\mathrm{IPO}}D_{\mathrm{KL}}(\pi\|\pi_{\mathrm{ref}})\right\},
 \qquad \tau_{\mathrm{IPO}}>0.
-\tag{14.10}
-$$
+\qquad\text{(14.10)}
+```
 
 Chapter 12 then gives the optimal log-ratio difference
 
-$$
+```math
 \log\frac{\pi^*(y)/\pi_{\mathrm{ref}}(y)}
 {\pi^*(y')/\pi_{\mathrm{ref}}(y')}
 =\frac{g(y)-g(y')}{\tau_{\mathrm{IPO}}}.
-\tag{14.11}
-$$
+\qquad\text{(14.11)}
+```
 
 For independently sampled candidates from the same $\mu$ and complementary preferences under pair reversal, the population fitting problem yields
 
-$$
+```math
 L_{\mathrm{IPO}}(\theta)
 =\mathbb E\left(h_\theta(x,y_w,y_l)-\frac{1}{2\tau_{\mathrm{IPO}}}\right)^2.
-\tag{14.12}
-$$
+\qquad\text{(14.12)}
+```
 
 The factor $1/2$ follows by averaging the two pair orientations: $\tfrac12[(h-1/\tau)^2+h^2]=(h-1/(2\tau))^2+1/(4\tau^2)$. Recovering the entire ideal policy additionally requires matched support of $\mu$ and $\pi_{\mathrm{ref}}$, representability, and adequate optimization. Arbitrary pair filtering need not preserve the population argument.[2]
 
@@ -2064,14 +2066,14 @@ Llama 3 provides a concrete implementation of the central idea. Its recipe alter
 
 Let $M_t$ be the declared response mask and write $\ell_M(y)=\sum_t M_t\log\pi_\theta(a_t\mid s_t)$. Define the reference score with the same mask. An illustrative combined objective is
 
-$$
+```math
 L_{\mathrm{pair+anchor}}
 =-\log\sigma\!\left(\beta\left[
 \ell_M(y_w)-\ell_{M,\mathrm{ref}}(y_w)
 -\ell_M(y_l)+\ell_{M,\mathrm{ref}}(y_l)\right]\right)
 +\alpha[-\ell_M(y_w)].
-\tag{14.13}
-$$
+\qquad\text{(14.13)}
+```
 
 The DPO and NLL masks can be declared independently. Equation (14.13) uses a common mask only to simplify this teaching example; the report does not establish identical masking and reduction for both terms.
 
@@ -2122,14 +2124,14 @@ The comparator can be a human, another language model, a reward model, or a proc
 
 Let $\ell_\theta$ be a preference loss. If we define
 
-$$
+```math
 F(\theta)
 =\mathbb E_{y_1,y_2\sim\pi_\theta}[\ell_\theta(y_1,y_2)],
-$$
+```
 
 the full derivative generally contains both
 
-$$
+```math
 \nabla F
 =\mathbb E\left[
 \nabla_\theta\ell_\theta
@@ -2138,8 +2140,8 @@ $$
 +\nabla_\theta\log\pi_\theta(y_2)
 \right)
 \right].
-\tag{14.14}
-$$
+\qquad\text{(14.14)}
+```
 
 The input is suppressed, candidates are conditionally independent, and the comparator's conditional distribution is held fixed. If it is stochastic, the expectation includes its labels as well.
 
@@ -2203,10 +2205,10 @@ Yes. Llama 3 explicitly adds chosen-response NLL during DPO.[9] Section 14.7 sho
 
 Let $R(y_A)=2$, $R(y_B)=1$, and $\beta=1$. Using the optimal policy from Chapter 12, evaluate
 
-$$
+```math
 \log\frac{\pi^*(y_A)}{\pi_{\mathrm{ref}}(y_A)}
 -\log\frac{\pi^*(y_B)}{\pi_{\mathrm{ref}}(y_B)}.
-$$
+```
 
 **Solution outline.** The terms are $2-\log Z$ and $1-\log Z$, so their difference is 1 and the comparison probability is $\sigma(1)$. Computing the difference does not require enumerating other responses or evaluating $Z$.
 
@@ -2310,23 +2312,23 @@ Throughout the initial derivations, the reward function $R(x,y)$ is fixed during
 
 Given a prompt $x$, let the policy generate a response
 
-$$
+```math
 y=(a_1,\ldots,a_T),\qquad
 \pi_\theta(y\mid x)=\prod_{t=1}^{T}\pi_\theta(a_t\mid s_t),
 \quad s_t=(x,a_{<t}).
-\tag{15.1}
-$$
+\qquad\text{(15.1)}
+```
 
 The length $T$ counts all actions actually sampled, including EOS when it occurs. Fix $x$ for the moment, and consider
 
-$$
+```math
 J_x(\theta)=\sum_y\pi_\theta(y\mid x)R(x,y).
-\tag{15.2}
-$$
+\qquad\text{(15.2)}
+```
 
 Assume that differentiation can be interchanged with summation and that the score is defined on the sampled support. For the finite examples in this chapter, strictly positive softmax probabilities satisfy these conditions. Applying $\nabla p=p\nabla\log p$ gives
 
-$$
+```math
 \begin{aligned}
 \nabla_\theta J_x
 &=\sum_y \pi_\theta(y\mid x)R(x,y)
@@ -2335,8 +2337,8 @@ $$
   \left[R(x,y)\sum_{t=1}^{T}
   \nabla_\theta\log\pi_\theta(a_t\mid s_t)\right].
 \end{aligned}
-\tag{15.3}
-$$
+\qquad\text{(15.3)}
+```
 
 Taking the expectation over $x\sim\mathcal D$ gives the gradient for the training distribution. Equation (15.3) also explains how discrete generation can be used in gradient-based learning. We sample tokens, evaluate their reward, and differentiate their log probabilities. We do not differentiate through the discrete sampling operation or the verifier.
 
@@ -2346,11 +2348,11 @@ Taking the expectation over $x\sim\mathcal D$ gives the gradient for the trainin
 
 Suppose the navigation response is **R D STOP**, and its final success reward is $1$. Its contribution in (15.3) is
 
-$$
+```math
 \nabla\log\pi_\theta(R\mid x)
 +\nabla\log\pi_\theta(D\mid x,R)
 +\nabla\log\pi_\theta(STOP\mid x,R,D).
-$$
+```
 
 All three coefficients are the same, but the actions and conditioning prefixes differ. Increasing the probability of the successful response involves all three conditional distributions.
 
@@ -2358,12 +2360,12 @@ This estimator is valid in expectation. A single successful response, however, d
 
 If rewards are available at intermediate steps, causality allows us to use the return from the current action onward:
 
-$$
+```math
 G_t=\sum_{u=t}^{T}r_u,
 \qquad
 g=\sum_tG_t\nabla\log\pi_\theta(a_t\mid s_t).
-\tag{15.4}
-$$
+\qquad\text{(15.4)}
+```
 
 To see why, condition on the history before $a_t$. Past rewards are already determined, while the conditional expectation of $\nabla\log\pi_\theta(a_t\mid s_t)$ is zero. Their contribution to the expected gradient therefore vanishes. With only a terminal task reward, every $G_t$ equals $R$. With a token-level KL penalty, the remaining accumulated penalty generally differs between positions.
 
@@ -2381,25 +2383,25 @@ Return to the three navigation responses used throughout the supplement:
 
 For this calculation, represent the three complete responses by a softmax policy with logits $z_A,z_B,z_C$:
 
-$$
+```math
 p_j=\frac{e^{z_j}}{\sum_ke^{z_k}}.
-$$
+```
 
 The expected reward is $J=0.5+0.25=0.75$. Since
 
-$$
+```math
 \frac{\partial\log p_i}{\partial z_j}
 =\mathbf1\{i=j\}-p_j,
-$$
+```
 
 we obtain
 
-$$
+```math
 \frac{\partial J}{\partial z_j}=p_j(R_j-J),
 \qquad
 \nabla_zJ=(0.125,\ 0.0625,\ -0.1875).
-\tag{15.5}
-$$
+\qquad\text{(15.5)}
+```
 
 Both successful responses should receive an increase in their logits, and the unsuccessful response should receive a decrease. This exact vector gives us a reference for examining stochastic estimators.
 
@@ -2411,19 +2413,19 @@ A gradient calculated from one random sample need not equal (15.5). Such a discr
 
 Let $b(x)$ be independent of the current random response $y$, conditional on $x$. Then
 
-$$
+```math
 \mathbb E_y[\nabla\log\pi_\theta(y\mid x)]
 =\sum_y\nabla\pi_\theta(y\mid x)
 =\nabla1=0.
-$$
+```
 
 It follows that
 
-$$
+```math
 \mathbb E_y[(R(x,y)-b(x))\nabla\log\pi_\theta(y\mid x)]
 =\nabla J_x.
-\tag{15.6}
-$$
+\qquad\text{(15.6)}
+```
 
 This is the response-level form of baseline invariance from Chapter 10. Subtracting a baseline expresses the reward relative to a reference value while preserving the expected gradient.
 
@@ -2431,21 +2433,21 @@ A baseline can be obtained from a moving average, other responses to the same pr
 
 A common loss implementation is therefore
 
-$$
+```math
 L_{\mathrm{RF}}=-\frac1N\sum_{i=1}^{N}
 \mathrm{sg}(R_i-b_i)\log\pi_\theta(y_i\mid x_i),
-\tag{15.7}
-$$
+\qquad\text{(15.7)}
+```
 
 where $\mathrm{sg}$ retains the value of an expression and stops its gradient. Minimizing this loss follows the estimated reward gradient in the ascent direction.
 
 If a baseline leaves the mean unchanged, why introduce it? Consider again the three-response example. Write the single-sample logit gradient as $g_b=(R-b)(e_y-p)$, where $e_y$ is the one-hot vector for the sampled response. Direct enumeration gives
 
-$$
+```math
 \mathrm{tr}\,\mathrm{Cov}(g_b)
 =\mathbb E\|g_b\|^2-\|\mathbb E g_b\|^2
 =0.3515625-0.8125b+0.625b^2.
-$$
+```
 
 | Baseline $b$ | Mean gradient | Total variance |
 |---|---|---:|
@@ -2456,9 +2458,9 @@ $$
 
 For example, the squared norm of the gradient when $y_A$ is sampled is
 
-$$
+```math
 (1-b)^2\|(0.5,-0.25,-0.25)\|^2=0.375(1-b)^2.
-$$
+```
 
 The other two outcomes are treated similarly and then weighted by their probabilities. A suitable baseline makes finite-sample estimates less dispersed. A poorly chosen baseline can increase their variance. Baseline invariance establishes the mean; a separate variance calculation determines usefulness.
 
@@ -2467,22 +2469,22 @@ The other two outcomes are treated similarly and then weighted by their probabil
 
 Fix $x$ and write $u(y)=\nabla\log\pi_\theta(y\mid x)$. Since a baseline leaves the mean gradient unchanged, minimizing the trace of the gradient covariance is equivalent to minimizing
 
-$$
+```math
 F(b)=\mathbb E[(R-b)^2\|u\|^2].
-$$
+```
 
 Differentiating with respect to the scalar $b$ gives
 
-$$
+```math
 F'(b)=2b\mathbb E\|u\|^2-2\mathbb E[R\|u\|^2].
-$$
+```
 
 If $\mathbb E\Vert u\Vert ^2>0$, then $F''(b)=2\mathbb E\Vert u\Vert ^2>0$, and the unique minimizer is
 
-$$
+```math
 b^*(x)=\frac{\mathbb E[R\|u\|^2]}{\mathbb E[\|u\|^2]}.
-\tag{15.8}
-$$
+\qquad\text{(15.8)}
+```
 
 Thus the optimal scalar baseline weights rewards by the squared norm of their score gradients. It equals the ordinary mean reward when $\mathrm{Cov}(R,\Vert u\Vert ^2)=0$; a constant score-gradient norm is one sufficient condition.
 
@@ -2501,10 +2503,10 @@ Equation (15.8) is derived here for a response-level estimator. The broader theo
 
 ReMax [5] uses a separately decoded greedy response:
 
-$$
+```math
 b(x)=R(x,y_{\mathrm{greedy}}).
-\tag{15.9}
-$$
+\qquad\text{(15.9)}
+```
 
 At fixed parameters and with deterministic tie breaking, this baseline is independent of the random response used for the score gradient. It therefore satisfies (15.6) when its gradient is stopped. A successful greedy response gives a failed sampled response a negative coefficient; a failed greedy response leaves a sampled success with a positive coefficient. The extra generation has a cost and does not guarantee variance reduction. It is not an additional on-policy sample. This optional research example teaches the baseline condition; no important-model adoption is assumed.
 
@@ -2516,28 +2518,28 @@ At fixed parameters and with deterministic tie breaking, this baseline is indepe
 
 For one prompt $x$, independently sample $K\ge2$ responses $y_1,\ldots,y_K$ and obtain rewards $R_1,\ldots,R_K$. Exclude the current response when constructing its baseline:
 
-$$
+```math
 b_{-i}=\frac1{K-1}\sum_{j\ne i}R_j,
 \qquad
 \widehat A_i^{\mathrm{LOO}}=R_i-b_{-i}.
-\tag{15.10}
-$$
+\qquad\text{(15.10)}
+```
 
 The resulting estimator is
 
-$$
+```math
 \widehat g_{\mathrm{LOO}}
 =\frac1K\sum_{i=1}^{K}\widehat A_i^{\mathrm{LOO}}
 \nabla\log\pi_\theta(y_i\mid x).
-\tag{15.11}
-$$
+\qquad\text{(15.11)}
+```
 
 LOO stands for *leave one out*. Excluding response $i$ makes its baseline independent of that response, conditional on the prompt. To verify the argument, let $u_i=\nabla\log\pi_\theta(y_i\mid x)$. For $j\ne i$,
 
-$$
+```math
 \mathbb E[R_ju_i\mid x]
 =\mathbb E[R_j\mid x]\mathbb E[u_i\mid x]=0.
-$$
+```
 
 Each summand therefore retains the correct expected gradient, and so does their average.
 
@@ -2549,18 +2551,18 @@ This conclusion assumes independent on-policy sampling, a fixed reward, and the 
 
 Let $\bar R=K^{-1}\sum_iR_i$. Simple algebra gives
 
-$$
+```math
 R_i-b_{-i}=\frac{K}{K-1}(R_i-\bar R).
-\tag{15.12}
-$$
+\qquad\text{(15.12)}
+```
 
 Consequently, subtracting the mean that includes the current response, without the correction factor, yields
 
-$$
+```math
 \mathbb E\left[\frac1K\sum_i(R_i-\bar R)u_i\right]
 =\frac{K-1}{K}\nabla J_x.
-\tag{15.13}
-$$
+\qquad\text{(15.13)}
+```
 
 For fixed $K$, the discrepancy is a common multiplicative factor and can often be absorbed into the learning rate. Nevertheless, the numerical gradient is not an unbiased estimate of $\nabla J_x$. If group size differs between prompts, the factor changes their relative weights. Dividing by a random group standard deviation introduces a further change that this proof does not cover.
 
@@ -2579,12 +2581,12 @@ Suppose four independent draws produce $y_A,y_B,y_C,y_C$, with rewards $(1,1,0,0
 
 The four RLOO coefficients sum to zero. Since $\nabla_z\log p_i=e_i-p$, the common $-p$ terms cancel, leaving
 
-$$
+```math
 \widehat g_{\mathrm{LOO}}=(1/6,1/6,-1/3),
 \qquad
 \widehat g_{\mathrm{centered}}=(1/8,1/8,-1/4).
-\tag{15.14}
-$$
+\qquad\text{(15.14)}
+```
 
 The factor between the two is $4/3$, as predicted by (15.12). Neither sample vector equals the exact gradient in (15.5). Averaging the RLOO estimator over all possible groups, with their probabilities, recovers that gradient.
 
@@ -2614,13 +2616,13 @@ Multiple updates on the same generated batch use old-policy data after the first
 
 The original GRPO formulation samples several responses to each prompt and replaces the value network by group centering and standardization [2]. Later recipes can change these components: DeepSeek-V3.2 explicitly uses centered rewards without the group standard-deviation factor [11]. We first analyze the original formula, so that such changes can be understood rather than hidden by the common name. For unambiguous calculations, we use the population standard deviation:
 
-$$
+```math
 \bar R=\frac1K\sum_iR_i,\qquad
 \sigma_R=\sqrt{\frac1K\sum_i(R_i-\bar R)^2},
 \qquad
 \widehat A_i=\frac{R_i-\bar R}{\sigma_R+\varepsilon_{\mathrm{num}}}.
-\tag{15.15}
-$$
+\qquad\text{(15.15)}
+```
 
 An implementation that uses $K-1$ in the variance denominator obtains different coefficients. The convention must be stated.
 
@@ -2628,27 +2630,27 @@ For the terminal-reward variant, the same $\widehat A_i$ is assigned to every ge
 
 Freeze the sampling snapshot $\pi_{\mathrm{old}}$ and define
 
-$$
+```math
 \rho_{i,t}(\theta)=
 \frac{\pi_\theta(a_{i,t}\mid s_{i,t})}
      {\pi_{\mathrm{old}}(a_{i,t}\mid s_{i,t})},
 \quad
 \ell_\epsilon(\rho,A)=
 \min\{\rho A,\mathrm{clip}(\rho,1-\epsilon,1+\epsilon)A\}.
-\tag{15.16}
-$$
+\qquad\text{(15.16)}
+```
 
 A form of the original GRPO surrogate is
 
-$$
+```math
 J_{\mathrm{GRPO}}
 =\mathbb E_{x,\,y_{1:K}\sim\pi_{\mathrm{old}}}
 \left[
 \frac1K\sum_i\frac1{T_i}\sum_{t=1}^{T_i}
 \left\{\ell_\epsilon(\rho_{i,t},\mathrm{sg}(\widehat A_i))
 -\beta\widehat k_{i,t}\right\}\right].
-\tag{15.17}
-$$
+\qquad\text{(15.17)}
+```
 
 Four distinct decisions appear in this expression: a group-relative coefficient, a token-level ratio, an average within each response, and regularization toward a reference policy. Chapter 16 will vary these decisions one at a time.
 
@@ -2660,13 +2662,13 @@ For $(1,1,0,0)$, the group mean and population standard deviation are both $0.5$
 
 For a binary-reward group with success fraction $\hat p\in(0,1)$,
 
-$$
+```math
 \sigma_R=\sqrt{\hat p(1-\hat p)},\qquad
 \widehat A_{\mathrm{success}}=\sqrt{\frac{1-\hat p}{\hat p}},
 \quad
 \widehat A_{\mathrm{failure}}=-\sqrt{\frac{\hat p}{1-\hat p}}.
-\tag{15.18}
-$$
+\qquad\text{(15.18)}
+```
 
 A successful response receives a larger positive coefficient in a group with fewer successes. This may be useful for learning from difficult prompts, but it changes the weighting of prompts and samples. It does not by itself establish lower variance or a closer approximation to the original expected-reward gradient.
 
@@ -2678,21 +2680,21 @@ A large coefficient for a rare successful response also does not imply a large e
 
 DeepSeekMath uses the following nonnegative sample expression:
 
-$$
+```math
 \widehat k_{i,t}=u_{i,t}-\log u_{i,t}-1,
 \qquad
 u_{i,t}=\frac{\pi_{\mathrm{ref}}(a_{i,t}\mid s_{i,t})}
               {\pi_\theta(a_{i,t}\mid s_{i,t})}.
-\tag{15.19}
-$$
+\qquad\text{(15.19)}
+```
 
 The inequality $u-1\ge\log u$ establishes nonnegativity. At a fixed state, suppose that the current and reference policies have the same finite support and are strictly positive there. If $a\sim\pi_\theta(\cdot\mid s)$, then
 
-$$
+```math
 \mathbb E_{a\sim\pi_\theta}[u-\log u-1]
 =D_{\mathrm{KL}}(\pi_\theta(\cdot\mid s)\|\pi_{\mathrm{ref}}(\cdot\mid s)).
-\tag{15.20}
-$$
+\qquad\text{(15.20)}
+```
 
 Indeed, $\mathbb E_{\pi_\theta}u=\sum_a\pi_{\mathrm{ref}}(a\mid s)=1$. The common-support condition matters: if the reference puts probability outside the current policy's support, this equality for $\mathbb E u$ fails.
 
@@ -2703,14 +2705,14 @@ GRPO generally reuses samples from $\pi_{\mathrm{old}}$. After the policy change
 
 At a fixed state, write $p_\theta(a)=\pi_\theta(a\mid s)$ and $q(a)=\pi_{\mathrm{ref}}(a\mid s)$, with common finite, strictly positive support. For an already sampled action,
 
-$$
+```math
 \nabla_\theta(u-\log u-1)
 =(1-u)\nabla_\theta\log p_\theta(a).
-$$
+```
 
 Even if that action was sampled from the current $p_\theta$, the expectation of this direct derivative is
 
-$$
+```math
 \begin{aligned}
 \mathbb E_{p_\theta}[\nabla_\theta\widehat k]
 &=\mathbb E_{p_\theta}[\nabla_\theta\log p_\theta]
@@ -2718,16 +2720,16 @@ $$
 &=-\mathbb E_q[\nabla_\theta\log p_\theta]
 =\nabla_\theta D_{\mathrm{KL}}(q\|p_\theta).
 \end{aligned}
-$$
+```
 
 This generally differs from $\nabla_\theta D_{\mathrm{KL}}(p_\theta\Vert q)$. The total derivative of the expectation in (15.20) also includes a score term:
 
-$$
+```math
 \nabla_\theta\mathbb E_{p_\theta}[\widehat k]
 =\mathbb E_{p_\theta}\left[
 \nabla_\theta\widehat k+
 \widehat k\nabla_\theta\log p_\theta\right].
-$$
+```
 
 These identities are derived here to distinguish the estimated value from the implemented gradient. They do not assert that the original GRPO surrogate is an exact gradient of the current-policy forward KL. With old-policy samples, even the reverse-KL identity for the direct derivative must be reexamined using the actual sample distribution.
 
@@ -2737,7 +2739,7 @@ For a small vocabulary, an educational implementation can calculate the conditio
 
 DeepSeek-V3.2 addresses this concrete implementation issue by multiplying the sampled KL expression by the current-to-behavior token ratio before differentiating it [11]. The ratio must participate in this differentiation. To see why, keep the prefix $s$ fixed and write $p_\theta=\pi_\theta(\cdot\mid s)$ and $q=\pi_{\mathrm{ref}}(\cdot\mid s)$. Let $\mu$ be the frozen behavior distribution, with the same strictly positive finite support as both. Define $w=p_\theta/\mu$. Then
 
-$$
+```math
 \begin{aligned}
 \mathbb E_{a\sim\mu}[w\widehat k]
 &=D_{\mathrm{KL}}(p_\theta\|q),\\
@@ -2745,7 +2747,7 @@ $$
 &=w\log\frac{p_\theta(a)}{q(a)}
 \nabla_\theta\log p_\theta(a).
 \end{aligned}
-$$
+```
 
 The second line follows by writing $w\widehat k=[q+p_\theta\log(p_\theta/q)-p_\theta]/\mu$ before differentiating. Averaging that derivative under the frozen $\mu$ gives the forward-KL gradient. Replacing $w$ by $\mathrm{sg}(w)$ preserves the forward value but loses this result: it leaves the direct derivative analyzed above, reweighted to $p_\theta$.
 
@@ -2791,11 +2793,11 @@ If every response in a group receives the same reward, then every centered rewar
 
 For a prompt whose independent responses succeed with probability $p$, a binary-reward group contains both successes and failures with probability
 
-$$
+```math
 P_{\mathrm{informative}}
 =1-p^K-(1-p)^K.
-\tag{15.21}
-$$
+\qquad\text{(15.21)}
+```
 
 For $p=0.1$ and $K=4$, this probability is $0.3438$. Increasing $K$ to $8$ raises it to approximately $0.5695$, while doubling the number of generated responses. If $p=0$, no finite group size can produce a success. Improving the initial policy, the curriculum, the sampling distribution, or the feedback may then be necessary.
 
@@ -2810,7 +2812,7 @@ An all-success group can still contain meaningful differences in length or tool 
 
 A basic REINFORCE++ version [4] constructs returns and standardizes over valid tokens in a global batch:
 
-$$
+```math
 \widetilde G_{i,t}=R_i-\beta\sum_{u=t}^{T_i}
 \log\frac{\pi_{\mathrm{old}}(a_{i,u}\mid s_{i,u})}
               {\pi_{\mathrm{ref}}(a_{i,u}\mid s_{i,u})},
@@ -2818,8 +2820,8 @@ $$
 \widehat A_{i,t}=
 \frac{\widetilde G_{i,t}-m_{\mathrm{batch}}}
      {s_{\mathrm{batch}}+\varepsilon_{\mathrm{num}}}.
-\tag{15.22}
-$$
+\qquad\text{(15.22)}
+```
 
 It uses a PPO-style clipped surrogate without a critic. The baseline variant additionally centers rewards within prompts. Batch statistics couple prompts, and token statistics give longer responses more entries; neither guarantees an unbiased estimate. The general lesson is to specify the normalization population and sampling budget. The named variant is research reading, with no representative-model adoption established by the sources used here.
 
@@ -2889,11 +2891,11 @@ Let $R_\theta(y)=R_0(y)-\beta\log[\pi_\theta(y\mid x)/\pi_{\mathrm{ref}}(y\mid x
 
 **Solution.** First take the total derivative:
 
-$$
+```math
 \nabla\mathbb E_{\pi_\theta}R_\theta
 =\mathbb E_{\pi_\theta}
 [R_\theta\nabla\log\pi_\theta+\nabla R_\theta].
-$$
+```
 
 The second term is $-\beta\mathbb E_{\pi_\theta}[\nabla\log\pi_\theta]=0$. Thus the score term remains correct under on-policy sampling and the stated support and differentiability conditions. This cancellation does not hold for an arbitrary parameter-dependent reward. Old-policy samples and alternative KL expressions require their own analysis.
 
@@ -2951,24 +2953,24 @@ Unless stated otherwise, advantages have already been calculated and their gradi
 
 For $K$ responses to one prompt, let $T_i$ be the number of valid generated tokens in response $i$, and let $\ell_{i,t}(\theta)$ be its token contribution. Consider three averages:
 
-$$
+```math
 J_{\mathrm{response}}=
 \frac1K\sum_{i=1}^{K}\frac1{T_i}\sum_t\ell_{i,t},
-\tag{16.1}
-$$
+\qquad\text{(16.1)}
+```
 
-$$
+```math
 J_{\mathrm{constant}}=
 \frac1{KC}\sum_{i=1}^{K}\sum_t\ell_{i,t},
 \quad C>0\text{ fixed in advance},
-\tag{16.2}
-$$
+\qquad\text{(16.2)}
+```
 
-$$
+```math
 J_{\mathrm{token}}=
 \frac1{\sum_iT_i}\sum_{i=1}^{K}\sum_t\ell_{i,t}.
-\tag{16.3}
-$$
+\qquad\text{(16.3)}
+```
 
 In (16.1), every response has equal total averaging weight, and each token receives weight $1/(KT_i)$. In (16.2), every token receives the same fixed weight. In (16.3), all valid tokens in the current group also receive equal weights, but the denominator depends on the realized response lengths.
 
@@ -2991,10 +2993,10 @@ For this example, expand the response space beyond the three basic candidates. C
 
 At $\theta=\theta_{\mathrm{old}}$, before clipping becomes active,
 
-$$
+```math
 \nabla\rho_{i,t}
 =\nabla\log\pi_\theta(a_{i,t}\mid s_{i,t}).
-$$
+```
 
 The coefficient multiplying each token's score gradient is therefore as follows.
 
@@ -3027,15 +3029,15 @@ Consider two kinds of batches, each occurring with probability $1/2$ and contain
 
 For a fixed $C=3$, the constant-average gradients are $(1/3,0)$ and $(0,1)$, so
 
-$$
+```math
 \mathbb E[g_{\mathrm{constant}}]=(1/6,1/2).
-$$
+```
 
 Token averaging instead gives $(1,0)$ and $(0,1)$, and hence
 
-$$
+```math
 \mathbb E[g_{\mathrm{token}}]=(1/2,1/2).
-$$
+```
 
 The two expected vectors are not parallel. Although each realized batch has the same direction under the two rules, the random denominator changes the relative contribution of different batches. Statements about unbiasedness require an expectation over the entire sampling process.
 
@@ -3045,15 +3047,15 @@ The two expected vectors are not parallel. Although each realized batch has the 
 
 Centering rewards and scaling them by their sample standard deviation are separate decisions. DeepSeek-V3.2 documents centered rewards without the group standard-deviation divisor, while retaining a response-average objective [8]. The Dr. GRPO analysis removes both that divisor and response-specific length averaging [1]. To isolate the two choices, consider the following constant-scale surrogate:
 
-$$
+```math
 \widehat A_i^{\mathrm{center}}=R_i-\bar R,\qquad
 J_{\mathrm{center}}=
 \mathbb E\left[
 \frac1{KC}\sum_i\sum_t
 \ell_\epsilon(\rho_{i,t},\widehat A_i^{\mathrm{center}})
 \right].
-\tag{16.4}
-$$
+\qquad\text{(16.4)}
+```
 
 Here $\ell_\epsilon$ is the minimum-based clipping function from Chapter 15. A fixed generation budget is one possible choice of $C$. If that budget changes during a curriculum, its effect on the update scale should be recorded.
 
@@ -3070,13 +3072,13 @@ Removing two normalizations makes the weighting easier to inspect. It does not r
 
 Let
 
-$$
+```math
 J(\theta)=\mathbb E_{x\sim\mathcal D,\,y\sim\pi_\theta(\cdot\mid x)}[R(x,y)].
-$$
+```
 
 Assume a fixed reward, fixed $K>1$ and $C$, independent on-policy sampling within each prompt, and evaluation at $\theta=\theta_{\mathrm{old}}$, where clipping is inactive. The sample gradient of (16.4) then satisfies
 
-$$
+```math
 \begin{aligned}
 \mathbb E[\widehat g_{\mathrm{center}}]
 &=\frac1C\mathbb E\left[
@@ -3084,7 +3086,7 @@ $$
 \nabla_\theta\log\pi_\theta(y_i\mid x)\right]\\
 &=\frac{K-1}{KC}\nabla_\theta J.
 \end{aligned}
-$$
+```
 
 Using the RLOO baseline or multiplying by $K/(K-1)$ removes the group-mean factor. The result is numerically unbiased for $\nabla(J/C)$. To estimate $\nabla J$ itself without this constant rescaling, one must also multiply by $C$ or remove it from the averaging denominator.
 
@@ -3100,22 +3102,22 @@ Clipping, old-prefix distributions, additional reward normalization, and support
 
 DAPO retains group-standardized coefficients, uses token aggregation, separates lower and upper clipping ranges, and introduces dynamic sampling and overlength handling [2]. Define
 
-$$
+```math
 \ell_{l,h}(\rho,A)=
 \min\{\rho A,\mathrm{clip}(\rho,1-\epsilon_l,1+\epsilon_h)A\}.
-\tag{16.5}
-$$
+\qquad\text{(16.5)}
+```
 
 For retained groups, a useful expression for the main surrogate is
 
-$$
+```math
 J_{\mathrm{DAPO}}=
 \mathbb E\left[
 \frac1{\sum_iT_i}\sum_i\sum_t
 \ell_{l,h}(\rho_{i,t},\widehat A_i)
 \;\middle|\;0<\sum_i c_i<K\right],
-\tag{16.6}
-$$
+\qquad\text{(16.6)}
+```
 
 where $c_i\in\lbrace 0,1\rbrace $ denotes final-answer correctness and $\widehat A_i$ is standardized from the actual training reward. Sampling and the retention decision use the frozen old policy. During an update, the retained responses, masks, lengths, and advantages are fixed; the derivative acts on the surrogate integrand. Replacing the sampling policy by the changing $\pi_\theta$ inside this conditional expectation would define a different objective, with additional derivatives of the sampling and retention probabilities.
 
@@ -3137,10 +3139,10 @@ These are statements about that term's local derivative. Other samples update sh
 
 Dynamic sampling discards groups that are all correct or all incorrect and continues sampling until enough informative groups have been collected. If independent responses to prompt $x$ succeed with probability $p(x)$, the retention probability is
 
-$$
+```math
 h(x)=1-p(x)^K-(1-p(x))^K.
-\tag{16.7}
-$$
+\qquad\text{(16.7)}
+```
 
 The retained prompt marginal is proportional to $\mathcal D(x)h(x)$. Retention increases the fraction of nonzero task signals in the update batch, but the discarded generations have already incurred a cost.
 
@@ -3148,11 +3150,11 @@ A changed input marginal does not by itself prove that the expected gradient dir
 
 To verify this, let $E$ denote retention of a complete sampled group and let $g$ be its unfiltered gradient. If $g=0$ on $E^c$ and $P(E)>0$, then
 
-$$
+```math
 \mathbb E[g]=P(E)\mathbb E[g\mid E],
 \qquad
 \mathbb E[g\mid E]=\frac{\mathbb E[g]}{P(E)}.
-$$
+```
 
 The probability here includes both prompt sampling and response generation. Resampling separately for each prompt until it passes instead introduces prompt-dependent factors $1/h(x)$.
 
@@ -3160,9 +3162,9 @@ The zero-gradient condition may fail after adding length rewards, KL, varying gr
 
 A finite budget also needs a precise definition. Suppose we permit at most $M$ independent, identically distributed group proposals, with acceptance probability $p_E=P(E)$. A cap on proposal count alone preserves the conditional distribution of each retained group. It changes the number retained and gives an empty buffer with probability $(1-p_E)^M$. Averaging over the actual number of retained groups gives the following expected gradient supplied to the optimizer, counting a skipped empty-buffer iteration as zero:
 
-$$
+```math
 \bigl[1-(1-p_E)^M\bigr]\mathbb E[g\mid E].
-$$
+```
 
 This particular cap introduces a common factor in the expected gradient. A token or wall-clock budget can depend on response length, and a policy that changes during collection violates the fixed-proposal assumption. Those cases need a separate selection analysis. Reporting the retention rate, empty-buffer frequency, and cost of discarded samples makes the distinction observable.
 
@@ -3172,7 +3174,7 @@ This particular cap introduces a common factor in the expected gradient. A token
 
 Let $L_{\max}$ be a length limit and $L_{\mathrm{buf}}$ the width of a penalty buffer. The soft overlength penalty can be written
 
-$$
+```math
 R_{\mathrm{len}}(T)=
 \begin{cases}
 0,&T\le L_{\max}-L_{\mathrm{buf}},\\
@@ -3180,8 +3182,8 @@ R_{\mathrm{len}}(T)=
 &L_{\max}-L_{\mathrm{buf}}<T\le L_{\max},\\
 -1,&T>L_{\max}.
 \end{cases}
-\tag{16.8}
-$$
+\qquad\text{(16.8)}
+```
 
 For $L_{\max}=10$ and $L_{\mathrm{buf}}=4$, lengths $6,8,10$ receive penalties $0,-0.5,-1$. Adding this quantity to a correctness reward optimizes a joint objective involving correctness and length. It does not preserve an objective that rewards only correctness.
 
@@ -3231,29 +3233,29 @@ GRPO uses a separate ratio $\rho_{i,t}$ for every token. When those ratios vary 
 
 Two quantities must first be separated. The exact response importance ratio is
 
-$$
+```math
 w_i(\theta)=
 \frac{\pi_\theta(y_i\mid x)}{\pi_{\mathrm{old}}(y_i\mid x)}
 =\prod_{t=1}^{T_i}\rho_{i,t}(\theta).
-\tag{16.9}
-$$
+\qquad\text{(16.9)}
+```
 
 GSPO uses its geometric mean:
 
-$$
+```math
 q_i(\theta)=w_i(\theta)^{1/T_i}
 =\exp\left[\frac1{T_i}\sum_t\log\rho_{i,t}(\theta)\right].
-\tag{16.10}
-$$
+\qquad\text{(16.10)}
+```
 
 Its surrogate is
 
-$$
+```math
 J_{\mathrm{GSPO}}=
 \mathbb E\left[\frac1K\sum_i
 \ell_\epsilon(q_i,\widehat A_i)\right].
-\tag{16.11}
-$$
+\qquad\text{(16.11)}
+```
 
 The paper's basic formula uses symmetric clipping; experimental configurations can use asymmetric bounds. Since the ratio's scale has changed, token-ratio clipping hyperparameters do not transfer automatically.
 
@@ -3263,22 +3265,22 @@ The paper's basic formula uses symmetric clipping; experimental configurations c
 
 Without clipping, the chain rule gives
 
-$$
+```math
 \nabla q_i=q_i\nabla\log q_i
 =\frac{q_i}{T_i}\sum_t
 \nabla\log\pi_\theta(a_{i,t}\mid s_{i,t}).
-$$
+```
 
 Hence
 
-$$
+```math
 \nabla J_{\mathrm{GSPO}}
 =\mathbb E\left[
 \frac1K\sum_i\frac{q_i\widehat A_i}{T_i}
 \sum_t\nabla\log\pi_\theta(a_{i,t}\mid s_{i,t})
 \right].
-\tag{16.12}
-$$
+\qquad\text{(16.12)}
+```
 
 All tokens in one response share $q_i$. Restoring clipping makes them share the same clipping decision, which still depends on the advantage sign. The factor $1/T_i$ remains. Thus GSPO does not automatically inherit the fixed length weighting of Dr. GRPO.
 
@@ -3292,11 +3294,11 @@ The ratios are then $(1.5,0.5,1)$. Let the advantage be $+1$ and use the illustr
 
 GRPO's three local objective terms are $1.2,0.5,1$. The first term is flat in the direction of further probability increase; the other two retain local gradients. GSPO instead gives
 
-$$
+```math
 w=1.5\times0.5\times1=0.75,
 \qquad q=0.75^{1/3}\approx0.90856.
-\tag{16.13}
-$$
+\qquad\text{(16.13)}
+```
 
 This response ratio remains below the positive-advantage upper threshold. All three tokens retain gradients, each with coefficient $q/3$ before averaging across responses.
 
@@ -3308,11 +3310,11 @@ If all three token ratios equal $1.3$, then $q=1.3$. A positive advantage makes 
 
 Exact importance sampling gives
 
-$$
+```math
 \mathbb E_{y\sim\pi_\theta}f(y)
 =\mathbb E_{y\sim\pi_{\mathrm{old}}}[w(y)f(y)]
-\tag{16.14}
-$$
+\qquad\text{(16.14)}
+```
 
 when the behavior distribution covers the target support and the relevant expectations exist. Replacing $w$ by $w^{1/T}$ generally destroys this identity. GSPO's normalized ratio is a surrogate design for controlling numerical scale and update behavior.
 
@@ -3349,20 +3351,20 @@ GSPO-token uses stopped-gradient constructions to retain a response-level forwar
 
 MiniMax-M1 introduces CISPO, and MiniMax’s later Forge V2 engineering account retains it for M4 expert RL [4, 7]. Its practical question is how to bound an off-policy weight while continuing to learn from the token. CISPO clips a token ratio and uses the clipped value as a stopped-gradient weight:
 
-$$
+```math
 \widehat\rho_{i,t}=
 \mathrm{clip}(\rho_{i,t},1-\epsilon_l^{\mathrm{IS}},1+\epsilon_h^{\mathrm{IS}}),
-$$
+```
 
-$$
+```math
 J_{\mathrm{CISPO}}=
 \mathbb E\left[
 \frac1{\sum_iT_i}\sum_i\sum_t
 \mathrm{sg}(\widehat\rho_{i,t})\,
 \mathrm{sg}(\widehat A_i)\,
 \log\pi_\theta(a_{i,t}\mid s_{i,t})\right].
-\tag{16.15}
-$$
+\qquad\text{(16.15)}
+```
 
 The coefficient of the score gradient is $\widehat\rho_{i,t}\widehat A_i$. If $A=1$, $\rho=1.3$, and the upper bound is $1.2$, a PPO-style term is already flat, while CISPO still gives a gradient coefficient of $1.2$. The occurrence of a clipping operation in both formulas does not make their derivatives equal.
 
@@ -3376,30 +3378,30 @@ Weight clipping changes the estimate, and a token ratio does not fully correct p
 
 Here SAPO means Qwen's **Soft Adaptive Policy Optimization** [5], explicitly used to train the Qwen3-VL family. We study it as a representative smooth-gating design. The source does not establish that all later Qwen text models use it. Define
 
-$$
+```math
 f_\tau(\rho)=\frac4\tau\sigma(\tau(\rho-1)),
 \qquad \sigma(z)=\frac1{1+e^{-z}},\quad\tau>0.
-\tag{16.16}
-$$
+\qquad\text{(16.16)}
+```
 
 With response averaging, the objective is
 
-$$
+```math
 J_{\mathrm{SAPO}}=
 \mathbb E\left[\frac1K\sum_i\frac1{T_i}\sum_t
 f_{\tau_i}(\rho_{i,t})\,\mathrm{sg}(\widehat A_i)\right].
-\tag{16.17}
-$$
+\qquad\text{(16.17)}
+```
 
 Positive and negative coefficients use $\tau_{\mathrm{pos}}$ and $\tau_{\mathrm{neg}}$, respectively. For $v=\sigma(\tau(\rho-1))$, direct differentiation yields
 
-$$
+```math
 f_\tau'(\rho)=4v(1-v),
 \qquad
 \nabla[f_\tau(\rho)A]
 =4v(1-v)\rho A\nabla\log\pi_\theta(a\mid s).
-\tag{16.18}
-$$
+\qquad\text{(16.18)}
+```
 
 At $\rho=1$, the gating factor $4v(1-v)$ equals $1$, so the local gradient agrees with the unclipped term. As $\lvert\rho-1\rvert$ grows, this gating factor decreases smoothly; increasing $\tau$ makes the decrease sharper.
 
@@ -3407,9 +3409,9 @@ The full gradient coefficient also contains $\rho A$. In particular, the gate al
 
 For $A=1$, $\rho=1.3$, and $\tau=4$, we have $v=\sigma(1.2)\approx0.7685$ and
 
-$$
+```math
 4v(1-v)\rho\approx0.9251.
-$$
+```
 
 The coefficient remains nonzero beyond a hard clipping threshold and is not fixed at a clipped upper bound as in CISPO.
 
@@ -3423,20 +3425,20 @@ Kimi k1.5's online mirror-descent variant and K2's inherited objective connect d
 
 For a fixed prompt, maximizing $\mathbb E_\pi R-\beta D_{\mathrm{KL}}(\pi\Vert \mu)$ over response distributions gives
 
-$$
+```math
 \beta\log\frac{\pi^*(y\mid x)}{\mu(y\mid x)}
 =R(x,y)-\beta\log Z(x),\qquad
 Z(x)=\mathbb E_{y\sim\mu}\exp(R(x,y)/\beta).
-$$
+```
 
 The practical update instead fits this relationship on $K$ sampled responses using the squared-error loss
 
-$$
+```math
 L(\theta)=\frac1K\sum_i
 \left[\beta\log\frac{\pi_\theta(y_i\mid x)}{\mu(y_i\mid x)}
 -(R_i-\bar R)\right]^2,
 \qquad \bar R=\frac1K\sum_i R_i.
-$$
+```
 
 The ratio uses the probability of the entire response, including its reasoning tokens. Neither its denominator nor the centered rewards receive gradients. K1.5 discusses a sampled log-mean-exp estimate of $\beta\log Z$ and the practical substitution by $\bar R$; K2 explicitly uses the latter [9, 10]. Mean centering approximates the normalizer: $\beta\log Z$ approaches $\mathbb E_\mu R$ as $\beta\to\infty$ under suitable moment conditions. They generally differ at finite $\beta$. For two equally likely responses with rewards $(1,0)$ and $\beta=1$, $\log Z\approx0.620$, while the mean is $0.5$.
 
@@ -3518,10 +3520,10 @@ What additional term appears if the stop-gradient operation on the ratio weight 
 
 **Solution.** In an unclipped region,
 
-$$
+```math
 \nabla(\rho A\log\pi)
 =A\rho\nabla\log\pi+A\log\pi\nabla\rho.
-$$
+```
 
 The second term is additional. Equal forward values do not imply equal update rules.
 
@@ -3575,17 +3577,17 @@ Training with this kind of feedback is commonly called **reinforcement learning 
 
 Let the task specification define the desired success indicator
 
-$$
+```math
 R_\star(x,y)\in\{0,1\}.
-$$
+```
 
 The training program returns
 
-$$
+```math
 R(x,y)=C(x,y),\qquad
 J_C(\theta)=\mathbb E_{x\sim\mathcal D,\,y\sim\pi_\theta}[C(x,y)].
-\tag{17.1}
-$$
+\qquad\text{(17.1)}
+```
 
 If $C=R_\star$, increasing $J_C$ improves success under that specification. If they differ, a policy-gradient algorithm may accurately optimize $J_C$ without improving $\mathbb E[R_\star]$. Correct optimization and a correct reward specification are separate requirements.
 
@@ -3609,39 +3611,39 @@ This chapter therefore gives most attention to reward validity, sparse success a
 
 Consider two complete responses, both including STOP:
 
-$$
+```math
 y_{\mathrm{good}}=\texttt{D R STOP},\qquad
 y_{\mathrm{bad}}=\texttt{R D U STOP}.
-$$
+```
 
 The first ends at $(1,1)$ and succeeds. The second visits the goal, moves upward, and stops at $(0,1)$, so it fails.
 
 Now introduce a defective verifier that accepts any command text containing the consecutive fragment **R D**. Then
 
-$$
+```math
 (R_\star(y_{\mathrm{good}}),R_\star(y_{\mathrm{bad}}))=(1,0),
 \qquad
 (C(y_{\mathrm{good}}),C(y_{\mathrm{bad}}))=(0,1).
-$$
+```
 
 For this example only, define a softmax over these two candidates with equal initial probabilities. From Chapter 15,
 
-$$
+```math
 \frac{\partial J}{\partial z_i}=\pi_i(R_i-J).
-$$
+```
 
 Using the actual task reward gives
 
-$$
+```math
 \nabla_zJ_\star=(1/4,-1/4),
-$$
+```
 
 whereas using the defective verifier gives
 
-$$
+```math
 \nabla_zJ_C=(-1/4,1/4).
-\tag{17.2}
-$$
+\qquad\text{(17.2)}
+```
 
 The two gradients point in opposite directions. Larger sample groups, lower estimator variance, and improved clipping cannot repair this objective mismatch. They may make the incorrect objective easier to optimize.
 
@@ -3661,17 +3663,17 @@ An **outcome-supervised reward model**, or **ORM**, is trained using labels atta
 
 For a binary label $d\in\lbrace 0,1\rbrace $, let
 
-$$
+```math
 p_\psi(x,y)=\sigma(r_\psi(x,y))
-$$
+```
 
 and minimize
 
-$$
+```math
 \mathcal L_{\mathrm{ORM}}(\psi)
 =-\mathbb E\left[d\log p_\psi+(1-d)\log(1-p_\psi)\right].
-\tag{17.3}
-$$
+\qquad\text{(17.3)}
+```
 
 The trained probability predicts the outcome label. If a task verifier is cheap and accurate, running it directly is often easier to interpret. A predictive model can be useful when verification is expensive, only some examples have reference answers, or a success estimate is needed before a response is complete.
 
@@ -3681,22 +3683,22 @@ The trained probability predicts the outcome label. If a task verifier is cheap 
 
 Divide a response into $M$ reasoning steps, with step $m$ ending at token $t_m$. A **process-supervised reward model**, or **PRM**, predicts
 
-$$
+```math
 p_{\psi,m}
 =p_\psi(d_m=1\mid x,a_{1:t_m}).
-\tag{17.4}
-$$
+\qquad\text{(17.4)}
+```
 
 A binary teaching version uses a stepwise cross-entropy loss:
 
-$$
+```math
 \mathcal L_{\mathrm{PRM}}(\psi)
 =-\mathbb E\left[
 \sum_{m=1}^M
 \left(d_m\log p_{\psi,m}+(1-d_m)\log(1-p_{\psi,m})\right)
 \right].
-\tag{17.5}
-$$
+\qquad\text{(17.5)}
+```
 
 Real annotation schemes can include multiple labels, such as correct, incorrect, and uncertain. The number of steps also varies between responses. Averaging over steps and averaging over responses introduce the same weighting issues studied in Chapter 16.
 
@@ -3710,25 +3712,25 @@ The label definition must therefore precede the PRM loss. *Let's Verify Step by 
 
 A sequence of step scores requires an aggregation rule before it can rank complete responses or act as a terminal reward. Possible rules include
 
-$$
+```math
 S_{\mathrm{sum}}=\sum_m p_{\psi,m},\qquad
 S_{\mathrm{min}}=\min_m p_{\psi,m},\qquad
 S_{\mathrm{prod}}=\prod_m p_{\psi,m}.
-\tag{17.6}
-$$
+\qquad\text{(17.6)}
+```
 
 Suppose every step receives score $0.9$. A two-step response has scores
 
-$$
+```math
 (S_{\mathrm{sum}},S_{\mathrm{min}},S_{\mathrm{prod}})
 =(1.8,0.9,0.81),
-$$
+```
 
 while a five-step response has
 
-$$
+```math
 (4.5,0.9,0.59049).
-$$
+```
 
 The sum rewards additional positively scored steps, the product decreases with more such factors, and the minimum emphasizes the weakest step. These rules express different preferences.
 
@@ -3744,9 +3746,9 @@ A generative verifier produces an analysis before a score. Its output can contai
 
 Write the verifier's analysis as $z_j\sim g_\psi(\cdot\mid x,y,\mathcal I)$, where $\mathcal I$ is the evaluation rubric, and let $s(z_j)$ extract its score. With $M$ analyses one possible terminal reward is
 
-$$
+```math
 \widehat R_\psi(x,y)=\frac1M\sum_{j=1}^M s(z_j).
-$$
+```
 
 This is an illustrative aggregation rule, not a reconstruction of either model's exact scoring code. Independent draws from the same fixed verifier reduce Monte Carlo variance by a factor of $M$ relative to one draw. They do not remove a shared misconception. A longer criticism also does not prove that the stated error exists.
 
@@ -3765,51 +3767,51 @@ This optional derivation explains why a continuation-success label estimates the
 
 Human review of every reasoning step can be expensive. Suppose final outcomes are automatically verifiable. Fix a continuation policy $\mu$, independently generate $m$ continuations from prefix $s$, and record terminal success indicators
 
-$$
+```math
 Z_1,\ldots,Z_m\in\{0,1\}.
-$$
+```
 
 The success probability under this particular continuation policy is
 
-$$
+```math
 q^\mu(s)=\Pr_\mu(R_\star=1\mid s).
-$$
+```
 
 A **soft label** uses the observed success fraction:
 
-$$
+```math
 \widehat q(s)=\frac1m\sum_{j=1}^m Z_j,\qquad
 \mathbb E[\widehat q(s)\mid s]=q^\mu(s),\qquad
 \mathrm{Var}[\widehat q(s)\mid s]
 =\frac{q^\mu(s)(1-q^\mu(s))}{m}.
-\tag{17.7}
-$$
+\qquad\text{(17.7)}
+```
 
 Linearity of expectation gives the mean. Independence is additionally needed for the displayed variance:
 
-$$
+```math
 \mathrm{Var}\left(\frac1m\sum_j Z_j\;\middle|\;s\right)
 =\frac1{m^2}\sum_j\mathrm{Var}(Z_j\mid s)
 =\frac{q^\mu(s)(1-q^\mu(s))}{m}.
-$$
+```
 
 With correlated continuations, the first equality includes the additional term
 
-$$
+```math
 \frac{2}{m^2}\sum_{j<k}\mathrm{Cov}(Z_j,Z_k\mid s).
-$$
+```
 
 Copying one continuation four times produces four records but retains the variance of one observation. Cached copies or shared random outcomes are not independent evidence.
 
 These identities also assume a fixed continuation policy and accurate terminal labels. A **hard label** can instead indicate whether any continuation succeeds:
 
-$$
+```math
 d_{\mathrm{hard}}(s)=\mathbb1\left\{\sum_jZ_j>0\right\},
 \qquad
 \mathbb E[d_{\mathrm{hard}}(s)\mid s]
 =1-(1-q^\mu(s))^m.
-\tag{17.8}
-$$
+\qquad\text{(17.8)}
+```
 
 The hard label's distribution depends on both the continuation policy and the sample budget. For outcomes $(1,1,0,0)$, the soft label is $1/2$ and the hard label is $1$. If the true continuation success probability is $0.1$, the probability of a positive hard label is $0.3439$ with four trials and approximately $0.8147$ with sixteen.
 
@@ -3829,14 +3831,14 @@ A terminal reward arrives only after the response is finished. Dense feedback ca
 
 One reward transformation admits a direct analysis. For a fixed state potential $\Phi(s)$, define
 
-$$
+```math
 r'_t=r_t+\gamma\Phi(s_{t+1})-\Phi(s_t).
-\tag{17.9}
-$$
+\qquad\text{(17.9)}
+```
 
 The discounted return along a trajectory of length $T$ is
 
-$$
+```math
 \begin{aligned}
 G'_1
 &=\sum_{t=1}^T\gamma^{t-1}r'_t\\
@@ -3845,8 +3847,8 @@ G'_1
 -\gamma^{t-1}\Phi(s_t)\right]\\
 &=G_1-\Phi(s_1)+\gamma^T\Phi(s_{T+1}).
 \end{aligned}
-\tag{17.10}
-$$
+\qquad\text{(17.10)}
+```
 
 The intermediate terms cancel. If every terminal state has $\Phi(s_{T+1})=0$, all returns from the same initial state change by the action-independent constant $-\Phi(s_1)$. Their ranking is preserved. This is the mechanism of potential-based reward shaping [4]. In a finite-horizon task, remaining time can be included in the state when defining the potential.
 
@@ -3860,21 +3862,21 @@ In the four-cell grid, define the potential of a nonterminal state as the negati
 
 For **R D STOP**, the potential sequence is
 
-$$
+```math
 (-2,-1,0,0).
-$$
+```
 
 The original rewards are $(0,0,1)$, so the shaped rewards are
 
-$$
+```math
 (0+1,\ 0+1,\ 1+0)=(1,1,1).
-$$
+```
 
 For **R STOP**, the potential sequence is
 
-$$
+```math
 (-2,-1,0).
-$$
+```
 
 The original rewards are $(0,0)$ and the shaped rewards are $(1,1)$. Thus the two returns change from $(1,0)$ to $(3,2)$, preserving their difference of $1$.
 
@@ -3894,19 +3896,19 @@ Arbitrary PRM scores usually do not have the difference form in (17.9). Even val
 
 For a fixed prompt, suppose each independent response succeeds with probability $p$. The probability of finding at least one success in $K$ trials is
 
-$$
+```math
 P_{\mathrm{success}}=1-(1-p)^K.
-\tag{17.11}
-$$
+\qquad\text{(17.11)}
+```
 
 This follows by taking the complement of the all-failure event. Shared search trees, deduplication, and adaptive changes to the sampling policy can violate the independent-identically-distributed assumption and require analysis of the actual joint distribution.
 
 For a binary-reward group, the probability of observing both success and failure is
 
-$$
+```math
 P_{\mathrm{mixed}}=1-p^K-(1-p)^K.
-\tag{17.12}
-$$
+\qquad\text{(17.12)}
+```
 
 For $K\ge1$, the all-success and all-failure events are disjoint. In particular, $K=1$ always gives zero probability of a mixed group; a within-prompt binary comparison requires at least two responses.
 
@@ -3922,11 +3924,11 @@ Failure to observe success in finitely many trials does not prove that every suc
 
 For logits $z_a(s)$, temperature sampling produces
 
-$$
+```math
 \mu_\tau(a\mid s)=
 \frac{\exp(z_a(s)/\tau)}{\sum_b\exp(z_b(s)/\tau)}.
-\tag{17.13}
-$$
+\qquad\text{(17.13)}
+```
 
 A larger temperature increases the sampling opportunity for some low-probability actions, but may also produce more invalid responses. Task success is not guaranteed to improve. Top $p$ or top $k$ filtering can additionally give some actions probability zero.
 
@@ -3934,10 +3936,10 @@ Training should record the actual behavior distribution. If responses are sample
 
 Entropy regularization can encourage a more dispersed action distribution. For a finite action set, its conditional value is
 
-$$
+```math
 H(\pi_\theta(\cdot\mid s))
 =-\sum_a\pi_\theta(a\mid s)\log\pi_\theta(a\mid s).
-$$
+```
 
 High entropy measures dispersion, not the usefulness of the actions receiving probability. It can increase by assigning probability to meaningless tokens. Exploration should therefore be evaluated through valid trajectories, successful-task coverage, and computational cost.
 
@@ -3957,9 +3959,9 @@ Consider extending the grid exercises to three difficulty bands: a one-move goal
 
 These are illustrative estimates, not properties of grid size. A curriculum can give the middle band more training probability while retaining coverage of the others. Let $d_k$ be an adaptive distribution after pilot round $k$, let $d_{\mathrm{target}}$ be the fixed target distribution, and choose $0<\eta<1$. Sample training tasks from
 
-$$
+```math
 q_k=(1-\eta)d_k+\eta d_{\mathrm{target}}.
-$$
+```
 
 The mixture gives every target task with nonzero target probability continued sampling opportunity. It does not make the gradient under $q_k$ equal to the target-distribution gradient. If optimizing that fixed target expectation is essential, importance weighting would additionally require known probabilities, common support and manageable variance. In many curricula the changing training distribution is intentional; fixed evaluation then measures whether the training choice transfers.
 
@@ -4002,27 +4004,27 @@ Let a state $s$ be a token prefix and an action $a$ be the next token. A full re
 
 For each edge $(s,a)$, store
 
-$$
+```math
 P(s,a)=\pi_\theta(a\mid s),\qquad
 N(s,a)=\text{visit count},
-$$
+```
 
-$$
+```math
 W(s,a)=\text{sum of evaluations backed up through the edge},\qquad
 Q(s,a)=\frac{W(s,a)}{N(s,a)}.
-$$
+```
 
 Set $Q=0$ for an unvisited edge. One simulation consists of four steps.
 
 1. **Selection.** Starting from the root, repeatedly choose an action maximizing
 
-   $$
+   ```math
    a^*=\arg\max_a\left[
    Q(s,a)+c_{\mathrm{puct}}P(s,a)
    \frac{\sqrt{\sum_bN(s,b)}}{1+N(s,a)}
    \right],
-   \tag{17.14}
-   $$
+   \qquad\text{(17.14)}
+   ```
 
    until reaching an unexpanded or terminal node. The constant $c_{\mathrm{puct}}>0$ controls exploration. At any expanded node whose outgoing visit counts are all zero, choose a first edge with the largest prior probability, using a fixed rule to break ties. This convention applies both to the root and to newly expanded internal nodes.
 
@@ -4032,41 +4034,41 @@ Set $Q=0$ for an unvisited edge. One simulation consists of four steps.
 
 4. **Backup.** Along the visited path, update each edge by
 
-   $$
+   ```math
    N\leftarrow N+1,\qquad W\leftarrow W+v,\qquad Q\leftarrow W/N.
-   \tag{17.15}
-   $$
+   \qquad\text{(17.15)}
+   ```
 
    This is a single-agent, terminal-reward example with $\gamma=1$. The same outcome value is used at every depth. Alternating the sign, as in a two-player zero-sum game, would be inappropriate here.
 
 **A numerical selection and backup.** Suppose the root has candidate actions R and D, with
 
-$$
+```math
 P_R=0.7,\quad P_D=0.3,\quad
 N_R=9,\quad N_D=1,\quad
 Q_R=0.5,\quad Q_D=0.6,
-$$
+```
 
 and $c_{\mathrm{puct}}=1$. Their selection scores are
 
-$$
+```math
 0.5+0.7\frac{\sqrt{10}}{10}\approx0.7214
-$$
+```
 
 and
 
-$$
+```math
 0.6+0.3\frac{\sqrt{10}}2\approx1.0743.
-$$
+```
 
 The next simulation therefore chooses D. If its backed-up value is $v=1$, then $W_D$ changes from $0.6$ to $1.6$ and $N_D$ from $1$ to $2$, giving $Q_D=0.8$. The tree's estimate changes; the policy parameter $\theta$ does not.
 
 After the simulation budget is exhausted, one common decision rule chooses the root action with the most visits. Another samples according to
 
-$$
+```math
 \pi_{\mathrm{search}}(a\mid s)\propto
 N(s,a)^{1/\tau_{\mathrm{search}}}.
-$$
+```
 
 The search distribution generally differs from the original model distribution. Visit counts, original policy probabilities, and neural-network parameters are distinct quantities.
 
@@ -4149,10 +4151,10 @@ Let the true success probability be $p$. A verifier accepts successful responses
 
 **Solution.**
 
-$$
+```math
 \mathbb E[C]=\alpha p+\eta(1-p)
 =\eta+(\alpha-\eta)p.
-$$
+```
 
 It increases with $p$ when $\alpha>\eta$, is uninformative about $p$ when they are equal, and decreases with $p$ when $\alpha<\eta$. In practice, policy changes can alter the composition of both successful and failed responses, so the fixed-rate assumption must be checked.
 
@@ -4263,11 +4265,11 @@ For analysis, $h_j$ includes observed rewards. The model input $c_j$ need not di
 
 The complete environment state can satisfy the Markov property:
 
-$$
+```math
 P(z_{j+1},o_{j+1},r_j\mid z_{1:j},u_{1:j})
 =P(z_{j+1},o_{j+1},r_j\mid z_j,u_j).
-\tag{18.1}
-$$
+\qquad\text{(18.1)}
+```
 
 The model may not observe $z_j$. Before a query, the blocked cell is part of the environment state but is absent from the model's information. This is a **partially observable Markov decision process**, or POMDP. The distinction between state and observation is developed in the POMDP literature. [6] A model call can be treated as a complete action regardless of the software framework implementing it.
 
@@ -4280,16 +4282,16 @@ For example, suppose two histories report different blocked cells. If a context 
 
 When an environment model is known, one way to summarize a history is its conditional distribution over hidden states,
 
-$$
+```math
 b_j(z)=P(z_j=z\mid h_j).
-$$
+```
 
 After action $u_j$ and observation $o_{j+1}$, Bayes' rule gives, with rewards included in the observation if needed,
 
-$$
+```math
 b_{j+1}(z')\propto
 \sum_z b_j(z)P(z',o_{j+1}\mid z,u_j).
-$$
+```
 
 Normalize the right-hand side to sum to one. This belief is a sufficient information state under the specified model. [6] In our navigation task, the initial belief assigns probability $1/2$ to each blocked cell. A reliable query makes the belief concentrate on the reported cell. A language model need not explicitly store this two-entry vector, but its context must retain the information required to distinguish those cases. This example explains why a history representation and a short arbitrary summary have different mathematical guarantees.
 
@@ -4301,26 +4303,26 @@ Normalize the right-hand side to sum to one. This belief is a sufficient informa
 
 Write the output of turn $j$ as
 
-$$
+```math
 u_j=(a_{j,1},\ldots,a_{j,T_j}).
-$$
+```
 
 An end-of-turn token belongs to this sequence when it is actually generated. The probability of the complete action is
 
-$$
+```math
 \pi_\theta(u_j\mid c_j)
 =\prod_{t=1}^{T_j}\pi_\theta(a_{j,t}\mid c_j,a_{j,<t}).
-\tag{18.2}
-$$
+\qquad\text{(18.2)}
+```
 
 Consequently,
 
-$$
+```math
 \nabla_\theta\log\pi_\theta(u_j\mid c_j)
 =\sum_{t=1}^{T_j}\nabla_\theta
 \log\pi_\theta(a_{j,t}\mid c_j,a_{j,<t}).
-\tag{18.3}
-$$
+\qquad\text{(18.3)}
+```
 
 Equation (18.3) connects two time scales. The environment executes an action after a complete model output, while the model constructs that output one token at a time. The tokens of a tool call jointly specify its name and arguments.
 
@@ -4336,24 +4338,24 @@ Assume finite limits on the number of turns and on the number of generated token
 
 Let $\tau$ be a trajectory. Denote the initial joint distribution of state and observation by $p_0$, and the environment transition and reward kernel by $P$. Then
 
-$$
+```math
 p_\theta(\tau\mid x)
 =p_0(z_1,o_1\mid x)
 \prod_{j=1}^{M}
 \pi_\theta(u_j\mid C(h_j))
 P(z_{j+1},o_{j+1},r_j\mid z_j,u_j).
-\tag{18.4}
-$$
+\qquad\text{(18.4)}
+```
 
 We have simply written the conditional probabilities in execution order. The environment can be stochastic, and the tools need not be differentiable.
 
 Take the logarithm and differentiate. Since $p_0$ and $P$ are independent of $\theta$,
 
-$$
+```math
 \nabla_\theta\log p_\theta(\tau\mid x)
 =\sum_{j=1}^{M}\nabla_\theta\log\pi_\theta(u_j\mid c_j).
-\tag{18.5}
-$$
+\qquad\text{(18.5)}
+```
 
 The probability that the query tool returns “upper cell blocked” belongs to $P$. Adding a term $\log\pi_\theta(\text{tool result})$ would replace an environment probability with a policy probability and would give a different gradient.
 
@@ -4370,10 +4372,10 @@ When the interaction is stored as one token sequence, define an action-loss mask
 
 The policy log probability is
 
-$$
+```math
 \log\pi_\theta(\texttt{QUERY}\mid c_1)
 +\log\pi_\theta(\texttt{D R STOP}\mid c_2).
-$$
+```
 
 Expand the second term using (18.2). The context $c_2$ contains the tool result, but the objective contains no policy-probability term for generating that result. The query cost occurs after action 2, and the success reward occurs after action 4. The next section explains how these rewards enter the corresponding returns.
 
@@ -4389,17 +4391,17 @@ Expand the second term using (18.2). The context $c_2$ contains the tool result,
 
 Begin with finite episodes and $\gamma=1$:
 
-$$
+```math
 J(\theta)=\mathbb E_{x\sim\mathcal D,\,\tau\sim p_\theta(\cdot\mid x)}[R(\tau)],
 \qquad R(\tau)=\sum_{j=1}^{M}r_j.
-\tag{18.6}
-$$
+\qquad\text{(18.6)}
+```
 
 The reward function is fixed. A KL-dependent reward may depend explicitly on the current parameters; Chapters 12 and 13 explain the additional care required in that case.
 
 The log-derivative identity and (18.5) give
 
-$$
+```math
 \begin{aligned}
 \nabla_\theta J
 &=\sum_\tau p_\theta(\tau)R(\tau)
@@ -4408,8 +4410,8 @@ $$
 \sum_{j=1}^{M}R(\tau)
 \nabla_\theta\log\pi_\theta(u_j\mid c_j)\right].
 \end{aligned}
-\tag{18.7}
-$$
+\qquad\text{(18.7)}
+```
 
 The expectation also includes $x$. A positive terminal reward supplies a positive coefficient to the log-probability gradient of each action on that trajectory, including an early tool choice. With shared parameters, gradients at different positions or on different samples may interact, so one joint update need not increase every sampled action's probability. The expression also reveals a variance problem: a lucky success or accidental failure supplies the same outcome signal to many decisions.
 
@@ -4419,14 +4421,14 @@ The expectation also includes $x$. A positive terminal reward supplies a positiv
 
 Define the return from turn $j$ as
 
-$$
+```math
 G_j=\sum_{k=j}^{M}r_k.
-\tag{18.8}
-$$
+\qquad\text{(18.8)}
+```
 
 Split the total reward into past rewards and $G_j$. Conditional on $h_j$, the past rewards have already been observed and do not depend on the current sampled action. Therefore,
 
-$$
+```math
 \begin{aligned}
 &\mathbb E_{u_j\mid h_j}\left[
 \left(\sum_{k<j}r_k\right)
@@ -4434,27 +4436,27 @@ $$
 &\quad=\left(\sum_{k<j}r_k\right)
 \nabla_\theta\sum_{u_j}\pi_\theta(u_j\mid c_j)=0.
 \end{aligned}
-\tag{18.9}
-$$
+\qquad\text{(18.9)}
+```
 
 Thus,
 
-$$
+```math
 \nabla_\theta J=\mathbb E_\tau\left[
 \sum_{j=1}^{M}G_j\nabla_\theta\log\pi_\theta(u_j\mid c_j)\right].
-\tag{18.10}
-$$
+\qquad\text{(18.10)}
+```
 
 This is the multi-turn **reward-to-go** form. A query cost affects the decision to query. Once the query has been made, that past cost need not be included in the random weight used to train the subsequent answer.
 
 We can also subtract a baseline that depends only on information available before the current decision:
 
-$$
+```math
 \nabla_\theta J=\mathbb E_\tau\left[
 \sum_j\bigl(G_j-b(h_j)\bigr)
 \sum_t\nabla_\theta\log\pi_\theta(a_{j,t}\mid c_j,a_{j,<t})\right].
-\tag{18.11}
-$$
+\qquad\text{(18.11)}
+```
 
 For example, $b$ can be a value prediction $V_\phi(h_j)$ held fixed during the policy update. If only $c_j$ is available, $b(c_j)$ still preserves this expectation: it is determined before $u_j$ is sampled. Using $V_\phi(c_j)$ for TD bootstrapping asks for more. The context must contain enough information for the relevant Bellman relationship. A valid action-independent baseline and a sufficient state for value learning are distinct requirements.
 
@@ -4463,12 +4465,12 @@ For example, $b$ can be a value prediction $V_\phi(h_j)$ held fixed during the p
 
 If the objective is instead $J=\mathbb E[\sum_j\gamma^{j-1}r_j]$, its gradient is
 
-$$
+```math
 \nabla_\theta J=\mathbb E\left[
 \sum_j\gamma^{j-1}G_j^\gamma
 \nabla_\theta\log\pi_\theta(u_j\mid c_j)\right],
 \qquad G_j^\gamma=\sum_{k=j}^{M}\gamma^{k-j}r_k.
-$$
+```
 
 The outer $\gamma^{j-1}$ belongs to this starting-state discounted objective and cannot silently be omitted.
 
@@ -4493,33 +4495,33 @@ Without a query, it selects $y_A$ or $y_B$ with equal probability; this conditio
 
 The objective is
 
-$$
+```math
 J(p,q)=p(q-c)+(1-p)\frac12.
-\tag{18.12}
-$$
+\qquad\text{(18.12)}
+```
 
 For $p=0.4$ and $q=0.8$,
 
-$$
+```math
 J=0.4(0.8-0.1)+0.6(0.5)=0.58.
-$$
+```
 
 Since $\partial p/\partial\alpha=p(1-p)$,
 
-$$
+```math
 \frac{\partial J}{\partial\alpha}
 =p(1-p)\left(q-c-\frac12\right)
 =0.4(0.6)(0.2)=0.048.
-\tag{18.13}
-$$
+\qquad\text{(18.13)}
+```
 
 Similarly,
 
-$$
+```math
 \frac{\partial J}{\partial\xi}=p\,q(1-q)
 =0.4(0.8)(0.2)=0.064.
-\tag{18.14}
-$$
+\qquad\text{(18.14)}
+```
 
 The first derivative trains the query decision; the second trains the use of the returned information. Improving $q$ makes querying more valuable, so these abilities should be learned jointly. If $q<0.6$, querying currently has lower net value than answering immediately, and the derivative with respect to $\alpha$ becomes negative.
 
@@ -4538,28 +4540,28 @@ After aggregating over the blocked location and the outcome of a direct guess, t
 
 For $\alpha$, the derivative of the log probability of querying is $1-p=0.6$; for answering immediately it is $-p=-0.4$. Equation (18.7) gives
 
-$$
+```math
 \begin{aligned}
 \frac{\partial J}{\partial\alpha}
 &=0.32(0.9)(0.6)+0.08(-0.1)(0.6)+0.30(1)(-0.4)\\
 &=0.1728-0.0048-0.12=0.048.
 \end{aligned}
-$$
+```
 
 This agrees with direct differentiation.
 
 For $\xi$, a correct post-query answer has score $1-q=0.2$, and an incorrect one has score $-q=-0.8$. The second turn's return contains only the terminal reward, so
 
-$$
+```math
 \frac{\partial J}{\partial\xi}
 =0.32(1)(0.2)+0.08(0)(-0.8)=0.064.
-$$
+```
 
 Using the total reward gives the same expectation:
 
-$$
+```math
 0.32(0.9)(0.2)+0.08(-0.1)(-0.8)=0.064.
-$$
+```
 
 The equality follows from (18.9). The query cost is already fixed before the second-turn action, and its expected score contribution is zero. Including it can nevertheless change the variance of a finite-sample estimate.
 
@@ -4569,10 +4571,10 @@ The equality follows from (18.9). The query cost is already fixed before the sec
 
 Before the first decision, $V(h_1)=0.58$. The query action has value $Q(h_1,\text{query})=0.7$, while answering immediately has value $Q(h_1,\text{direct})=0.5$. Their advantages are
 
-$$
+```math
 A(h_1,\text{query})=0.12,\qquad
 A(h_1,\text{direct})=-0.08.
-$$
+```
 
 After the result has arrived, $V(h_2)=0.8$. The correct and incorrect answer actions have advantages $0.2$ and $-0.8$. The two stages need different baselines because both the remaining uncertainty and the available future reward have changed.
 
@@ -4586,28 +4588,28 @@ The simplest implementation of (18.11) assigns one turn-level advantage to all o
 
 Let $d_j=1$ when turn $j$ truly terminates the episode. The following recurrences discount once per turn. For a primitive-time objective, use the duration-dependent discount $\gamma^{n_j}$ and the discounted rewards accumulated within the turn, as explained in Section 18.4. The turn-level TD residual is
 
-$$
+```math
 \delta_j=r_j+\gamma(1-d_j)V_\phi(h_{j+1})-V_\phi(h_j).
-\tag{18.15}
-$$
+\qquad\text{(18.15)}
+```
 
 GAE is computed backwards:
 
-$$
+```math
 \widehat A_j=\delta_j+\gamma\lambda(1-d_j)\widehat A_{j+1}.
-\tag{18.16}
-$$
+\qquad\text{(18.16)}
+```
 
 The parameter $\lambda$ controls the use of longer returns relative to shorter bootstrapped estimates. Accurate value predictions on a sufficient history representation can reduce variance. Value error and information loss introduce corresponding estimation errors; the conditions discussed in Chapter 13 still apply.
 
 When these advantages are passed to PPO, the action granularity must be specified. The complete-turn ratio is
 
-$$
+```math
 \rho_j^{\mathrm{turn}}
 =\frac{\pi_\theta(u_j\mid c_j)}{\pi_{\mathrm{old}}(u_j\mid c_j)}
 =\prod_t\rho_{j,t}.
-\tag{18.17}
-$$
+\qquad\text{(18.17)}
+```
 
 Clipping each $\rho_{j,t}$ separately and clipping (18.17) give different surrogate objectives. A shared turn-level advantage does not make the objectives equal. Token-level clipping is often convenient for long outputs. The complete-turn ratio corresponds to the macro-action probability but contains a potentially variable long product. The selected granularity is part of the algorithm definition.
 
@@ -4662,11 +4664,11 @@ An HTTP success status, valid JSON, or executable code can be an observation or 
 
 One possible objective is
 
-$$
+```math
 R(\tau)=R_{\mathrm{task}}(\tau)
 -\kappa_{\mathrm{call}}N_{\mathrm{call}}
 -\kappa_{\mathrm{time}}C_{\mathrm{time}}.
-$$
+```
 
 The coefficients change the optimal policy. They should reflect actual task requirements. Adding a cost penalty is a substantive objective choice.
 
@@ -4719,17 +4721,17 @@ The objective in (18.6) presupposes that we can sample tasks, reset environments
 
 For our navigation environment, specify a task by
 
-$$
+```math
 x=(\text{grid},\text{obstacle distribution},\text{tool reliability},\text{budget}).
-$$
+```
 
 Suppose early training gives $q=0.4$ and query cost $0.1$. Equation (18.13) then favors answering immediately: the current policy cannot use the observation well enough to justify its cost. Successful query trajectories can still improve $q$ through (18.14), but the coupled update may meanwhile reduce the query probability $p$. A curriculum can first supply reliable tool observations and simple maps, or SFT demonstrations that connect an observation to an appropriate action. As that conditional skill improves, the same reward can make querying beneficial. A batch containing only failures supplies no success contrast for a group-centered estimator.
 
 Let $D_k$ denote the task distribution at training stage $k$. The learning objective is now
 
-$$
+```math
 J_k(\theta)=\mathbb E_{x\sim D_k,\,\tau\sim p_\theta(\cdot\mid x)}[R_x(\tau)].
-$$
+```
 
 Changing $D_k$ changes the training objective. Preserve a fixed held-out task distribution when deciding whether the curriculum helped. Diagnose failures before changing difficulty:
 
@@ -4751,20 +4753,20 @@ Kimi K2.5's PARL provides an actual model-training example of learning delegatio
 
 To see the mathematical consequence, extend our task: before answering, an orchestrator may request two independent map checks. Let $u_j$ be an orchestration action and $v_j$ a worker response drawn from a fixed worker policy $q$:
 
-$$
+```math
 p_\theta(\tau)
 =p_0\prod_j\pi_\theta(u_j\mid h_j)\,
 q(v_j\mid h_j,u_j)\,P(o_{j+1}\mid h_j,u_j,v_j).
-$$
+```
 
 Differentiation contributes score terms only from $\pi_\theta$. Worker replies condition later decisions but supply no worker-policy gradient. If workers are trained jointly, their factors also depend on trainable parameters and the gradient must change accordingly.
 
 Now suppose the two checks take four and six time units and orchestration takes one. Sequential execution takes $1+4+6=11$ units; parallel execution takes $1+\max(4,6)=7$, under the assumption that resources permit both checks to run together. Starting ten unnecessary workers can increase total work without improving the completion time or answer. A useful objective therefore distinguishes success, elapsed time, and total resource use:
 
-$$
+```math
 R=R_{\mathrm{task}}-\lambda_{\mathrm{time}}C_{\mathrm{elapsed}}
 -\lambda_{\mathrm{work}}C_{\mathrm{total}}.
-$$
+```
 
 This equation is our teaching objective, not a reconstruction of PARL's full implementation. It explains why a critical-path constraint and a work budget are different. Early auxiliary rewards may help explore delegation; they also create opportunities to reward empty or redundant subtasks. Their usefulness must be tested against independent task success after the auxiliary incentives are reduced.
 
@@ -4877,12 +4879,12 @@ The reference policy defines a regularization cost for moving away from a specif
 
 Let $\pi_{\mathrm{old}}(a\mid s)$ be the original model distribution. If the only decoding modification is a temperature $\tau_{\mathrm{temp}}>0$, the behavior distribution is
 
-$$
+```math
 \mu(a\mid s)=
 \frac{\pi_{\mathrm{old}}(a\mid s)^{1/\tau_{\mathrm{temp}}}}
 {\sum_b\pi_{\mathrm{old}}(b\mid s)^{1/\tau_{\mathrm{temp}}}}.
-\tag{19.1}
-$$
+\qquad\text{(19.1)}
+```
 
 We use $\tau_{\mathrm{temp}}$ to avoid confusing temperature with the response length $T$.
 
@@ -4896,12 +4898,12 @@ Thus, even when no parameter update has occurred and $\pi_\theta=\pi_{\mathrm{ol
 
 Top $k$ and nucleus, or top $p$, sampling keep a subset of candidate tokens and renormalize within that subset. [3] Let the retained set at state $s$ be $\mathcal A_s$. Then
 
-$$
+```math
 \mu(a\mid s)=
 \frac{\widetilde\pi(a\mid s)\mathbf1\{a\in\mathcal A_s\}}
 {\sum_{b\in\mathcal A_s}\widetilde\pi(b\mid s)},
-\tag{19.2}
-$$
+\qquad\text{(19.2)}
+```
 
 where $\widetilde\pi$ may already incorporate temperature. Excluded actions have probability zero. These zero probabilities determine whether importance-sampling identities remain available.
 
@@ -4915,7 +4917,7 @@ where $\widetilde\pi$ may already incorporate temperature. Excluded actions have
 
 For a fixed state $s$, assume that $\mu(a\mid s)>0$ whenever $\pi(a\mid s)>0$. Then
 
-$$
+```math
 \begin{aligned}
 \mathbb E_{a\sim\pi}[f(a)]
 &=\sum_a\pi(a\mid s)f(a)\\
@@ -4923,17 +4925,17 @@ $$
 &=\mathbb E_{a\sim\mu}\left[
 \frac{\pi(a\mid s)}{\mu(a\mid s)}f(a)\right].
 \end{aligned}
-\tag{19.3}
-$$
+\qquad\text{(19.3)}
+```
 
 The derivation multiplies and divides the same sum by $\mu$. No special reward form is required. The support condition, however, is essential.
 
 In the temperature example, the ratios are $(1.2,0.6)$. Therefore,
 
-$$
+```math
 \mathbb E_\mu[\text{ratio}\times R]
 =\frac23(1.2)(0)+\frac13(0.6)(1)=0.2,
-$$
+```
 
 which recovers the target expectation.
 
@@ -4945,12 +4947,12 @@ Now consider a target distribution $(0.6,0.3,0.1)$ with reward one only for the 
 
 Consider a complete trajectory containing $T$ decisions. A decision can be a token or a complete turn as in Chapter 18, provided the granularity is consistent. Assume the target and behavior processes have the same initial task distribution, environment transitions, and fixed reward rule. Their trajectory-probability ratio is
 
-$$
+```math
 w(\tau)=\frac{p_\theta(\tau)}{p_\mu(\tau)}
 =\prod_{t=1}^{T}
 \frac{\pi_\theta(a_t\mid s_t)}{\mu_t(a_t\mid s_t)}.
-\tag{19.4}
-$$
+\qquad\text{(19.4)}
+```
 
 The behavior policy may vary over time. Here $\mu_t$ means the conditional distribution actually used to generate that action, including all relevant history or sampler state. External tool-observation probabilities cancel because the environment is the same. The comparison must also use the same task horizon and ending convention. Changing a task budget or retaining only trajectories that finish before a collector deadline changes the recorded outcome distribution; this cannot generally be represented by action ratios alone.
 
@@ -4962,37 +4964,37 @@ Old tool versions, different initial task distributions, or different selection 
 
 With a fixed reward, finite horizon, and the support condition,
 
-$$
+```math
 J(\theta)=\mathbb E_{\tau\sim\mu}[w(\tau)R(\tau)],
-\tag{19.5}
-$$
+\qquad\text{(19.5)}
+```
 
 and
 
-$$
+```math
 \nabla_\theta J=
 \mathbb E_{\tau\sim\mu}\left[
  w(\tau)R(\tau)\sum_{t=1}^{T}
  \nabla_\theta\log\pi_\theta(a_t\mid s_t)\right].
-\tag{19.6}
-$$
+\qquad\text{(19.6)}
+```
 
 The behavior distribution is held fixed during this update. Each old trajectory is weighted by its probability under the new policy relative to its probability at collection.
 
 An implementation can differentiate the sample version of (19.5) directly. Alternatively, it can construct the local loss
 
-$$
+```math
 L_{\mathrm{local}}=-\mathrm{sg}[wR]
 \sum_t\log\pi_\theta(a_t\mid s_t).
-\tag{19.7}
-$$
+\qquad\text{(19.7)}
+```
 
 Its negative gradient is
 
-$$
+```math
 -\nabla_\theta L_{\mathrm{local}}
 =wR\sum_t\nabla_\theta\log\pi_\theta(a_t\mid s_t),
-$$
+```
 
 the sample estimator in (19.6). Minimizing the local loss thus ascends the estimated reward objective. In this construction, $wR$ must be detached. Differentiating both $w$ and the extra log-probability factor produces an additional term and a different estimator.
 
@@ -5004,11 +5006,11 @@ Equation (19.4) multiplies many ratios. Small deviations can accumulate: $1.02^{
 
 For numerical stability, one usually accumulates
 
-$$
+```math
 \log w=\sum_t\left[
 \log\pi_\theta(a_t\mid s_t)-\log\mu_t(a_t\mid s_t)\right].
-\tag{19.8}
-$$
+\qquad\text{(19.8)}
+```
 
 Working in log space helps with overflow but does not remove statistical variance.
 
@@ -5016,10 +5018,10 @@ Take behavior probabilities $\mu=(0.8,0.2)$, target probabilities $\pi=(0.4,0.6)
 
 Clip the weights at one. The expectation becomes
 
-$$
+```math
 0.8(0.5)(0)+0.2(1)(1)=0.2.
-\tag{19.9}
-$$
+\qquad\text{(19.9)}
+```
 
 Clipping reduces the influence of large weights and breaks the unbiased identity. The resulting bias is large in this example. In general, it depends on the joint distribution of rewards and ratios.
 
@@ -5028,9 +5030,9 @@ Clipping reduces the influence of large weights and breaks the unbiased identity
 
 The self-normalized estimator is
 
-$$
+```math
 \widehat J_{\mathrm{SN}}=\frac{\sum_iw_iR_i}{\sum_iw_i}.
-$$
+```
 
 Its normalized weights sum to one when the denominator is positive. Because both numerator and denominator are random, it is generally biased at finite sample sizes. Under suitable integrability, support, and sampling conditions, it is consistent for the target expectation. If the weights are first clipped, the limiting distribution generally becomes the clipped and renormalized distribution instead.
 
@@ -5046,20 +5048,20 @@ At a fixed state, (19.3) exactly corrects the conditional action distribution. I
 
 Consider
 
-$$
+```math
 \mathbb E_{s\sim d_\mu,\,a\sim\mu}\left[
 \frac{\pi_\theta(a\mid s)}{\mu(a\mid s)}
 A_{\mathrm{old}}(s,a)\right].
-\tag{19.10}
-$$
+\qquad\text{(19.10)}
+```
 
 The ratio changes $a\mid s$ from $\mu$ to $\pi_\theta$. The outer state distribution remains $d_\mu$, rather than becoming $d_{\pi_\theta}$. PPO uses frozen-snapshot data and a local surrogate, with clipping to modify the update incentive. [4] At an appropriate on-policy base point, the surrogate can have the required first-order relation to the objective. This does not make it a complete, unbiased trajectory correction at arbitrarily distant parameters.
 
 **A two-step example.** At the first step, the behavior policy chooses left and right prefixes with probabilities $(0.9,0.1)$, while the target uses $(0.1,0.9)$. At the second step, each policy has only one possible action. The left branch earns zero and the right branch earns one. Every second-step local ratio is one, so weighting rewards by only that ratio still gives expectation $0.1$. The target expectation is $0.9$. The full weight also includes the first-step ratios $(1/9,9)$, recovering
 
-$$
+```math
 0.9(1/9)(0)+0.1(9)(1)=0.9.
-$$
+```
 
 The missing correction was the probability of reaching the second-step prefix.
 
@@ -5088,33 +5090,33 @@ This discussion assumes a sufficient state representation. In a partially observ
 
 Consider a trajectory fragment indexed by $t=1,\ldots,T$. Define
 
-$$
+```math
 \gamma_t=\gamma(1-d_t),
-$$
+```
 
 where $d_t=1$ at true termination. Finite episodic examples may use $\gamma=1$. Classical infinite-horizon convergence results require their specified discounting and coverage conditions.
 
 Define the actual behavior ratio
 
-$$
+```math
 \varrho_t=\frac{\pi_\theta(a_t\mid s_t)}{\mu_t(a_t\mid s_t)}.
-$$
+```
 
 The symbol $\varrho_t$ distinguishes this ratio from the PPO snapshot ratio $\rho_t=\pi_\theta/\pi_{\mathrm{old}}$. Choose caps commonly satisfying $0<\bar c\leq1$ and $\bar c\leq\bar\rho$, and set
 
-$$
+```math
 \widetilde\rho_t=\min(\bar\rho,\varrho_t),
 \qquad c_t=\min(\bar c,\varrho_t).
-\tag{19.11}
-$$
+\qquad\text{(19.11)}
+```
 
 The weighted TD residual is
 
-$$
+```math
 \delta_t^V=\widetilde\rho_t
 \left[r_t+\gamma_tV_\phi(s_{t+1})-V_\phi(s_t)\right].
-\tag{19.12}
-$$
+\qquad\text{(19.12)}
+```
 
 The factor $\widetilde\rho_t$ weights this action's contribution to the residual. The trace coefficient $c_t$ controls how strongly later residuals propagate to earlier states.
 
@@ -5124,19 +5126,19 @@ The factor $\widetilde\rho_t$ weights this action's contribution to the residual
 
 For a starting index $s$, the target is
 
-$$
+```math
 v_s=V_\phi(s_s)+\sum_{t=s}^{T}
 \left(\prod_{i=s}^{t-1}\gamma_ic_i\right)\delta_t^V,
-\tag{19.13}
-$$
+\qquad\text{(19.13)}
+```
 
 where an empty product is one. Separate the first residual and factor $\gamma_sc_s$ from the remaining terms:
 
-$$
+```math
 v_s=V_\phi(s_s)+\delta_s^V
 +\gamma_sc_s\left[v_{s+1}-V_\phi(s_{s+1})\right].
-\tag{19.14}
-$$
+\qquad\text{(19.14)}
+```
 
 This equation is evaluated backwards. At a genuinely terminal endpoint, the continuation value is zero. At a collection-fragment boundary, initialize the continuation with the corresponding $V_\phi$. These are different boundary conditions.
 
@@ -5148,12 +5150,12 @@ If behavior and target policies agree and both caps are at least one, all ratios
 
 For this subsection, fix a target policy $\pi_\theta$ and a stationary behavior policy $\mu$, assume that behavior support covers target support, and adopt the ideal tabular and discounted conditions of the theorem. The V-trace value fixed point corresponds to
 
-$$
+```math
 \pi_{\bar\rho}(a\mid s)=
 \frac{\min\{\bar\rho\mu(a\mid s),\pi_\theta(a\mid s)\}}
 {\sum_b\min\{\bar\rho\mu(b\mid s),\pi_\theta(b\mid s)\}}.
-\tag{19.15}
-$$
+\qquad\text{(19.15)}
+```
 
 Without truncating $\widetilde\rho$, that is, as $\bar\rho\to\infty$, this policy becomes $\pi_\theta$. A finite $\bar\rho$ generally changes the fixed point. Under these theoretical conditions, the coefficients $c_t$ affect propagation, convergence behavior, and variance without further changing the policy in (19.15). [1]
 
@@ -5167,17 +5169,17 @@ The result also does not establish convergence for arbitrary neural-network trai
 
 Again take $\mu=(0.8,0.2)$, $\pi=(0.4,0.6)$, rewards $(0,1)$, and $\bar\rho=1$. Equation (19.15) gives unnormalized masses $(0.4,0.2)$, hence
 
-$$
+```math
 \pi_{\bar\rho}=(2/3,1/3).
-$$
+```
 
 The value fixed point of this one-step terminal problem is therefore $1/3$.
 
 We can also solve the expected TD update directly:
 
-$$
+```math
 0=\mathbb E_\mu[\widetilde\rho(R-V)]=0.2-0.6V.
-$$
+```
 
 Thus $V=1/3$. By contrast, the clipped reward mean from Section 19.4 is $\mathbb E_\mu[\widetilde\rho R]=0.2$. V-trace also weights the subtracted value and solves for a zero of the expected update. These two mathematical objects need not give the same number.
 
@@ -5187,48 +5189,48 @@ Thus $V=1/3$. By contrast, the clipped reward mean from Section 19.4 is $\mathbb
 
 Consider a two-step fragment that truly terminates after step two. Set $\gamma=1$ and
 
-$$
+```math
 V_\phi(s_1)=0.4,\quad V_\phi(s_2)=0.5,\quad V_\phi(s_3)=0,
-$$
+```
 
-$$
+```math
 r_1=0,\quad r_2=1,\quad
 \varrho_1=2,\quad\varrho_2=0.5,\quad
 \bar\rho=\bar c=1.
-$$
+```
 
 The truncated ratios are one and $0.5$. Starting at the end,
 
-$$
+```math
 \delta_2^V=0.5(1-0.5)=0.25,
 \qquad v_2=0.5+0.25=0.75.
-$$
+```
 
 At the first step,
 
-$$
+```math
 \delta_1^V=1(0+0.5-0.4)=0.1,
-$$
+```
 
-$$
+```math
 v_1=0.4+0.1+1(0.75-0.5)=0.75.
-$$
+```
 
 These are value-training targets. A corresponding actor coefficient is
 
-$$
+```math
 \widehat A_t^{\mathrm{VT}}=
 \widetilde\rho_t^{\mathrm{pg}}
 \left[r_t+\gamma_tv_{t+1}-V_\phi(s_t)\right],
-\tag{19.16}
-$$
+\qquad\text{(19.16)}
+```
 
 where the policy-gradient ratio $\widetilde\rho_t^{\mathrm{pg}}$ may have a separate cap. Taking it equal to $\widetilde\rho_t$ in this example gives
 
-$$
+```math
 \widehat A_1^{\mathrm{VT}}=0.35,\qquad
 \widehat A_2^{\mathrm{VT}}=0.25.
-$$
+```
 
 The actor uses the corrected target of the **next** state to approximate an action value, then subtracts the current baseline. Replacing this expression with $v_t-V_\phi(s_t)$ changes the estimator. The official RLax implementation explicitly distinguishes value errors, bootstrapped action-value estimates, and policy-gradient advantages. [5]
 
@@ -5312,11 +5314,11 @@ There is also an implementation consistency problem. Two engines with identical 
 
 Let $D(x)$ be the intended task distribution. If the learner uses only tasks completed within a time window, and task $x$ completes in that window with probability $c(x)$, the received distribution can take the form
 
-$$
+```math
 D_{\mathrm{received}}(x)=
 \frac{D(x)c(x)}{\sum_{x'}D(x')c(x')}.
-\tag{19.17}
-$$
+\qquad\text{(19.17)}
+```
 
 Tasks with shorter responses or easier completion may receive more weight. This is an analysis of a specified selection mechanism, not a claim that every asynchronous system has this bias. Consuming all submitted tasks, explicitly handling timeouts, and maintaining a fixed evaluation distribution help make the resulting objective clear.
 
@@ -5356,10 +5358,10 @@ Greater throughput can coexist with larger policy mismatch and lower sample effi
 
 A common weight-degeneracy diagnostic is
 
-$$
+```math
 \mathrm{ESS}=\frac{(\sum_{i=1}^{N}w_i)^2}{\sum_{i=1}^{N}w_i^2}.
-\tag{19.18}
-$$
+\qquad\text{(19.18)}
+```
 
 Equal nonzero weights give $\mathrm{ESS}=N$. Concentrating weight on a few samples reduces it. If every recorded weight is zero, the denominator is zero; report that this batch has no positive target weight instead of a numerical ESS. This alone does not establish a global support violation. The normalized form is $\mathrm{ESS}/N$. This statistic diagnoses concentration; it is not a universally exact count of independent usable samples. Duplicate trajectories, within-group dependence, reward variance, and value error can affect learning without being fully represented by ESS.
 
@@ -5463,29 +5465,29 @@ Initialization is another separate choice. Training from random parameters, cont
 
 Fix an input $x$. Generate $y$ using $\pi_{\mathrm{old}}$, and accept it with probability $a(x,y)\in[0,1]$. The acceptance rate is
 
-$$
+```math
 Z(x)=\sum_y\pi_{\mathrm{old}}(y\mid x)a(x,y).
-\tag{20.1}
-$$
+\qquad\text{(20.1)}
+```
 
 If $Z(x)>0$, the conditional distribution of accepted responses is
 
-$$
+```math
 q(y\mid x,\mathrm{accept})=
 \frac{\pi_{\mathrm{old}}(y\mid x)a(x,y)}{Z(x)}.
-\tag{20.2}
-$$
+\qquad\text{(20.2)}
+```
 
 This is the conditional-probability formula. The numerator is the probability of generating $y$ and accepting it; the denominator is the probability of acceptance. For a binary correctness verifier, one can take $a(x,y)=R(x,y)$.
 
 Now apply SFT to accepted responses. Use the sum of token log probabilities for each complete response, without an additional response-length divisor. The ideal population loss is
 
-$$
+```math
 \mathcal L_{\mathrm{accepted}}(\theta)
 =-\mathbb E_{y\sim q}\log\pi_\theta(y\mid x)
 =H(q)+D_{\mathrm{KL}}(q\Vert\pi_\theta).
-\tag{20.3}
-$$
+\qquad\text{(20.3)}
+```
 
 With adequate model capacity and exact optimization, the new policy approaches $q$. If acceptance means true binary success, $q$ assigns mass only to successful responses. This explains the improvement in the ideal filtering problem. A general acceptance function need not have this property: one that rewards formatting while overlooking correctness may reduce actual success.
 
@@ -5497,10 +5499,10 @@ The accepted distribution also inherits the old policy's support restriction. A 
 
 Use the three Chapter 11 responses, with old probabilities $(0.5,0.25,0.25)$ and binary rewards $(1,1,0)$. The acceptance rate is $Z=0.75$, giving
 
-$$
+```math
 q=(2/3,\ 1/3,\ 0).
-\tag{20.4}
-$$
+\qquad\text{(20.4)}
+```
 
 Exact imitation would raise success to one while retaining the original $2:1$ ratio between the two successful routes. A success label supplies no preference between them. A finite-logit softmax can approach, but cannot attain, the exact zero in (20.4).
 
@@ -5512,31 +5514,31 @@ If $Z(x)=0$ for a task, filtering produces no examples for it. If accepted respo
 
 For a fixed input, write $J(\theta)=\mathbb E_{y\sim\pi_\theta}[R(x,y)]$. Freeze a sampling snapshot and define
 
-$$
+```math
 F(\theta;\theta_{\mathrm{old}})
 =\mathbb E_{y\sim\pi_{\mathrm{old}}}
 [R(x,y)\log\pi_\theta(y\mid x)].
-\tag{20.5}
-$$
+\qquad\text{(20.5)}
+```
 
 When $a=R$ is a valid acceptance probability and $Z(x)>0$,
 
-$$
+```math
 F(\theta;\theta_{\mathrm{old}})
 =Z(x)\mathbb E_q\log\pi_\theta(y\mid x)
 =-Z(x)\mathcal L_{\mathrm{accepted}}(\theta).
-$$
+```
 
 The snapshot determines $Z(x)$, so it is constant during this update. Minimizing the accepted-data loss maximizes $F/Z(x)$. For one input this is a fixed scale. Averaging individually normalized losses equally across inputs introduces task-dependent weights $1/Z(x)$.
 
 At $\theta=\theta_{\mathrm{old}}$, with a parameter-independent reward,
 
-$$
+```math
 \left.\nabla_\theta F\right|_{\theta_{\mathrm{old}}}
 =\mathbb E_{\pi_{\mathrm{old}}}[R\nabla_\theta\log\pi_\theta]
 =\left.\nabla_\theta J\right|_{\theta_{\mathrm{old}}}.
-\tag{20.6}
-$$
+\qquad\text{(20.6)}
+```
 
 In the grid example, the ascent gradient of accepted-data log likelihood with respect to the three softmax logits is $q-\pi_{\mathrm{old}}=(1/6,1/12,-1/4)$. The reward gradient is $(1/8,1/16,-3/16)$; dividing it by $Z=3/4$ gives exactly the accepted-data gradient. This verifies the stated scale without identifying the two loss values.
 
@@ -5546,21 +5548,23 @@ This equality holds at the sampling snapshot. After several epochs on fixed samp
 
 ## 20.3 STaR and ReST: Feeding generated data into the next iteration
 
+The question now is what repeated generate–filter–fit steps improve. We first derive a single-task lower bound, then distinguish task averaging from pooling accepted data. Initialization and validation specify how the idealized cycle is implemented.
+
 STaR generates rationales and answers, retains trajectories with correct answers, and fine-tunes on them. For initially incorrect answers, its original procedure also attempts to generate a rationale while conditioning on the known correct answer. This rationalization step uses additional answer information and should be recorded explicitly. [1]
 
 ReST separates generation from improvement. [10] $\mathrm{ReST}^{\mathrm{EM}}$ develops an expectation-maximization interpretation of this alternating structure. [2] We derive a simple conditional-acceptance version to make the normalization visible.
 
 Let $O=1$ mean that a response is accepted, with probability $a(x,y)$. Consider
 
-$$
+```math
 \log P_\theta(O=1\mid x)
 =\log\sum_y\pi_\theta(y\mid x)a(x,y).
-\tag{20.7}
-$$
+\qquad\text{(20.7)}
+```
 
 For a distribution $q(y\mid x)$ covering the relevant accepted support, Jensen's inequality gives
 
-$$
+```math
 \begin{aligned}
 \log P_\theta(O=1\mid x)
 &=\log\mathbb E_q\left[
@@ -5568,18 +5572,18 @@ $$
 &\geq\mathbb E_q\left[
 \log\pi_\theta(y\mid x)+\log a(x,y)-\log q(y\mid x)\right].
 \end{aligned}
-\tag{20.8}
-$$
+\qquad\text{(20.8)}
+```
 
 With binary acceptance, $q$ places mass only on accepted responses, so it does not average $\log0$. The E-step sets $q$ to the accepted posterior (20.2) under the old policy. The M-step fixes $q$ and maximizes $\mathbb E_q\log\pi_\theta$. Thus, generation, filtering, and supervised updating arise from the bound. With changing support, the bound remains useful but the displayed equality requires care; the full-support softmax setting avoids that issue on finite accepted outcomes.
 
 Why choose that posterior in the E-step? Denote the right-hand side of (20.8) by $\mathcal B(\theta,q)$ and the accepted posterior under the current policy by $q_\theta$. For compatible support and $Z_\theta(x)>0$,
 
-$$
+```math
 \log Z_\theta(x)-\mathcal B(\theta,q)
 =\mathbb E_q\log\frac{q(y\mid x)}{q_\theta(y\mid x)}
 =D_{\mathrm{KL}}(q\Vert q_\theta)\geq0.
-$$
+```
 
 Taking $q=q_{\mathrm{old}}$ makes the bound tight at the old policy. Increasing this bound with fixed $q$ in the M-step therefore raises a lower bound that started at the old log acceptance rate. This is the mathematical link between the two steps.
 
@@ -5587,13 +5591,13 @@ An ideal EM improvement argument requires appropriately exact or improving steps
 
 For a fixed task distribution $\mathcal D$, averaging (20.7) gives an M-step of the form
 
-$$
+```math
 \max_\theta\ \mathbb E_{x\sim\mathcal D}\left[
 \frac1{Z_{\mathrm{old}}(x)}
 \mathbb E_{y\sim\pi_{\mathrm{old}}(\cdot\mid x)}
 [a(x,y)\log\pi_\theta(y\mid x)]\right].
-\tag{20.8a}
-$$
+\qquad\text{(20.8a)}
+```
 
 The outer objective is $\mathbb E_x[\log Z_\theta(x)]$, which differs from average success $\mathbb E_x[Z_\theta(x)]$. Suppose two equally weighted tasks change their success probabilities from $(0.9,0.1)$ to $(0.5,0.25)$. Average log success rises from $\tfrac12\log0.09$ to $\tfrac12\log0.125$, while average success falls from $0.5$ to $0.375$. This example compares objectives; it does not claim that an EM update must follow that path. For a single task with $Z>0$, monotonicity of the logarithm makes the two objectives equivalent. Shared parameters and multiple tasks require the distinction.
 
@@ -5629,12 +5633,12 @@ The initialization can be the previous model or a fixed base model. These choice
 
 Let $\pi_T$ be a teacher and $\pi_\theta$ a student. Sampling complete responses from the teacher and training the student to imitate them gives
 
-$$
+```math
 \mathcal L_{\mathrm{seqKD}}
 =-\mathbb E_x\mathbb E_{y\sim\pi_T(\cdot\mid x)}
 \log\pi_\theta(y\mid x).
-\tag{20.9}
-$$
+\qquad\text{(20.9)}
+```
 
 At fixed $x$, this differs from $D_{\mathrm{KL}}(\pi_T\Vert\pi_\theta)$ only by the teacher entropy. Kim and Rush formulate this sequence-level distillation objective; their practical method uses a beam-search approximation to the teacher's mode. [9] Equation (20.9) describes the population objective or sampling version. Selecting a decoded mode is a further approximation with a different generated-data distribution.
 
@@ -5646,12 +5650,12 @@ Teacher responses can include reasoning, tool calls, or verified answers. If the
 
 When teacher and student share an action vocabulary and the teacher distribution is available at a prefix $s$, a token-level objective is
 
-$$
+```math
 D_{\mathrm{KL}}(\pi_T(\cdot\mid s)\Vert\pi_\theta(\cdot\mid s))
 =\sum_a\pi_T(a\mid s)
 \log\frac{\pi_T(a\mid s)}{\pi_\theta(a\mid s)}.
-\tag{20.10}
-$$
+\qquad\text{(20.10)}
+```
 
 The teacher supplies information about several possible tokens rather than only one discrete label. Temperature distillation scales the logits before forming these distributions. The teacher and student temperatures and the loss-scaling convention must be stated. [6]
 
@@ -5662,7 +5666,7 @@ Reversing the direction to $D_{\mathrm{KL}}(\pi_\theta\Vert\pi_T)$ weights discr
 
 Using the autoregressive factorization from Chapter 11,
 
-$$
+```math
 \begin{aligned}
 D_{\mathrm{KL}}(\pi_T(y\mid x)\Vert\pi_\theta(y\mid x))
 &=\mathbb E_{y\sim\pi_T}\sum_{t=1}^{T}
@@ -5670,7 +5674,7 @@ D_{\mathrm{KL}}(\pi_T(y\mid x)\Vert\pi_\theta(y\mid x))
 &=\sum_t\mathbb E_{s_t\text{ reached under }\pi_T}
 D_{\mathrm{KL}}(\pi_T(\cdot\mid s_t)\Vert\pi_\theta(\cdot\mid s_t)).
 \end{aligned}
-$$
+```
 
 The final expectation uses the teacher's unnormalized probability of reaching a nonterminated prefix at step $t$, as in Appendix A. It includes an actually generated EOS and uses a common ending convention. This identity follows directly by conditioning each term on its prefix. It requires matching support and uses a sum over positions. Averaging each response by its random length, using student prefixes, or selecting only a teacher's beam-search output changes this expression. These choices may be useful, but their objectives should be named separately.
 
@@ -5684,12 +5688,12 @@ A deployed student encounters its own prefixes. Teacher-only prefix data may not
 
 A teaching expression for the fully student-generated case is
 
-$$
+```math
 \widehat{\mathcal L}_{\mathrm{GKD}}
 =\frac1B\sum_{i=1}^{B}\frac1{T_i}\sum_{t=1}^{T_i}
 D\bigl(\pi_T(\cdot\mid s_{i,t}),\pi_\theta(\cdot\mid s_{i,t})\bigr).
-\tag{20.11}
-$$
+\qquad\text{(20.11)}
+```
 
 Here $B$ is the number of student-generated responses, $T_i$ their valid lengths, and $s_{i,t}$ their prefixes. This convention gives equal weight to responses and averages positions within each response. General GKD also allows a mixture of student-generated sequences and fixed teacher-generated or ground-truth sequences; (20.11) uses a student-data fraction of one. During an update, the sampled prefixes are treated as fixed data and the local divergence is differentiated. This differentiation convention also applies to the mixture. “On-policy” describes where the prefixes came from. It does not automatically introduce a REINFORCE term for their generation probability. The GKD paper explicitly distinguishes its update from backpropagating through the sampling process. [7, Section 3.1]
 
@@ -5705,7 +5709,7 @@ This mechanism now has direct model-training evidence. DeepSeek-V4 uses full-voc
 
 Fix a prefix $s$, a frozen teacher distribution $q(a\mid s)$, and a student $p_\theta(a\mid s)$ with compatible vocabulary and support. The local reverse-KL loss and its gradient are
 
-$$
+```math
 \begin{aligned}
 \ell_s(\theta)&=\sum_a p_\theta(a\mid s)
 \log\frac{p_\theta(a\mid s)}{q(a\mid s)},\\
@@ -5714,40 +5718,40 @@ $$
 \left[\log\frac{p_\theta(a\mid s)}{q(a\mid s)}
 \nabla_\theta\log p_\theta(a\mid s)\right].
 \end{aligned}
-\tag{20.23}
-$$
+\qquad\text{(20.23)}
+```
 
 The derivative initially contains an additional $1$ in the coefficient. It cancels because $\sum_a\nabla_\theta p_\theta(a\mid s)=0$. Therefore, at the sampling snapshot, ascending with detached coefficient
 
-$$
+```math
 a_{\mathrm{KD}}(s,a)=
 \mathrm{sg}\!\left[
 \log q(a\mid s)-\log p_{\mathrm{old}}(a\mid s)\right]
-\tag{20.24}
-$$
+\qquad\text{(20.24)}
+```
 
 has the negative expected local-KL gradient. This is a fixed-prefix, on-policy statement with no clipping. It does not differentiate the student's state-visitation distribution, and a token-local coefficient is not automatically the reward-to-go gradient of a full sequence objective. The distinction in Section 20.4.3 still applies.
 
 **Example 20.3: Learning at a student's mistaken prefix.** After an unnecessary query, let the student assign $(0.5,0.5)$ to “move toward the goal” and “query again,” while a teacher assigns $(0.8,0.2)$. The two coefficients are $\log(1.6)\approx0.4700$ and $\log(0.4)\approx-0.9163$. If $\alpha$ is the student's binary logit, the expected ascent update at $p=1/2$ is
 
-$$
+```math
 \mathbb E[a_{\mathrm{KD}}\nabla_\alpha\log p_\alpha]
 =\frac14\log4\approx0.3466.
-\tag{20.25}
-$$
+\qquad\text{(20.25)}
+```
 
 The student learns to stop repeating the query even though this prefix need not occur in the teacher's own demonstrations. If the teacher is unreliable at that prefix, the same mechanism transfers its error.
 
 For several experts, let $d$ denote a task domain and $e$ an optional effort level. Select a teacher $q_{d,e}$ using the declared task mixture. A fixed-prefix teaching objective is
 
-$$
+```math
 \mathcal L_{\mathrm{local}}(\theta)
 =\mathbb E_{(d,e,x),\,s\sim d_{\pi_{\mathrm{old}}}}
 \left[D_{\mathrm{KL}}\!\left(
 \pi_\theta(\cdot\mid s,e)\Vert q_{d,e}(\cdot\mid s)
 \right)\right].
-\tag{20.26}
-$$
+\qquad\text{(20.26)}
+```
 
 Here $d_{\pi_{\mathrm{old}}}$ is a frozen prefix distribution with an explicitly chosen weighting over positions. Routing teachers by domain avoids requiring a coding expert to supervise an unrelated task. Averaging reverse KLs to several teachers at the *same* prefix instead favors a normalized geometric combination of their probabilities; matching an arithmetic mixture defines a different objective. Neither operation means averaging model weights.
 
@@ -5772,14 +5776,14 @@ Conventional pretraining supplies the initial distribution from which later roll
 
 For a textbook mixture with fixed data and a parameter-independent reward, write
 
-$$
+```math
 \mathcal J_{\mathrm{mix}}(\theta)
 =\mathbb E_{x\sim\mathcal D,\,y\sim\pi_\theta(\cdot\mid x)}[R(x,y)]
 -\beta\,\mathbb E_x D_{\mathrm{KL}}(\pi_\theta\Vert\pi_{\mathrm{ref}})
 +\lambda\,\mathbb E_{u,v\sim\mathcal D_{\mathrm{text}}}
 \log\pi_\theta(v\mid u).
-\tag{20.27}
-$$
+\qquad\text{(20.27)}
+```
 
 The first term uses model-generated actions; the last uses data-provided targets. Their gradients add, but their sampling distributions and purposes remain distinct. The coefficient, data mixture, and reference are choices, rather than consequences of the phrase “RL fine-tuning.” This expression illustrates the mechanism; it is not an exact reconstruction of every production objective.
 
@@ -5809,12 +5813,12 @@ The third row matters: it is possible to collect data with one checkpoint and in
 
 Suppose a reasoning expert generates the three routes with probabilities $(0.5,0.25,0.25)$ and binary correctness $(1,1,0)$. Rejection sampling yields $(2/3,1/3,0)$, as in Example 20.1. A different checkpoint trained on these outputs can acquire that preference between observed routes without executing a reward-gradient update. If the final RL stage gives successful routes scores $(1,0.8)$ because the second has an extra cost, the on-policy gradient at probabilities $(2/3,1/3)$ is
 
-$$
+```math
 g=\left(\frac23\left(1-\frac{14}{15}\right),
 \frac13\left(\frac45-\frac{14}{15}\right)\right)
 =\left(\frac{2}{45},-\frac{2}{45}\right).
-\tag{20.28}
-$$
+\qquad\text{(20.28)}
+```
 
 This calculation uses a two-route policy after ideal filtering and ignores KL to isolate the reward effect. Success-only imitation preserves the sampled $2:1$ ratio; subsequent cost-sensitive RL can change it. It does not prove that the real pipeline needs every stage or that every final RL update improves held-out quality.
 
@@ -5834,14 +5838,14 @@ Best-of-N, tree search, and repeated verification can improve the selected answe
 
 A common cycle is
 
-$$
+```math
 \text{generation and search}
 \longrightarrow\text{verification or comparison}
 \longrightarrow\text{training-signal construction}
 \longrightarrow\text{model update}
 \longrightarrow\text{evaluation}.
-\tag{20.22}
-$$
+\qquad\text{(20.22)}
+```
 
 Each step can discard useful information. Keeping only a best answer loses failure patterns. A binary success label loses cost information. Teacher data can transfer teacher blind spots. Using one verifier for both selection and evaluation can conceal verifier overfitting.
 
@@ -5982,82 +5986,84 @@ The experiment checks mathematical expressions and finite-policy optimization. I
 
 ## 21.3 Experiment 1: KL-regularized policy optimization and population DPO
 
+The next two experiments test different claims. Here we check a common analytic optimum and the paths of two optimization procedures. Section 21.4 instead freezes a policy and checks the expectation of a gradient estimator.
+
 <a id="chapter-21--2131-establishing-an-independently-computable-answer"></a>
 
 ### 21.3.1 Establishing an independently computable answer
 
 Use the three grid responses from Chapter 11 and the reference probabilities
 
-$$
+```math
 \pi_{\mathrm{ref}}=(0.5,0.25,0.25).
-$$
+```
 
 To distinguish the two successful routes, this experiment deliberately uses the optimization reward $R=(2,1,0)$ and sets $\beta=1$. The original navigation-success indicator remains $(1,1,0)$. We record these quantities separately: a preference score and a task success rate answer different questions.
 
 By the derivation in Chapter 12, the exact optimal policy is
 
-$$
+```math
 \pi_i^*=\frac{\pi_{\mathrm{ref},i}e^{R_i}}
 {\sum_j\pi_{\mathrm{ref},j}e^{R_j}}
 \approx(0.79897261,0.14696280,0.05406459).
-\tag{21.1}
-$$
+\qquad\text{(21.1)}
+```
 
 This gives a target that can be computed without either optimization routine. We next approach it in two ways.
 
 The first method uses the exact gradient of
 
-$$
+```math
 J(\theta)=\sum_i\pi_{\theta,i}R_i
 -\beta\sum_i\pi_{\theta,i}\log\frac{\pi_{\theta,i}}{\pi_{\mathrm{ref},i}}.
-\tag{21.2}
-$$
+\qquad\text{(21.2)}
+```
 
 Let
 
-$$
+```math
 f_i=R_i-\beta\log\frac{\pi_{\theta,i}}{\pi_{\mathrm{ref},i}}.
-$$
+```
 
 For softmax logits, $\partial\pi_j/\partial\theta_i=\pi_j(\mathbf1\lbrace i=j\rbrace -\pi_i)$. Differentiating (21.2) initially gives an additional $-\beta$ inside each coefficient. This constant disappears because $\sum_j\partial\pi_j/\partial\theta_i=0$. The resulting gradient is
 
-$$
+```math
 \frac{\partial J}{\partial\theta_i}
 =\pi_{\theta,i}\left(f_i-\sum_j\pi_{\theta,j}f_j\right).
-\tag{21.3}
-$$
+\qquad\text{(21.3)}
+```
 
 The second method constructs every unordered response pair and uses its true Bradley–Terry comparison probability $q_{ij}=\sigma(R_i-R_j)$. It minimizes the *population* binary cross-entropy, rather than using one randomly drawn preference label. Define
 
-$$
+```math
 \Delta_{ij}=\beta\left[
 \log\frac{\pi_{\theta,i}}{\pi_{\mathrm{ref},i}}
 -\log\frac{\pi_{\theta,j}}{\pi_{\mathrm{ref},j}}\right].
-$$
+```
 
 The loss for a pair is
 
-$$
+```math
 \mathcal L_{ij}
 =-q_{ij}\log\sigma(\Delta_{ij})
 -(1-q_{ij})\log(1-\sigma(\Delta_{ij})).
-\tag{21.4}
-$$
+\qquad\text{(21.4)}
+```
 
 The training objective gives each of the three unordered pairs weight $1/3$:
 
-$$
+```math
 \mathcal L_{\mathrm{DPO}}(\theta)
 =\frac13\left(\mathcal L_{AB}+\mathcal L_{AC}+\mathcal L_{BC}\right).
-$$
+```
 
 The reported learning rate applies to this mean loss. Since $\log\pi_i-\log\pi_j=\theta_i-\theta_j$, each pair's gradient simplifies to
 
-$$
+```math
 \nabla_\theta\mathcal L_{ij}
 =\beta[\sigma(\Delta_{ij})-q_{ij}](e_i-e_j),
-\tag{21.5}
-$$
+\qquad\text{(21.5)}
+```
 
 where $e_i$ is the unit vector indexed by $i$. Thus we can check both gradients independently of automatic differentiation. At (21.1), $\Delta_{ij}=R_i-R_j$, so every pair has its population-optimal predicted probability. This is the conditional relationship between KL-regularized RL and DPO established in Chapter 14 and the original DPO paper. [3]
 
@@ -6085,19 +6091,19 @@ The left panel compares the common KL-regularized objective. The right panel sho
 
 Restore the binary task reward $R=(1,1,0)$ and fix the policy at $(0.5,0.25,0.25)$. Chapter 11 gives the exact logit gradient
 
-$$
+```math
 g=(0.125,0.0625,-0.1875).
-\tag{21.6}
-$$
+\qquad\text{(21.6)}
+```
 
 Take a group size of $K=4$ and draw responses independently. There are $3^4=81$ ordered groups. Write a group as $\mathsf g=(i_1,i_2,i_3,i_4)\in\lbrace A,B,C\rbrace ^4$, with probability $P(\mathsf g)=\prod_{k=1}^4\pi_{i_k}$. For advantages $A_k(\mathsf g)$, enumerate
 
-$$
+```math
 \widehat g(\mathsf g)=\frac14\sum_{k=1}^4
  A_k(\mathsf g)(e_{i_k}-\pi),\qquad
 \mathbb E[\widehat g]=\sum_{\mathsf g\in\{A,B,C\}^4}
  P(\mathsf g)\widehat g(\mathsf g).
-$$
+```
 
 For example, $(A,B,C,C)$ has probability $(1/2)(1/4)^3=1/128$. Its rewards are $(1,1,0,0)$, with mean $1/2$ and population standard deviation $1/2$. Standardization gives advantages $(1,1,-1,-1)$, so its estimate is $(1/4,1/4,-1/2)$ and its contribution to the sum is $(1/512,1/512,-1/256)$. Repeating this calculation over all ordered groups gives the exact expectation; a large Monte Carlo run is unnecessary.
 
@@ -6130,24 +6136,24 @@ Consider a trajectory segment with rewards $(0,1)$ and value estimates $(0.4,0.7
 
 If the second step truly terminates the task, its successor value is zero. Hence
 
-$$
+```math
 \delta_2=1-0.7=0.3,\qquad
 \delta_1=0+0.7-0.4=0.3,
-$$
+```
 
-$$
+```math
 \widehat A_2=0.3,\qquad
 \widehat A_1=0.3+0.9(0.3)=0.57.
-\tag{21.7}
-$$
+\qquad\text{(21.7)}
+```
 
 Suppose instead that only the collection window ends. The task permits continuation, and the boundary state has bootstrap value 0.5. Then
 
-$$
+```math
 \delta_2=1+0.5-0.7=0.8,\qquad
 (\widehat A_1,\widehat A_2)=(1.02,0.8).
-\tag{21.8}
-$$
+\qquad\text{(21.8)}
+```
 
 Either result can be correct for its task definition. If the environment's token budget defines genuine termination, the terminal treatment applies. If the training system merely cuts a continuing trajectory into fragments, the continuation value applies. A single undifferentiated “timeout” flag loses this distinction.
 
@@ -6157,11 +6163,11 @@ Either result can be correct for its task definition. If the environment's token
 
 Use the two-action example in Chapter 19. The behavior policy is $\mu=(0.8,0.2)$, the target policy is $\pi=(0.4,0.6)$, and the rewards are $(0,1)$. Expected reward is 0.2 under the behavior policy and 0.6 under the target. Exact importance weights are $(0.5,3)$, giving
 
-$$
+```math
 \mathbb E_\mu\left[\frac\pi\mu R\right]
 =0.8(0.5)(0)+0.2(3)(1)=0.6.
-\tag{21.9}
-$$
+\qquad\text{(21.9)}
+```
 
 Capping these weights at one changes the unnormalized weighted mean to 0.2. The V-trace fixed-point policy is a separate object. With cap one, its mass is proportional to $\min(\mu,\pi)=(0.4,0.2)$, which normalizes to $(2/3,1/3)$. Its one-step value is $1/3$, not 0.2. The unnormalized clipped reward estimate and the normalized effective policy's value must not be interchanged. The fixed-point statement also carries the tabular, stationary-policy assumptions explained in Chapter 19. [5]
 
@@ -6191,29 +6197,29 @@ A useful order of verification is:
 
 For a fixed input, suppose each independent generation succeeds with probability $p$. The probability that at least one of $k$ generations succeeds is
 
-$$
+```math
 \mathrm{pass}@k=1-(1-p)^k.
-\tag{21.10}
-$$
+\qquad\text{(21.10)}
+```
 
 This measures whether the candidate set contains a successful answer. A deployed system must also select an answer. If its selector cannot identify the successful candidate, the actual delivered-answer success rate can be lower. Report candidate coverage and the result of the selection procedure separately.
 
 If $n$ responses are sampled for a problem and $c$ succeed, a commonly used estimator is [1]
 
-$$
+```math
 \widehat{\mathrm{pass}@k}
 =1-\frac{\binom{n-c}{k}}{\binom nk},\qquad n\geq k.
-\tag{21.11}
-$$
+\qquad\text{(21.11)}
+```
 
 The ratio counts the fraction of subsets of size $k$ containing only failures. Subtracting it from one gives the fraction containing at least one success. If $n-c<k$, the number of all-failure subsets is zero.
 
 **Why is this an unbiased estimator of (21.10)?** Fix the problem and generation protocol. Let $X_i$ indicate success of response $i$, with $X_1,\ldots,X_n$ independently distributed as $\mathrm{Bernoulli}(p)$. For an index set $S$ of size $k$, the all-failure indicator is
 
-$$
+```math
 I_S=\prod_{i\in S}(1-X_i),\qquad
 \mathbb E[I_S]=(1-p)^k.
-$$
+```
 
 Average $I_S$ over all $\binom nk$ subsets. Its observed value is exactly $\binom{n-c}{k}/\binom nk$. By linearity of expectation, (21.11) therefore has expectation $1-(1-p)^k$. The subsets overlap, but independence *between subsets* is unnecessary for this mean calculation. Independence of the original generation outcomes supplies the product expectation.
 
@@ -6253,10 +6259,10 @@ For a bootstrap over problems, resample each problem together with all its assoc
 
 **Example 21.2: A paired comparison.** On 100 common problems, both models answer 60 correctly, only A answers 10 correctly, only B answers 20 correctly, and neither answers the remaining 10 correctly. A and B have success rates 0.70 and 0.80, with difference 0.10. Define
 
-$$
+```math
 d_x=\mathbf1\{\text{B succeeds on }x\}
 -\mathbf1\{\text{A succeeds on }x\}.
-$$
+```
 
 There are 20 values of $1$, 10 values of $-1$, and 70 values of $0$. A paired problem bootstrap resamples complete problem records and recomputes $\bar d$. It should not independently resample A's and B's outcomes. Keeping the pairs preserves which problems are easy for both models and which only one can solve. If all test problems are fixed and the question concerns repeated-generation variability, fresh generations or an explicit generation model are required. A problem bootstrap addresses a different source of uncertainty.
 
@@ -6268,10 +6274,10 @@ For an explanation or an assistant conversation, there may be no executable corr
 
 Let $N$ be the number of prompt-level comparisons, $W$ the wins of the new policy, and $T$ the ties. A tie-adjusted score is
 
-$$
+```math
 \widehat w=\frac{W+\tfrac12T}{N}.
-\tag{21.12}
-$$
+\qquad\text{(21.12)}
+```
 
 For 100 prompts with 55 wins, 20 ties, and 25 losses, $\widehat w=0.65$. It is a score under the chosen rubric and tie convention, not a 65% probability that every claim is true. If several judges score one prompt, first specify how their judgments are aggregated, and retain that prompt as the cluster when estimating uncertainty. Report tie rate and agreement rather than hiding disagreements inside one average.
 
@@ -6312,10 +6318,10 @@ For multi-domain or multi-teacher training, inspect each domain and effort level
 
 Candidate coverage and repeated execution reliability answer different questions. Under independent, identically configured attempts with success probability $p$, the probability that at least one of $k$ attempts succeeds is $1-(1-p)^k$, while the probability that *all* $k$ attempts succeed is
 
-$$
+```math
 P(\text{all }k\text{ attempts succeed})=p^k.
-\tag{21.13}
-$$
+\qquad\text{(21.13)}
+```
 
 At $p=0.8$ and $k=5$, these are $0.99968$ and $0.32768$. The second quantity is useful when repeated reliable execution matters. Across heterogeneous tasks, compute each task's statistic before averaging; $(\mathbb E p)^k$ generally differs from $\mathbb E[p^k]$. Shared caches, adaptive retries, or changing external services also invalidate the simple independence model.
 
@@ -6492,11 +6498,11 @@ The response length $T$ counts actions actually generated by the policy. A gener
 
 For a recorded outcome, the response probability is the product of the probabilities of its sampled actions:
 
-$$
+```math
 \pi_\theta(y\mid x)=\prod_{t=1}^{T}\pi_\theta(a_t\mid s_t),
 \qquad
 \log\pi_\theta(y\mid x)=\sum_{t=1}^{T}\log\pi_\theta(a_t\mid s_t).
-$$
+```
 
 An average token log probability is a different quantity. It contains an explicit factor $1/T$. Exponentiating that average gives a geometric mean of conditional probabilities, which generally does not define a normalized distribution over responses.
 
@@ -6826,9 +6832,9 @@ Passing these checks supports the expressions used in the finite examples. It do
 
 The program also runs 3,000 steps of exact KL-regularized policy optimization and 3,000 steps of population DPO. The reference distribution is $(0.5,0.25,0.25)$, rewards are $(2,1,0)$, and the KL coefficient is 1. Both procedures approach the analytic optimum
 
-$$
+```math
 \pi^*=(0.7989726093,\;0.1469627985,\;0.0540645922).
-$$
+```
 
 The preference probabilities are exact Bradley–Terry population probabilities on a complete comparison graph. The policy can represent any interior distribution on the three candidates. These assumptions are essential to the agreement. The result does not imply identical optimization trajectories, finite-data behavior, or large-model performance.
 
@@ -6850,7 +6856,7 @@ The revised English edition has **56 exercises**: four in Chapter 11, seven in C
 
 Earlier mathematical syntax checks used KaTeX 0.16.22; the bilingual pedagogy revision uses KaTeX 0.19.1. The version is recorded with each run. Parsing can identify malformed commands or delimiters, but cannot establish a theorem's correctness. Similarly, file-link checks do not guarantee that every online source remains available or that every Markdown reader renders Mermaid diagrams and optional-reading blocks identically.
 
-Live GitHub inspection during the second pedagogy revision found formulas that passed KaTeX but failed on the published page: GitHub rejected the `operatorname` macro, and Markdown interfered with a few inline expressions. The revision uses equivalent supported notation and protects the affected inline expressions with GitHub's documented delimiters. The checker now recognizes those delimiters and flags the observed macro incompatibility. The [review report](https://github.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/blob/main/LLM-RL-Supplement/review/pedagogy-review-2026-12-14.md) distinguishes mathematical compilation from actual webpage inspection; neither check alone proves portability to every renderer.
+Live GitHub inspection during the second pedagogy revision found formulas that passed KaTeX but failed on the published page: GitHub rejected the `operatorname` macro, and Markdown interfered with a few inline expressions. The revision uses equivalent supported notation and protects the affected inline expressions with GitHub's documented delimiters. The checker now recognizes those delimiters and flags the observed macro incompatibility. A further live check found mislaid numbered formulas and consumed TeX escapes in dollar-delimited display blocks. The maintained files therefore use [GitHub math fences](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/writing-mathematical-expressions) and explicit visible equation numbers. The numbering inventory is still checked, and the display expressions were compared before and after this formatting conversion. The [review report](https://github.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/blob/main/LLM-RL-Supplement/review/pedagogy-review-2026-12-14.md) distinguishes mathematical compilation from actual webpage inspection; neither check alone proves portability to every renderer.
 
 The syntax check can be repeated with a separately installed KaTeX package:
 
@@ -6920,13 +6926,13 @@ Chapter 20 concentrates on conventional pretraining, filtered SFT, reasoning RL,
 
 Chapter 11 gives the conventional next-token prediction objective. Now take a text prefix $u$ and its observed next token $v$. Ask the model to generate a thought $c$ and then a prediction $\hat v$. Treat $(c,\hat v)$ as an action sequence and define
 
-$$
+```math
 J_{\mathrm{match}}(\theta)
 =\mathbb E_{(u,v)\sim\mathcal D}
 \mathbb E_{(c,\hat v)\sim\pi_\theta(\cdot\mid u)}
 [\mathbf1\{\hat v=v\}].
-\tag{20.12}
-$$
+\qquad\text{(20.12)}
+```
 
 The data provide a verifiable label, while the model provides sampled actions. The binary example in Chapter 11 shows that maximizing this match reward differs from fitting the full next-token distribution by cross-entropy.
 
@@ -6938,11 +6944,11 @@ Reinforcement Pre-Training, or RPT, turns text prefixes into reasoning tasks and
 
 Let $b_{\mathrm{gt}}$ be the true continuation bytes, $b_{\mathrm{pred}}$ the predicted bytes, $\ell$ their predicted length, and $\mathcal B$ the valid ground-truth token-boundary lengths. Then
 
-$$
+```math
 R_{\mathrm{RPT}}
 =\mathbf1\{b_{\mathrm{pred}}=b_{\mathrm{gt}}[1:\ell],\ \ell\in\mathcal B\}.
-\tag{20.13}
-$$
+\qquad\text{(20.13)}
+```
 
 Answer extraction, boundaries, and formatting rules therefore affect the reward. The training can use the GRPO machinery already developed in earlier chapters.
 
@@ -6966,23 +6972,23 @@ The true continuation $v$ must also remain unavailable to the thought-generating
 
 Binary matches can be sparse. Alternatively, ask whether a thought improves prediction of the observed continuation. Let $p_\omega(v\mid u,c)$ be a thought-conditioned predictor and $p_{\bar\omega}(v\mid u)$ a no-thought baseline. Define
 
-$$
+```math
 R_{\mathrm{gain}}(u,v,c)
 =\log p_\omega(v\mid u,c)-\log p_{\bar\omega}(v\mid u).
-\tag{20.14}
-$$
+\qquad\text{(20.14)}
+```
 
 First freeze both predictors and optimize only the thought policy $\pi_\theta(c\mid u)$. The gradient is
 
-$$
+```math
 \nabla_\theta J
 =\mathbb E[R_{\mathrm{gain}}\nabla_\theta\log\pi_\theta(c\mid u)].
-\tag{20.15}
-$$
+\qquad\text{(20.15)}
+```
 
 At fixed $u,c$, expectation over $p_{\mathrm{data}}(v\mid u)$ gives
 
-$$
+```math
 \begin{aligned}
 \mathbb E_v[R_{\mathrm{gain}}]
 &=\sum_vp_{\mathrm{data}}(v\mid u)
@@ -6990,8 +6996,8 @@ $$
 &=H(p_{\mathrm{data}},p_{\bar\omega})
 -H(p_{\mathrm{data}},p_\omega(\cdot\mid u,c)).
 \end{aligned}
-\tag{20.16}
-$$
+\qquad\text{(20.16)}
+```
 
 The expected score is the reduction in cross-entropy relative to the baseline. This is a scoring identity. A positive score on one sample says that the predictor assigns that sample more probability; it does not prove the thought's semantic correctness.
 
@@ -7001,19 +7007,19 @@ The expected score is the reduction in cross-entropy relative to the baseline. T
 
 Suppose the next command in a navigation record is `D`. Its probability without a thought is $0.25$. Thought $c_1$ changes it to $0.5$, and thought $c_2$ changes it to $0.125$. Therefore,
 
-$$
+```math
 R_1=\log2\approx0.6931,\qquad
 R_2=-\log2\approx-0.6931.
-\tag{20.17}
-$$
+\qquad\text{(20.17)}
+```
 
 If the thoughts are equally likely, mean reward is zero. With $P(c_1)=\sigma(\alpha)$, the derivative at probability $1/2$ is
 
-$$
+```math
 \frac{\partial J}{\partial\alpha}
 =\frac14(R_1-R_2)=\frac12\log2\approx0.3466.
-\tag{20.18}
-$$
+\qquad\text{(20.18)}
+```
 
 An ascent step increases the first thought's probability. The calculation concerns the specified prediction score; it provides no general guarantee that probability-improving explanations are truthful.
 
@@ -7031,11 +7037,11 @@ RLP, *Reinforcement as a Pretraining Objective*, v2 compares a thought-condition
 
 Its corrected group advantage is
 
-$$
+```math
 \widehat A_i=\frac{K}{K-1}(R_i-\bar R),
 \qquad\bar R=\frac1K\sum_jR_j.
-\tag{20.19}
-$$
+\qquad\text{(20.19)}
+```
 
 This equals the leave-one-out advantage. The update also uses token ratios, clipping, and thought-length normalization. Unbiasedness of the baseline component does not establish unbiasedness of the entire clipped, normalized procedure with a changing scorer.
 
@@ -7045,12 +7051,12 @@ This equals the leave-one-out advantage. The update also uses token ratios, clip
 
 If the scorer also uses current parameters, the reward is $R_\theta(c)$. The full derivative is
 
-$$
+```math
 \nabla_\theta\mathbb E_{c\sim\pi_\theta}[R_\theta(c)]
 =\mathbb E[R_\theta(c)\nabla_\theta\log\pi_\theta(c)]
 +\mathbb E[\nabla_\theta R_\theta(c)].
-\tag{20.20}
-$$
+\qquad\text{(20.20)}
+```
 
 Detaching the reward retains only the first term. One interpretation freezes the scored rewards for an update and optimizes behavior against them. When shared network parameters later change, the scorer may change too. This can be an intentional algorithm, but its update is not the full derivative in (20.20).
 
@@ -7062,10 +7068,10 @@ The cross-entropy identity (20.16), the policy-gradient property for a frozen re
 
 For one prefix, suppose the baseline score $B=\log p_{\bar\omega}(v\mid u)$ is identical for all sampled thoughts. Let their conditioned scores be $S_i$. Since $R_i=S_i-B$,
 
-$$
+```math
 R_i-\bar R=(S_i-B)-(\bar S-B)=S_i-\bar S.
-\tag{20.21}
-$$
+\qquad\text{(20.21)}
+```
 
 Thus, the common baseline cancels from a purely group-centered policy coefficient. It may still support reporting absolute improvement or an additional filtering or scaling step. To claim that it changes the centered coefficient, one must identify such an additional operation. This conclusion is an algebraic analysis of the objective.
 
@@ -7074,16 +7080,16 @@ Thus, the common baseline cancels from a purely group-centered policy coefficien
 
 For fixed $u,v$, define the marginal predictor
 
-$$
+```math
 \widetilde p(v\mid u)=\mathbb E_{c\sim\pi}[p_\omega(v\mid u,c)].
-$$
+```
 
 Concavity of the logarithm gives
 
-$$
+```math
 \mathbb E_c\log p_\omega(v\mid u,c)
 \leq\log\widetilde p(v\mid u).
-$$
+```
 
 Equality holds when all thoughts with positive probability assign the same probability to this $v$. Optimizing the expected sampled-thought log score can therefore be viewed as optimizing a lower bound on the marginal log score. An increase of a lower bound does not by itself imply that every finite update increases its upper-bounded quantity, especially when the scorer also changes.
 

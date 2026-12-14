@@ -25,78 +25,80 @@ python3 LLM-RL-Supplement/examples/toy_text_grid.py --check --plot --output /tmp
 
 ## 21.3 实验一：KL 正则策略优化与总体 DPO
 
+本实验检验两种优化过程的解析最优点与更新路径；第 21.4 节固定策略，检验随机梯度估计器的期望。两项实验的验证对象不同。
+
 ### 21.3.1 先给出可独立计算的正确答案
 
 仍采用三个回答与参考概率
 
-$$
+```math
 \pi_{\mathrm{ref}}=(0.5,0.25,0.25).
-$$
+```
 
 为了比较两条成功路线，本实验明确把优化奖励改为 $R=(2,1,0)$，取 $\beta=1$。原始导航成功指标仍然为 $(1,1,0)$。这两个量分别记录，防止把偏好分数当成任务成功率。
 
 由第 12 章，精确最优策略是
 
-$$
+```math
 \pi^*_i=\frac{\pi_{\mathrm{ref},i}e^{R_i}}
 {\sum_j\pi_{\mathrm{ref},j}e^{R_j}}
 \approx(0.79897261,0.14696280,0.05406459).
-\tag{21.1}
-$$
+\qquad\text{(21.1)}
+```
 
 随后用两种独立计算方式逼近它。第一种直接对
 
-$$
+```math
 J(\theta)=\sum_i\pi_{\theta,i}R_i
 -\beta\sum_i\pi_{\theta,i}\log\frac{\pi_{\theta,i}}{\pi_{\mathrm{ref},i}}
-\tag{21.2}
-$$
+\qquad\text{(21.2)}
+```
 
 求精确梯度。设
 
-$$
+```math
 f_i=R_i-\beta\log\frac{\pi_{\theta,i}}{\pi_{\mathrm{ref},i}},
-$$
+```
 
 则 softmax logit 梯度为
 
-$$
+```math
 \frac{\partial J}{\partial\theta_i}
 =\pi_{\theta,i}\left(f_i-\sum_j\pi_{\theta,j}f_j\right).
-\tag{21.3}
-$$
+\qquad\text{(21.3)}
+```
 
 第二种构造所有无序回答对，使用真实 Bradley–Terry 比较概率 $q_{ij}=\sigma(R_i-R_j)$。对每对使用总体二元交叉熵，而非随机抽取的一次偏好标签。令
 
-$$
+```math
 \Delta_{ij}=\beta\left[
 \log\frac{\pi_{\theta,i}}{\pi_{\mathrm{ref},i}}
 -\log\frac{\pi_{\theta,j}}{\pi_{\mathrm{ref},j}}\right],
-$$
+```
 
 其损失为
 
-$$
+```math
 \mathcal L_{ij}
 =-q_{ij}\log\sigma(\Delta_{ij})
 -(1-q_{ij})\log(1-\sigma(\Delta_{ij})).
-\tag{21.4}
-$$
+\qquad\text{(21.4)}
+```
 
 训练目标对三个无序回答对等权平均，每对权重均为 $1/3$：
 
-$$
+```math
 \mathcal L_{\mathrm{DPO}}(\theta)
 =\frac13\left(\mathcal L_{AB}+\mathcal L_{AC}+\mathcal L_{BC}\right).
-$$
+```
 
 后文报告的学习率作用于这个平均损失。由于 $\log\pi_i-\log\pi_j=\theta_i-\theta_j$，每对的梯度可简化为
 
-$$
+```math
 \nabla_\theta\mathcal L_{ij}
 =\beta[\sigma(\Delta_{ij})-q_{ij}](e_i-e_j),
-\tag{21.5}
-$$
+\qquad\text{(21.5)}
+```
 
 其中 $e_i$ 是第 $i$ 个单位向量。这使我们可以不依赖自动微分，单独检查梯度。
 
@@ -120,19 +122,19 @@ $$
 
 恢复二值任务奖励 $R=(1,1,0)$，使用固定策略 $(0.5,0.25,0.25)$。真实 logit 梯度由第 11 章得到：
 
-$$
+```math
 g=(0.125,0.0625,-0.1875).
-\tag{21.6}
-$$
+\qquad\text{(21.6)}
+```
 
 取组大小 $K=4$，独立抽取各条回答，共有 $3^4=81$ 个有序组。记一组为 $\mathsf g=(i_1,i_2,i_3,i_4)\in\lbrace A,B,C\rbrace ^4$，其概率为 $P(\mathsf g)=\prod_{k=1}^4\pi_{i_k}$。给定该组优势 $A_k(\mathsf g)$，逐组枚举
 
-$$
+```math
 \widehat g(\mathsf g)=\frac14\sum_{k=1}^4
  A_k(\mathsf g)(e_{i_k}-\pi),\qquad
 \mathbb E[\widehat g]=\sum_{\mathsf g\in\{A,B,C\}^4}
  P(\mathsf g)\widehat g(\mathsf g).
-$$
+```
 
 例如，$(A,B,C,C)$ 的概率为 $(1/2)(1/4)^3=1/128$，奖励为 $(1,1,0,0)$，均值和总体标准差均为 $1/2$。标准化后的优势为 $(1,1,-1,-1)$，该组估计为 $(1/4,1/4,-1/2)$，对上述总和的贡献为 $(1/512,1/512,-1/256)$。对全部有序组重复这个计算，就能得到精确期望，无需用大量随机样本近似。
 
@@ -159,24 +161,24 @@ $$
 
 若第二步是任务真实终止，末端价值为零：
 
-$$
+```math
 \delta_2=1-0.7=0.3,\quad
 \delta_1=0+0.7-0.4=0.3,
-$$
+```
 
-$$
+```math
 \widehat A_2=0.3,\qquad
 \widehat A_1=0.3+0.9(0.3)=0.57.
-\tag{21.7}
-$$
+\qquad\text{(21.7)}
+```
 
 若只是采集窗口结束，任务定义允许继续，且末端 bootstrap value 为 0.5，则
 
-$$
+```math
 \delta_2=1+0.5-0.7=0.8,\qquad
 (\widehat A_1,\widehat A_2)=(1.02,0.8).
-\tag{21.8}
-$$
+\qquad\text{(21.8)}
+```
 
 两种结果都可以正确，取决于任务定义。如果 token 预算本身就是环境规定的终止条件，应按终止处理；如果只是训练系统切分轨迹，应按可继续的状态处理。给每种“超时”统一贴一个标记会丢失这个区别。
 
@@ -184,11 +186,11 @@ $$
 
 采用第 19 章的两个动作例子，行为策略 $\mu=(0.8,0.2)$，目标策略 $\pi=(0.4,0.6)$，奖励为 $(0,1)$。行为分布下的奖励是 0.2，目标分布下是 0.6。精确权重为 $(0.5,3)$，所以
 
-$$
+```math
 \mathbb E_\mu\left[\frac\pi\mu R\right]
 =0.8(0.5)(0)+0.2(3)(1)=0.6.
-\tag{21.9}
-$$
+\qquad\text{(21.9)}
+```
 
 把权重上限裁成 1，未归一化估计则变为 0.2。V-trace 的固定点策略分析又是另一个对象：上限 1 时，其有效概率质量与 $\min(\mu,\pi)=(0.4,0.2)$ 成正比，归一化为 $(2/3,1/3)$。不能把未归一化裁剪估计的数值与这个有效策略的价值混为同一个量。
 
@@ -212,20 +214,20 @@ $$
 
 对一个输入，若每次独立采样成功的概率为 $p$，则 $k$ 次中至少一次成功的概率是
 
-$$
+```math
 \mathrm{pass}@k=1-(1-p)^k.
-\tag{21.10}
-$$
+\qquad\text{(21.10)}
+```
 
 这描述候选集合是否包含成功答案。部署系统还需要从候选中挑选答案；若选择器不能识别成功结果，最终输出的成功率可能更低。因此应分别测候选覆盖与实际选择结果。
 
 当每题采样 $n$ 个结果，其中 $c$ 个成功，常用估计器为 [1]
 
-$$
+```math
 \widehat{\mathrm{pass}@k}
 =1-\frac{\binom{n-c}{k}}{\binom nk},\qquad n\geq k.
-\tag{21.11}
-$$
+\qquad\text{(21.11)}
+```
 
 右侧分式的组合意义是：从 $n$ 个样本中均匀取 $k$ 个，全部失败的比例；用 1 减去这个比例，才得到至少成功一次的比例。若 $n-c<k$，失败组合数为零。
 

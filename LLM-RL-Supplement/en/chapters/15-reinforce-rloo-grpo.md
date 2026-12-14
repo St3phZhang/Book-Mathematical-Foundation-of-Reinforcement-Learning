@@ -18,23 +18,23 @@ Throughout the initial derivations, the reward function $R(x,y)$ is fixed during
 
 Given a prompt $x$, let the policy generate a response
 
-$$
+```math
 y=(a_1,\ldots,a_T),\qquad
 \pi_\theta(y\mid x)=\prod_{t=1}^{T}\pi_\theta(a_t\mid s_t),
 \quad s_t=(x,a_{<t}).
-\tag{15.1}
-$$
+\qquad\text{(15.1)}
+```
 
 The length $T$ counts all actions actually sampled, including EOS when it occurs. Fix $x$ for the moment, and consider
 
-$$
+```math
 J_x(\theta)=\sum_y\pi_\theta(y\mid x)R(x,y).
-\tag{15.2}
-$$
+\qquad\text{(15.2)}
+```
 
 Assume that differentiation can be interchanged with summation and that the score is defined on the sampled support. For the finite examples in this chapter, strictly positive softmax probabilities satisfy these conditions. Applying $\nabla p=p\nabla\log p$ gives
 
-$$
+```math
 \begin{aligned}
 \nabla_\theta J_x
 &=\sum_y \pi_\theta(y\mid x)R(x,y)
@@ -43,8 +43,8 @@ $$
   \left[R(x,y)\sum_{t=1}^{T}
   \nabla_\theta\log\pi_\theta(a_t\mid s_t)\right].
 \end{aligned}
-\tag{15.3}
-$$
+\qquad\text{(15.3)}
+```
 
 Taking the expectation over $x\sim\mathcal D$ gives the gradient for the training distribution. Equation (15.3) also explains how discrete generation can be used in gradient-based learning. We sample tokens, evaluate their reward, and differentiate their log probabilities. We do not differentiate through the discrete sampling operation or the verifier.
 
@@ -52,11 +52,11 @@ Taking the expectation over $x\sim\mathcal D$ gives the gradient for the trainin
 
 Suppose the navigation response is **R D STOP**, and its final success reward is $1$. Its contribution in (15.3) is
 
-$$
+```math
 \nabla\log\pi_\theta(R\mid x)
 +\nabla\log\pi_\theta(D\mid x,R)
 +\nabla\log\pi_\theta(STOP\mid x,R,D).
-$$
+```
 
 All three coefficients are the same, but the actions and conditioning prefixes differ. Increasing the probability of the successful response involves all three conditional distributions.
 
@@ -64,12 +64,12 @@ This estimator is valid in expectation. A single successful response, however, d
 
 If rewards are available at intermediate steps, causality allows us to use the return from the current action onward:
 
-$$
+```math
 G_t=\sum_{u=t}^{T}r_u,
 \qquad
 g=\sum_tG_t\nabla\log\pi_\theta(a_t\mid s_t).
-\tag{15.4}
-$$
+\qquad\text{(15.4)}
+```
 
 To see why, condition on the history before $a_t$. Past rewards are already determined, while the conditional expectation of $\nabla\log\pi_\theta(a_t\mid s_t)$ is zero. Their contribution to the expected gradient therefore vanishes. With only a terminal task reward, every $G_t$ equals $R$. With a token-level KL penalty, the remaining accumulated penalty generally differs between positions.
 
@@ -85,25 +85,25 @@ Return to the three navigation responses used throughout the supplement:
 
 For this calculation, represent the three complete responses by a softmax policy with logits $z_A,z_B,z_C$:
 
-$$
+```math
 p_j=\frac{e^{z_j}}{\sum_ke^{z_k}}.
-$$
+```
 
 The expected reward is $J=0.5+0.25=0.75$. Since
 
-$$
+```math
 \frac{\partial\log p_i}{\partial z_j}
 =\mathbf1\{i=j\}-p_j,
-$$
+```
 
 we obtain
 
-$$
+```math
 \frac{\partial J}{\partial z_j}=p_j(R_j-J),
 \qquad
 \nabla_zJ=(0.125,\ 0.0625,\ -0.1875).
-\tag{15.5}
-$$
+\qquad\text{(15.5)}
+```
 
 Both successful responses should receive an increase in their logits, and the unsuccessful response should receive a decrease. This exact vector gives us a reference for examining stochastic estimators.
 
@@ -113,19 +113,19 @@ A gradient calculated from one random sample need not equal (15.5). Such a discr
 
 Let $b(x)$ be independent of the current random response $y$, conditional on $x$. Then
 
-$$
+```math
 \mathbb E_y[\nabla\log\pi_\theta(y\mid x)]
 =\sum_y\nabla\pi_\theta(y\mid x)
 =\nabla1=0.
-$$
+```
 
 It follows that
 
-$$
+```math
 \mathbb E_y[(R(x,y)-b(x))\nabla\log\pi_\theta(y\mid x)]
 =\nabla J_x.
-\tag{15.6}
-$$
+\qquad\text{(15.6)}
+```
 
 This is the response-level form of baseline invariance from Chapter 10. Subtracting a baseline expresses the reward relative to a reference value while preserving the expected gradient.
 
@@ -133,21 +133,21 @@ A baseline can be obtained from a moving average, other responses to the same pr
 
 A common loss implementation is therefore
 
-$$
+```math
 L_{\mathrm{RF}}=-\frac1N\sum_{i=1}^{N}
 \mathrm{sg}(R_i-b_i)\log\pi_\theta(y_i\mid x_i),
-\tag{15.7}
-$$
+\qquad\text{(15.7)}
+```
 
 where $\mathrm{sg}$ retains the value of an expression and stops its gradient. Minimizing this loss follows the estimated reward gradient in the ascent direction.
 
 If a baseline leaves the mean unchanged, why introduce it? Consider again the three-response example. Write the single-sample logit gradient as $g_b=(R-b)(e_y-p)$, where $e_y$ is the one-hot vector for the sampled response. Direct enumeration gives
 
-$$
+```math
 \mathrm{tr}\,\mathrm{Cov}(g_b)
 =\mathbb E\|g_b\|^2-\|\mathbb E g_b\|^2
 =0.3515625-0.8125b+0.625b^2.
-$$
+```
 
 | Baseline $b$ | Mean gradient | Total variance |
 |---|---|---:|
@@ -158,9 +158,9 @@ $$
 
 For example, the squared norm of the gradient when $y_A$ is sampled is
 
-$$
+```math
 (1-b)^2\|(0.5,-0.25,-0.25)\|^2=0.375(1-b)^2.
-$$
+```
 
 The other two outcomes are treated similarly and then weighted by their probabilities. A suitable baseline makes finite-sample estimates less dispersed. A poorly chosen baseline can increase their variance. Baseline invariance establishes the mean; a separate variance calculation determines usefulness.
 
@@ -169,22 +169,22 @@ The other two outcomes are treated similarly and then weighted by their probabil
 
 Fix $x$ and write $u(y)=\nabla\log\pi_\theta(y\mid x)$. Since a baseline leaves the mean gradient unchanged, minimizing the trace of the gradient covariance is equivalent to minimizing
 
-$$
+```math
 F(b)=\mathbb E[(R-b)^2\|u\|^2].
-$$
+```
 
 Differentiating with respect to the scalar $b$ gives
 
-$$
+```math
 F'(b)=2b\mathbb E\|u\|^2-2\mathbb E[R\|u\|^2].
-$$
+```
 
 If $\mathbb E\Vert u\Vert ^2>0$, then $F''(b)=2\mathbb E\Vert u\Vert ^2>0$, and the unique minimizer is
 
-$$
+```math
 b^*(x)=\frac{\mathbb E[R\|u\|^2]}{\mathbb E[\|u\|^2]}.
-\tag{15.8}
-$$
+\qquad\text{(15.8)}
+```
 
 Thus the optimal scalar baseline weights rewards by the squared norm of their score gradients. It equals the ordinary mean reward when $\mathrm{Cov}(R,\Vert u\Vert ^2)=0$; a constant score-gradient norm is one sufficient condition.
 
@@ -201,10 +201,10 @@ Equation (15.8) is derived here for a response-level estimator. The broader theo
 
 ReMax [5] uses a separately decoded greedy response:
 
-$$
+```math
 b(x)=R(x,y_{\mathrm{greedy}}).
-\tag{15.9}
-$$
+\qquad\text{(15.9)}
+```
 
 At fixed parameters and with deterministic tie breaking, this baseline is independent of the random response used for the score gradient. It therefore satisfies (15.6) when its gradient is stopped. A successful greedy response gives a failed sampled response a negative coefficient; a failed greedy response leaves a sampled success with a positive coefficient. The extra generation has a cost and does not guarantee variance reduction. It is not an additional on-policy sample. This optional research example teaches the baseline condition; no important-model adoption is assumed.
 
@@ -214,28 +214,28 @@ At fixed parameters and with deterministic tie breaking, this baseline is indepe
 
 For one prompt $x$, independently sample $K\ge2$ responses $y_1,\ldots,y_K$ and obtain rewards $R_1,\ldots,R_K$. Exclude the current response when constructing its baseline:
 
-$$
+```math
 b_{-i}=\frac1{K-1}\sum_{j\ne i}R_j,
 \qquad
 \widehat A_i^{\mathrm{LOO}}=R_i-b_{-i}.
-\tag{15.10}
-$$
+\qquad\text{(15.10)}
+```
 
 The resulting estimator is
 
-$$
+```math
 \widehat g_{\mathrm{LOO}}
 =\frac1K\sum_{i=1}^{K}\widehat A_i^{\mathrm{LOO}}
 \nabla\log\pi_\theta(y_i\mid x).
-\tag{15.11}
-$$
+\qquad\text{(15.11)}
+```
 
 LOO stands for *leave one out*. Excluding response $i$ makes its baseline independent of that response, conditional on the prompt. To verify the argument, let $u_i=\nabla\log\pi_\theta(y_i\mid x)$. For $j\ne i$,
 
-$$
+```math
 \mathbb E[R_ju_i\mid x]
 =\mathbb E[R_j\mid x]\mathbb E[u_i\mid x]=0.
-$$
+```
 
 Each summand therefore retains the correct expected gradient, and so does their average.
 
@@ -245,18 +245,18 @@ This conclusion assumes independent on-policy sampling, a fixed reward, and the 
 
 Let $\bar R=K^{-1}\sum_iR_i$. Simple algebra gives
 
-$$
+```math
 R_i-b_{-i}=\frac{K}{K-1}(R_i-\bar R).
-\tag{15.12}
-$$
+\qquad\text{(15.12)}
+```
 
 Consequently, subtracting the mean that includes the current response, without the correction factor, yields
 
-$$
+```math
 \mathbb E\left[\frac1K\sum_i(R_i-\bar R)u_i\right]
 =\frac{K-1}{K}\nabla J_x.
-\tag{15.13}
-$$
+\qquad\text{(15.13)}
+```
 
 For fixed $K$, the discrepancy is a common multiplicative factor and can often be absorbed into the learning rate. Nevertheless, the numerical gradient is not an unbiased estimate of $\nabla J_x$. If group size differs between prompts, the factor changes their relative weights. Dividing by a random group standard deviation introduces a further change that this proof does not cover.
 
@@ -273,12 +273,12 @@ Suppose four independent draws produce $y_A,y_B,y_C,y_C$, with rewards $(1,1,0,0
 
 The four RLOO coefficients sum to zero. Since $\nabla_z\log p_i=e_i-p$, the common $-p$ terms cancel, leaving
 
-$$
+```math
 \widehat g_{\mathrm{LOO}}=(1/6,1/6,-1/3),
 \qquad
 \widehat g_{\mathrm{centered}}=(1/8,1/8,-1/4).
-\tag{15.14}
-$$
+\qquad\text{(15.14)}
+```
 
 The factor between the two is $4/3$, as predicted by (15.12). Neither sample vector equals the exact gradient in (15.5). Averaging the RLOO estimator over all possible groups, with their probabilities, recovers that gradient.
 
@@ -304,13 +304,13 @@ Multiple updates on the same generated batch use old-policy data after the first
 
 The original GRPO formulation samples several responses to each prompt and replaces the value network by group centering and standardization [2]. Later recipes can change these components: DeepSeek-V3.2 explicitly uses centered rewards without the group standard-deviation factor [11]. We first analyze the original formula, so that such changes can be understood rather than hidden by the common name. For unambiguous calculations, we use the population standard deviation:
 
-$$
+```math
 \bar R=\frac1K\sum_iR_i,\qquad
 \sigma_R=\sqrt{\frac1K\sum_i(R_i-\bar R)^2},
 \qquad
 \widehat A_i=\frac{R_i-\bar R}{\sigma_R+\varepsilon_{\mathrm{num}}}.
-\tag{15.15}
-$$
+\qquad\text{(15.15)}
+```
 
 An implementation that uses $K-1$ in the variance denominator obtains different coefficients. The convention must be stated.
 
@@ -318,27 +318,27 @@ For the terminal-reward variant, the same $\widehat A_i$ is assigned to every ge
 
 Freeze the sampling snapshot $\pi_{\mathrm{old}}$ and define
 
-$$
+```math
 \rho_{i,t}(\theta)=
 \frac{\pi_\theta(a_{i,t}\mid s_{i,t})}
      {\pi_{\mathrm{old}}(a_{i,t}\mid s_{i,t})},
 \quad
 \ell_\epsilon(\rho,A)=
 \min\{\rho A,\mathrm{clip}(\rho,1-\epsilon,1+\epsilon)A\}.
-\tag{15.16}
-$$
+\qquad\text{(15.16)}
+```
 
 A form of the original GRPO surrogate is
 
-$$
+```math
 J_{\mathrm{GRPO}}
 =\mathbb E_{x,\,y_{1:K}\sim\pi_{\mathrm{old}}}
 \left[
 \frac1K\sum_i\frac1{T_i}\sum_{t=1}^{T_i}
 \left\{\ell_\epsilon(\rho_{i,t},\mathrm{sg}(\widehat A_i))
 -\beta\widehat k_{i,t}\right\}\right].
-\tag{15.17}
-$$
+\qquad\text{(15.17)}
+```
 
 Four distinct decisions appear in this expression: a group-relative coefficient, a token-level ratio, an average within each response, and regularization toward a reference policy. Chapter 16 will vary these decisions one at a time.
 
@@ -348,13 +348,13 @@ For $(1,1,0,0)$, the group mean and population standard deviation are both $0.5$
 
 For a binary-reward group with success fraction $\hat p\in(0,1)$,
 
-$$
+```math
 \sigma_R=\sqrt{\hat p(1-\hat p)},\qquad
 \widehat A_{\mathrm{success}}=\sqrt{\frac{1-\hat p}{\hat p}},
 \quad
 \widehat A_{\mathrm{failure}}=-\sqrt{\frac{\hat p}{1-\hat p}}.
-\tag{15.18}
-$$
+\qquad\text{(15.18)}
+```
 
 A successful response receives a larger positive coefficient in a group with fewer successes. This may be useful for learning from difficult prompts, but it changes the weighting of prompts and samples. It does not by itself establish lower variance or a closer approximation to the original expected-reward gradient.
 
@@ -364,21 +364,21 @@ A large coefficient for a rare successful response also does not imply a large e
 
 DeepSeekMath uses the following nonnegative sample expression:
 
-$$
+```math
 \widehat k_{i,t}=u_{i,t}-\log u_{i,t}-1,
 \qquad
 u_{i,t}=\frac{\pi_{\mathrm{ref}}(a_{i,t}\mid s_{i,t})}
               {\pi_\theta(a_{i,t}\mid s_{i,t})}.
-\tag{15.19}
-$$
+\qquad\text{(15.19)}
+```
 
 The inequality $u-1\ge\log u$ establishes nonnegativity. At a fixed state, suppose that the current and reference policies have the same finite support and are strictly positive there. If $a\sim\pi_\theta(\cdot\mid s)$, then
 
-$$
+```math
 \mathbb E_{a\sim\pi_\theta}[u-\log u-1]
 =D_{\mathrm{KL}}(\pi_\theta(\cdot\mid s)\|\pi_{\mathrm{ref}}(\cdot\mid s)).
-\tag{15.20}
-$$
+\qquad\text{(15.20)}
+```
 
 Indeed, $\mathbb E_{\pi_\theta}u=\sum_a\pi_{\mathrm{ref}}(a\mid s)=1$. The common-support condition matters: if the reference puts probability outside the current policy's support, this equality for $\mathbb E u$ fails.
 
@@ -389,14 +389,14 @@ GRPO generally reuses samples from $\pi_{\mathrm{old}}$. After the policy change
 
 At a fixed state, write $p_\theta(a)=\pi_\theta(a\mid s)$ and $q(a)=\pi_{\mathrm{ref}}(a\mid s)$, with common finite, strictly positive support. For an already sampled action,
 
-$$
+```math
 \nabla_\theta(u-\log u-1)
 =(1-u)\nabla_\theta\log p_\theta(a).
-$$
+```
 
 Even if that action was sampled from the current $p_\theta$, the expectation of this direct derivative is
 
-$$
+```math
 \begin{aligned}
 \mathbb E_{p_\theta}[\nabla_\theta\widehat k]
 &=\mathbb E_{p_\theta}[\nabla_\theta\log p_\theta]
@@ -404,16 +404,16 @@ $$
 &=-\mathbb E_q[\nabla_\theta\log p_\theta]
 =\nabla_\theta D_{\mathrm{KL}}(q\|p_\theta).
 \end{aligned}
-$$
+```
 
 This generally differs from $\nabla_\theta D_{\mathrm{KL}}(p_\theta\Vert q)$. The total derivative of the expectation in (15.20) also includes a score term:
 
-$$
+```math
 \nabla_\theta\mathbb E_{p_\theta}[\widehat k]
 =\mathbb E_{p_\theta}\left[
 \nabla_\theta\widehat k+
 \widehat k\nabla_\theta\log p_\theta\right].
-$$
+```
 
 These identities are derived here to distinguish the estimated value from the implemented gradient. They do not assert that the original GRPO surrogate is an exact gradient of the current-policy forward KL. With old-policy samples, even the reverse-KL identity for the direct derivative must be reexamined using the actual sample distribution.
 
@@ -423,7 +423,7 @@ For a small vocabulary, an educational implementation can calculate the conditio
 
 DeepSeek-V3.2 addresses this concrete implementation issue by multiplying the sampled KL expression by the current-to-behavior token ratio before differentiating it [11]. The ratio must participate in this differentiation. To see why, keep the prefix $s$ fixed and write $p_\theta=\pi_\theta(\cdot\mid s)$ and $q=\pi_{\mathrm{ref}}(\cdot\mid s)$. Let $\mu$ be the frozen behavior distribution, with the same strictly positive finite support as both. Define $w=p_\theta/\mu$. Then
 
-$$
+```math
 \begin{aligned}
 \mathbb E_{a\sim\mu}[w\widehat k]
 &=D_{\mathrm{KL}}(p_\theta\|q),\\
@@ -431,7 +431,7 @@ $$
 &=w\log\frac{p_\theta(a)}{q(a)}
 \nabla_\theta\log p_\theta(a).
 \end{aligned}
-$$
+```
 
 The second line follows by writing $w\widehat k=[q+p_\theta\log(p_\theta/q)-p_\theta]/\mu$ before differentiating. Averaging that derivative under the frozen $\mu$ gives the forward-KL gradient. Replacing $w$ by $\mathrm{sg}(w)$ preserves the forward value but loses this result: it leaves the direct derivative analyzed above, reweighted to $p_\theta$.
 
@@ -473,11 +473,11 @@ If every response in a group receives the same reward, then every centered rewar
 
 For a prompt whose independent responses succeed with probability $p$, a binary-reward group contains both successes and failures with probability
 
-$$
+```math
 P_{\mathrm{informative}}
 =1-p^K-(1-p)^K.
-\tag{15.21}
-$$
+\qquad\text{(15.21)}
+```
 
 For $p=0.1$ and $K=4$, this probability is $0.3438$. Increasing $K$ to $8$ raises it to approximately $0.5695$, while doubling the number of generated responses. If $p=0$, no finite group size can produce a success. Improving the initial policy, the curriculum, the sampling distribution, or the feedback may then be necessary.
 
@@ -490,7 +490,7 @@ An all-success group can still contain meaningful differences in length or tool 
 
 A basic REINFORCE++ version [4] constructs returns and standardizes over valid tokens in a global batch:
 
-$$
+```math
 \widetilde G_{i,t}=R_i-\beta\sum_{u=t}^{T_i}
 \log\frac{\pi_{\mathrm{old}}(a_{i,u}\mid s_{i,u})}
               {\pi_{\mathrm{ref}}(a_{i,u}\mid s_{i,u})},
@@ -498,8 +498,8 @@ $$
 \widehat A_{i,t}=
 \frac{\widetilde G_{i,t}-m_{\mathrm{batch}}}
      {s_{\mathrm{batch}}+\varepsilon_{\mathrm{num}}}.
-\tag{15.22}
-$$
+\qquad\text{(15.22)}
+```
 
 It uses a PPO-style clipped surrogate without a critic. The baseline variant additionally centers rewards within prompts. Batch statistics couple prompts, and token statistics give longer responses more entries; neither guarantees an unbiased estimate. The general lesson is to specify the normalization population and sampling budget. The named variant is research reading, with no representative-model adoption established by the sources used here.
 
@@ -555,11 +555,11 @@ Let $R_\theta(y)=R_0(y)-\beta\log[\pi_\theta(y\mid x)/\pi_{\mathrm{ref}}(y\mid x
 
 **Solution.** First take the total derivative:
 
-$$
+```math
 \nabla\mathbb E_{\pi_\theta}R_\theta
 =\mathbb E_{\pi_\theta}
 [R_\theta\nabla\log\pi_\theta+\nabla R_\theta].
-$$
+```
 
 The second term is $-\beta\mathbb E_{\pi_\theta}[\nabla\log\pi_\theta]=0$. Thus the score term remains correct under on-policy sampling and the stated support and differentiability conditions. This cancellation does not hold for an arbitrary parameter-dependent reward. Old-policy samples and alternative KL expressions require their own analysis.
 

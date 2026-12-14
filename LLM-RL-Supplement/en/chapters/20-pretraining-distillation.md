@@ -16,29 +16,29 @@ Initialization is another separate choice. Training from random parameters, cont
 
 Fix an input $x$. Generate $y$ using $\pi_{\mathrm{old}}$, and accept it with probability $a(x,y)\in[0,1]$. The acceptance rate is
 
-$$
+```math
 Z(x)=\sum_y\pi_{\mathrm{old}}(y\mid x)a(x,y).
-\tag{20.1}
-$$
+\qquad\text{(20.1)}
+```
 
 If $Z(x)>0$, the conditional distribution of accepted responses is
 
-$$
+```math
 q(y\mid x,\mathrm{accept})=
 \frac{\pi_{\mathrm{old}}(y\mid x)a(x,y)}{Z(x)}.
-\tag{20.2}
-$$
+\qquad\text{(20.2)}
+```
 
 This is the conditional-probability formula. The numerator is the probability of generating $y$ and accepting it; the denominator is the probability of acceptance. For a binary correctness verifier, one can take $a(x,y)=R(x,y)$.
 
 Now apply SFT to accepted responses. Use the sum of token log probabilities for each complete response, without an additional response-length divisor. The ideal population loss is
 
-$$
+```math
 \mathcal L_{\mathrm{accepted}}(\theta)
 =-\mathbb E_{y\sim q}\log\pi_\theta(y\mid x)
 =H(q)+D_{\mathrm{KL}}(q\Vert\pi_\theta).
-\tag{20.3}
-$$
+\qquad\text{(20.3)}
+```
 
 With adequate model capacity and exact optimization, the new policy approaches $q$. If acceptance means true binary success, $q$ assigns mass only to successful responses. This explains the improvement in the ideal filtering problem. A general acceptance function need not have this property: one that rewards formatting while overlooking correctness may reduce actual success.
 
@@ -48,10 +48,10 @@ The accepted distribution also inherits the old policy's support restriction. A 
 
 Use the three Chapter 11 responses, with old probabilities $(0.5,0.25,0.25)$ and binary rewards $(1,1,0)$. The acceptance rate is $Z=0.75$, giving
 
-$$
+```math
 q=(2/3,\ 1/3,\ 0).
-\tag{20.4}
-$$
+\qquad\text{(20.4)}
+```
 
 Exact imitation would raise success to one while retaining the original $2:1$ ratio between the two successful routes. A success label supplies no preference between them. A finite-logit softmax can approach, but cannot attain, the exact zero in (20.4).
 
@@ -61,31 +61,31 @@ If $Z(x)=0$ for a task, filtering produces no examples for it. If accepted respo
 
 For a fixed input, write $J(\theta)=\mathbb E_{y\sim\pi_\theta}[R(x,y)]$. Freeze a sampling snapshot and define
 
-$$
+```math
 F(\theta;\theta_{\mathrm{old}})
 =\mathbb E_{y\sim\pi_{\mathrm{old}}}
 [R(x,y)\log\pi_\theta(y\mid x)].
-\tag{20.5}
-$$
+\qquad\text{(20.5)}
+```
 
 When $a=R$ is a valid acceptance probability and $Z(x)>0$,
 
-$$
+```math
 F(\theta;\theta_{\mathrm{old}})
 =Z(x)\mathbb E_q\log\pi_\theta(y\mid x)
 =-Z(x)\mathcal L_{\mathrm{accepted}}(\theta).
-$$
+```
 
 The snapshot determines $Z(x)$, so it is constant during this update. Minimizing the accepted-data loss maximizes $F/Z(x)$. For one input this is a fixed scale. Averaging individually normalized losses equally across inputs introduces task-dependent weights $1/Z(x)$.
 
 At $\theta=\theta_{\mathrm{old}}$, with a parameter-independent reward,
 
-$$
+```math
 \left.\nabla_\theta F\right|_{\theta_{\mathrm{old}}}
 =\mathbb E_{\pi_{\mathrm{old}}}[R\nabla_\theta\log\pi_\theta]
 =\left.\nabla_\theta J\right|_{\theta_{\mathrm{old}}}.
-\tag{20.6}
-$$
+\qquad\text{(20.6)}
+```
 
 In the grid example, the ascent gradient of accepted-data log likelihood with respect to the three softmax logits is $q-\pi_{\mathrm{old}}=(1/6,1/12,-1/4)$. The reward gradient is $(1/8,1/16,-3/16)$; dividing it by $Z=3/4$ gives exactly the accepted-data gradient. This verifies the stated scale without identifying the two loss values.
 
@@ -93,21 +93,23 @@ This equality holds at the sampling snapshot. After several epochs on fixed samp
 
 ## 20.3 STaR and ReST: Feeding generated data into the next iteration
 
+The question now is what repeated generate–filter–fit steps improve. We first derive a single-task lower bound, then distinguish task averaging from pooling accepted data. Initialization and validation specify how the idealized cycle is implemented.
+
 STaR generates rationales and answers, retains trajectories with correct answers, and fine-tunes on them. For initially incorrect answers, its original procedure also attempts to generate a rationale while conditioning on the known correct answer. This rationalization step uses additional answer information and should be recorded explicitly. [1]
 
 ReST separates generation from improvement. [10] $\mathrm{ReST}^{\mathrm{EM}}$ develops an expectation-maximization interpretation of this alternating structure. [2] We derive a simple conditional-acceptance version to make the normalization visible.
 
 Let $O=1$ mean that a response is accepted, with probability $a(x,y)$. Consider
 
-$$
+```math
 \log P_\theta(O=1\mid x)
 =\log\sum_y\pi_\theta(y\mid x)a(x,y).
-\tag{20.7}
-$$
+\qquad\text{(20.7)}
+```
 
 For a distribution $q(y\mid x)$ covering the relevant accepted support, Jensen's inequality gives
 
-$$
+```math
 \begin{aligned}
 \log P_\theta(O=1\mid x)
 &=\log\mathbb E_q\left[
@@ -115,18 +117,18 @@ $$
 &\geq\mathbb E_q\left[
 \log\pi_\theta(y\mid x)+\log a(x,y)-\log q(y\mid x)\right].
 \end{aligned}
-\tag{20.8}
-$$
+\qquad\text{(20.8)}
+```
 
 With binary acceptance, $q$ places mass only on accepted responses, so it does not average $\log0$. The E-step sets $q$ to the accepted posterior (20.2) under the old policy. The M-step fixes $q$ and maximizes $\mathbb E_q\log\pi_\theta$. Thus, generation, filtering, and supervised updating arise from the bound. With changing support, the bound remains useful but the displayed equality requires care; the full-support softmax setting avoids that issue on finite accepted outcomes.
 
 Why choose that posterior in the E-step? Denote the right-hand side of (20.8) by $\mathcal B(\theta,q)$ and the accepted posterior under the current policy by $q_\theta$. For compatible support and $Z_\theta(x)>0$,
 
-$$
+```math
 \log Z_\theta(x)-\mathcal B(\theta,q)
 =\mathbb E_q\log\frac{q(y\mid x)}{q_\theta(y\mid x)}
 =D_{\mathrm{KL}}(q\Vert q_\theta)\geq0.
-$$
+```
 
 Taking $q=q_{\mathrm{old}}$ makes the bound tight at the old policy. Increasing this bound with fixed $q$ in the M-step therefore raises a lower bound that started at the old log acceptance rate. This is the mathematical link between the two steps.
 
@@ -134,13 +136,13 @@ An ideal EM improvement argument requires appropriately exact or improving steps
 
 For a fixed task distribution $\mathcal D$, averaging (20.7) gives an M-step of the form
 
-$$
+```math
 \max_\theta\ \mathbb E_{x\sim\mathcal D}\left[
 \frac1{Z_{\mathrm{old}}(x)}
 \mathbb E_{y\sim\pi_{\mathrm{old}}(\cdot\mid x)}
 [a(x,y)\log\pi_\theta(y\mid x)]\right].
-\tag{20.8a}
-$$
+\qquad\text{(20.8a)}
+```
 
 The outer objective is $\mathbb E_x[\log Z_\theta(x)]$, which differs from average success $\mathbb E_x[Z_\theta(x)]$. Suppose two equally weighted tasks change their success probabilities from $(0.9,0.1)$ to $(0.5,0.25)$. Average log success rises from $\tfrac12\log0.09$ to $\tfrac12\log0.125$, while average success falls from $0.5$ to $0.375$. This example compares objectives; it does not claim that an EM update must follow that path. For a single task with $Z>0$, monotonicity of the logarithm makes the two objectives equivalent. Shared parameters and multiple tasks require the distinction.
 
@@ -170,12 +172,12 @@ The initialization can be the previous model or a fixed base model. These choice
 
 Let $\pi_T$ be a teacher and $\pi_\theta$ a student. Sampling complete responses from the teacher and training the student to imitate them gives
 
-$$
+```math
 \mathcal L_{\mathrm{seqKD}}
 =-\mathbb E_x\mathbb E_{y\sim\pi_T(\cdot\mid x)}
 \log\pi_\theta(y\mid x).
-\tag{20.9}
-$$
+\qquad\text{(20.9)}
+```
 
 At fixed $x$, this differs from $D_{\mathrm{KL}}(\pi_T\Vert\pi_\theta)$ only by the teacher entropy. Kim and Rush formulate this sequence-level distillation objective; their practical method uses a beam-search approximation to the teacher's mode. [9] Equation (20.9) describes the population objective or sampling version. Selecting a decoded mode is a further approximation with a different generated-data distribution.
 
@@ -185,12 +187,12 @@ Teacher responses can include reasoning, tool calls, or verified answers. If the
 
 When teacher and student share an action vocabulary and the teacher distribution is available at a prefix $s$, a token-level objective is
 
-$$
+```math
 D_{\mathrm{KL}}(\pi_T(\cdot\mid s)\Vert\pi_\theta(\cdot\mid s))
 =\sum_a\pi_T(a\mid s)
 \log\frac{\pi_T(a\mid s)}{\pi_\theta(a\mid s)}.
-\tag{20.10}
-$$
+\qquad\text{(20.10)}
+```
 
 The teacher supplies information about several possible tokens rather than only one discrete label. Temperature distillation scales the logits before forming these distributions. The teacher and student temperatures and the loss-scaling convention must be stated. [6]
 
@@ -201,7 +203,7 @@ Reversing the direction to $D_{\mathrm{KL}}(\pi_\theta\Vert\pi_T)$ weights discr
 
 Using the autoregressive factorization from Chapter 11,
 
-$$
+```math
 \begin{aligned}
 D_{\mathrm{KL}}(\pi_T(y\mid x)\Vert\pi_\theta(y\mid x))
 &=\mathbb E_{y\sim\pi_T}\sum_{t=1}^{T}
@@ -209,7 +211,7 @@ D_{\mathrm{KL}}(\pi_T(y\mid x)\Vert\pi_\theta(y\mid x))
 &=\sum_t\mathbb E_{s_t\text{ reached under }\pi_T}
 D_{\mathrm{KL}}(\pi_T(\cdot\mid s_t)\Vert\pi_\theta(\cdot\mid s_t)).
 \end{aligned}
-$$
+```
 
 The final expectation uses the teacher's unnormalized probability of reaching a nonterminated prefix at step $t$, as in Appendix A. It includes an actually generated EOS and uses a common ending convention. This identity follows directly by conditioning each term on its prefix. It requires matching support and uses a sum over positions. Averaging each response by its random length, using student prefixes, or selecting only a teacher's beam-search output changes this expression. These choices may be useful, but their objectives should be named separately.
 
@@ -221,12 +223,12 @@ A deployed student encounters its own prefixes. Teacher-only prefix data may not
 
 A teaching expression for the fully student-generated case is
 
-$$
+```math
 \widehat{\mathcal L}_{\mathrm{GKD}}
 =\frac1B\sum_{i=1}^{B}\frac1{T_i}\sum_{t=1}^{T_i}
 D\bigl(\pi_T(\cdot\mid s_{i,t}),\pi_\theta(\cdot\mid s_{i,t})\bigr).
-\tag{20.11}
-$$
+\qquad\text{(20.11)}
+```
 
 Here $B$ is the number of student-generated responses, $T_i$ their valid lengths, and $s_{i,t}$ their prefixes. This convention gives equal weight to responses and averages positions within each response. General GKD also allows a mixture of student-generated sequences and fixed teacher-generated or ground-truth sequences; (20.11) uses a student-data fraction of one. During an update, the sampled prefixes are treated as fixed data and the local divergence is differentiated. This differentiation convention also applies to the mixture. “On-policy” describes where the prefixes came from. It does not automatically introduce a REINFORCE term for their generation probability. The GKD paper explicitly distinguishes its update from backpropagating through the sampling process. [7, Section 3.1]
 
@@ -240,7 +242,7 @@ This mechanism now has direct model-training evidence. DeepSeek-V4 uses full-voc
 
 Fix a prefix $s$, a frozen teacher distribution $q(a\mid s)$, and a student $p_\theta(a\mid s)$ with compatible vocabulary and support. The local reverse-KL loss and its gradient are
 
-$$
+```math
 \begin{aligned}
 \ell_s(\theta)&=\sum_a p_\theta(a\mid s)
 \log\frac{p_\theta(a\mid s)}{q(a\mid s)},\\
@@ -249,40 +251,40 @@ $$
 \left[\log\frac{p_\theta(a\mid s)}{q(a\mid s)}
 \nabla_\theta\log p_\theta(a\mid s)\right].
 \end{aligned}
-\tag{20.23}
-$$
+\qquad\text{(20.23)}
+```
 
 The derivative initially contains an additional $1$ in the coefficient. It cancels because $\sum_a\nabla_\theta p_\theta(a\mid s)=0$. Therefore, at the sampling snapshot, ascending with detached coefficient
 
-$$
+```math
 a_{\mathrm{KD}}(s,a)=
 \mathrm{sg}\!\left[
 \log q(a\mid s)-\log p_{\mathrm{old}}(a\mid s)\right]
-\tag{20.24}
-$$
+\qquad\text{(20.24)}
+```
 
 has the negative expected local-KL gradient. This is a fixed-prefix, on-policy statement with no clipping. It does not differentiate the student's state-visitation distribution, and a token-local coefficient is not automatically the reward-to-go gradient of a full sequence objective. The distinction in Section 20.4.3 still applies.
 
 **Example 20.3: Learning at a student's mistaken prefix.** After an unnecessary query, let the student assign $(0.5,0.5)$ to “move toward the goal” and “query again,” while a teacher assigns $(0.8,0.2)$. The two coefficients are $\log(1.6)\approx0.4700$ and $\log(0.4)\approx-0.9163$. If $\alpha$ is the student's binary logit, the expected ascent update at $p=1/2$ is
 
-$$
+```math
 \mathbb E[a_{\mathrm{KD}}\nabla_\alpha\log p_\alpha]
 =\frac14\log4\approx0.3466.
-\tag{20.25}
-$$
+\qquad\text{(20.25)}
+```
 
 The student learns to stop repeating the query even though this prefix need not occur in the teacher's own demonstrations. If the teacher is unreliable at that prefix, the same mechanism transfers its error.
 
 For several experts, let $d$ denote a task domain and $e$ an optional effort level. Select a teacher $q_{d,e}$ using the declared task mixture. A fixed-prefix teaching objective is
 
-$$
+```math
 \mathcal L_{\mathrm{local}}(\theta)
 =\mathbb E_{(d,e,x),\,s\sim d_{\pi_{\mathrm{old}}}}
 \left[D_{\mathrm{KL}}\!\left(
 \pi_\theta(\cdot\mid s,e)\Vert q_{d,e}(\cdot\mid s)
 \right)\right].
-\tag{20.26}
-$$
+\qquad\text{(20.26)}
+```
 
 Here $d_{\pi_{\mathrm{old}}}$ is a frozen prefix distribution with an explicitly chosen weighting over positions. Routing teachers by domain avoids requiring a coding expert to supervise an unrelated task. Averaging reverse KLs to several teachers at the *same* prefix instead favors a normalized geometric combination of their probabilities; matching an arithmetic mixture defines a different objective. Neither operation means averaging model weights.
 
@@ -305,14 +307,14 @@ Conventional pretraining supplies the initial distribution from which later roll
 
 For a textbook mixture with fixed data and a parameter-independent reward, write
 
-$$
+```math
 \mathcal J_{\mathrm{mix}}(\theta)
 =\mathbb E_{x\sim\mathcal D,\,y\sim\pi_\theta(\cdot\mid x)}[R(x,y)]
 -\beta\,\mathbb E_x D_{\mathrm{KL}}(\pi_\theta\Vert\pi_{\mathrm{ref}})
 +\lambda\,\mathbb E_{u,v\sim\mathcal D_{\mathrm{text}}}
 \log\pi_\theta(v\mid u).
-\tag{20.27}
-$$
+\qquad\text{(20.27)}
+```
 
 The first term uses model-generated actions; the last uses data-provided targets. Their gradients add, but their sampling distributions and purposes remain distinct. The coefficient, data mixture, and reference are choices, rather than consequences of the phrase “RL fine-tuning.” This expression illustrates the mechanism; it is not an exact reconstruction of every production objective.
 
@@ -338,12 +340,12 @@ The third row matters: it is possible to collect data with one checkpoint and in
 
 Suppose a reasoning expert generates the three routes with probabilities $(0.5,0.25,0.25)$ and binary correctness $(1,1,0)$. Rejection sampling yields $(2/3,1/3,0)$, as in Example 20.1. A different checkpoint trained on these outputs can acquire that preference between observed routes without executing a reward-gradient update. If the final RL stage gives successful routes scores $(1,0.8)$ because the second has an extra cost, the on-policy gradient at probabilities $(2/3,1/3)$ is
 
-$$
+```math
 g=\left(\frac23\left(1-\frac{14}{15}\right),
 \frac13\left(\frac45-\frac{14}{15}\right)\right)
 =\left(\frac{2}{45},-\frac{2}{45}\right).
-\tag{20.28}
-$$
+\qquad\text{(20.28)}
+```
 
 This calculation uses a two-route policy after ideal filtering and ignores KL to isolate the reward effect. Success-only imitation preserves the sampled $2:1$ ratio; subsequent cost-sensitive RL can change it. It does not prove that the real pipeline needs every stage or that every final RL update improves held-out quality.
 
@@ -359,14 +361,14 @@ Best-of-N, tree search, and repeated verification can improve the selected answe
 
 A common cycle is
 
-$$
+```math
 \text{generation and search}
 \longrightarrow\text{verification or comparison}
 \longrightarrow\text{training-signal construction}
 \longrightarrow\text{model update}
 \longrightarrow\text{evaluation}.
-\tag{20.22}
-$$
+\qquad\text{(20.22)}
+```
 
 Each step can discard useful information. Keeping only a best answer loses failure patterns. A binary success label loses cost information. Teacher data can transfer teacher blind spots. Using one verifier for both selection and evaluation can conceal verifier overfitting.
 

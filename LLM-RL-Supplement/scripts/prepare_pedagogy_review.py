@@ -133,6 +133,13 @@ def select_sections(text: str, chapter: int, first: int, last: int) -> str:
 
 
 def normalize(text: str, source: Path, assets: Path) -> str:
+    # The maintained edition uses GitHub math fences and explicit visible
+    # equation numbers. Normalize both publishing styles to the same anonymous
+    # display form, without changing the mathematical expression or numbering.
+    text = re.sub(r"(?m)^([ \t]*)```math[ \t]*\n([\s\S]*?)^\1```[ \t]*$",
+                  lambda m: m[1] + "$$\n" + m[2].rstrip() + "\n" + m[1] + "$$", text)
+    text = re.sub(r"\\qquad\s*\\text\{\((\d+(?:\.\d+)*[a-z]?)\)\}",
+                  lambda m: r"\tag{" + m[1] + "}", text)
     # Retain illustrations; opaque content-addressed names carry no source role.
     def image(m):
         src = (source.parent / m[2]).resolve()

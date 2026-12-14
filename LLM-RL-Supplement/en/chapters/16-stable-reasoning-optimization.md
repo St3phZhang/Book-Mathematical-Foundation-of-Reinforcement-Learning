@@ -18,24 +18,24 @@ Unless stated otherwise, advantages have already been calculated and their gradi
 
 For $K$ responses to one prompt, let $T_i$ be the number of valid generated tokens in response $i$, and let $\ell_{i,t}(\theta)$ be its token contribution. Consider three averages:
 
-$$
+```math
 J_{\mathrm{response}}=
 \frac1K\sum_{i=1}^{K}\frac1{T_i}\sum_t\ell_{i,t},
-\tag{16.1}
-$$
+\qquad\text{(16.1)}
+```
 
-$$
+```math
 J_{\mathrm{constant}}=
 \frac1{KC}\sum_{i=1}^{K}\sum_t\ell_{i,t},
 \quad C>0\text{ fixed in advance},
-\tag{16.2}
-$$
+\qquad\text{(16.2)}
+```
 
-$$
+```math
 J_{\mathrm{token}}=
 \frac1{\sum_iT_i}\sum_{i=1}^{K}\sum_t\ell_{i,t}.
-\tag{16.3}
-$$
+\qquad\text{(16.3)}
+```
 
 In (16.1), every response has equal total averaging weight, and each token receives weight $1/(KT_i)$. In (16.2), every token receives the same fixed weight. In (16.3), all valid tokens in the current group also receive equal weights, but the denominator depends on the realized response lengths.
 
@@ -56,10 +56,10 @@ For this example, expand the response space beyond the three basic candidates. C
 
 At $\theta=\theta_{\mathrm{old}}$, before clipping becomes active,
 
-$$
+```math
 \nabla\rho_{i,t}
 =\nabla\log\pi_\theta(a_{i,t}\mid s_{i,t}).
-$$
+```
 
 The coefficient multiplying each token's score gradient is therefore as follows.
 
@@ -88,15 +88,15 @@ Consider two kinds of batches, each occurring with probability $1/2$ and contain
 
 For a fixed $C=3$, the constant-average gradients are $(1/3,0)$ and $(0,1)$, so
 
-$$
+```math
 \mathbb E[g_{\mathrm{constant}}]=(1/6,1/2).
-$$
+```
 
 Token averaging instead gives $(1,0)$ and $(0,1)$, and hence
 
-$$
+```math
 \mathbb E[g_{\mathrm{token}}]=(1/2,1/2).
-$$
+```
 
 The two expected vectors are not parallel. Although each realized batch has the same direction under the two rules, the random denominator changes the relative contribution of different batches. Statements about unbiasedness require an expectation over the entire sampling process.
 
@@ -104,15 +104,15 @@ The two expected vectors are not parallel. Although each realized batch has the 
 
 Centering rewards and scaling them by their sample standard deviation are separate decisions. DeepSeek-V3.2 documents centered rewards without the group standard-deviation divisor, while retaining a response-average objective [8]. The Dr. GRPO analysis removes both that divisor and response-specific length averaging [1]. To isolate the two choices, consider the following constant-scale surrogate:
 
-$$
+```math
 \widehat A_i^{\mathrm{center}}=R_i-\bar R,\qquad
 J_{\mathrm{center}}=
 \mathbb E\left[
 \frac1{KC}\sum_i\sum_t
 \ell_\epsilon(\rho_{i,t},\widehat A_i^{\mathrm{center}})
 \right].
-\tag{16.4}
-$$
+\qquad\text{(16.4)}
+```
 
 Here $\ell_\epsilon$ is the minimum-based clipping function from Chapter 15. A fixed generation budget is one possible choice of $C$. If that budget changes during a curriculum, its effect on the update scale should be recorded.
 
@@ -127,13 +127,13 @@ Removing two normalizations makes the weighting easier to inspect. It does not r
 
 Let
 
-$$
+```math
 J(\theta)=\mathbb E_{x\sim\mathcal D,\,y\sim\pi_\theta(\cdot\mid x)}[R(x,y)].
-$$
+```
 
 Assume a fixed reward, fixed $K>1$ and $C$, independent on-policy sampling within each prompt, and evaluation at $\theta=\theta_{\mathrm{old}}$, where clipping is inactive. The sample gradient of (16.4) then satisfies
 
-$$
+```math
 \begin{aligned}
 \mathbb E[\widehat g_{\mathrm{center}}]
 &=\frac1C\mathbb E\left[
@@ -141,7 +141,7 @@ $$
 \nabla_\theta\log\pi_\theta(y_i\mid x)\right]\\
 &=\frac{K-1}{KC}\nabla_\theta J.
 \end{aligned}
-$$
+```
 
 Using the RLOO baseline or multiplying by $K/(K-1)$ removes the group-mean factor. The result is numerically unbiased for $\nabla(J/C)$. To estimate $\nabla J$ itself without this constant rescaling, one must also multiply by $C$ or remove it from the averaging denominator.
 
@@ -155,22 +155,22 @@ Clipping, old-prefix distributions, additional reward normalization, and support
 
 DAPO retains group-standardized coefficients, uses token aggregation, separates lower and upper clipping ranges, and introduces dynamic sampling and overlength handling [2]. Define
 
-$$
+```math
 \ell_{l,h}(\rho,A)=
 \min\{\rho A,\mathrm{clip}(\rho,1-\epsilon_l,1+\epsilon_h)A\}.
-\tag{16.5}
-$$
+\qquad\text{(16.5)}
+```
 
 For retained groups, a useful expression for the main surrogate is
 
-$$
+```math
 J_{\mathrm{DAPO}}=
 \mathbb E\left[
 \frac1{\sum_iT_i}\sum_i\sum_t
 \ell_{l,h}(\rho_{i,t},\widehat A_i)
 \;\middle|\;0<\sum_i c_i<K\right],
-\tag{16.6}
-$$
+\qquad\text{(16.6)}
+```
 
 where $c_i\in\lbrace 0,1\rbrace $ denotes final-answer correctness and $\widehat A_i$ is standardized from the actual training reward. Sampling and the retention decision use the frozen old policy. During an update, the retained responses, masks, lengths, and advantages are fixed; the derivative acts on the surrogate integrand. Replacing the sampling policy by the changing $\pi_\theta$ inside this conditional expectation would define a different objective, with additional derivatives of the sampling and retention probabilities.
 
@@ -188,10 +188,10 @@ These are statements about that term's local derivative. Other samples update sh
 
 Dynamic sampling discards groups that are all correct or all incorrect and continues sampling until enough informative groups have been collected. If independent responses to prompt $x$ succeed with probability $p(x)$, the retention probability is
 
-$$
+```math
 h(x)=1-p(x)^K-(1-p(x))^K.
-\tag{16.7}
-$$
+\qquad\text{(16.7)}
+```
 
 The retained prompt marginal is proportional to $\mathcal D(x)h(x)$. Retention increases the fraction of nonzero task signals in the update batch, but the discarded generations have already incurred a cost.
 
@@ -199,11 +199,11 @@ A changed input marginal does not by itself prove that the expected gradient dir
 
 To verify this, let $E$ denote retention of a complete sampled group and let $g$ be its unfiltered gradient. If $g=0$ on $E^c$ and $P(E)>0$, then
 
-$$
+```math
 \mathbb E[g]=P(E)\mathbb E[g\mid E],
 \qquad
 \mathbb E[g\mid E]=\frac{\mathbb E[g]}{P(E)}.
-$$
+```
 
 The probability here includes both prompt sampling and response generation. Resampling separately for each prompt until it passes instead introduces prompt-dependent factors $1/h(x)$.
 
@@ -211,9 +211,9 @@ The zero-gradient condition may fail after adding length rewards, KL, varying gr
 
 A finite budget also needs a precise definition. Suppose we permit at most $M$ independent, identically distributed group proposals, with acceptance probability $p_E=P(E)$. A cap on proposal count alone preserves the conditional distribution of each retained group. It changes the number retained and gives an empty buffer with probability $(1-p_E)^M$. Averaging over the actual number of retained groups gives the following expected gradient supplied to the optimizer, counting a skipped empty-buffer iteration as zero:
 
-$$
+```math
 \bigl[1-(1-p_E)^M\bigr]\mathbb E[g\mid E].
-$$
+```
 
 This particular cap introduces a common factor in the expected gradient. A token or wall-clock budget can depend on response length, and a policy that changes during collection violates the fixed-proposal assumption. Those cases need a separate selection analysis. Reporting the retention rate, empty-buffer frequency, and cost of discarded samples makes the distinction observable.
 
@@ -221,7 +221,7 @@ This particular cap introduces a common factor in the expected gradient. A token
 
 Let $L_{\max}$ be a length limit and $L_{\mathrm{buf}}$ the width of a penalty buffer. The soft overlength penalty can be written
 
-$$
+```math
 R_{\mathrm{len}}(T)=
 \begin{cases}
 0,&T\le L_{\max}-L_{\mathrm{buf}},\\
@@ -229,8 +229,8 @@ R_{\mathrm{len}}(T)=
 &L_{\max}-L_{\mathrm{buf}}<T\le L_{\max},\\
 -1,&T>L_{\max}.
 \end{cases}
-\tag{16.8}
-$$
+\qquad\text{(16.8)}
+```
 
 For $L_{\max}=10$ and $L_{\mathrm{buf}}=4$, lengths $6,8,10$ receive penalties $0,-0.5,-1$. Adding this quantity to a correctness reward optimizes a joint objective involving correctness and length. It does not preserve an objective that rewards only correctness.
 
@@ -276,29 +276,29 @@ GRPO uses a separate ratio $\rho_{i,t}$ for every token. When those ratios vary 
 
 Two quantities must first be separated. The exact response importance ratio is
 
-$$
+```math
 w_i(\theta)=
 \frac{\pi_\theta(y_i\mid x)}{\pi_{\mathrm{old}}(y_i\mid x)}
 =\prod_{t=1}^{T_i}\rho_{i,t}(\theta).
-\tag{16.9}
-$$
+\qquad\text{(16.9)}
+```
 
 GSPO uses its geometric mean:
 
-$$
+```math
 q_i(\theta)=w_i(\theta)^{1/T_i}
 =\exp\left[\frac1{T_i}\sum_t\log\rho_{i,t}(\theta)\right].
-\tag{16.10}
-$$
+\qquad\text{(16.10)}
+```
 
 Its surrogate is
 
-$$
+```math
 J_{\mathrm{GSPO}}=
 \mathbb E\left[\frac1K\sum_i
 \ell_\epsilon(q_i,\widehat A_i)\right].
-\tag{16.11}
-$$
+\qquad\text{(16.11)}
+```
 
 The paper's basic formula uses symmetric clipping; experimental configurations can use asymmetric bounds. Since the ratio's scale has changed, token-ratio clipping hyperparameters do not transfer automatically.
 
@@ -306,22 +306,22 @@ The paper's basic formula uses symmetric clipping; experimental configurations c
 
 Without clipping, the chain rule gives
 
-$$
+```math
 \nabla q_i=q_i\nabla\log q_i
 =\frac{q_i}{T_i}\sum_t
 \nabla\log\pi_\theta(a_{i,t}\mid s_{i,t}).
-$$
+```
 
 Hence
 
-$$
+```math
 \nabla J_{\mathrm{GSPO}}
 =\mathbb E\left[
 \frac1K\sum_i\frac{q_i\widehat A_i}{T_i}
 \sum_t\nabla\log\pi_\theta(a_{i,t}\mid s_{i,t})
 \right].
-\tag{16.12}
-$$
+\qquad\text{(16.12)}
+```
 
 All tokens in one response share $q_i$. Restoring clipping makes them share the same clipping decision, which still depends on the advantage sign. The factor $1/T_i$ remains. Thus GSPO does not automatically inherit the fixed length weighting of Dr. GRPO.
 
@@ -333,11 +333,11 @@ The ratios are then $(1.5,0.5,1)$. Let the advantage be $+1$ and use the illustr
 
 GRPO's three local objective terms are $1.2,0.5,1$. The first term is flat in the direction of further probability increase; the other two retain local gradients. GSPO instead gives
 
-$$
+```math
 w=1.5\times0.5\times1=0.75,
 \qquad q=0.75^{1/3}\approx0.90856.
-\tag{16.13}
-$$
+\qquad\text{(16.13)}
+```
 
 This response ratio remains below the positive-advantage upper threshold. All three tokens retain gradients, each with coefficient $q/3$ before averaging across responses.
 
@@ -347,11 +347,11 @@ If all three token ratios equal $1.3$, then $q=1.3$. A positive advantage makes 
 
 Exact importance sampling gives
 
-$$
+```math
 \mathbb E_{y\sim\pi_\theta}f(y)
 =\mathbb E_{y\sim\pi_{\mathrm{old}}}[w(y)f(y)]
-\tag{16.14}
-$$
+\qquad\text{(16.14)}
+```
 
 when the behavior distribution covers the target support and the relevant expectations exist. Replacing $w$ by $w^{1/T}$ generally destroys this identity. GSPO's normalized ratio is a surrogate design for controlling numerical scale and update behavior.
 
@@ -382,20 +382,20 @@ GSPO-token uses stopped-gradient constructions to retain a response-level forwar
 
 MiniMax-M1 introduces CISPO, and MiniMax’s later Forge V2 engineering account retains it for M4 expert RL [4, 7]. Its practical question is how to bound an off-policy weight while continuing to learn from the token. CISPO clips a token ratio and uses the clipped value as a stopped-gradient weight:
 
-$$
+```math
 \widehat\rho_{i,t}=
 \mathrm{clip}(\rho_{i,t},1-\epsilon_l^{\mathrm{IS}},1+\epsilon_h^{\mathrm{IS}}),
-$$
+```
 
-$$
+```math
 J_{\mathrm{CISPO}}=
 \mathbb E\left[
 \frac1{\sum_iT_i}\sum_i\sum_t
 \mathrm{sg}(\widehat\rho_{i,t})\,
 \mathrm{sg}(\widehat A_i)\,
 \log\pi_\theta(a_{i,t}\mid s_{i,t})\right].
-\tag{16.15}
-$$
+\qquad\text{(16.15)}
+```
 
 The coefficient of the score gradient is $\widehat\rho_{i,t}\widehat A_i$. If $A=1$, $\rho=1.3$, and the upper bound is $1.2$, a PPO-style term is already flat, while CISPO still gives a gradient coefficient of $1.2$. The occurrence of a clipping operation in both formulas does not make their derivatives equal.
 
@@ -407,30 +407,30 @@ Weight clipping changes the estimate, and a token ratio does not fully correct p
 
 Here SAPO means Qwen's **Soft Adaptive Policy Optimization** [5], explicitly used to train the Qwen3-VL family. We study it as a representative smooth-gating design. The source does not establish that all later Qwen text models use it. Define
 
-$$
+```math
 f_\tau(\rho)=\frac4\tau\sigma(\tau(\rho-1)),
 \qquad \sigma(z)=\frac1{1+e^{-z}},\quad\tau>0.
-\tag{16.16}
-$$
+\qquad\text{(16.16)}
+```
 
 With response averaging, the objective is
 
-$$
+```math
 J_{\mathrm{SAPO}}=
 \mathbb E\left[\frac1K\sum_i\frac1{T_i}\sum_t
 f_{\tau_i}(\rho_{i,t})\,\mathrm{sg}(\widehat A_i)\right].
-\tag{16.17}
-$$
+\qquad\text{(16.17)}
+```
 
 Positive and negative coefficients use $\tau_{\mathrm{pos}}$ and $\tau_{\mathrm{neg}}$, respectively. For $v=\sigma(\tau(\rho-1))$, direct differentiation yields
 
-$$
+```math
 f_\tau'(\rho)=4v(1-v),
 \qquad
 \nabla[f_\tau(\rho)A]
 =4v(1-v)\rho A\nabla\log\pi_\theta(a\mid s).
-\tag{16.18}
-$$
+\qquad\text{(16.18)}
+```
 
 At $\rho=1$, the gating factor $4v(1-v)$ equals $1$, so the local gradient agrees with the unclipped term. As $\lvert\rho-1\rvert$ grows, this gating factor decreases smoothly; increasing $\tau$ makes the decrease sharper.
 
@@ -438,9 +438,9 @@ The full gradient coefficient also contains $\rho A$. In particular, the gate al
 
 For $A=1$, $\rho=1.3$, and $\tau=4$, we have $v=\sigma(1.2)\approx0.7685$ and
 
-$$
+```math
 4v(1-v)\rho\approx0.9251.
-$$
+```
 
 The coefficient remains nonzero beyond a hard clipping threshold and is not fixed at a clipped upper bound as in CISPO.
 
@@ -454,20 +454,20 @@ Kimi k1.5's online mirror-descent variant and K2's inherited objective connect d
 
 For a fixed prompt, maximizing $\mathbb E_\pi R-\beta D_{\mathrm{KL}}(\pi\Vert \mu)$ over response distributions gives
 
-$$
+```math
 \beta\log\frac{\pi^*(y\mid x)}{\mu(y\mid x)}
 =R(x,y)-\beta\log Z(x),\qquad
 Z(x)=\mathbb E_{y\sim\mu}\exp(R(x,y)/\beta).
-$$
+```
 
 The practical update instead fits this relationship on $K$ sampled responses using the squared-error loss
 
-$$
+```math
 L(\theta)=\frac1K\sum_i
 \left[\beta\log\frac{\pi_\theta(y_i\mid x)}{\mu(y_i\mid x)}
 -(R_i-\bar R)\right]^2,
 \qquad \bar R=\frac1K\sum_i R_i.
-$$
+```
 
 The ratio uses the probability of the entire response, including its reasoning tokens. Neither its denominator nor the centered rewards receive gradients. K1.5 discusses a sampled log-mean-exp estimate of $\beta\log Z$ and the practical substitution by $\bar R$; K2 explicitly uses the latter [9, 10]. Mean centering approximates the normalizer: $\beta\log Z$ approaches $\mathbb E_\mu R$ as $\beta\to\infty$ under suitable moment conditions. They generally differ at finite $\beta$. For two equally likely responses with rewards $(1,0)$ and $\beta=1$, $\log Z\approx0.620$, while the mean is $0.5$.
 
@@ -535,10 +535,10 @@ What additional term appears if the stop-gradient operation on the ratio weight 
 
 **Solution.** In an unclipped region,
 
-$$
+```math
 \nabla(\rho A\log\pi)
 =A\rho\nabla\log\pi+A\log\pi\nabla\rho.
-$$
+```
 
 The second term is additional. Equal forward values do not imply equal update rules.
 

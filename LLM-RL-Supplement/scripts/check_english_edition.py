@@ -23,6 +23,12 @@ def prose(text: str) -> str:
     return re.sub(r"`[^`\n]*`|(?<!\\)\$[^$\n]+?(?<!\\)\$", "", text)
 
 
+def equation_tags(text: str) -> list[str]:
+    """Read both LaTeX tags and the equivalent explicit GitHub math labels."""
+    pattern = r"\\tag\{([^}]+)\}|\\qquad\s*\\text\{\(([^{}()\n]+)\)\}"
+    return [match.group(1) or match.group(2) for match in re.finditer(pattern, text)]
+
+
 def citation_numbers(text: str) -> set[int]:
     numbers = set()
     for match in re.finditer(r"\[(\d+(?:\s*[,;–−-]\s*\d+)*)\](?!\()", text):
@@ -55,7 +61,7 @@ def main() -> None:
             migrations = [en / "appendices/rl-pretraining-research.md"]
         migrated_tags = set()
         for moved in migrations:
-            migrated_tags.update(re.findall(r"\\tag\{([^}]+)\}", moved.read_text(encoding="utf-8")))
+            migrated_tags.update(equation_tags(moved.read_text(encoding="utf-8")))
         # Chapter 14 deliberately replaces its long research-variant catalogue
         # with an adopted DPO recipe. The remaining equations are renumbered;
         # this explicit retirement is documented in the adoption audit.
@@ -75,8 +81,8 @@ def main() -> None:
         retired_algorithms = {"14.4"} if path.name.startswith("14-") else set()
         if expected_algorithms - algorithms - retired_algorithms:
             errors.append(f"{path.name}: missing algorithm IDs {sorted(expected_algorithms-algorithms-retired_algorithms)}")
-        source_tags = set(re.findall(r"\\tag\{([^}]+)\}", source))
-        tags = re.findall(r"\\tag\{([^}]+)\}", text)
+        source_tags = set(equation_tags(source))
+        tags = equation_tags(text)
         mapped_source_tags = {old for old, new in renumbered_tags.items() if new in tags}
         if source_tags - set(tags) - migrated_tags - retired_tags - mapped_source_tags:
             errors.append(f"{path.name}: missing source equation tags {sorted(source_tags-set(tags)-migrated_tags-retired_tags-mapped_source_tags)}")
@@ -107,7 +113,7 @@ def main() -> None:
                          "uncited_reference_numbers": sorted(bibliography-cited)})
     for path in sorted((en / "appendices").glob("*.md")):
         body = path.read_text(encoding="utf-8")
-        tags = re.findall(r"\\tag\{([^}]+)\}", body)
+        tags = equation_tags(body)
         if len(tags) != len(set(tags)):
             errors.append(f"{path.name}: repeated equation tags")
         parts = re.split(r"(?mi)^##\s+(?:Chapter\s+)?References\s*$", body, maxsplit=1)

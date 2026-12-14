@@ -41,19 +41,19 @@
 
 假设完整回答概率为
 
-$$
+```math
 \pi(y_A\mid x)=\frac12,\qquad
 \pi(y_B\mid x)=\frac14,\qquad
 \pi(y_C\mid x)=\frac14.
-\tag{11.1}
-$$
+\qquad\text{(11.1)}
+```
 
 从整段概率恢复 token 策略时，先把共享前缀的叶节点概率相加，再计算条件概率。例如，
 
-$$
+```math
 P(R)=P(y_A)+P(y_C)=\tfrac34,\qquad
 P(D\mid R)=\frac{P(y_A)}{P(y_A)+P(y_C)}=\tfrac23.
-$$
+```
 
 对其他前缀使用相同方法，得到：
 
@@ -81,33 +81,33 @@ flowchart TD
 
 令任务输入为 $x\sim\mathcal D$，生成的回答为 $y=(a_1,\ldots,a_T)$。在第 $t$ 步定义
 
-$$
+```math
 s_t=(x,a_1,\ldots,a_{t-1}),\qquad
 a_t\sim\pi_\theta(\cdot\mid s_t).
-\tag{11.2}
-$$
+\qquad\text{(11.2)}
+```
 
 这里的动作是一个 token，状态包含输入和已经生成的前缀。没有外部环境反馈时，转移是确定的：把新 token 接在前缀末尾。参数化策略可以由 Transformer 实现，但策略梯度推导并不要求我们展开 Transformer 的内部结构。
 
 给定输入，完整回答概率为
 
-$$
+```math
 \pi_\theta(y\mid x)
 =\prod_{t=1}^{T}\pi_\theta(a_t\mid s_t),\qquad
 \log\pi_\theta(y\mid x)
 =\sum_{t=1}^{T}\log\pi_\theta(a_t\mid s_t).
-\tag{11.3}
-$$
+\qquad\text{(11.3)}
+```
 
 我们假定最多生成 $H$ 个动作；提前生成 EOS 的回答立即结束，达到 $H$ 仍未生成 EOS 的前缀则单独标为截断结果。式 (11.3) 对这两类结果都只相乘实际采样的动作概率：截断标志由预算规则确定，不应再虚构一个已生成的 EOS 并乘上它的概率。两类互斥结果合在一起才构成总概率为 1 的有限样本空间。若使用无限长度模型，则还需另外讨论几乎必然终止等条件。
 
 若奖励只在回答完成时给出，可定义
 
-$$
+```math
 r_t=0\quad(t<T),\qquad r_T=R(x,y),\qquad
 G_t=\sum_{k=t}^{T}\gamma^{k-t}r_k.
-\tag{11.4}
-$$
+\qquad\text{(11.4)}
+```
 
 本补充教材采用“动作 $a_t$ 之后得到 $r_t$”的下标约定；原书常写 $r_{t+1}$。二者只是记号平移。有限长度、只关心最终成功的基本例子取 $\gamma=1$，于是每个生成位置的收益都等于最终奖励。长回答的优化难度主要来自采样与信用分配；引入折扣会另外改变目标，不能仅因回答较长就自动使用 $\gamma<1$。
 
@@ -115,30 +115,32 @@ $$
 
 ## 11.4 常规预训练与监督微调的数学目标
 
+第 11.4—11.5 节依次回答两个问题：最大似然训练拟合哪个数据分布，以及从模型采样的奖励如何定义策略梯度。先明确预训练与 SFT 的目标，才能在随后比较训练信号和样本来源。
+
 ### 11.4.1 数据提供“下一个 token”
 
 设语料中的一段文本为 $z=(z_1,\ldots,z_N)$。常规自回归预训练最小化负对数似然：
 
-$$
+```math
 \mathcal L_{\mathrm{NTP}}(\theta)
 =-\mathbb E_{z\sim\mathcal D_{\mathrm{text}}}
 \left[\sum_{t=1}^{N}\log\pi_\theta(z_t\mid z_{<t})\right].
-\tag{11.5}
-$$
+\qquad\text{(11.5)}
+```
 
 这里的前缀与目标 token 来自数据。训练时模型对数据中的正确前缀作预测，这种做法通常称为 teacher forcing。某一个位置预测错了，不会把这个错误 token 自动放进后面位置的训练前缀。
 
 对固定前缀 $s$，若真实条件分布为 $p_{\mathrm{data}}(a\mid s)$，交叉熵满足
 
-$$
+```math
 \begin{aligned}
 H(p_{\mathrm{data}},\pi_\theta)
 &=-\sum_a p_{\mathrm{data}}(a\mid s)\log\pi_\theta(a\mid s)\\
 &=H(p_{\mathrm{data}})
 +D_{\mathrm{KL}}(p_{\mathrm{data}}\Vert\pi_\theta).
 \end{aligned}
-\tag{11.6}
-$$
+\qquad\text{(11.6)}
+```
 
 数据分布的熵不依赖 $\theta$。因此在模型足够表达、优化充分的理想情况下，最小化交叉熵使模型逼近数据的条件分布。这个解释会在第 12 章与另一方向的 KL 正则形成对照。
 
@@ -146,12 +148,12 @@ $$
 
 监督微调使用输入和示范回答 $(x,y^*)$，常见目标是
 
-$$
+```math
 \mathcal L_{\mathrm{SFT}}(\theta)
 =-\mathbb E_{(x,y^*)\sim\mathcal D_{\mathrm{demo}}}
 \sum_t m_t\log\pi_\theta(y_t^*\mid x,y_{<t}^*).
-\tag{11.7}
-$$
+\qquad\text{(11.7)}
+```
 
 $m_t$ 表示这个位置是否参与损失。实践中常对 assistant 回答计分，并把用户输入、padding 或某些模板位置排除。具体 mask 属于训练目标的一部分，应当随数据格式明确记录。
 
@@ -163,24 +165,24 @@ SFT 与常规预训练都可以使用最大似然。它们的主要区别包括�
 
 最大似然的目标为
 
-$$
+```math
 \min_p\ -0.7\log p-0.3\log(1-p),
-\tag{11.8}
-$$
+\qquad\text{(11.8)}
+```
 
 在 $0<p<1$ 时，导数为
 
-$$
+```math
 -\frac{0.7}{p}+\frac{0.3}{1-p}
 =\frac{p-0.7}{p(1-p)}.
-$$
+```
 
 它在 $p<0.7$ 时为负，在 $p>0.7$ 时为正，因此唯一最小点为 $p=0.7$。再考虑另一个目标：模型自己采样一个 token，与独立抽到的数据 token 完全相同就得 1 分。期望奖励为
 
-$$
+```math
 J_{\mathrm{match}}(p)=0.7p+0.3(1-p)=0.3+0.4p.
-\tag{11.9}
-$$
+\qquad\text{(11.9)}
+```
 
 这个目标的最优解是 $p=1$。它鼓励总选更常见的 token；交叉熵则拟合整个条件分布。这一反例说明，把语料中的下一个 token 当作可验证奖励目标，会得到一种新的训练问题。第 20 章将用它理解 RPT 等研究路线。
 
@@ -188,15 +190,15 @@ $$
 
 现在固定任务分布，令模型自己生成回答，并最大化期望奖励：
 
-$$
+```math
 J(\theta)=\mathbb E_{x\sim\mathcal D}
 \mathbb E_{y\sim\pi_\theta(\cdot\mid x)}[R(x,y)].
-\tag{11.10}
-$$
+\qquad\text{(11.10)}
+```
 
 先假设奖励函数不依赖 $\theta$，回答集合有限，所有需要求对数的概率为正。对一个固定输入展开有限和：
 
-$$
+```math
 \begin{aligned}
 \nabla_\theta J_x
 &=\nabla_\theta\sum_y\pi_\theta(y\mid x)R(x,y)\\
@@ -206,27 +208,27 @@ $$
 &=\mathbb E_{y\sim\pi_\theta}
 \left[R(x,y)\sum_t\nabla_\theta\log\pi_\theta(a_t\mid s_t)\right].
 \end{aligned}
-\tag{11.11}
-$$
+\qquad\text{(11.11)}
+```
 
 第三步使用 $\nabla p=p\nabla\log p$，最后一步使用式 (11.3)。这正是原书 REINFORCE 在语言生成上的具体形式。奖励不必可微；例如导航执行成功、程序通过测试都可以给出离散奖励。可微的是策略概率。
 
 取 $B$ 个独立输入及回答，可构造梯度估计
 
-$$
+```math
 \widehat g=\frac1B\sum_{i=1}^{B}
 R(x_i,y_i)\sum_{t=1}^{T_i}\nabla_\theta\log\pi_\theta(a_{i,t}\mid s_{i,t}).
-\tag{11.12}
-$$
+\qquad\text{(11.12)}
+```
 
 为了使用常见的自动微分接口，可以最小化下面的样本损失：
 
-$$
+```math
 \widehat{\mathcal L}_{\mathrm{PG}}
 =-\frac1B\sum_i\mathrm{sg}[R(x_i,y_i)]
 \sum_t\log\pi_\theta(a_{i,t}\mid s_{i,t}).
-\tag{11.13}
-$$
+\qquad\text{(11.13)}
+```
 
 $\mathrm{sg}$ 表示停止梯度。对固定样本求导得到 $\nabla_\theta\widehat{\mathcal L}_{\mathrm{PG}}=-\widehat g$，所以对损失做梯度下降，才会沿式 (11.12) 的奖励梯度估计上升。不能把一次固定样本的损失值直接当成真实 $J$；它是用于构造更新的样本表达式。
 
@@ -236,46 +238,46 @@ $\mathrm{sg}$ 表示停止梯度。对固定样本求导得到 $\nabla_\theta\wi
 
 给三个回答分别设置 logit $\theta_A,\theta_B,\theta_C$，并用 softmax 得到式 (11.1) 的概率。对于不含正则的期望奖励，先对 softmax 求导：
 
-$$
+```math
 \frac{\partial\pi_j}{\partial\theta_i}
 =\pi_j(\mathbf1\{i=j\}-\pi_i).
-$$
+```
 
 代入 $J=\sum_j\pi_jR_j$，得到
 
-$$
+```math
 \frac{\partial J}{\partial\theta_i}
 =\sum_j R_j\pi_j(\mathbf1\{i=j\}-\pi_i)
 =\pi_iR_i-\pi_i\sum_j\pi_jR_j
 =\pi_i(R_i-J).
-\tag{11.14}
-$$
+\qquad\text{(11.14)}
+```
 
 这里 $J=0.5+0.25=0.75$，因此梯度为
 
-$$
+```math
 \nabla_\theta J=(0.125,\ 0.0625,\ -0.1875).
-\tag{11.15}
-$$
+\qquad\text{(11.15)}
+```
 
 两个成功回答的 logit 增大，失败回答的 logit 减小。三项梯度之和为零，与 softmax 对所有 logit 同加一个常数不变的性质一致。
 
 再看 token 参数化。令第一步选 `R` 的概率为 $p$，在前缀 `R` 后继续选 `D` 的概率为 $q$，其他动作仍然确定。三条路径的概率分别是 $\pi(y_A)=pq$、$\pi(y_B)=1-p$、$\pi(y_C)=p(1-q)$。只有前两条路径奖励为 1，因此期望奖励为
 
-$$
+```math
 J(p,q)=pq+(1-p)=1-p(1-q).
-\tag{11.16}
-$$
+\qquad\text{(11.16)}
+```
 
 取 $p=3/4,q=2/3$，用 $p=\sigma(\alpha),q=\sigma(\eta)$ 参数化。这里 $\sigma(z)=1/(1+e^{-z})$ 将无约束的 logit 映射到概率，且满足 $\sigma'(z)=\sigma(z)(1-\sigma(z))$。由链式法则，
 
-$$
+```math
 \frac{\partial J}{\partial\alpha}
 =-p(1-p)(1-q)=-\frac1{16},\qquad
 \frac{\partial J}{\partial\eta}
 =pq(1-q)=\frac16.
-\tag{11.17}
-$$
+\qquad\text{(11.17)}
+```
 
 第一步选 `D` 的路线在当前策略下总成功，因此模型会降低选 `R` 的概率；同时也会提高 `R` 后继续走 `D` 的概率。不同参数化有不同的坐标梯度，不能把式 (11.15) 与式 (11.17) 的各个分量直接比较。
 
@@ -328,10 +330,10 @@ EOS 同样是一次生成决策。若在计算回答概率时去掉 EOS，便可
 
 对一个回答，式 (11.11) 中的梯度包含所有动作 log probability 的**和**。如果替换成每条回答内部的平均，得到
 
-$$
+```math
 \frac1B\sum_i R_i\frac1{T_i}\sum_t\nabla\log\pi_\theta(a_{i,t}\mid s_{i,t}).
-\tag{11.18}
-$$
+\qquad\text{(11.18)}
+```
 
 在终局奖励与支持集固定的设置下，它对应 $R_i/T_i$ 的奖励加权方式；与式 (11.12) 一般不同。长回答的每个 token 获得更小系数。
 

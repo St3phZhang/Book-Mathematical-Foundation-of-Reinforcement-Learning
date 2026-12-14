@@ -6,9 +6,9 @@
 
 上一章的训练链路先拟合奖励，再生成新回答，最后根据奖励更新策略。我们现在考虑一个更具体的问题：已经有一份比较数据
 
-$$
+```math
 D_{\mathrm{pref}}=\{(x_i,y_{w,i},y_{l,i})\}_{i=1}^{N},
-$$
+```
 
 能否只利用这些比较，直接调整策略的回答概率？
 
@@ -24,37 +24,37 @@ $$
 
 固定输入 $x$、奖励 $R$、参考策略 $\pi_{\mathrm{ref}}$ 和 $\beta>0$。第 12 章的目标是
 
-$$
+```math
 \max_\pi\left\{
 \mathbb E_{y\sim\pi}[R(x,y)]
 -\beta D_{\mathrm{KL}}\big(\pi(\cdot\mid x)\|\pi_{\mathrm{ref}}(\cdot\mid x)\big)
 \right\}.
-\tag{14.1}
-$$
+\qquad\text{(14.1)}
+```
 
 在有限支持、参考概率严格为正等条件下，最优策略为
 
-$$
+```math
 \pi^*(y\mid x)=\frac{\pi_{\mathrm{ref}}(y\mid x)e^{R(x,y)/\beta}}{Z(x)}.
-$$
+```
 
 两边取对数，再解出奖励，
 
-$$
+```math
 R(x,y)=\beta\log\frac{\pi^*(y\mid x)}{\pi_{\mathrm{ref}}(y\mid x)}+\beta\log Z(x).
-\tag{14.2}
-$$
+\qquad\text{(14.2)}
+```
 
 对于同一个输入的两个回答，减法消去 $\beta\log Z(x)$：
 
-$$
+```math
 R(x,y_w)-R(x,y_l)
 =\beta\left[
 \log\frac{\pi^*(y_w\mid x)}{\pi_{\mathrm{ref}}(y_w\mid x)}
 -\log\frac{\pi^*(y_l\mid x)}{\pi_{\mathrm{ref}}(y_l\mid x)}
 \right].
-\tag{14.3}
-$$
+\qquad\text{(14.3)}
+```
 
 关键是两个回答共享同一个输入。若把不同输入的回答随意配成一对，分区函数一般不同，不能使用同样的抵消。
 
@@ -62,32 +62,32 @@ $$
 
 令待训练策略为 $\pi_\theta$，定义
 
-$$
+```math
 u_\theta(x,y)=\log\frac{\pi_\theta(y\mid x)}{\pi_{\mathrm{ref}}(y\mid x)},
 \qquad
 h_\theta(x,y_w,y_l)=u_\theta(x,y_w)-u_\theta(x,y_l).
-\tag{14.4}
-$$
+\qquad\text{(14.4)}
+```
 
 这里不是先假定当前模型已经等于未知最优策略。我们把 $\beta\log(\pi_\theta/\pi_{\mathrm{ref}})$ 当作一族待拟合的奖励分数：每个严格正概率策略都定义一个有限分数函数，每个有限奖励又通过式 (14.2) 对应一个最优策略，允许相差一个只依赖输入的常数。训练要从比较数据中选择这族分数中的合适成员。
 
 因此，用 $\pi_\theta$ 参数化式 (14.3) 的奖励差，Bradley–Terry 模型的比较概率就变成 $\sigma(\beta h_\theta)$。对数据取负对数似然，得到
 
-$$
+```math
 \boxed{
 L_{\mathrm{DPO}}(\theta)
 =-\mathbb E_{(x,y_w,y_l)\sim\mathcal D_{\mathrm{pref}}}
 \left[\log\sigma\big(\beta h_\theta(x,y_w,y_l)\big)\right].
 }
-\tag{14.5}
-$$
+\qquad\text{(14.5)}
+```
 
 式 (14.5) 不需要显式计算 $Z(x)$，也不需要训练一个独立的 $r_\psi$。如果一定要写一个与当前策略对应的隐式奖励，可以取
 
-$$
+```math
 \widehat r_\theta(x,y)=\beta\log\frac{\pi_\theta(y\mid x)}{\pi_{\mathrm{ref}}(y\mid x)}.
-\tag{14.6}
-$$
+\qquad\text{(14.6)}
+```
 
 对这个奖励，$\sum_y\pi_{\mathrm{ref}}(y\mid x)e^{\widehat r_\theta(x,y)/\beta}=1$，所以相应的最优分布恰好是 $\pi_\theta$。这是一种参数化关系，不能据此把当前隐式奖励视为已经准确恢复的真实人类效用。
 
@@ -103,11 +103,11 @@ $$
 
 可以直接检查这些条件如何导出所需策略。固定回答对 $y_1,y_2$，设真实偏好概率为 $q\in(0,1)$，并记 $h=u_\theta(x,y_1)-u_\theta(x,y_2)$。对两种可能的标签取平均，得到
 
-$$
+```math
 C(h)=-q\log\sigma(\beta h)
 -(1-q)\log(1-\sigma(\beta h)),\qquad
 C'(h)=\beta[\sigma(\beta h)-q].
-$$
+```
 
 最小点满足 $\beta h=\log(q/(1-q))$。在 Bradley–Terry 假设下，右边就是 $R(x,y_1)-R(x,y_2)$。如果比较图连通，这些差值沿边传递，得到所有回答都满足 $\beta u_\theta(x,y)=R(x,y)+c(x)$；将对应概率归一化，就恢复式 (12.7)。比较图不连通时，每个连通分量仍有独立的未定偏移。这说明覆盖条件为什么必要，同时不要求每一种回答对都被观察到。
 
@@ -117,31 +117,31 @@ $$
 
 对单个偏好对，令 $z=\beta h_\theta$，则
 
-$$
+```math
 \ell_{\mathrm{DPO}}=-\log\sigma(z),
 \qquad \frac{d\ell}{dz}=-\sigma(-z).
-$$
+```
 
 由于参考策略冻结，
 
-$$
+```math
 \nabla_\theta\ell_{\mathrm{DPO}}
 =-\beta\sigma(-\beta h_\theta)
 \left[
 \nabla_\theta\log\pi_\theta(y_w\mid x)
 -\nabla_\theta\log\pi_\theta(y_l\mid x)
 \right].
-\tag{14.7}
-$$
+\qquad\text{(14.7)}
+```
 
 一个尚未被正确排序的比较得到较大的权重；一个已经有很大正间隔的比较得到较小权重。这里增加的是相对于参考模型的获胜回答与失败回答的 log 比率差。
 
 完整回答的 log 概率仍然使用求和，
 
-$$
+```math
 \log\pi_\theta(y\mid x)=\sum_{t=1}^{T}\log\pi_\theta(a_t\mid s_t).
-\tag{14.8}
-$$
+\qquad\text{(14.8)}
+```
 
 在原始 DPO 推导中，不能不加说明地把它替换为平均 token log 概率。后面介绍的部分算法会显式做长度归一化，那属于目标设计的变化。
 
@@ -151,24 +151,24 @@ $$
 
 现在考虑新策略 $(0.6,0.25,0.15)$，取 $\beta=1$，有
 
-$$
+```math
 h_\theta=\log\frac{0.6}{0.5}-\log\frac{0.15}{0.25}
 =\log2.
-$$
+```
 
 模型为该比较给出的概率是 $\sigma(\log2)=2/3$，损失为
 
-$$
+```math
 -\log(2/3)\approx0.405465.
-$$
+```
 
 对两个回答 log 概率的偏导分别为 $-1/3$ 和 $+1/3$。梯度下降会沿参数允许的方向推动相对间隔增大。
 
 **相对间隔不能替代绝对概率检查。** 再考虑策略 $(0.4,0.5,0.1)$。它同样满足
 
-$$
+```math
 \log\frac{0.4}{0.5}-\log\frac{0.1}{0.25}=\log2,
-$$
+```
 
 因而对这一个偏好对的损失相同，但获胜回答 $y_A$ 的概率已经从 0.5 降到 0.4。另一个没有出现在该偏好对中的回答得到更多概率。
 
@@ -210,40 +210,40 @@ IPO 的全称是 Identity Preference Optimization。它从一个与 DPO 不同�
 
 固定 $x$，令 $\mu$ 表示产生比较候选的行为分布，定义
 
-$$
+```math
 g(y)=\mathbb E_{y'\sim\mu}[P(y\succ y'\mid x)].
-\tag{14.9}
-$$
+\qquad\text{(14.9)}
+```
 
 这个数在 $[0,1]$ 中，表示回答与行为分布中随机候选比较时的平均获胜概率。IPO 考虑
 
-$$
+```math
 \max_\pi\left\{\mathbb E_{y\sim\pi}g(y)
 -\tau_{\mathrm{IPO}}D_{\mathrm{KL}}(\pi\|\pi_{\mathrm{ref}})\right\},
 \qquad\tau_{\mathrm{IPO}}>0.
-\tag{14.10}
-$$
+\qquad\text{(14.10)}
+```
 
 这里另用 $\tau_{\mathrm{IPO}}$ 表示该目标的正则系数，避免把不同算法配置中的同名超参数直接当成可比较的数值。
 
 依据第 12 章的结果，最优策略满足
 
-$$
+```math
 \log\frac{\pi^*(y)/\pi_{\mathrm{ref}}(y)}{\pi^*(y')/\pi_{\mathrm{ref}}(y')}
 =\frac{g(y)-g(y')}{\tau_{\mathrm{IPO}}}.
-\tag{14.11}
-$$
+\qquad\text{(14.11)}
+```
 
 将左侧写成 $h_\theta(y,y')$，可以用平方损失拟合这些关系。原论文在候选独立采自同一 $\mu$、比较方向具有相应对称性等假设下，将总体目标转换为样本偏好损失：
 
-$$
+```math
 \boxed{
 L_{\mathrm{IPO}}(\theta)
 =\mathbb E_{(x,y_w,y_l)}
 \left(h_\theta(x,y_w,y_l)-\frac{1}{2\tau_{\mathrm{IPO}}}\right)^2.
 }
-\tag{14.12}
-$$
+\qquad\text{(14.12)}
+```
 
 若进一步要求式 (14.12) 的总体最优解唯一恢复式 (14.10) 的完整策略，还需候选行为分布与参考策略具有相同支持集，即 $\mathrm{Supp}(\mu)=\mathrm{Supp}(\pi_{\mathrm{ref}})$，并在该支持集上优化具有相同支持的策略；使用参数网络时还需能表示这个解。[2，定理 2] 独立采样与比较对称性本身，只能保证相应平方损失在 $\mu$ 覆盖的回答对上相差一个与参数无关的常数。未被覆盖的回答概率仍可能缺少约束。
 
@@ -254,20 +254,20 @@ $$
 
 固定一个无序回答对，令 $h=h_\theta(y_w,y_l)$，则交换顺序后为 $-h$。把偏好标签写成 Bernoulli 变量 $I\in\lbrace 0,1\rbrace $，在两种展示方向上平均平方残差，得到
 
-$$
+```math
 \frac12\left[(h-\tau_{\mathrm{IPO}}^{-1})^2+(-h-0)^2\right]
 =\left(h-\frac{1}{2\tau_{\mathrm{IPO}}}\right)^2
 +\frac{1}{4\tau_{\mathrm{IPO}}^2}.
-$$
+```
 
 最后一项不影响参数最优点。这说明样本目标中的二分之一来自有序比较的对称处理。
 
 还需说明这个样本平方损失与式 (14.11) 的关系。令 $h(y,y')=f(y)-f(y')$，$y,y'\overset{\mathrm{iid}}\sim\mu$，并假设反向比较概率互补，则 $\mathbb E_\mu g=1/2$，而
 
-$$
+```math
 \mathbb E[hI]=2\,\mathrm{Cov}_\mu(f,g)
 =\mathbb E[h(g(y)-g(y'))].
-$$
+```
 
 展开两个平方损失后，含参数的交叉项相同，其余差别与参数无关。独立同分布采样与对称性正是这个转换的重要条件；不能对任意配对机制省略它们。
 
@@ -279,10 +279,10 @@ $$
 
 例如只有两个候选、参考概率均为 $1/2$，且 $\tau_{\mathrm{IPO}}=0.5$。目标间隔为 1，所以
 
-$$
+```math
 \frac{\pi(y_w)}{\pi(y_l)}=e,
 \qquad\pi(y_w)=\frac{e}{1+e}\approx0.7311.
-$$
+```
 
 这个有限间隔抑制了该比较上的无限分离。它仍不能单独约束所有未观察回答的概率，也不提供任意神经网络训练的通用 KL 上界。
 
@@ -292,22 +292,22 @@ DPO 与 IPO 都要求同一输入下的回答比较。另一类数据只有 $(x,
 
 保留 $u_\theta(x,y)=\log(\pi_\theta/\pi_{\mathrm{ref}})$。理论定义中的参考点为
 
-$$
+```math
 z_0(x)=\mathbb E_{y'\sim\pi_\theta}[u_\theta(x,y')]
 =D_{\mathrm{KL}}(\pi_\theta(\cdot\mid x)\|\pi_{\mathrm{ref}}(\cdot\mid x)).
-$$
+```
 
 原论文的默认损失可以统一写为
 
-$$
+```math
 \boxed{
 L_{\mathrm{KTO}}
 =\mathbb E_{(x,y,c)}\left[
 \lambda_c\left(1-\sigma\big(\beta_{\mathrm{KTO}}c[u_\theta(x,y)-\mathrm{sg}(z_0)]\big)\right)
 \right].
 }
-\tag{14.13}
-$$
+\qquad\text{(14.13)}
+```
 
 $\lambda_{+},\lambda_{-}>0$ 控制两类样本的权重，$\beta_{\mathrm{KTO}}>0$ 控制饱和速度。这里没有对 sigmoid 再取负对数，这一点与 DPO 不同。该损失表达了相对于参考点的满意与不满意，而不是拟合某一个同输入回答对的 BT 比较概率。
 
@@ -315,12 +315,12 @@ $\lambda_{+},\lambda_{-}>0$ 控制两类样本的权重，$\beta_{\mathrm{KTO}}>
 
 实际训练若要精确估计 $z_0(x)$，需要从当前策略生成更多回答。原论文使用批内输入与其他样本回答错配等方式构造共享参考点，例如
 
-$$
+```math
 \widehat z_0=\max\left(0,\frac1B\sum_i
 \log\frac{\pi_\theta(y_{j(i)}\mid x_i)}{\pi_{\mathrm{ref}}(y_{j(i)}\mid x_i)}\right),
 \qquad j(i)\ne i,
-\tag{14.14}
-$$
+\qquad\text{(14.14)}
+```
 
 并停止参考点梯度。因为错配回答来自离线数据，这个量一般是有偏的参考点近似，不能当作严格无偏的当前策略 KL 估计。
 
@@ -344,11 +344,11 @@ $$
 
 定义
 
-$$
+```math
 \overline\ell_\theta(x,y)=\frac1{T}\log\pi_\theta(y\mid x)
 =\frac1T\sum_t\log\pi_\theta(a_t\mid s_t).
-\tag{14.15}
-$$
+\qquad\text{(14.15)}
+```
 
 令 $\widetilde p_\theta(x,y)=e^{\overline\ell_\theta(x,y)}$。它是 token 概率的几何平均，位于 $(0,1)$，但在所有完整回答上一般不归一化。因此不能把它直接解释为模型生成整条回答的概率。
 
@@ -358,14 +358,14 @@ $$
 
 ORPO 对式 (14.15) 的几何平均分数构造 odds，
 
-$$
+```math
 o_\theta(x,y)=\frac{\widetilde p_\theta(x,y)}{1-\widetilde p_\theta(x,y)},
 \qquad v_\theta(x,y)=\log o_\theta(x,y).
-$$
+```
 
 采用回答 token 平均负对数似然作为本节的监督项，目标为
 
-$$
+```math
 \boxed{
 L_{\mathrm{ORPO}}
 =\mathbb E\left[
@@ -373,8 +373,8 @@ L_{\mathrm{ORPO}}
 -\alpha_{\mathrm{OR}}\log\sigma\big(v_\theta(x,y_w)-v_\theta(x,y_l)\big)
 \right],\quad\alpha_{\mathrm{OR}}>0.
 }
-\tag{14.16}
-$$
+\qquad\text{(14.16)}
+```
 
 第一个部分直接提高获胜回答的似然，第二个部分加入对拒绝回答的显式比较。原论文也将二者结合用于单阶段微调。[4] 本节统一采用条件回答 mask，具体复现需要核对原实现的模板与监督 token 范围。
 
@@ -382,9 +382,9 @@ $$
 
 设两个几何平均分数为 $0.4$ 和 $0.2$，则 odds 分别为 $2/3$ 和 $1/4$，比值为 $8/3$，比较项的损失为
 
-$$
+```math
 -\log\sigma(\log(8/3))=-\log(8/11)\approx0.3185.
-$$
+```
 
 这与直接拿完整回答概率作 odds 的算法不同。实现时应稳定计算 $\log(1-e^{\overline\ell})$，避免靠近 0 时的数值消减。
 
@@ -392,7 +392,7 @@ $$
 
 SimPO 用平均 log 概率定义分数，并要求获胜回答与失败回答之间有一个正间隔：[5]
 
-$$
+```math
 \boxed{
 L_{\mathrm{SimPO}}
 =-\mathbb E\log\sigma\left(
@@ -400,8 +400,8 @@ L_{\mathrm{SimPO}}
 \overline\ell_\theta(x,y_w)-\overline\ell_\theta(x,y_l)]-m
 \right),\qquad m>0.
 }
-\tag{14.17}
-$$
+\qquad\text{(14.17)}
+```
 
 这里 $\beta_{\mathrm{SimPO}}$ 是分数尺度，$m$ 是目标间隔，均不应与 DPO 的固定参考 KL 系数机械对应。
 
@@ -453,21 +453,21 @@ $$
 
 设 $\ell_\theta$ 是一个偏好损失。若定义
 
-$$
+```math
 F(\theta)=\mathbb E_{y_1,y_2\sim\pi_\theta}[\ell_\theta(y_1,y_2)],
-$$
+```
 
 则其完整梯度一般同时包含
 
-$$
+```math
 \nabla F
 =\mathbb E\left[
 \nabla_\theta\ell_\theta
 +\ell_\theta\big(\nabla_\theta\log\pi_\theta(y_1)
 +\nabla_\theta\log\pi_\theta(y_2)\big)
 \right],
-\tag{14.18}
-$$
+\qquad\text{(14.18)}
+```
 
 这里省略了输入，并假设比较器在给定回答后固定。实际在线 DPO 常把采样和标注停止梯度，只保留 $\nabla_\theta\ell_\theta$。OAIF 的原文明确说明了这种处理。[6] 因此它是“重新采样，再拟合当轮偏好”的迭代程序，不能直接称为式 (14.18) 的无偏梯度，也不能仅凭在线采样就把它等同于 REINFORCE。
 
@@ -485,12 +485,12 @@ Llama 3 的技术报告给出了一个具体配方：反复进行奖励排序后
 
 为何加入监督项？第 14.3.1 节的两个策略 $(0.6,0.25,0.15)$ 和 $(0.4,0.5,0.1)$ 对 $y_A\succ y_C$ 的 DPO 损失相同，但前者赋给获选回答更大的概率。用完整回答概率构造教学目标
 
-$$
+```math
 L_{\mathrm{pair+anchor}}
 =L_{\mathrm{DPO}}-\alpha\log\pi_\theta(y_w\mid x),
 \qquad \alpha>0.
-\tag{14.19}
-$$
+\qquad\text{(14.19)}
+```
 
 取 $\alpha=0.2$，二者增加的损失分别为 $-0.2\log0.6\approx0.1022$ 与 $-0.2\log0.4\approx0.1833$。这个监督项在相同偏好间隔之外，又奖励对获选回答的拟合。这是两个固定分布的比较；共享参数上的梯度更新仍不保证每条获选回答的概率都上升。
 
@@ -527,10 +527,10 @@ $$
 
 令 $R(y_A)=2$、$R(y_B)=1$，$\beta=1$。使用第 12 章的最优策略，求
 
-$$
+```math
 \log\frac{\pi^*(y_A)}{\pi_{\mathrm{ref}}(y_A)}
 -\log\frac{\pi^*(y_B)}{\pi_{\mathrm{ref}}(y_B)}.
-$$
+```
 
 **解题要点。** 两项分别为 $2-\log Z$ 和 $1-\log Z$，差为 1。相应比较概率为 $\sigma(1)$。不需要枚举或计算其他回答的 $Z$ 才能求出这个差。
 

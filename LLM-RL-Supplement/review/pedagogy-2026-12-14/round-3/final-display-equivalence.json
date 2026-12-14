@@ -1,0 +1,163 @@
+{
+  "reference_commit": "1af867cd0ec9a2510d867a44c94698531608d8db",
+  "method": "Compare each display expression in order after restoring only its tag presentation and trimming delimiter-adjacent outer whitespace. Includes final prose clarifications.",
+  "files": [
+    {
+      "file": "LLM-RL-Supplement/en/README.md",
+      "display_count": 0,
+      "display_tex_and_numbering_preserved": true
+    },
+    {
+      "file": "LLM-RL-Supplement/en/chapters/11-language-model-as-policy.md",
+      "display_count": 21,
+      "display_tex_and_numbering_preserved": true
+    },
+    {
+      "file": "LLM-RL-Supplement/en/chapters/12-reward-and-kl.md",
+      "display_count": 34,
+      "display_tex_and_numbering_preserved": true
+    },
+    {
+      "file": "LLM-RL-Supplement/en/chapters/13-ppo-rlhf.md",
+      "display_count": 39,
+      "display_tex_and_numbering_preserved": true
+    },
+    {
+      "file": "LLM-RL-Supplement/en/chapters/14-direct-preference-optimization.md",
+      "display_count": 23,
+      "display_tex_and_numbering_preserved": true
+    },
+    {
+      "file": "LLM-RL-Supplement/en/chapters/15-reinforce-rloo-grpo.md",
+      "display_count": 36,
+      "display_tex_and_numbering_preserved": true
+    },
+    {
+      "file": "LLM-RL-Supplement/en/chapters/16-stable-reasoning-optimization.md",
+      "display_count": 31,
+      "display_tex_and_numbering_preserved": true
+    },
+    {
+      "file": "LLM-RL-Supplement/en/chapters/17-verifiable-rewards-and-exploration.md",
+      "display_count": 40,
+      "display_tex_and_numbering_preserved": true
+    },
+    {
+      "file": "LLM-RL-Supplement/en/chapters/18-multiturn-agent-rl.md",
+      "display_count": 32,
+      "display_tex_and_numbering_preserved": true
+    },
+    {
+      "file": "LLM-RL-Supplement/en/chapters/19-offpolicy-and-systems.md",
+      "display_count": 32,
+      "display_tex_and_numbering_preserved": true
+    },
+    {
+      "file": "LLM-RL-Supplement/en/chapters/20-pretraining-distillation.md",
+      "display_count": 22,
+      "display_tex_and_numbering_preserved": true
+    },
+    {
+      "file": "LLM-RL-Supplement/en/chapters/21-experiments-and-evaluation.md",
+      "display_count": 21,
+      "display_tex_and_numbering_preserved": true
+    },
+    {
+      "file": "LLM-RL-Supplement/en/appendices/algorithm-map.md",
+      "display_count": 0,
+      "display_tex_and_numbering_preserved": true
+    },
+    {
+      "file": "LLM-RL-Supplement/en/appendices/notation-and-glossary.md",
+      "display_count": 1,
+      "display_tex_and_numbering_preserved": true
+    },
+    {
+      "file": "LLM-RL-Supplement/en/appendices/rl-pretraining-research.md",
+      "display_count": 12,
+      "display_tex_and_numbering_preserved": true
+    },
+    {
+      "file": "LLM-RL-Supplement/en/appendices/source-guide.md",
+      "display_count": 0,
+      "display_tex_and_numbering_preserved": true
+    },
+    {
+      "file": "LLM-RL-Supplement/en/appendices/validation-and-reproducibility.md",
+      "display_count": 1,
+      "display_tex_and_numbering_preserved": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/README.md",
+      "display_count": 0,
+      "display_tex_and_numbering_preserved": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/chapters/11-language-model-as-policy.md",
+      "display_count": 21,
+      "display_tex_and_numbering_preserved": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/chapters/12-reward-and-kl.md",
+      "display_count": 32,
+      "display_tex_and_numbering_preserved": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/chapters/13-ppo-rlhf.md",
+      "display_count": 37,
+      "display_tex_and_numbering_preserved": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/chapters/14-direct-preference-optimization.md",
+      "display_count": 34,
+      "display_tex_and_numbering_preserved": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/chapters/15-reinforce-rloo-grpo.md",
+      "display_count": 33,
+      "display_tex_and_numbering_preserved": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/chapters/16-stable-reasoning-optimization.md",
+      "display_count": 25,
+      "display_tex_and_numbering_preserved": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/chapters/17-verifiable-rewards-and-exploration.md",
+      "display_count": 35,
+      "display_tex_and_numbering_preserved": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/chapters/18-multiturn-agent-rl.md",
+      "display_count": 25,
+      "display_tex_and_numbering_preserved": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/chapters/19-offpolicy-and-systems.md",
+      "display_count": 31,
+      "display_tex_and_numbering_preserved": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/chapters/20-pretraining-distillation.md",
+      "display_count": 27,
+      "display_tex_and_numbering_preserved": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/chapters/21-experiments-and-evaluation.md",
+      "display_count": 17,
+      "display_tex_and_numbering_preserved": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/appendices/algorithm-map.md",
+      "display_count": 0,
+      "display_tex_and_numbering_preserved": true
+    },
+    {
+      "file": "LLM-RL-Supplement/cn/appendices/notation-and-glossary.md",
+      "display_count": 1,
+      "display_tex_and_numbering_preserved": true
+    }
+  ],
+  "total_displays": 663,
+  "passed": true
+}

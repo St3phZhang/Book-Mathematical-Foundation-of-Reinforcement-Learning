@@ -16,24 +16,24 @@
 
 令同一输入下的 $K$ 个回答长度为 $T_i$，有效 token 项为 $\ell_{i,t}(\theta)$。三个常见的聚合方式是
 
-$$
+```math
 J_{\mathrm{response}}=
 \frac1K\sum_{i=1}^{K}\frac1{T_i}\sum_t\ell_{i,t},
-\tag{16.1}
-$$
+\qquad\text{(16.1)}
+```
 
-$$
+```math
 J_{\mathrm{constant}}=
 \frac1{KC}\sum_{i=1}^{K}\sum_t\ell_{i,t},
 \quad C>0\text{ 为预先选定的常数},
-\tag{16.2}
-$$
+\qquad\text{(16.2)}
+```
 
-$$
+```math
 J_{\mathrm{token}}=
 \frac1{\sum_iT_i}\sum_{i=1}^{K}\sum_t\ell_{i,t}.
-\tag{16.3}
-$$
+\qquad\text{(16.3)}
+```
 
 式 (16.1) 给每条回答相同总权重，每个 token 的权重为 $1/(KT_i)$。式 (16.2) 给每个有效 token 相同固定权重。式 (16.3) 也在当前批次内给每个有效 token 相同权重，但其分母随实际生成长度变化。
 
@@ -77,15 +77,15 @@ $$
 
 取固定 $C=3$，常数平均的两个批次梯度为 $(1/3,0)$ 和 $(0,1)$，因此期望为
 
-$$
+```math
 \mathbb E[g_{\mathrm{constant}}]=(1/6,1/2).
-$$
+```
 
 token 平均的两个梯度则为 $(1,0)$ 和 $(0,1)$，期望为
 
-$$
+```math
 \mathbb E[g_{\mathrm{token}}]=(1/2,1/2).
-$$
+```
 
 这两个期望向量不平行。每个已固定批次内的方向虽然相同，随机分母仍能通过改变批次之间的相对权重，改变长期平均更新方向。判断无偏性时，需要对整个采样过程取期望，不能只检查一个批次。
 
@@ -93,7 +93,7 @@ $$
 
 Dr. GRPO 针对 GRPO 的两个权重选择作修改：删除每回答 $1/T_i$，并删除优势中的组标准差。用固定常数 $C$ 控制数值尺度，得到本章采用的形式：[16.1]
 
-$$
+```math
 \widehat A_i^{\mathrm{Dr}}=R_i-\bar R,
 \qquad
 J_{\mathrm{Dr}}=
@@ -101,8 +101,8 @@ J_{\mathrm{Dr}}=
 \frac1{KC}\sum_i\sum_t
 \ell_\epsilon(\rho_{i,t},\widehat A_i^{\mathrm{Dr}})
 \right].
-\tag{16.4}
-$$
+\qquad\text{(16.4)}
+```
 
 这里 $\ell_\epsilon$ 是第 15 章的带符号裁剪函数。$C$ 可以选固定的生成预算；若预算随课程改变，要记录这一缩放变化。
 
@@ -112,12 +112,12 @@ $$
 
 Dr. GRPO 文献用“无偏”强调移除相对原始回报目标的长度和难度权重偏移。严格检查时，必须同时保留组均值的有限样本因子和式 (16.4) 中的常数 $1/C$。设原始目标为 $J(\theta)=\mathbb E_{x\sim\mathcal D,y\sim\pi_\theta(\cdot\mid x)}[R(x,y)]$，奖励、$K>1$ 与 $C$ 固定。对同一输入独立同策略采样，在 $\theta=\theta_{\mathrm{old}}$、未触发裁剪处，式 (16.4) 的样本梯度 $\widehat g_{\mathrm{Dr}}$ 满足
 
-$$
+```math
 \mathbb E[\widehat g_{\mathrm{Dr}}]
 =\frac1C\mathbb E\left[\frac1K\sum_i(R_i-\bar R)
 \nabla_\theta\log\pi_\theta(y_i\mid x)\right]
 =\frac{K-1}{KC}\nabla_\theta J.
-$$
+```
 
 使用 RLOO 基线或乘 $K/(K-1)$ 只消除组均值因子，得到的是 $J/C$ 的数值无偏梯度。要对 $J$ 的梯度数值无偏，还需乘 $C$，或从聚合分母中去掉 $C$。固定 $K,C$ 的统一缩放可以吸收到学习率中，但“方向相同”和“对指定目标的梯度数值无偏”仍需分别表述。
 
@@ -127,22 +127,22 @@ $$
 
 DAPO 保留组标准化优势，采用 token 聚合，把上下裁剪范围分开，并使用动态采样和超长奖励处理。[16.2] 定义
 
-$$
+```math
 \ell_{l,h}(\rho,A)=
 \min\{\rho A,\mathrm{clip}(\rho,1-\epsilon_l,1+\epsilon_h)A\}.
-\tag{16.5}
-$$
+\qquad\text{(16.5)}
+```
 
 在保留的组上，其主要代理目标为
 
-$$
+```math
 J_{\mathrm{DAPO}}=
 \mathbb E\left[
 \frac1{\sum_iT_i}\sum_i\sum_t
 \ell_{l,h}(\rho_{i,t},\widehat A_i)
 \;\middle|\;0<\sum_i c_i<K\right],
-\tag{16.6}
-$$
+\qquad\text{(16.6)}
+```
 
 其中 $c_i\in\lbrace 0,1\rbrace $ 表示最终答案是否正确，$\widehat A_i$ 由实际训练奖励标准化而来。采样与保留决定由冻结的旧策略产生；更新时回答、掩码、长度和优势均固定，只对代理目标中的参数求导。若把条件期望的采样策略也改成随更新变化的 $\pi_\theta$，就定义了另一个目标，需要处理采样及保留概率的导数。
 
@@ -158,10 +158,10 @@ DAPO 原论文的任务奖励使用正确 $+1$、错误 $-1$；只有这两种�
 
 原始动态采样会丢弃组内全部正确或全部错误的题目，继续生成直至收集足够的有效组。设该题独立成功概率为 $p(x)$，被保留的概率为
 
-$$
+```math
 h(x)=1-p(x)^K-(1-p(x))^K.
-\tag{16.7}
-$$
+\qquad\text{(16.7)}
+```
 
 保留下来的输入边缘分布与 $\mathcal D(x)h(x)$ 成正比。这确实提高了每个更新批次里非零任务信号的比例，但生成时已经付出的开销仍然存在。
 
@@ -169,19 +169,19 @@ $$
 
 这个缩放可以直接由全期望公式看出。令 $E$ 表示一个完整采样组通过过滤，$g$ 为过滤前按同一规则计算的梯度。若 $g=0$ 在 $E^c$ 上成立且 $P(E)>0$，则
 
-$$
+```math
 \mathbb E[g]=P(E)\mathbb E[g\mid E],
 \qquad
 \mathbb E[g\mid E]=\frac{\mathbb E[g]}{P(E)}.
-$$
+```
 
 这里的概率同时包含抽取题目和生成回答的随机性。若改成对每道题分别重采样直到通过，就会分别除以 $h(x)$，各题权重不再共享同一个常数。
 
 有限预算也需要精确定义。假设每轮至多提出 $M$ 个独立同分布的回答组，每个组通过过滤的概率为 $p_E=P(E)$。只限制提案次数，不会额外改变每个保留组的条件分布；它改变的是保留数量，并以概率 $(1-p_E)^M$ 留下空缓冲区。对实际保留的组数求平均，并将空缓冲跳过更新的一轮计作零梯度，交给优化器的梯度期望为
 
-$$
+```math
 \bigl[1-(1-p_E)^M\bigr]\mathbb E[g\mid E].
-$$
+```
 
 这种次数上限只增加一个共同因子。若预算按 token 数或墙钟时间结算，是否完成可能依赖回答长度；采样中途更新策略也会破坏固定提案分布的假设。这些情形需要另外分析。应报告有效组率、空缓冲频率与被舍弃样本的生成成本。
 
@@ -189,7 +189,7 @@ $$
 
 令长度上限为 $L_{\max}$，惩罚缓冲区长度为 $L_{\mathrm{buf}}$。DAPO 的软长度惩罚可写成
 
-$$
+```math
 R_{\mathrm{len}}(T)=
 \begin{cases}
 0,&T\le L_{\max}-L_{\mathrm{buf}},\\
@@ -197,8 +197,8 @@ R_{\mathrm{len}}(T)=
 &L_{\max}-L_{\mathrm{buf}}<T\le L_{\max},\\
 -1,&T>L_{\max}.
 \end{cases}
-\tag{16.8}
-$$
+\qquad\text{(16.8)}
+```
 
 例如 $L_{\max}=10,L_{\mathrm{buf}}=4$，长度 $6,8,10$ 分别得到 $0,-0.5,-1$。把这个量加入任务奖励，就在优化正确性与长度的联合目标。它没有保持“只最大化正确率”的目标不变。
 
@@ -232,29 +232,29 @@ GRPO 为同一条回答里的每个 token 使用不同的 $\rho_{i,t}$。如果�
 
 先区分两个量。精确的整段重要性权重为
 
-$$
+```math
 w_i(\theta)=
 \frac{\pi_\theta(y_i\mid x)}{\pi_{\mathrm{old}}(y_i\mid x)}
 =\prod_{t=1}^{T_i}\rho_{i,t}(\theta).
-\tag{16.9}
-$$
+\qquad\text{(16.9)}
+```
 
 GSPO 使用的是其几何平均
 
-$$
+```math
 q_i(\theta)=w_i(\theta)^{1/T_i}
 =\exp\left[\frac1{T_i}\sum_t\log\rho_{i,t}(\theta)\right].
-\tag{16.10}
-$$
+\qquad\text{(16.10)}
+```
 
 代理目标为
 
-$$
+```math
 J_{\mathrm{GSPO}}=
 \mathbb E\left[\frac1K\sum_i
 \ell_\epsilon(q_i,\widehat A_i)\right].
-\tag{16.11}
-$$
+\qquad\text{(16.11)}
+```
 
 论文的基本公式展示对称裁剪，实验设置可以使用不对称范围。因为 $q_i$ 的尺度不同，不能直接照搬 token 比率的裁剪超参数。
 
@@ -262,22 +262,22 @@ $$
 
 暂时忽略裁剪，利用链式法则，
 
-$$
+```math
 \nabla q_i=q_i\nabla\log q_i
 =\frac{q_i}{T_i}\sum_t
 \nabla\log\pi_\theta(a_{i,t}\mid s_{i,t}).
-$$
+```
 
 于是
 
-$$
+```math
 \nabla J_{\mathrm{GSPO}}
 =\mathbb E\left[
 \frac1K\sum_i\frac{q_i\widehat A_i}{T_i}
 \sum_t\nabla\log\pi_\theta(a_{i,t}\mid s_{i,t})
 \right].
-\tag{16.12}
-$$
+\qquad\text{(16.12)}
+```
 
 一条回答内所有 token 共享 $q_i$。恢复裁剪后，它们共享同一个与优势符号相关的裁剪决定。这里仍然出现 $1/T_i$；因此 GSPO 没有自动获得 Dr. GRPO 的固定长度权重。
 
@@ -287,11 +287,11 @@ $$
 
 GRPO 的三个局部项分别为 $1.2,0.5,1$，第一个 token 位于正优势平坦区，后两个仍有局部梯度。GSPO 则有
 
-$$
+```math
 w=1.5\times0.5\times1=0.75,
 \qquad q=0.75^{1/3}\approx0.90856.
-\tag{16.13}
-$$
+\qquad\text{(16.13)}
+```
 
 $q$ 未越过正优势上限，三个 token 都保留梯度，每个 token 的共享系数为 $q/3$，再乘回答平均系数。两个算法对同一条回答给出了不同更新。
 
@@ -301,11 +301,11 @@ $q$ 未越过正优势上限，三个 token 都保留梯度，每个 token 的�
 
 精确重要性采样满足
 
-$$
+```math
 \mathbb E_{y\sim\pi_\theta}f(y)
 =\mathbb E_{y\sim\pi_{\mathrm{old}}}[w(y)f(y)],
-\tag{16.14}
-$$
+\qquad\text{(16.14)}
+```
 
 前提是目标分布的支持集被行为分布覆盖。把 $w$ 换成 $w^{1/T}$，通常不再满足这个等式。GSPO 的长度归一化是一种控制数值尺度和方差的代理设计，不能称为精确无偏的整段 IS 校正。
 
@@ -331,20 +331,20 @@ GSPO-token 通过停止梯度技巧，让前向数值沿用整段 $q_i$，同时
 
 CISPO 在 MiniMax-M1 报告中提出。[16.4] 它先裁剪 token 比率，再把裁剪后的量当作停止梯度的权重：
 
-$$
+```math
 \widehat\rho_{i,t}=
 \mathrm{clip}(\rho_{i,t},1-\epsilon_l^{\mathrm{IS}},1+\epsilon_h^{\mathrm{IS}}),
-$$
+```
 
-$$
+```math
 J_{\mathrm{CISPO}}=
 \mathbb E\left[
 \frac1{\sum_iT_i}\sum_i\sum_t
 \mathrm{sg}(\widehat\rho_{i,t})\,
 \mathrm{sg}(\widehat A_i)\,
 \log\pi_\theta(a_{i,t}\mid s_{i,t})\right].
-\tag{16.15}
-$$
+\qquad\text{(16.15)}
+```
 
 其梯度系数是 $\widehat\rho_{i,t}\widehat A_i$。若 $A=1,\rho=1.3$、上界为 $1.2$，PPO 式正优势项已平坦，CISPO 仍提供系数为 $1.2$ 的梯度。两者即使都出现 `clip`，导数也不同。
 
@@ -354,30 +354,30 @@ $$
 
 本节 SAPO 特指 Qwen 的 **Soft Adaptive Policy Optimization**，文献 [16.5]，不指其他同缩写方法。设
 
-$$
+```math
 f_\tau(\rho)=\frac4\tau\sigma(\tau(\rho-1)),
 \qquad \sigma(z)=\frac1{1+e^{-z}},\quad\tau>0.
-\tag{16.16}
-$$
+\qquad\text{(16.16)}
+```
 
 采用每回答平均时，目标为
 
-$$
+```math
 J_{\mathrm{SAPO}}=
 \mathbb E\left[\frac1K\sum_i\frac1{T_i}\sum_t
 f_{\tau_i}(\rho_{i,t})\,\mathrm{sg}(\widehat A_i)\right].
-\tag{16.17}
-$$
+\qquad\text{(16.17)}
+```
 
 正优势和负优势分别使用 $\tau_{\mathrm{pos}}$、$\tau_{\mathrm{neg}}$。令 $v=\sigma(\tau(\rho-1))$，直接求导可得
 
-$$
+```math
 f_\tau'(\rho)=4v(1-v),
 \qquad
 \nabla[f_\tau(\rho)A]
 =4v(1-v)\rho A\nabla\log\pi_\theta(a\mid s).
-\tag{16.18}
-$$
+\qquad\text{(16.18)}
+```
 
 因此在 $\rho=1$ 时，$4v(1-v)=1$，局部梯度与未裁剪项一致。门控因子 $4v(1-v)$ 随 $\lvert\rho-1\rvert$ 增大而平滑衰减；$\tau$ 越大，门控衰减越快。完整梯度系数还乘以 $\rho$，不能把它在整个区间内都描述为单调下降。优势 $A$ 必须保留在梯度中；仅抄一个门控函数会丢失更新方向。
 
