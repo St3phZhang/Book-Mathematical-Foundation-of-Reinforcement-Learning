@@ -8,12 +8,18 @@ An independent supplement to *Mathematical Foundations of Reinforcement Learning
 |---|---|
 | [English edition](en/README.md) | Chapters 11–21, notation, algorithm map, sources, and worked exercises |
 | [中文版](cn/README.md) | 中文正文、附录及原有审阅记录 |
-| [English edition review record / 英文版逐章审阅](en/review/README.md) | Content, mathematics, language, references, and revision rounds |
+| [Current coverage audit / 当前覆盖审查](review/coverage-and-literature-audit-2026-12-14.md) | Curriculum decisions based on actual model adoption; [model evidence ledger](review/model-training-evidence-2026-12-14.md) |
+| [Current independent review / 当前独立复审](review/adoption-review-2026-12-14.md) | Findings, implemented corrections, and verification for the adoption-led revision |
+| [Earlier English-edition reviews / 历史英文编写审阅](en/review/README.md) | Original English preparation, mathematical checks, and earlier revision rounds |
 | [Shared numerical examples / 配套数值实验](examples/toy_text_grid.py) | Small finite-policy experiments used by both editions |
 
 The supplement was independently written and reviewed with AI assistance. It is not an official continuation written or endorsed by the original author. The original book and course materials retain their existing attribution and status.
 
 本目录的英文版以工作开始时 `main` 的 [`7d8b78d`](https://github.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/commit/7d8b78da44eab6eb6b2381cba2d488e8ece0ff48) 为中文底稿；原书核查基线为 [`05c6c97`](https://github.com/MathFoundationRL/Book-Mathematical-Foundation-of-Reinforcement-Learning/tree/05c6c971818c1bb44ad9638b22bab12a35a976c3)。中文版位于 `cn/`，英文版位于 `en/`；实验与构建脚本由两种版本共享。
+
+**当前版本：** 英文版在 2026-12-14 按重要模型的实际训练采用情况进一步修订，增加真实训练流程与反馈接口，压缩部分算法变体，并把 RL 预训练研究移至选读附录 E。中文版保留此前的课程安排；当前两版内容尚未同步。
+
+The English edition incorporates the 2026-12-14 adoption-led revision. Its content priorities and optional Appendix E go beyond the earlier Chinese edition; the two curricula are not currently synchronized.
 
 ## Build a continuous Markdown edition / 生成连续阅读版
 

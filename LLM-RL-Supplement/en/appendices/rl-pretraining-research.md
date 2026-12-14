@@ -168,6 +168,6 @@ Equality holds when all thoughts with positive probability assign the same proba
 
 1. Qingxiu Dong et al. **Reinforcement Pre-Training.** arXiv:2506.08007v1, 9 June 2025. Section 3 and equation (3) define prefix-matching rewards; Section 3.3 specifies the starting model and corpus. [Paper](https://arxiv.org/html/2506.08007v1).
 2. Eric Zelikman et al. **Quiet-STaR: Language Models Can Teach Themselves to Think Before Speaking.** arXiv:2403.09629v2, 18 March 2024. Sections 4.3–4.4 cover prediction mixing, rationale-policy feedback, the additional likelihood loss, and negative-reward suppression. [Paper](https://arxiv.org/html/2403.09629v2).
-3. Ali Hatamizadeh et al. **RLP: Reinforcement as a Pretraining Objective.** ICLR 2026 camera-ready; arXiv:2510.01265v2, 1 March 2026. Section 2, equations (5)–(8), and Algorithm 1 support the specified reward and update; this chapter separately analyzes shared-parameter differentiation and baseline cancellation. [Paper](https://arxiv.org/html/2510.01265v2).
+3. Ali Hatamizadeh et al. **RLP: Reinforcement as a Pretraining Objective.** ICLR 2026 camera-ready; arXiv:2510.01265v2, 1 March 2026. Section 2, equations (5)–(8), and Algorithm 1 support the specified reward and update. Sections E.2.3–E.2.4 of this appendix separately analyze shared-parameter differentiation and baseline cancellation. [Paper](https://arxiv.org/html/2510.01265v2).
 
 [Return to Chapter 20](../chapters/20-pretraining-distillation.md) · [English contents](../README.md)

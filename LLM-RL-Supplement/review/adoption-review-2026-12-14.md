@@ -92,3 +92,13 @@ Structural, math-syntax and continuous-edition commands are documented in
 [Appendix D](../en/appendices/validation-and-reproducibility.md).
 The additional checks are independent scalar calculations, not an LLM training
 run. No vendor performance, stability or acceleration claim was reproduced.
+
+## Follow-up on the published revision
+
+A bounded follow-up started from published commit `7a3d74b936731c24f13e641afed26d789da4aa1d`.
+Two new reviewers checked adoption boundaries and semantic references after the
+curriculum cuts. They found no new core-method gap. Two minor navigation issues
+were corrected, together with the current-review entry points and source-guide
+mapping; both reviewers confirmed the relevant changes. The [follow-up record](adoption-followup-2026-12-14.md)
+and its verification file record this later pass separately. The numerical and
+syntax results above remain the historical record of the preceding revision.

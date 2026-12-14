@@ -4,7 +4,9 @@ This appendix is an index to the mathematical development in the chapters. Befor
 
 **Core** means a broadly adopted mechanism or a prerequisite needed to explain it. **Representative** means a disclosed important-model recipe with narrower adoption. **Optional** means a research comparison or deeper classical analysis whose exact adoption has not been established in the surveyed models. These are curriculum choices, not a ranking of mathematical validity. See the [adoption audit](../../review/coverage-and-literature-audit-2026-12-14.md) and [model evidence ledger](../../review/model-training-evidence-2026-12-14.md).
 
-## B.1 Core mechanisms and representative implementations
+## B.1 Training mechanisms and implementation examples
+
+The table includes core mechanisms, representative model recipes, and optional comparisons; the reading-priority notes below distinguish their roles.
 
 | Method | Main feedback | Learning signal | Main assumptions or choices | Chapter |
 |---|---|---|---|---|
