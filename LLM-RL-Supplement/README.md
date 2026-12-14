@@ -19,9 +19,9 @@ The supplement was independently written and reviewed with AI assistance. It is 
 
 本目录的英文版以工作开始时 `main` 的 [`7d8b78d`](https://github.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/commit/7d8b78da44eab6eb6b2381cba2d488e8ece0ff48) 为中文底稿；原书核查基线为 [`05c6c97`](https://github.com/MathFoundationRL/Book-Mathematical-Foundation-of-Reinforcement-Learning/tree/05c6c971818c1bb44ad9638b22bab12a35a976c3)。中文版位于 `cn/`，英文版位于 `en/`；实验与构建脚本由两种版本共享。
 
-**当前版本：** 英文版在 2026-12-14 按重要模型的实际训练采用情况进一步修订，增加真实训练流程与反馈接口，压缩部分算法变体，并把 RL 预训练研究移至选读附录 E。本轮双语教学审阅已同步修正两版的共同数学和教学问题；中文版保留较多既有选读内容，两版课程范围仍有差异。
+**当前版本：** 英文版在 2026-12-14 按重要模型的实际训练采用情况修订，并经过后续独立教学复审。中文版现以英文提交 [`154724a`](https://github.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/commit/154724aa57f3412eb52a8c7427232c30ad71bbc6) 为基准，完整同步第 11—21 章及附录 A—E，包括 OPD、多轮工具训练、异步采样和课程取舍。可直接阅读[中文连续版](cn/BOOK.md)或[分章目录](cn/README.md)；同步范围和验证记录见[中文同步报告](review/chinese-sync-2026-12-14/README.md)。
 
-The English edition incorporates the 2026-12-14 adoption-led revision. The bilingual pedagogy review has now corrected shared mathematical and teaching issues in both editions. Their optional sections and curriculum scope still differ.
+The Chinese edition now follows the reviewed English source at `154724aa57f3412eb52a8c7427232c30ad71bbc6`, covering Chapters 11–21 and Appendices A–E with matching mathematical content and curriculum scope. The [synchronization report](review/chinese-sync-2026-12-14/README.md) records the source revision, checks, and review limits. Earlier review records retain their historical scope.
 
 ## Build a continuous Markdown edition / 生成连续阅读版
 

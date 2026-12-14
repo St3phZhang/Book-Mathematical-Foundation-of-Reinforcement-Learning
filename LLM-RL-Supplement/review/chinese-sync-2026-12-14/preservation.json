@@ -1,0 +1,88 @@
+{
+  "baseline": "154724aa57f3412eb52a8c7427232c30ad71bbc6",
+  "english_canonical_files": [
+    {
+      "path": "LLM-RL-Supplement/en/chapters/11-language-model-as-policy.md",
+      "unchanged": true,
+      "sha256": "e37955e8c688f812d0d39925582d0148aaef9cdc1ff6bdf43dbcaf9c28c2b77f"
+    },
+    {
+      "path": "LLM-RL-Supplement/en/chapters/12-reward-and-kl.md",
+      "unchanged": true,
+      "sha256": "7fabcaa00e4c081e2657397f4c0b9f0d5f62eebad55ef7716065bb03caed89af"
+    },
+    {
+      "path": "LLM-RL-Supplement/en/chapters/13-ppo-rlhf.md",
+      "unchanged": true,
+      "sha256": "1e966c53bb68bc84bc605b84c91f23e969c61879b398f6fbf28fc2484f5b950e"
+    },
+    {
+      "path": "LLM-RL-Supplement/en/chapters/14-direct-preference-optimization.md",
+      "unchanged": true,
+      "sha256": "c42921a35a773336d65170688ebf5ca98c46fcb10ed9d523e115b65f4d2d8bfa"
+    },
+    {
+      "path": "LLM-RL-Supplement/en/chapters/15-reinforce-rloo-grpo.md",
+      "unchanged": true,
+      "sha256": "6c8d54955381074fc9cd24cef686aa3ad3f497c2d5fd7ec89df64e2d27cafb68"
+    },
+    {
+      "path": "LLM-RL-Supplement/en/chapters/16-stable-reasoning-optimization.md",
+      "unchanged": true,
+      "sha256": "849a886f130fe9669fe4f503df6a5e31c07e5fbedd723badf188b6c9bc58fb84"
+    },
+    {
+      "path": "LLM-RL-Supplement/en/chapters/17-verifiable-rewards-and-exploration.md",
+      "unchanged": true,
+      "sha256": "71041714dffb970af314dba01d185c60046ae8d9b0d3d8b22ed11554547fc900"
+    },
+    {
+      "path": "LLM-RL-Supplement/en/chapters/18-multiturn-agent-rl.md",
+      "unchanged": true,
+      "sha256": "0812fb8e868389e71d5b81c49234d2befb9f4d5f2e1adf9885ffba021adcb78f"
+    },
+    {
+      "path": "LLM-RL-Supplement/en/chapters/19-offpolicy-and-systems.md",
+      "unchanged": true,
+      "sha256": "481ebc9f90d5c783b337b9d500e23c196e001657bdfecf64b2a8b5266794e3db"
+    },
+    {
+      "path": "LLM-RL-Supplement/en/chapters/20-pretraining-distillation.md",
+      "unchanged": true,
+      "sha256": "5dbf3b524a5896bd41a702fd0c84d56bfd27eac8ba11a15a67c3eb7c82fc0988"
+    },
+    {
+      "path": "LLM-RL-Supplement/en/chapters/21-experiments-and-evaluation.md",
+      "unchanged": true,
+      "sha256": "83cb4167cc5d47fae8104bb98af7f471e960cc29fcf2c823f70f7b6c0207a74b"
+    },
+    {
+      "path": "LLM-RL-Supplement/en/appendices/algorithm-map.md",
+      "unchanged": true,
+      "sha256": "a838c9ec4a5603f4f4cce9b08897b523861dac8c059460708e51b0ff5633c58f"
+    },
+    {
+      "path": "LLM-RL-Supplement/en/appendices/notation-and-glossary.md",
+      "unchanged": true,
+      "sha256": "dc7ca24cc0fae2cc25a27e862ceca5a3005e356104e1f5d217686637bef1629f"
+    },
+    {
+      "path": "LLM-RL-Supplement/en/appendices/rl-pretraining-research.md",
+      "unchanged": true,
+      "sha256": "6a18b0304424e10797bd12a9089b770b6cbe5e84eb070c3e796bf9b8953d81be"
+    },
+    {
+      "path": "LLM-RL-Supplement/en/appendices/source-guide.md",
+      "unchanged": true,
+      "sha256": "a17ef1a3980543591eaef5459188acd04b4e3c7823a04e7e20a6c350bb897f01"
+    },
+    {
+      "path": "LLM-RL-Supplement/en/appendices/validation-and-reproducibility.md",
+      "unchanged": true,
+      "sha256": "1758a5c17b121fa334c3224be9b279a4ecbc8eefa0939ce2e335c6133e1bc328"
+    }
+  ],
+  "all_english_canonical_unchanged": true,
+  "changes_outside_supplement": [],
+  "original_book_unchanged": true
+}

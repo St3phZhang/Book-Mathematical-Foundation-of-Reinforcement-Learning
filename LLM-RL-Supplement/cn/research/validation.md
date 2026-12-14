@@ -1,5 +1,7 @@
 # 验证记录与结论边界
 
+> 历史资料：本文件记录较早中文版的设计、来源或验证状态。当前中文版已按英文基线同步；请以[中文目录](../README.md)、[附录 C](../appendices/source-guide.md)、[附录 D](../appendices/validation-and-reproducibility.md)和[本次同步报告](../../review/chinese-sync-2026-12-14/README.md)为准。
+
 日期：2026-12-13。验证对象是本 fork 新增的第 11—21 章、附录与配套有限策略实验。上游基线提交为 `05c6c971818c1bb44ad9638b22bab12a35a976c3`。
 
 ## 1. 已完成的交付

@@ -1,5 +1,7 @@
 # 原书覆盖核查与新增章节设计
 
+> 历史资料：本文件记录较早中文版的设计、来源或验证状态。当前中文版已按英文基线同步；请以[中文目录](../README.md)、[附录 C](../appendices/source-guide.md)、[附录 D](../appendices/validation-and-reproducibility.md)和[本次同步报告](../../review/chinese-sync-2026-12-14/README.md)为准。
+
 日期：2026-12-13。本文同时回答“原书已经讲了什么”和“为什么新增这些章节”。新增正文现已完成，目录中的章节不是待写提纲。
 
 ## 1. 核查对象与结论

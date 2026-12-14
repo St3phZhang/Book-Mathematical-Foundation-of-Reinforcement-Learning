@@ -69,18 +69,11 @@ def main() -> None:
         (edition / "appendices/notation-and-glossary.md", "notation"),
         (edition / "appendices/algorithm-map.md", "algorithms"),
     ]
-    if args.language == "cn":
-        sections += [
-            (edition / "research/roadmap-and-coverage.md", "coverage"),
-            (edition / "research/source-index.md", "sources"),
-            (edition / "research/validation.md", "validation"),
-        ]
-    else:
-        sections += [
-            (edition / "appendices/source-guide.md", "sources"),
-            (edition / "appendices/validation-and-reproducibility.md", "validation"),
-            (edition / "appendices/rl-pretraining-research.md", "research-extension"),
-        ]
+    sections += [
+        (edition / "appendices/source-guide.md", "sources"),
+        (edition / "appendices/validation-and-reproducibility.md", "validation"),
+        (edition / "appendices/rl-pretraining-research.md", "research-extension"),
+    ]
     anchors = {p.resolve(): anchor for p, anchor in sections}
     anchors[(edition / "README.md").resolve()] = "contents"
     prepared = {}
@@ -94,9 +87,9 @@ def main() -> None:
         output = [
         "# 大模型训练中的强化学习：数学原理与算法\n",
         "《Mathematical Foundations of Reinforcement Learning》独立中文补充教材，第 11—21 章。\n",
-        "编写与核查日期：2026-12-13。正文、算例与习题独立编写，经 AI 协助调研与交叉核查，不属于原作者撰写或审定的正式章节。\n",
+        "中文同步版：2026-12-14，以英文提交 154724aa57f3412eb52a8c7427232c30ad71bbc6 为基准。正文、算例与习题独立编写，经 AI 协助调研与交叉核查，不属于原作者撰写或审定的正式章节。\n",
         f"[分章阅读与代码]({github}/tree/{args.revision}/LLM-RL-Supplement/cn) · 仓库版本 `{args.revision}`。\n",
-        "本文件汇总全部正文、带解题要点的习题、术语、算法定位、设计依据和来源。随附实验验证有限策略的数学性质；没有运行真实大模型训练。\n",
+        "本文件包含第 11—21 章、全部习题与解题要点，以及附录 A—E：统一符号、算法定位、来源指南、验证说明和选读研究。参考文献编号在每章重新开始。随附实验验证有限策略的数学性质；没有运行真实大模型训练。\n",
         '<a id="contents"></a>\n\n## 目录\n',
         ]
     else:

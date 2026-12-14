@@ -1,0 +1,340 @@
+{
+  "scope": "Chinese Chapters 11–21 and Appendices A–E against current English canonical files",
+  "source_revision": "154724aa57f3412eb52a8c7427232c30ad71bbc6",
+  "limitations": "Structural agreement does not establish prose fidelity; inline/citation warnings need editorial review.",
+  "files": [
+    {
+      "file": "appendices/algorithm-map.md",
+      "display_math": 0,
+      "sections": 2,
+      "tables": 2,
+      "english_characters": 10975,
+      "chinese_characters": 5229,
+      "exercises": [],
+      "algorithms": [],
+      "examples": []
+    },
+    {
+      "file": "appendices/notation-and-glossary.md",
+      "display_math": 1,
+      "sections": 6,
+      "tables": 4,
+      "english_characters": 15239,
+      "chinese_characters": 6752,
+      "exercises": [],
+      "algorithms": [],
+      "examples": []
+    },
+    {
+      "file": "appendices/rl-pretraining-research.md",
+      "display_math": 12,
+      "sections": 9,
+      "tables": 0,
+      "english_characters": 11309,
+      "chinese_characters": 5415,
+      "exercises": [],
+      "algorithms": [],
+      "examples": [
+        "20.2"
+      ],
+      "references": 3
+    },
+    {
+      "file": "appendices/source-guide.md",
+      "display_math": 0,
+      "sections": 6,
+      "tables": 1,
+      "english_characters": 10047,
+      "chinese_characters": 4187,
+      "exercises": [],
+      "algorithms": [],
+      "examples": []
+    },
+    {
+      "file": "appendices/validation-and-reproducibility.md",
+      "display_math": 1,
+      "sections": 5,
+      "tables": 1,
+      "english_characters": 10516,
+      "chinese_characters": 4807,
+      "exercises": [],
+      "algorithms": [],
+      "examples": []
+    },
+    {
+      "file": "chapters/11-language-model-as-policy.md",
+      "display_math": 21,
+      "sections": 16,
+      "tables": 5,
+      "english_characters": 27498,
+      "chinese_characters": 12983,
+      "exercises": [
+        "11.1",
+        "11.2",
+        "11.3",
+        "11.4"
+      ],
+      "algorithms": [
+        "11.1"
+      ],
+      "examples": [
+        "11.1"
+      ],
+      "references": 5
+    },
+    {
+      "file": "chapters/12-reward-and-kl.md",
+      "display_math": 34,
+      "sections": 18,
+      "tables": 3,
+      "english_characters": 34128,
+      "chinese_characters": 17862,
+      "exercises": [
+        "12.1",
+        "12.2",
+        "12.3",
+        "12.4",
+        "12.5"
+      ],
+      "algorithms": [
+        "12.1"
+      ],
+      "examples": [
+        "12.1",
+        "12.2"
+      ],
+      "references": 14
+    },
+    {
+      "file": "chapters/13-ppo-rlhf.md",
+      "display_math": 40,
+      "sections": 15,
+      "tables": 2,
+      "english_characters": 32318,
+      "chinese_characters": 17414,
+      "exercises": [
+        "13.1",
+        "13.2",
+        "13.3",
+        "13.4",
+        "13.5"
+      ],
+      "algorithms": [
+        "13.1"
+      ],
+      "examples": [],
+      "references": 6
+    },
+    {
+      "file": "chapters/14-direct-preference-optimization.md",
+      "display_math": 25,
+      "sections": 18,
+      "tables": 3,
+      "english_characters": 33165,
+      "chinese_characters": 15985,
+      "exercises": [
+        "14.1",
+        "14.2",
+        "14.3",
+        "14.4",
+        "14.5",
+        "14.6",
+        "14.7"
+      ],
+      "algorithms": [
+        "14.1",
+        "14.2",
+        "14.3"
+      ],
+      "examples": [],
+      "references": 10
+    },
+    {
+      "file": "chapters/15-reinforce-rloo-grpo.md",
+      "display_math": 37,
+      "sections": 16,
+      "tables": 4,
+      "english_characters": 35859,
+      "chinese_characters": 18994,
+      "exercises": [
+        "15.1",
+        "15.2",
+        "15.3",
+        "15.4",
+        "15.5"
+      ],
+      "algorithms": [
+        "15.1",
+        "15.2"
+      ],
+      "examples": [],
+      "references": 12
+    },
+    {
+      "file": "chapters/16-stable-reasoning-optimization.md",
+      "display_math": 31,
+      "sections": 20,
+      "tables": 3,
+      "english_characters": 37570,
+      "chinese_characters": 18493,
+      "exercises": [
+        "16.1",
+        "16.2",
+        "16.3",
+        "16.4",
+        "16.5"
+      ],
+      "algorithms": [
+        "16.1",
+        "16.2"
+      ],
+      "examples": [],
+      "references": 11
+    },
+    {
+      "file": "chapters/17-verifiable-rewards-and-exploration.md",
+      "display_math": 41,
+      "sections": 17,
+      "tables": 2,
+      "english_characters": 42528,
+      "chinese_characters": 19183,
+      "exercises": [
+        "17.1",
+        "17.2",
+        "17.3",
+        "17.4",
+        "17.5"
+      ],
+      "algorithms": [
+        "17.1"
+      ],
+      "examples": [],
+      "references": 14
+    },
+    {
+      "file": "chapters/18-multiturn-agent-rl.md",
+      "display_math": 32,
+      "sections": 24,
+      "tables": 4,
+      "english_characters": 39592,
+      "chinese_characters": 18129,
+      "exercises": [
+        "18.1",
+        "18.2",
+        "18.3",
+        "18.4",
+        "18.5"
+      ],
+      "algorithms": [
+        "18.1"
+      ],
+      "examples": [],
+      "references": 11
+    },
+    {
+      "file": "chapters/19-offpolicy-and-systems.md",
+      "display_math": 32,
+      "sections": 25,
+      "tables": 3,
+      "english_characters": 36943,
+      "chinese_characters": 16855,
+      "exercises": [
+        "19.1",
+        "19.2",
+        "19.3",
+        "19.4",
+        "19.5"
+      ],
+      "algorithms": [
+        "19.1"
+      ],
+      "examples": [],
+      "references": 9
+    },
+    {
+      "file": "chapters/20-pretraining-distillation.md",
+      "display_math": 23,
+      "sections": 15,
+      "tables": 1,
+      "english_characters": 39741,
+      "chinese_characters": 18759,
+      "exercises": [
+        "20.1",
+        "20.2",
+        "20.3",
+        "20.4",
+        "20.5"
+      ],
+      "algorithms": [
+        "20.1",
+        "20.2"
+      ],
+      "examples": [
+        "20.1",
+        "20.3"
+      ],
+      "references": 15
+    },
+    {
+      "file": "chapters/21-experiments-and-evaluation.md",
+      "display_math": 21,
+      "sections": 20,
+      "tables": 4,
+      "english_characters": 38648,
+      "chinese_characters": 17010,
+      "exercises": [
+        "21.1",
+        "21.2",
+        "21.3",
+        "21.4",
+        "21.5"
+      ],
+      "algorithms": [
+        "21.1"
+      ],
+      "examples": [
+        "21.1",
+        "21.2"
+      ],
+      "references": 13
+    }
+  ],
+  "file_count": 16,
+  "chapter_count": 11,
+  "display_math_count": 351,
+  "exercise_count": 56,
+  "local_links_checked": 143,
+  "warnings": [
+    {
+      "file": "chapters/11-language-model-as-policy.md",
+      "kind": "inline_math_inventory",
+      "missing": {
+        "0.7": 2
+      },
+      "extra": {
+        "p\\lt0.7": 1,
+        "p>0.7": 1
+      }
+    },
+    {
+      "file": "chapters/12-reward-and-kl.md",
+      "kind": "inline_math_inventory",
+      "missing": {},
+      "extra": {
+        "y_A": 1
+      }
+    },
+    {
+      "file": "chapters/13-ppo-rlhf.md",
+      "kind": "inline_math_inventory",
+      "missing": {},
+      "extra": {
+        "e=0": 1,
+        "\\widehat A_t": 1,
+        "\\Delta^\\top F\\Delta": 1
+      }
+    }
+  ],
+  "errors": [],
+  "passed": true
+}

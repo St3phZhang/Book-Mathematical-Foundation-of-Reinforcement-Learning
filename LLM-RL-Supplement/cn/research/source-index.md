@@ -1,5 +1,7 @@
 # 一手来源索引
 
+> 历史资料：本文件记录较早中文版的设计、来源或验证状态。当前中文版已按英文基线同步；请以[中文目录](../README.md)、[附录 C](../appendices/source-guide.md)、[附录 D](../appendices/validation-and-reproducibility.md)和[本次同步报告](../../review/chinese-sync-2026-12-14/README.md)为准。
+
 **资料快照：2026-12-13。** 本索引整理第 11—21 章章末文献，以及 [原书核查记录](book-audit-notes.md)、[RLHF 与偏好来源记录](rlhf-sources.md)、[推理强化学习来源记录](reasoning-sources.md)。它用于追溯本补充教材的算法定义、推导依据和实现核对位置。
 
 去重后共 **58 项一手来源**：**50 项论文或书籍、7 项作者或机构官方实现、1 项作者课程页面**。同一论文的摘要页、HTML、PDF，以及重复出现在不同章节的引用合并为一项；同一原书的仓库、章节 PDF 与出版页面也合并为一项。代码实现与论文分别计数。

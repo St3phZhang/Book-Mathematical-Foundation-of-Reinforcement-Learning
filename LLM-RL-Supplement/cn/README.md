@@ -2,57 +2,57 @@
 
 **《Mathematical Foundations of Reinforcement Learning》独立中文补充教材，第 11—21 章。**
 
-初版编写与核查：2026-12-13；本轮双语教学修订：2026-12-14。原书核查基线：[`05c6c971818c1bb44ad9638b22bab12a35a976c3`](https://github.com/MathFoundationRL/Book-Mathematical-Foundation-of-Reinforcement-Learning/tree/05c6c971818c1bb44ad9638b22bab12a35a976c3)。
+本教材面向已经学过原书前十章的读者，讲解现代语言模型训练中的强化学习原理：从下一 token 预测与策略优化的区别，逐步进入偏好学习、推理、工具交互、异步训练和蒸馏。
 
-本目录由本 fork 新增，文字、算例、习题与实验独立编写，经 AI 协助调研、推导和交叉核查。它承接赵世钰原书的数学教学结构，不属于原作者撰写或审定的正式章节。原书 PDF、课程材料及其权利归属保持各自原有状态。
+原书提供了所需基础：马尔可夫决策过程、Bellman 方程、Monte Carlo 与时序差分学习、函数近似、策略梯度、REINFORCE、actor–critic、基线和重要性采样。新增章节以贯穿的网格算例承接这些知识，先建立目标和估计器，再给出算法、问答及带解题要点的习题。
 
-## 原书是否已经覆盖大模型训练中的强化学习？
+**当前中文版以英文提交 [`154724a`](https://github.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/commit/154724aa57f3412eb52a8c7427232c30ad71bbc6) 为基准，于 2026-12-14 同步第 11—21 章及附录 A—E。** 课程范围、展示公式、算例、算法、习题与参考文献均与该英文基线对应。原书核查基线为 [`05c6c97`](https://github.com/MathFoundationRL/Book-Mathematical-Foundation-of-Reinforcement-Learning/tree/05c6c971818c1bb44ad9638b22bab12a35a976c3)。按重要模型实际采用情况安排内容的依据见[覆盖审查](../review/coverage-and-literature-audit-2026-12-14.md)与[模型证据清单](../review/model-training-evidence-2026-12-14.md)；本次范围和核验见[中文同步报告](../review/chinese-sync-2026-12-14/README.md)。
 
-原书提供了重要的基础：MDP、Bellman 方程、Monte Carlo、TD、策略梯度、REINFORCE、Actor-Critic、优势基线和重要性采样。**这些基础可以用于理解大模型 RL，但原书没有系统讲授大模型的预训练与后训练链路。**
+这些材料经 AI 协助独立编写，不属于原作者撰写或审定的正式章节。
 
-覆盖状态需要精确区分：PPO、TRPO 在原书第 10.5 节、第 235 页作为进阶方法被提及，并附参考文献；正文没有展开它们的目标函数和算法。RLHF、GAE、DPO、GRPO、语言模型奖励建模、可验证奖励及多轮工具训练需要补充。详见[覆盖核查与章节设计](research/roadmap-and-coverage.md)和[原书页码证据](research/book-audit-notes.md)。
+[中文连续阅读版](BOOK.md) · [English edition](../en/README.md) · [双语入口](../README.md) · [独立教学复审](../review/independent-recheck-2026-12-14/README.md) · [早期中文审阅记录](research/review-report.md)
 
-预训练也应分开理解：常规 next-token prediction 和 SFT 通常使用最大似然；RPT、RLP、Quiet-STaR 等工作为文本训练引入了采样推理与奖励。这些研究路线的初始化和实验范围在第 20 章明确说明。
+## 目录与学习顺序
 
-## 目录与阅读顺序
-
-每章都包含动机、定义、逐步推导、可手算例子、算法说明、Q&A、习题与解题要点。更深入的内容放在选读部分。公式使用 GitHub 支持的 Markdown 数学格式。
-
-| 章 | 正文 | 核心问题与算法 |
+| 章 | 正文 | 核心数学问题 |
 |---|---|---|
-| 11 | [从语言建模到序列决策](chapters/11-language-model-as-policy.md) | token MDP、整段赌博机、EOS、NTP/SFT 与策略梯度、训练链路 |
-| 12 | [偏好奖励与 KL 正则](chapters/12-reward-and-kl.md) | Bradley–Terry、奖励建模、RLHF/RLAIF、KL 最优策略、soft Bellman |
-| 13 | [从 GAE、TRPO 到 PPO-RLHF](chapters/13-ppo-rlhf.md) | 信用分配、GAE、信赖域、PPO 裁剪、完整 RLHF 更新 |
-| 14 | [直接偏好优化](chapters/14-direct-preference-optimization.md) | DPO 完整推导、IPO、KTO、ORPO、SimPO、在线偏好迭代 |
-| 15 | [从 REINFORCE 到 RLOO 与 GRPO](chapters/15-reinforce-rloo-grpo.md) | 基线不变性、留一估计、组均值偏差、ReMax、REINFORCE++ |
-| 16 | [长回答中的优化目标与稳定性](chapters/16-stable-reasoning-optimization.md) | Dr. GRPO、DAPO、GSPO、CISPO、Soft Adaptive Policy Optimization |
-| 17 | [可验证奖励、过程反馈与探索](chapters/17-verifiable-rewards-and-exploration.md) | RLVR、ORM/PRM、reward shaping、验证器误差、best-of-N、MCTS/PUCT |
-| 18 | [多轮工具智能体强化学习](chapters/18-multiturn-agent-rl.md) | POMDP、可见历史、环境观测 mask、跨轮次收益与工具成本 |
-| 19 | [行为策略与异步训练](chapters/19-offpolicy-and-systems.md) | 四种策略、支持集、轨迹 IS、V-trace、策略滞后、分布式权重 |
-| 20 | [预训练、自训练与蒸馏的衔接](chapters/20-pretraining-distillation.md) | STaR、ReST、ReST-EM、蒸馏/GKD、RPT、Quiet-STaR、RLP |
-| 21 | [实验与评估](chapters/21-experiments-and-evaluation.md) | 可运行有限策略实验、梯度核验、pass@k、计算预算、对照设计 |
+| 11 | [从语言建模到序列决策](chapters/11-language-model-as-policy.md) | token 概率如何定义策略？最大似然与策略梯度有何区别？ |
+| 12 | [偏好奖励与 KL 正则](chapters/12-reward-and-kl.md) | 如何从比较定义奖励？相对参考分布进行正则化后，什么策略最优？ |
+| 13 | [从 GAE、TRPO 到 PPO-RLHF](chapters/13-ppo-rlhf.md) | 如何分配信用、估计优势，并复用轨迹进行受控策略更新？ |
+| 14 | [直接偏好优化](chapters/14-direct-preference-optimization.md) | 奖励重参数化如何得到直接偏好损失？这一关系依赖哪些假设？ |
+| 15 | [从 REINFORCE 到 RLOO 与 GRPO](chapters/15-reinforce-rloo-grpo.md) | 独立基线、组中心化、标准化和裁剪如何改变梯度估计器？ |
+| 16 | [长回答中的优化目标与稳定性](chapters/16-stable-reasoning-optimization.md) | 长度加权、裁剪、筛选和比率定义如何改变更新？ |
+| 17 | [可验证奖励、过程反馈与探索](chapters/17-verifiable-rewards-and-exploration.md) | 验证、过程标签、塑形和搜索如何提供有效信息？ |
+| 18 | [多轮工具智能体强化学习](chapters/18-multiturn-agent-rl.md) | 历史、工具观测、成本和跨轮信用如何进入策略梯度计算？ |
+| 19 | [行为策略与异步训练](chapters/19-offpolicy-and-systems.md) | 数据来自哪个分布？重要性采样或 V-trace 能修正哪些差异？ |
+| 20 | [预训练、自训练与蒸馏的衔接](chapters/20-pretraining-distillation.md) | 在已披露的训练流程中，筛选、RL 和教师能力整合如何连接？ |
+| 21 | [实验与评估](chapters/21-experiments-and-evaluation.md) | 如何核验公式，并在明确预算下比较训练或推理过程？ |
 
-本轮中英文教学审阅、匿名对照与修订进展见[双语教学审阅报告](../review/pedagogy-review-2026-12-14.md)。
+### 附录
 
-后续[逐章独立复审](../review/independent-recheck-2026-12-14/README.md)记录新的全章检查、匿名比较、实际修订与逐轮验证；共同数学问题同步修正，保留两版已有的选读范围差异。
-
-此前审阅进展与逐章修改见 [审阅与修订报告](research/review-report.md)，匿名评审依据见 [方法与原始记录](research/review/README.md)。
-
-辅助材料：[统一符号与术语](appendices/notation-and-glossary.md) · [算法定位速查](appendices/algorithm-map.md) · [一手来源索引](research/source-index.md) · [验证说明](research/validation.md)。
+- [A. 统一符号与术语](appendices/notation-and-glossary.md)：策略角色、奖励下标、掩码与贯穿算例的变化。
+- [B. 训练机制与实现阅读指南](appendices/algorithm-map.md)：目标、估计器、假设及实现阅读顺序。
+- [C. 来源与证据的适用范围](appendices/source-guide.md)：一手来源、版本约定、论文结论与教材推导的区别。
+- [D. 验证与复现说明](appendices/validation-and-reproducibility.md)：可运行算例、文档检查与验证边界。
+- [E. 从普通文本构造 RL 目标的选读研究](appendices/rl-pretraining-research.md)：保留 RPT、Quiet-STaR、RLP 分析，作为主线之外的扩展。
 
 ### 三条阅读路线
 
-- **完整学习：**原书第 1—10 章，然后顺读本补充教材第 11—21 章。
-- **先理解 RLHF 与偏好学习：**原书第 9—10 章 → 本教材第 11—14 章 → 第 19、21 章。
-- **先理解推理模型与 agent：**第 11—13 章 → 第 15—19 章 → 第 20—21 章；DPO 可在需要时回读第 14 章。
+1. **完整学习：**原书第 1—10 章，再依次学习本教材第 11—21 章。
+2. **偏好学习与 RLHF：**复习原书第 9—10 章，再学习第 11—14、19、21 章。
+3. **推理与工具智能体：**学习第 11—13、15—21 章；需要直接偏好损失时再回读第 14 章。
 
-预训练研究与蒸馏依赖前面的策略梯度、KL 和组基线，因此第 20 章安排在后面。第 11 章先给出全链路位置，避免学习过程中失去阶段关系。
+第 11 章先将预训练与后训练放在同一流程中定位。第 20 章通过 DeepSeek-R1 案例连接各阶段，并推导如何用同策略蒸馏整合经 RL 训练的专家。附录 E 在所需前置知识之后讨论从文本构造 RL 目标；这些研究方案不被列为标准预训练阶段。
 
-## 贯穿算例：从网格到文本再到工具
+学习主线时，按每章的问题、推导、算例和算法依次阅读。标出的选读讨论提供有限的理论对照。第 14 章重点讲 DPO 实践；第 15—16 章按基线、样本权重和更新几何组织优化方法；第 17—21 章重点讲反馈、环境构建、系统行为、训练依赖和评估。
 
-本教材使用一个原创的四格导航任务：从 $`(0,0)`$ 到 $`(1,1)`$，模型生成 `R/D/L/U/STOP` 命令。先把整段回答视为三个候选的策略，再展开 token 前缀树；随后加入路线偏好、可变长度、过程反馈、隐藏障碍与查询工具。
+## 贯穿算例：网格命令、回答与工具动作
 
-这种设计保留了原书通过小型 grid world 理解数学的教学思路，同时让同一个任务支持 DPO、GRPO、工具成本和离策略修正的比较。为隔离某个机制而改变奖励或候选空间时，各章会明确声明。
+本教材使用独立设计的四格任务。智能体从 $`(0,0)`$ 出发，生成 `R`、`D`、`L`、`U` 和 `STOP`，目标是到达 $`(1,1)`$。起初，完整回答属于一个只有三个候选的集合；随后将其展开为 token 决策，加入路线偏好和可变长度，最后加入隐藏障碍和获取信息的工具。
+
+三个回答的基本成功奖励为 $`(1,1,0)`$。部分章节改用偏好分数 $`(2,1,0)`$，以区分两条成功路线。这是不同的目标。每次改变都会在所在章节说明，并汇总于[附录 A.5](appendices/notation-and-glossary.md#a5-贯穿网格算例如何变化)。
+
+同一算例支持用明确计算比较概率分解、偏好损失、组基线、工具成本和离策略修正。它不试图表示真实语言模型的全部性质。
 
 ## 运行配套实验
 
@@ -63,22 +63,25 @@ python3 -m pip install -r LLM-RL-Supplement/examples/requirements.txt
 python3 LLM-RL-Supplement/examples/toy_text_grid.py --check --plot --output /tmp/llm-rl-grid-results
 ```
 
-实验使用 NumPy，可选用 Matplotlib 绘图，不需要 GPU 或下载模型。它通过精确枚举和有限差分核验公式，并展示一个满足理想条件时的 KL 正则策略优化与总体 DPO 共同最优解。输出与解释见[第 21 章](chapters/21-experiments-and-evaluation.md)。
+程序使用 NumPy，并可选用 Matplotlib 绘图，不需要 GPU、下载模型或推理服务。精确枚举和有限差分核验有限算例中的数学恒等式。优化实验在允许共同最优解的假设下，比较精确 KL 正则目标和总体 DPO。
 
-已有运行结果：[数值报告](../examples/results/report.json) · [训练数据](../examples/results/training.csv) · [收敛图](../examples/results/convergence.svg)。这些是教学环境中的真实计算结果，不能作为真实大模型的性能比较。
+已记录的输出包括[数值报告](../examples/results/report.json)、[训练数据](../examples/results/training.csv)和[收敛图](../examples/results/convergence.svg)。[第 21 章](chapters/21-experiments-and-evaluation.md)解释如何理解这些结果。
 
-### 生成连续阅读版 Markdown
+## 生成连续阅读版
 
-分章文件是正文的维护入口，也可以合并为包含 11 章、附录和来源的一份 Markdown：
+分章文件是正文维护入口。仅依赖标准库的脚本将全部章节与附录合并，保留数学表达式，并将章间链接改为文档内导航：
 
 ```bash
-python3 LLM-RL-Supplement/scripts/build_reading_edition.py --language cn --output /tmp/llm-rl-mathematical-supplement-zh.md --revision main
+python3 LLM-RL-Supplement/scripts/build_reading_edition.py \
+  --language cn \
+  --output /tmp/llm-rl-supplement-cn.md \
+  --revision main
 ```
 
-`--revision` 可以改为具体提交 SHA，使代码和图片链接固定到该版本。合并脚本只依赖 Python 标准库，保留公式和代码块，章间链接改为文档内跳转。
+可将 `main` 替换为 commit SHA，把链接中的代码与图片固定到指定版本。[仓库中的中文连续版](BOOK.md)由这些分章文件和附录生成。
 
-## 本教材的范围
+## 范围与证据
 
-核心内容是大模型训练中 RL 的数学目标、估计器、算法与训练接口。Transformer 架构、分词器设计、通用分布式预训练和 GPU 内核优化不在这些章节中展开；它们与 RL 的关系会在必要处说明。
+本教材重点讨论语言模型强化学习的数学目标、估计器和训练接口。只有当 Transformer 架构、分词器设计、通用分布式预训练和 GPU 内核优化影响这些问题时，才讨论相关内容。
 
-算法比较采用已核对的一手论文版本。近期方法用于说明原理变化，不把名称数量等同于覆盖深度，也不依据单篇报告宣布某个算法普遍最优。参考文献置于每章末尾，原书覆盖与调研依据另存于 `research/`，便于后续核查和修订。
+各章文献列出算法与实验主张所依据的一手来源，优先使用明确的论文版本或正式发表版本。一篇论文的实验只支持其所报告的模型、任务和预算，不能建立算法的普遍排名。本教材独立构造的教学算例与推导会另行说明。当前同步情况见[中文同步报告](../review/chinese-sync-2026-12-14/README.md)；`research/` 中的旧设计和审阅资料保留为历史记录。

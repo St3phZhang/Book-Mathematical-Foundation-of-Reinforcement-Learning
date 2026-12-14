@@ -1,0 +1,120 @@
+{
+  "scope": "Independent AI-agent translation fidelity reviews; no new textbook blind ranking",
+  "reviewers": 4,
+  "issues": [
+    {
+      "location": "13.4",
+      "change": "求导对象明确为替代目标",
+      "severity": "low",
+      "status": "closed_and_reread",
+      "review": "reviews/review-11-14.md"
+    },
+    {
+      "location": "13.6.2",
+      "change": "恢复 can/may 的可能性与实现范围",
+      "severity": "low",
+      "status": "closed_and_reread",
+      "review": "reviews/review-11-14.md"
+    },
+    {
+      "location": "习题 13.5",
+      "change": "恢复独立质量指标限定",
+      "severity": "low",
+      "status": "closed_and_reread",
+      "review": "reviews/review-11-14.md"
+    },
+    {
+      "location": "算法 15.2",
+      "change": "明确以当前 batch 执行参数更新",
+      "severity": "low",
+      "status": "closed_and_reread",
+      "review": "reviews/review-15-17.md"
+    },
+    {
+      "location": "16.4.2",
+      "change": "明确按实际保留组数平均组梯度",
+      "severity": "low",
+      "status": "closed_and_reread",
+      "review": "reviews/review-15-17.md"
+    },
+    {
+      "location": "17.2",
+      "change": "恢复验证器弱点暴露频率的可能性限定",
+      "severity": "low",
+      "status": "closed_and_reread",
+      "review": "reviews/review-15-17.md"
+    },
+    {
+      "location": "17.5",
+      "change": "恢复塑形与实现因素相互影响的可能性限定",
+      "severity": "low",
+      "status": "closed_and_reread",
+      "review": "reviews/review-15-17.md"
+    },
+    {
+      "location": "19.9.3",
+      "change": "明确各设备一致的是掩码规则",
+      "severity": "low",
+      "status": "closed_and_reread",
+      "review": "reviews/review-18-21.md"
+    },
+    {
+      "location": "21.7.4",
+      "change": "明确分层抽样后开展人工审核",
+      "severity": "low",
+      "status": "closed_and_reread",
+      "review": "reviews/review-18-21.md"
+    },
+    {
+      "location": "21 参考文献 11",
+      "change": "统一自我偏好偏差术语",
+      "severity": "low",
+      "status": "closed_and_reread",
+      "review": "reviews/review-18-21.md"
+    },
+    {
+      "location": "A.5",
+      "change": "明确第11章与第15章基线分析的并列范围",
+      "severity": "low",
+      "status": "closed_and_reread",
+      "review": "reviews/review-appendices.md"
+    },
+    {
+      "location": "B.1",
+      "change": "明确奖励加性偏移不可识别性",
+      "severity": "low",
+      "status": "closed_and_reread",
+      "review": "reviews/review-appendices.md"
+    },
+    {
+      "location": "D.2",
+      "change": "明确概率单纯形内部即各概率严格为正",
+      "severity": "low",
+      "status": "closed_and_reread",
+      "review": "reviews/review-appendices.md"
+    },
+    {
+      "location": "E.2.2",
+      "change": "明确负奖励抑制发生于思考的 REINFORCE 更新",
+      "severity": "low",
+      "status": "closed_and_reread",
+      "review": "reviews/review-appendices.md"
+    }
+  ],
+  "additional_format_fix": "Removed one extra space in Chinese 14.3.2.",
+  "inline_math_warnings": {
+    "status": "reviewed_as_faithful_clarifications",
+    "review": "reviews/review-11-14.md",
+    "details": [
+      "Ch11 expands below/above 0.7 into p inequalities.",
+      "Ch12 repeats y_A to make a split Chinese sentence explicit.",
+      "Ch13 explicitly states e=0, Ahat_t, and the Fisher quadratic form."
+    ]
+  },
+  "remaining_material_findings": [],
+  "limitations": [
+    "No human student testing.",
+    "Faithfulness to the fixed English source does not independently revalidate its external empirical claims.",
+    "Math syntax/table checks do not constitute a pixel-by-pixel audit of every GitHub page."
+  ]
+}
