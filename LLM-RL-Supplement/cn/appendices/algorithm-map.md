@@ -37,6 +37,7 @@
 | 序列蒸馏 / GKD | 教师回答或分布 | 似然或分布匹配 | 教师／学生前缀，以及采样过程的求导约定 | [21](../chapters/21-pretraining-distillation.md) |
 | 生成式反馈与评分准则反馈 | 评分准则、已观测的证据和 AI 比较 | 将评判结果转为标量分数或偏好 | 评判者能力、汇总方式与独立验证 | [12](../chapters/12-reward-and-kl.md)、[17](../chapters/17-verifiable-rewards-and-search.md) |
 | Kimi 从 KL 推导的更新 | 组中心化奖励与变化的参考策略 | 使对数策略比率回归到相对奖励目标 | 配分函数近似与局部替代目标 | [16.7](../chapters/16-stable-reasoning-optimization.md) |
+| 可调推理投入 | 任务奖励与回答长度 | 奖励随提示中的投入级别变化：按 token 收费、指定长度或相对长度 | 价格与上限怎样定；整组失败时，相减的惩罚会鼓励更短的错误回答 | [16.8](../chapters/16-stable-reasoning-optimization.md) |
 | PARL（代表性案例） | 任务结果与编排反馈 | 冻结子智能体，更新编排器 | 委派激励与关键路径成本 | [19](../chapters/19-multiturn-agent-rl.md) |
 | 多教师同策略蒸馏 | 指定专家在学生前缀上的分布 | 全词表局部 KL，或采样 token 的对数比率反馈 | 教师分配、状态访问、裁剪与数据新鲜度 | [21](../chapters/21-pretraining-distillation.md) |
 | 同策略自蒸馏 | 参考解答、报错信息等训练时才有的信息 | 同一模型看过这些信息后，在学生前缀上给出的概率 | 学生看不到这些信息；只能学到对它们取平均的策略 | [21.4.5](../chapters/21-pretraining-distillation.md) |

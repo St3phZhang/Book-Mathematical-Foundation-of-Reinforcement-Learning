@@ -293,7 +293,7 @@ After an unnecessary query, let the student assign $`(0.5,0.5)`$ to “move towa
 
 The student learns to stop repeating the query even though this prefix need not occur in the teacher's own demonstrations. If the teacher is unreliable at that prefix, the same mechanism transfers its error.
 
-With several experts, which one should be asked? Let $`d`$ denote a task domain and $`e`$ an optional effort level. Select a teacher $`q_{d,e}`$ using the declared task mixture. A fixed-prefix teaching objective is
+With several experts, which one should be asked? Let $`d`$ denote a task domain and $`e`$ an optional effort level (Section 16.8). Select a teacher $`q_{d,e}`$ using the declared task mixture. A fixed-prefix teaching objective is
 
 ```math
 \mathcal L_{\mathrm{local}}(\theta)

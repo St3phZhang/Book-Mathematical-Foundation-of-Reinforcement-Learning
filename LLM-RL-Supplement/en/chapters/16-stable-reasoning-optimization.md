@@ -1,6 +1,6 @@
 # Chapter 16: Objectives and Stability for Long Responses
 
-> Chapters 13 and 15 introduced clipped policy updates and group-relative coefficients. Updating a policy once from a response involves three decisions: how much each token counts, which data to keep, and how far to push once the policy has moved away from the old one. This chapter follows these three decisions to see what length, normalization, importance ratios, and clipping each change.
+> Chapters 13 and 15 introduced clipped policy updates and group-relative coefficients. Updating a policy once from a response involves three decisions: how much each token counts, which data to keep, and how far to push once the policy has moved away from the old one. This chapter follows these three decisions to see what length, normalization, importance ratios, and clipping each change, and ends by asking how one model can think more or less on request.
 
 ## 16.1 Motivating question: Why study a denominator in a formula?
 
@@ -12,7 +12,7 @@ The last explanation can be checked directly in the formula. The GRPO objective 
 - **Which data are kept?** Section 16.4 uses DAPO to discuss the selection of informative groups and length control.
 - **How far may we push after leaving the old policy?** Section 16.5 moves the ratio from the token to the whole response, and Section 16.6 changes the gradient beyond the clipping boundary.
 
-Section 16.7 takes a different approach and fits a KL-regularized improvement target directly. All of these concern a single update. Chapter 18 follows many updates in succession and asks why training can stall.
+Section 16.7 takes a different approach and fits a KL-regularized improvement target directly. Section 16.8 returns to length itself and turns it into reasoning effort that a user can adjust. All of these concern a single update. Chapter 18 follows many updates in succession and asks why training can stall.
 
 The table below lists what each choice changes and serves as a map of the chapter. The first two rows correspond to Sections 16.3 and 16.2, the third and fourth to Section 16.4, and the last three to Sections 16.5, 16.6, and 16.7 in order.
 
@@ -249,7 +249,7 @@ R_{\mathrm{len}}(T)=
 
 For $`L_{\max}=10`$ and $`L_{\mathrm{buf}}=4`$, lengths $`6,8,10`$ receive penalties $`0,-0.5,-1`$. Adding this quantity to a correctness reward optimizes a joint objective involving correctness and length, which differs from an objective that rewards only correctness.
 
-A response reaching the hard limit may not yet contain its final answer. Labeling it as an ordinary error, masking it entirely, and adding a soft length penalty have different effects. The DAPO paper studies overlength filtering and the soft penalty separately.
+A response reaching the hard limit may not yet contain its final answer. Labeling it as an ordinary error, masking it entirely, and adding a soft length penalty have different effects. The DAPO paper studies overlength filtering and the soft penalty separately. The aim here is only to stop responses that run too long; Section 16.8 asks how a model can be made to write long or short as requested.
 
 ### Algorithm 16.1: An educational DAPO loop
 
@@ -500,7 +500,79 @@ At $`\pi_\theta=\mu`$, the descent direction is proportional to $`\sum_i(R_i-\ba
 
 The method needs no learned value baseline, but supplies only response-level credit here. It fits approximate targets and does not solve the original KL problem exactly; reward error, finite-group centering, and stale samples all affect the result. Kimi K3 follows the optimization method of the later K2.5 [11], so the equations above describe only k1.5 and K2.
 
-## 16.8 How to read a new recipe
+## 16.8 How can reasoning effort be made adjustable?
+
+So far length has been something to guard against: averaging should not favor long responses by accident, and responses should not grow out of control. Length can also be seen as something worth paying for. More reasoning makes a hard problem more likely to be solved, at the cost of more tokens and a longer wait. Some users will wait and others will not. Can one model think more or less on request?
+
+### 16.8.1 Is it worth thinking longer?
+
+First ask how long a model should think. In the grid task, suppose that the model begins with a wrong route and then checks it repeatedly. Each pass writes $`\ell=4`$ tokens. If the route is still wrong, the pass repairs it with probability $`p`$, and a correct route is never spoiled. The model cannot tell for certain that the route is right, so its decision is how many passes to make. After $`n`$ passes the success rate is $`S(n)=1-(1-p)^n`$.
+
+Set a price $`c`$ per token and maximize success minus cost:
+
+```math
+\max_n\ \left[S(n)-c\,\ell n\right].
+\qquad\text{(16.19)}
+```
+
+Pass $`n`$ raises success by $`S(n)-S(n-1)=p(1-p)^{n-1}`$, which shrinks as $`n`$ grows. Another pass is worthwhile while this gain exceeds its cost:
+
+```math
+p(1-p)^{n-1}\gt c\,\ell.
+\qquad\text{(16.20)}
+```
+
+The optimal $`n`$ is the largest integer that satisfies this condition.
+
+### Example 16.1: At one price, hard problems get more thought
+
+Take an easy problem with $`p=0.9`$ and a hard one with $`p=0.3`$, and apply (16.20) at three prices:
+
+| Price per token $`c`$ | Passes, easy | Success, easy | Passes, hard | Success, hard |
+|---:|---:|---:|---:|---:|
+| $`0.05`$ | 1 | $`0.900`$ | 2 | $`0.510`$ |
+| $`0.01`$ | 2 | $`0.990`$ | 6 | $`0.882`$ |
+| $`0.0025`$ | 2 | $`0.990`$ | 10 | $`0.972`$ |
+
+Lowering the price raises the effort. The easy problem soon needs no further thought, and almost all of the extra tokens go to the hard one.
+
+What if, instead of setting a price, we require four passes on every problem? The two problems together still use eight passes, as at $`c=0.01`$, but average success falls from $`0.936`$ to $`0.880`$. The easy problem gets too much thought and the hard one too little. This is how budgets behave in general. To maximize average success with an average of at most $`B`$ tokens, write the Lagrangian: its multiplier is the price $`c`$, which is the same for every problem, while the lengths differ. A common price therefore allocates tokens better than a common length.
+
+### 16.8.2 Putting effort into the reward
+
+A model can follow a request only if it sees the request. Put the effort level $`e`$ in the prompt, so that the policy becomes $`\pi_\theta(y\mid x,e)`$, and let the reward depend on $`e`$. If the price varies during training but the model is not told, it experiences only the averaged reward and learns a single length. The reward is commonly written in one of three ways.
+
+**Charge a price.** Carry (16.19) over directly with $`R_e=R-c_eT`$, using a lower price $`c_e`$ at a higher level. This is the simplest choice, with two difficulties. The price is hard to set: Kleinman et al. tried fixed coefficients and found that $`10^{-4}`$ had almost no effect, while $`10^{-3}`$ sharply reduced both length and accuracy [12]. It also rewards careless failure. Suppose that all four responses in a group are wrong, with lengths $`4,8,12,16`$, and $`c_e=0.01`$. After centering, the coefficients are
+
+```math
+(0.06,\ 0.02,\ -0.02,\ -0.06).
+```
+
+A group that used to supply no task gradient now encourages the shorter wrong answers. When problems are hard and whole groups often fail, the model may learn to give up quickly.
+
+**Specify a length.** Write a target length $`n_e`$ in the prompt, such as “Think for 1000 tokens,” and penalize deviation from it. One of the L1 rewards is [13]
+
+```math
+R_e=R-\alpha_{\mathrm{L}}\left|n_e-T\right|,\qquad
+\alpha_{\mathrm{L}}=0.0003.
+\qquad\text{(16.21)}
+```
+
+During training $`n_e`$ is drawn at random between 100 and 4000. On mathematics, the actual length differs from the request by about 3% on average; in domains not used for training, the error rises to 20%–40% [13]. The interface is precise, but the user must estimate how many tokens a problem needs. Giving every problem the same number brings back the common-length difficulty of Example 16.1.
+
+**Specify a relative length.** Fix no absolute number, and ask only for less than the problem usually needs. Kleinman et al. let $`e`$ be a proportion. The length limit comes from the average length of correct responses to the same problem, scaled by that proportion, and a response scores only if it is correct and within the limit [12]. Harder problems automatically receive a looser limit. If no response is correct yet, there is no limit, so the model remains free to explore. The reward is a product, so every wrong response scores zero and a group that fails entirely does not favor short responses. Across several model sizes, they report using about one-third of the tokens on average at equal performance [12].
+
+### 16.8.3 Combining several effort levels in one model
+
+Published approaches fall roughly into three groups.
+
+- **Mix demonstrations and truncate at deployment.** Qwen3 uses SFT on a mixture of responses with and without thinking, switched by `/think` and `/no_think` in the prompt. A user can also set a thinking budget; when it is reached, the system inserts a sentence asking the model to answer from the thinking so far. The report states that this ability was not explicitly trained and emerged after the two modes were combined [14, Section 4.3].
+- **Name the level in the prompt and train on all levels.** gpt-oss supports low, medium, and high effort, stated in the system prompt as in “Reasoning: low,” and was trained for these three levels [15, Section 2.5.2].
+- **Train one expert per level, then merge.** DeepSeek-V4 gives each mode its own length penalty and context window and runs RL separately [16, Section 5.1.1]. Kimi K3 also trains experts by domain and effort level [11, Sections 4.1.2–4.1.3]. Both then consolidate the experts by on-policy distillation, as described in Section 21.4.4.
+
+Truncation and low effort are different. A low-effort policy knows that time is short and writes down a usable answer early. A high-effort policy that is interrupted may still be partway through an unfinished line of thought. Evaluation should report both success and actual token use at every level, check that success really rises with effort, and compare low effort with truncated high effort at the same number of tokens.
+
+## 16.9 How to read a new recipe
 
 For a new training recipe, write it down in terms of the three decisions of this chapter before looking at benchmark results:
 
@@ -512,7 +584,7 @@ Then compare the result with a specified baseline, item by item, to see exactly 
 
 If the optimizer is unchanged, an improvement may also come from the data curriculum, teacher, or verifier. Chapters 17–21 examine these sources.
 
-## 16.9 Questions and answers
+## 16.10 Questions and answers
 
 **Q: Which algorithm is mathematically best?**
 
@@ -530,7 +602,11 @@ Not necessarily. A clipping fraction depends on granularity, advantage sign, and
 
 A combination may help, but it can also counteract the original mechanism. Removing group standardization, changing to global token averaging, and introducing sequence ratios each change the weights; changing them together makes their separate effects hard to identify. Begin with a specified baseline and isolate changes through ablations.
 
-## 16.10 Exercises and solutions
+**Q: To get shorter responses, why not simply lower the generation limit?**
+
+That only truncates; it does not teach the model to choose. The policy is unchanged and thinks at its old pace, so it may reach the limit before writing any answer. The model has a chance to learn what to do first within a limited length only if training uses such limits and the prompt states the effort level.
+
+## 16.11 Exercises and solutions
 
 ### Exercise 16.1: Local and global averaging
 
@@ -569,6 +645,18 @@ Suppose every prompt currently has success probability $`1`$. What happens if th
 
 **Solution.** No group contains both correct and incorrect responses, so the buffer never fills. A stabilizer prevents division by zero but cannot create a qualifying group. A finite sampling budget is needed; once it is exhausted, the training objective determines whether to stop, change the task distribution, or introduce a meaningful quality dimension.
 
+### Exercise 16.6: How a price sets the effort
+
+In the setting of Section 16.8.1, take $`p=0.5`$ and $`\ell=4`$. What are the optimal number of passes and the success rate for $`c=0.02`$ and for $`c=0.05`$?
+
+**Solution.** Successive passes add $`0.5,0.25,0.125,0.0625,\ldots`$. At $`c=0.02`$ each pass costs $`0.08`$, so the first three are worthwhile and success is $`0.875`$. At $`c=0.05`$ the cost is $`0.2`$, only the first two are worthwhile, and success is $`0.75`$.
+
+### Exercise 16.7: Subtraction and multiplication
+
+Four responses in a group have lengths $`8,12,20,24`$ and are, in order, right, wrong, right, and wrong. Compute the rewards and centered coefficients for $`R-0.01T`$, and for a reward of 1 given only to right responses of length at most 16. How do the two rewards treat the third response?
+
+**Solution.** Subtraction gives rewards $`(0.92,-0.12,0.80,-0.24)`$ with mean $`0.34`$ and coefficients $`(0.58,-0.46,0.46,-0.58)`$. The limit gives rewards $`(1,0,0,0)`$ and coefficients $`(0.75,-0.25,-0.25,-0.25)`$. The third response is right but long. The first reward still encourages it, less strongly; the second treats it like a wrong response. A limit that is too tight therefore suppresses correct long reasoning, which is a reason to let the limit vary with the problem.
+
 ## References
 
 1. Liu et al. *Understanding R1-Zero-Like Training: A Critical Perspective*. COLM 2025, Sections 3.1–3.2 and Appendix A. Normalization analysis and Dr. GRPO. [Published paper](https://proceedings.colm.cc/paper_files/paper/2025/hash/ecd8143eeaf83e6dc87ffcb683b0f81b-Abstract-Conference.html).
@@ -582,6 +670,11 @@ Suppose every prompt currently has success probability $`1`$. What happens if th
 9. Kimi Team. *Kimi k1.5: Scaling Reinforcement Learning with LLMs*. arXiv:2501.12599v1, 2025, Section 2.3.2, Equations (2)–(3). Changing-reference mirror descent, log-ratio regression, and approximation of the log normalizer. [Official technical report](https://arxiv.org/html/2501.12599v1).
 10. Kimi Team. *Kimi K2: Open Agentic Intelligence*. arXiv:2507.20534v1, 2025, Section 3.2.3. Reward-centered squared-error objective inherited from K1.5. [Official technical report](https://arxiv.org/html/2507.20534v1).
 11. Kimi Team. *Kimi K3: Open Frontier Intelligence*. arXiv:2607.24653v2, 2026, Section 4.1.2. Attributes its policy optimization to K2.5, with per-token regularization for stale partial rollouts. [Official technical report](https://arxiv.org/html/2607.24653v2).
+12. Kleinman et al. *e1: Learning Adaptive Control of Reasoning Effort*. arXiv:2510.27042v2, 12 November 2025, Section 3 with Equation (4), and Sections 5.1 and 5.6. Relative length limits, token savings, and comparison with a fixed length penalty. [Checked paper version](https://arxiv.org/html/2510.27042v2).
+13. Aggarwal, P., and Welleck, S. *L1: Controlling How Long A Reasoning Model Thinks With Reinforcement Learning*. arXiv:2503.04697v2, 3 October 2025, Sections 3–5 and Appendix A.2. Target-length rewards and length error. [Checked paper version](https://arxiv.org/html/2503.04697v2).
+14. Qwen Team. *Qwen3 Technical Report*. arXiv:2505.09388v1, 2025, Sections 4.3 and 4.7. Thinking-mode fusion and thinking budgets. [Official technical report](https://arxiv.org/html/2505.09388v1).
+15. OpenAI. *gpt-oss-120b & gpt-oss-20b Model Card*. arXiv:2508.10925v1, 8 August 2025, Section 2.5.2. Training for three effort levels. [Model card](https://arxiv.org/html/2508.10925v1).
+16. DeepSeek-AI. *DeepSeek-V4: Towards Highly Efficient Million-Token Context Intelligence*. arXiv:2606.19348v1, 2026, Section 5.1.1 and Tables 2–3. RL configurations for each reasoning mode. [Official technical report](https://arxiv.org/html/2606.19348v1).
 
 The grid examples, random-denominator counterexample, finite-group scaling calculation, and filtering identities in this chapter are pedagogical derivations. Empirical claims in the source papers remain specific to their model, data, and compute settings.
 

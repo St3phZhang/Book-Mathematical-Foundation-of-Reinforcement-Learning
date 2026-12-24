@@ -23,7 +23,7 @@
 | 13 | [从优势估计到 PPO 与 RLHF](chapters/13-ppo-rlhf.md) | 怎样为每个 token 估计优势，又怎样重复使用同一批轨迹而不让策略走得太远？回答很长时价值模型还靠得住吗？ |
 | 14 | [训练流程中的直接偏好优化](chapters/14-direct-preference-optimization.md) | 能否跳过奖励模型，直接用偏好数据更新策略？这样做依赖哪些假设？ |
 | 15 | [从 REINFORCE 到 RLOO 与 GRPO](chapters/15-reinforce-rloo-grpo.md) | 独立基线、组中心化、标准化和裁剪分别怎样改变梯度估计？ |
-| 16 | [长回答的目标与稳定性](chapters/16-stable-reasoning-optimization.md) | 回答长短不一时，加权、筛选、裁剪和概率比的定义怎样影响更新？ |
+| 16 | [长回答的目标与稳定性](chapters/16-stable-reasoning-optimization.md) | 回答长短不一时，加权、筛选、裁剪和概率比的定义怎样影响更新？怎样让同一个模型按要求多想或少想？ |
 | 17 | [可验证奖励、过程监督与搜索](chapters/17-verifiable-rewards-and-search.md) | 验证器、过程标签、奖励塑形和搜索各能带来什么信息？ |
 | 18 | [探索、熵与奖励投机](chapters/18-exploration-entropy-and-reward-hacking.md) | 采不到成功的回答怎么办？策略的熵为什么会一路下降？训练中怎样发现并限制奖励投机？ |
 | 19 | [多轮工具智能体的强化学习](chapters/19-multiturn-agent-rl.md) | 历史、工具返回的观测、成本和跨轮的信用分配怎样进入策略梯度？ |
