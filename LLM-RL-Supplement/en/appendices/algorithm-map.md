@@ -56,7 +56,7 @@ The material in the table can be read in three groups.
 | IPO; KTO/ORPO/SimPO | A finite-margin objective; the effect of changing labels, scores, and reference choices | [Appendix F](dpo-variants.md) |
 | ReMax / REINFORCE++ | Alternative baselines or normalization | Chapter 15 |
 | Process estimators, potential shaping, tree search | Credit, policy invariance, and inference-time computation | Chapter 17 |
-| Majority-vote rewards and self-proposed problems | Where a signal comes from without reference answers, and when it pushes the policy the wrong way | Section 18.5 |
+| Majority-vote rewards and self-proposed problems | Where a signal comes from without reference answers, and when it pushes the policy the wrong way | [Appendix G](label-free-rewards.md) |
 | V-trace | How truncated importance weights change the fixed point | Chapter 20 |
 | RPT / Quiet-STaR / RLP | Predictive targets versus sampled actions and stopped-gradient rewards | [Appendix E](rl-pretraining-research.md) |
 

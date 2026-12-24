@@ -26,11 +26,11 @@ URL = re.compile(r"\]\((https?://[^\s)]+)\)")
 
 
 def sections(text: str) -> list[str]:
-    return re.findall(r"(?m)^#{2,6}\s+((?:\d+|[A-F])\.\d+(?:\.\d+)*)\b", text)
+    return re.findall(r"(?m)^#{2,6}\s+((?:\d+|[A-G])\.\d+(?:\.\d+)*)\b", text)
 
 
 def item_ids(text: str, label: str) -> set[str]:
-    return set(re.findall(label + r"\s*((?:\d+|[A-F])\.\d+)", text, re.I))
+    return set(re.findall(label + r"\s*((?:\d+|[A-G])\.\d+)", text, re.I))
 
 
 def references(text: str) -> tuple[str, str]:
@@ -155,7 +155,7 @@ def main() -> None:
                 if unquote(fragment) not in set(headings) | explicit:
                     errors.append({"file": str(path.relative_to(SUPPLEMENT)), "kind": "missing_anchor", "target": target})
 
-    report = {"scope": "Chinese Chapters 11–23 and Appendices A–F against the English files",
+    report = {"scope": "Chinese Chapters 11–23 and Appendices A–G against the English files",
               "limitations": "Structural agreement does not establish prose fidelity; inline/citation warnings need editorial review.",
               "files": files, "file_count": len(files), "chapter_count": len(chapter_ids),
               "display_math_count": sum(f["display_math"] for f in files),

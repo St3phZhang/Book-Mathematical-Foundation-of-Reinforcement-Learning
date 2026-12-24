@@ -6,7 +6,7 @@ An independent English supplement to *Mathematical Foundations of Reinforcement 
 
 **What you will learn.** A language model generates one token at a time, choosing each by probability, so it can be treated as a policy. Where, then, does the reward come from? How is an advantage estimated? How should we update when the data came from an older policy? When a model calls tools over several turns, which step deserves the credit? Following these questions, the supplement derives PPO, DPO, RLOO, GRPO, and later variants, then turns to verifiable rewards, tool agents, asynchronous training, distillation, and evaluation. Each chapter starts from a problem, states the objective and its estimator, and continues with hand calculations, algorithms, questions and answers, and exercises with solutions.
 
-**Where it stops.** The supplement covers the core mechanisms of mainstream training pipelines for text language models. It does not develop multimodal or diffusion language models, robot control, game-theoretic preference learning, or RL with safety constraints. Rewards without labels and self-proposed problems appear only as optional reading.
+**Where it stops.** The supplement covers the core mechanisms of mainstream training pipelines for text language models. It does not develop multimodal or diffusion language models, robot control, game-theoretic preference learning, or RL with safety constraints. Rewards without labels and self-proposed problems are covered in optional Appendix G.
 
 **Where to start.** Go straight to [Chapter 11](chapters/11-language-model-as-policy.md). For a refresher, reread Chapters 9–10 of the original book first. If you have one topic in mind, choose chapters from the [reading routes](#three-reading-routes) below.
 
@@ -40,6 +40,7 @@ The supplement was written independently with AI assistance; it is not written o
 - [D. Validation and reproducibility](appendices/validation-and-reproducibility.md): how to run the experiments, check the text, and rebuild the continuous edition.
 - [E. RL objectives derived from ordinary text (optional)](appendices/rl-pretraining-research.md): the objectives and derivations of RPT, Quiet-STaR, and RLP.
 - [F. Other preference objectives (optional)](appendices/dpo-variants.md): IPO, KTO, ORPO, and SimPO compared with DPO.
+- [G. Learning signals without reference answers (optional)](appendices/label-free-rewards.md): majority-vote rewards and self-proposed problems, and when they push the policy the wrong way.
 
 ## Three reading routes
 
@@ -47,7 +48,7 @@ The supplement was written independently with AI assistance; it is not written o
 2. **Preference learning and RLHF:** review original Chapters 9–10, then read Chapters 11–14, 20, and 23. Continue with Appendix F to compare further preference losses.
 3. **Reasoning and tool agents:** read Chapters 11–13 and 15–23, returning to Chapter 14 when direct preference losses come up.
 
-Passages marked "Optional" and Appendices E and F can be skipped at first with little effect on later chapters. Section 22.5.2 refers back to the optional V-trace material in Chapter 20, which you can read at that point.
+Passages marked "Optional" and Appendices E, F, and G can be skipped at first with little effect on later chapters. Section 22.5.2 refers back to the optional V-trace material in Chapter 20, which you can read at that point.
 
 ## The running example: grid commands, responses, and tool actions
 

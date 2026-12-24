@@ -71,7 +71,7 @@ python3 LLM-RL-Supplement/scripts/check_recheck_examples.py
 python3 LLM-RL-Supplement/scripts/check_chapter_examples.py
 ```
 
-The first calculates the prefix KL, the bias of value bootstrapping, the derivative of an importance-weighted KL, filtering with finitely many candidates, the gradient on accepted data, the EM lower bound, and the first updates of RL and DPO. The second calculates the performance-difference identity, the effect of $`\beta`$ in DPO, the IPO cross term, the two-sample standardized gradient, reward shaping under truncation, a counterexample in which the baseline is fitted to the same data, V-trace clipping, and distillation after retokenization. The third checks the numbers in Sections 13.9, 18.3–18.5, 20.10, 21.4.5, and 23.6 and in their exercises.
+The first calculates the prefix KL, the bias of value bootstrapping, the derivative of an importance-weighted KL, filtering with finitely many candidates, the gradient on accepted data, the EM lower bound, and the first updates of RL and DPO. The second calculates the performance-difference identity, the effect of $`\beta`$ in DPO, the IPO cross term, the two-sample standardized gradient, reward shaping under truncation, a counterexample in which the baseline is fitted to the same data, V-trace clipping, and distillation after retokenization. The third checks the numbers in Sections 13.9, 18.3, 18.4, 20.10, 21.4.5, and 23.6, in Appendix G, and in their exercises.
 
 ## D.4 Rebuilding the figures and the continuous edition
 

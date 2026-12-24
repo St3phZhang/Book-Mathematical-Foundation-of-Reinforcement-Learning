@@ -29,7 +29,7 @@
 | [15](../chapters/15-reinforce-rloo-grpo.md#参考文献) | 基线、留一估计、组标准化 | 策略梯度与基线的早期论文；DeepSeekMath、DeepSeek-R1、Qwen2.5、Qwen3 和 Command A 报告。ReMax 与 REINFORCE++ 用于选读比较。 |
 | [16](../chapters/16-stable-reasoning-optimization.md#参考文献) | 归一化、裁剪、长回答的更新 | Qwen 的 GSPO 与 SAPO、MiniMax 的 CISPO、DAPO，以及 Kimi 的技术报告；归一化偏差的分析见 Dr. GRPO。 |
 | [17](../chapters/17-verifiable-rewards-and-search.md#参考文献) | 验证器、过程监督、搜索 | 规则奖励见 DeepSeek-R1 和 Qwen3，生成式验证见 DeepSeekMath-V2 和 DeepSeek-V4。选读部分依据 Let's Verify Step by Step、Math-Shepherd、奖励塑形理论和 AlphaGo Zero。 |
-| [18](../chapters/18-exploration-entropy-and-reward-hacking.md#参考文献) | 探索与课程、熵、奖励投机、无标签奖励 | 任务选择与构造见 Qwen3、Seed1.5-Thinking 和 DeepSeek-V3.2；熵的变化规律与对策见 Cui 等人的论文和 ProRL；奖励投机与监控见 OpenAI 和 Anthropic 的实验报告。选读部分依据 TTRL 和 Absolute Zero。 |
+| [18](../chapters/18-exploration-entropy-and-reward-hacking.md#参考文献) | 探索与课程、熵、奖励投机 | 任务选择与构造见 Qwen3、Seed1.5-Thinking 和 DeepSeek-V3.2；熵的变化规律与对策见 Cui 等人的论文和 ProRL；奖励投机与监控见 OpenAI 和 Anthropic 的实验报告。 |
 | [19](../chapters/19-multiturn-agent-rl.md#参考文献) | 部分可观测、时间抽象、工具智能体 | POMDP 与半马尔可夫决策过程的基础论文；Kimi K2、Kimi K2.5 和 MiniMax 的环境与训练报告。查询成本和关键路径算例为教材自拟。 |
 | [20](../chapters/20-offpolicy-and-systems.md#参考文献) | V-trace、采样变换、异步采集、MoE 路由 | V-trace 见 IMPALA 论文；部分轨迹、队列和概率记录见 Kimi K3 与 MiniMax Forge 报告；MoE 路由重放见 Qwen 团队的稳定性分析和 R3 论文。 |
 | [21](../chapters/21-pretraining-distillation.md#参考文献) | 筛选训练、蒸馏、各阶段的衔接 | 完整流程以 DeepSeek-R1 为例；用同策略蒸馏整合专家模型见 DeepSeek-V4、Kimi K3 和 MiniMax M4；自蒸馏见 OPSD、SDPO 和 RLSD 的论文。蒸馏的基础是经典 KD 和 GKD 论文。 |
@@ -37,6 +37,7 @@
 | [23](../chapters/23-evaluation.md#参考文献) | 评估指标、预算、选择偏差、扩展规律 | pass@k 原始论文、测试时计算与模型选择偏差的分析、InstructGPT 的评估方法、大模型评判研究、RewardBench 2 和 Anthropic 的奖励投机研究；学习曲线的拟合与外推见 ScaleRL。评估算例为教材自拟。 |
 | [附录 E](rl-pretraining-research.md) | 从普通文本构造 RL 目标 | RPT、Quiet-STaR 和 RLP 的原始论文。 |
 | [附录 F](dpo-variants.md) | DPO 之外的偏好目标 | IPO、KTO、ORPO 和 SimPO 的原始论文。 |
+| [附录 G](label-free-rewards.md) | 没有标准答案时的学习信号 | TTRL 和 Absolute Zero 的原始论文。 |
 
 ## C.3 版本约定
 

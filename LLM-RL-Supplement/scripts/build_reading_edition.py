@@ -74,6 +74,7 @@ def main() -> None:
         (edition / "appendices/validation-and-reproducibility.md", "validation"),
         (edition / "appendices/rl-pretraining-research.md", "research-extension"),
         (edition / "appendices/dpo-variants.md", "preference-variants"),
+        (edition / "appendices/label-free-rewards.md", "label-free-rewards"),
     ]
     anchors = {p.resolve(): anchor for p, anchor in sections}
     anchors[(edition / "README.md").resolve()] = "contents"
@@ -90,7 +91,7 @@ def main() -> None:
         "《Mathematical Foundations of Reinforcement Learning》独立中文补充教材，第 11—23 章。\n",
         "正文、算例与习题独立编写，经 AI 协助调研与交叉核查，不属于原作者撰写或审定的正式章节。\n",
         f"[分章阅读与代码]({github}/tree/{args.revision}/LLM-RL-Supplement/cn) · 仓库版本 `{args.revision}`。\n",
-        "本文件包含第 11—23 章、全部习题与解答，以及附录 A—F：统一符号、算法定位、来源指南、验证说明和两份选读。参考文献编号在每章重新开始。随附实验验证有限策略的数学性质；没有运行真实大模型训练。\n",
+        "本文件包含第 11—23 章、全部习题与解答，以及附录 A—G：统一符号、算法定位、来源指南、验证说明和三份选读。参考文献编号在每章重新开始。随附实验验证有限策略的数学性质；没有运行真实大模型训练。\n",
         '<a id="contents"></a>\n\n## 目录\n',
         ]
     else:

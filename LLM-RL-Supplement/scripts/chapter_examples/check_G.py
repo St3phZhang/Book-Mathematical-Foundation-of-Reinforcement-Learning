@@ -1,4 +1,4 @@
-"""Checks for Section 18.5 and Exercises 18.6-18.7 (standard library only)."""
+"""Checks for Appendix G and Exercises G.1-G.2 (standard library only)."""
 import itertools
 import json
 import math
