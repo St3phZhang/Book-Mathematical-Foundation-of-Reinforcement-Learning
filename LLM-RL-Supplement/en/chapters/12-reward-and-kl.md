@@ -453,11 +453,20 @@ The evaluator believed the claim in $`y_C`$ and scored it 0.9, yet $`y_C`$ still
 
 Such a score can be used in two ways. One is to freeze the evaluator and use $`R_{\mathrm{mix}}`$ as a terminal reward in (12.5). The other is to compare candidates under a declared rule and store preference pairs for (12.3) or Chapter 14. In the second case, note that a scalar score is not a calibrated Bradley–Terry logit, that converting scores into hard pairs discards uncertainty, and that ties and invalid judgments need explicit handling. In either case, the environment record must be supplied by the checker, not by a response's own claim of passing a test.
 
+How is the evaluator itself trained? Treat it as a policy too, whose actions are the assessment and the verdict. Take examples whose correct verdict $`v^*`$ is known, let the evaluator write $`(c,v)`$, and give 1 for a correct verdict and 0 otherwise:
+
+```math
+R_{\mathrm{judge}}(c,v)=\mathbf1\{v=v^*\}.
+\qquad\text{(12.15)}
+```
+
+Then update $`\psi`$ by a policy gradient as in (11.11). This reward looks only at the final verdict: a wrong reason followed by a verdict that happens to be right also earns 1. The quality of the assessment must therefore be checked separately, a point to which Section 17.3.4 returns.
+
 ### 12.7.3 Conditions and limits
 
 As the example shows, a judge can rely only on the evidence supplied to it. A coherent assessment cannot establish a hidden fact, run an omitted test, or prove every intermediate reasoning step. AI judgments can also depend on presentation order and verbosity [5,9]. Useful controls include reversing pair order, checking current-policy outputs with independent humans or program tests, and tracking judge errors separately from policy reward. Chapter 23 develops the evaluation loop.
 
-The Gemma 3 report gives an example of combining several kinds of feedback. Its RL is based on improved versions of BOND, WARM, and WARP, with human, code-execution, and mathematics feedback [13]. Two further kinds of averaging appear here: WARM averages reward-model weights, and WARP averages the weights of reward-optimized policies, whereas (12.13) averages an evaluator's verdicts. Chapter 21 explains the selection and distillation principles that such methods share.
+The Gemma 3 report gives an example of combining several kinds of feedback. Its RL is based on improved versions of BOND, WARM, and WARP, with human, code-execution, and mathematics feedback [13]. Two further kinds of averaging appear here: WARM averages reward-model weights, and WARP averages the weights of reward-optimized policies, whereas (12.13) averages an evaluator's verdicts. BOND instead moves the policy toward the distribution obtained by choosing the best of several candidates; Chapter 21 explains the selection and distillation principles behind it.
 
 ## 12.8 Algorithm: Constructing rewards from comparisons
 

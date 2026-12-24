@@ -341,9 +341,11 @@ What does this coefficient measure? If the model's conditional probabilities are
 \qquad\text{(21.18)}
 ```
 
-The right-hand side asks whether writing $`a`$ makes $`z`$ more likely or less likely than before. If $`z`$ is a reference solution, tokens that agree with it receive positive coefficients and tokens that depart from it receive negative ones. A single score shared by the whole response cannot tell which step deserves the credit; here every token has its own feedback. The conditional probabilities of a real model are only roughly consistent, so this interpretation is approximate.
+The right-hand side asks whether writing $`a`$ makes $`z`$ more likely or less likely than before. If $`z`$ is a reference solution, tokens that agree with it receive positive coefficients and tokens that depart from it receive negative ones. A single score shared by the whole response cannot tell which step deserves the credit; here every token has its own feedback. The conditional probabilities of a real model need not be consistent, so this interpretation is only approximate; in Example 21.3 it fails.
 
-Methods differ mainly in the choice of $`z`$. OPSD uses a reference solution [16]. SDPO uses feedback from the environment, such as an error message, or another response in the group that succeeded [17]. The OPSD authors compared several Qwen3 models on mathematics. At 4B and 8B the scores were close to GRPO's with one-eighth to one-twelfth as many generated tokens; at 1.7B they were slightly below GRPO's [16]. With Qwen3-8B on LiveCodeBench v6, SDPO reached 48.8% against 41.2% for GRPO, but with Qwen2.5-1.5B it fell behind GRPO [17]. A model must be able to make use of $`z`$ before it can teach itself.
+Methods differ first of all in the choice of $`z`$. OPSD uses a reference solution [16]. SDPO uses feedback from the environment, such as an error message, or another response in the group that succeeded [17]. They also use different divergences. SDPO minimizes reverse KL, which gives exactly the update with coefficient (21.17) [17]. OPSD's main experiments compute a Jensen–Shannon divergence over the full vocabulary and keep the teacher fixed at the initial model [16].
+
+How well this works depends on the model's ability. The OPSD authors compared several Qwen3 models on mathematics. At 4B and 8B the scores were close to GRPO's; at 1.7B they were slightly below. In one comparison at 4B, OPSD reached a similar score with one-eighth to one-twelfth as many generated tokens as GRPO [16]. With Qwen3-8B on LiveCodeBench v6, SDPO reached 48.8% against 41.2% for GRPO, but with Qwen2.5-1.5B it fell behind GRPO [17]. A model must be able to make use of $`z`$ before it can teach itself.
 
 What does the student finally learn? It cannot see $`z`$, and one $`s`$ may go with different values of $`z`$. Average the teacher over $`z`$ and write $`\bar q(a\mid s)=\mathbb E_{z\mid s}[q(a\mid s,z)]`$. For a forward-KL loss, split $`\log(q/p_\theta)`$ into $`\log(q/\bar q)+\log(\bar q/p_\theta)`$ and take the expectation over $`z`$:
 
@@ -354,7 +356,9 @@ What does the student finally learn? It cannot see $`z`$, and one $`s`$ may go w
 \qquad\text{(21.19)}
 ```
 
-The second term does not involve the student. It is the mutual information between the action and $`z`$ given $`s`$, and no amount of training reduces it. The best the student can do is make the first term zero, which means $`p_\theta=\bar q`$. With reverse KL, the student instead moves toward the normalized geometric combination of the teachers, as with several teachers in Section 21.4.4. If $`z`$ can be inferred from $`s`$, the mutual information is zero and the student can in principle match the teacher. If $`z`$ contains information absent from $`s`$, the averaged policy may be a poor one.
+The second term does not involve the student. With actions drawn from the teacher, it is the mutual information between the action and $`z`$ given $`s`$, and as long as the teacher is fixed, no amount of training the student reduces it. The best the student can do is make the first term zero, which means $`p_\theta=\bar q`$. With reverse KL, the student instead moves toward the normalized geometric combination of the teachers, as with several teachers in Section 21.4.4. If $`z`$ can be inferred from $`s`$, the mutual information is zero and the student can in principle match the teacher. If $`z`$ contains information absent from $`s`$, the averaged policy may be a poor one.
+
+This also shows the limits of (21.18). If the conditional probabilities were exactly consistent, the law of total probability would make $`\bar q`$ equal to $`p_{\mathrm{old}}`$. Forward KL would start at its optimum, and the student would learn nothing. Self-distillation can change the student only because the teacher, averaged over $`z`$, differs from it.
 
 ### Example 21.3: The teacher need not query, but the student must
 
@@ -368,9 +372,9 @@ During training, tell the teacher which cell is blocked. The teacher naturally t
 | Optimal student under forward KL | $`0.475`$ | $`0.475`$ | $`0.050`$ | $`0.520`$ |
 | Optimal student under reverse KL | $`0.447`$ | $`0.447`$ | $`0.105`$ | $`0.542`$ |
 
-The teacher takes a good route every time, yet a student that copies it sees its return fall from $`0.74`$ to $`0.52`$. The teacher does not query because it already knows the answer. The student copies the absence of a query without the knowledge that justified it. The coefficient of the query action is $`\log(0.05/0.6)\approx-2.48`$, negative wherever the obstacle is.
+The teacher's own expected return is $`0.9+0.05\times0.9=0.945`$, yet a student that copies it sees its return fall from $`0.74`$ to $`0.52`$. The teacher rarely queries because it already knows the answer. The student copies the absence of a query without knowing the answer. The coefficient of the query action is $`\log(0.05/0.6)\approx-2.48`$, negative wherever the obstacle is. Equation (21.18) indeed fails here: under that formula the ratio would average to one over the two positions of the obstacle, so it could not be below one for both.
 
-A related effect has been observed in training. Yang et al. used Qwen3-VL-8B for multimodal reasoning and found that a self-distilled model refers more and more often to a “reference solution” that it cannot see. Validation accuracy peaked within the first 10–20 steps and then declined [18]. They split the loss into the same two parts as (21.19) and pointed out that the gradient of a single sample also carries noise that varies with $`z`$ and grows with the mutual information.
+A related effect has been observed in training. Yang et al. used Qwen3-VL-8B for multimodal reasoning and found that a self-distilled model refers more and more often to a “reference solution” that it cannot see. Validation accuracy peaked within the first 10–20 steps and then declined [18]. They split the loss into the same two parts as (21.19) and pointed out that the gradient of a single sample also carries noise that varies with $`z`$ and disappears only when the mutual information is zero.
 
 How can $`z`$ be used without leading the student astray? One option is to let the reward decide the direction and let $`z`$ adjust only the strength. With $`A`$ the group-relative advantage computed from rewards, RLSD sets the coefficient of each token to [18]
 
@@ -381,7 +385,7 @@ How can $`z`$ be used without leading the student astray? One option is to let t
 \qquad\text{(21.20)}
 ```
 
-where $`0\le\omega\le1`$ and $`0\lt\epsilon_w\lt1`$. The bracket is always positive, so $`\widetilde A_t`$ has the same sign as $`A`$. Every token of a successful response is reinforced, those that agree with $`z`$ more and those that do not less. In Example 21.3, take $`\omega=0.5`$ and $`\epsilon_w=0.2`$, and consider a response that queries and then succeeds, with $`A=1`$. The ratio $`0.05/0.6`$ for the query is clipped to $`0.8`$ and the coefficient is $`0.9`$, so the query is still encouraged. The paper starts $`\omega`$ at 0.5 and lowers it to zero over the first 50 steps. Averaged over five multimodal benchmarks, self-distillation scored 52.49, GRPO 53.86, and RLSD 56.18 [18].
+where $`0\le\omega\le1`$ and $`0\lt\epsilon_w\lt1`$. The bracket is always positive, so $`\widetilde A_t`$ has the same sign as $`A`$. Every token of a successful response is reinforced, those that agree with $`z`$ more and those that do not less. In Example 21.3, take $`\omega=0.5`$ and $`\epsilon_w=0.2`$, and consider a response that queries and then succeeds, with $`A=1`$. The ratio $`0.05/0.6`$ for the query is clipped to $`0.8`$ and the coefficient is $`0.9`$, so the query is still encouraged. The paper starts $`\omega`$ at 0.5 and lowers it to zero over the first 50 steps. Averaged over five multimodal benchmarks, OPSD scored 52.49, GRPO 53.86, and RLSD 56.18 [18].
 
 ## 21.5 Conventional pretraining and the boundary of RL-derived text objectives
 
@@ -505,7 +509,7 @@ That depends on transfer to no-thought inputs, any additional distillation, and 
 
 **Q: Self-distillation uses reference solutions. How does it differ from SFT on those solutions?**
 
-Both the prefixes and the form of supervision differ. SFT asks the model to predict the next token of the reference solution at that solution's own prefixes. In self-distillation, a model that has seen the solution supplies a full distribution at prefixes written by the student, so a student that takes another correct route is not penalized word by word. Both depend on the reference: if it is wrong, or uses information that the problem does not contain, the effect passes to the student.
+Both the prefixes and the form of supervision differ. SFT asks the model to predict the next token of the reference solution at that solution's own prefixes. In self-distillation, a model that has seen the solution supplies a full distribution at prefixes written by the student. A student that takes another correct route is not penalized for wording that differs from the reference, as long as the teacher also accepts that route. Both depend on the reference: if it is wrong, or uses information that the problem does not contain, the effect passes to the student.
 
 ## 21.9 Exercises and solutions
 

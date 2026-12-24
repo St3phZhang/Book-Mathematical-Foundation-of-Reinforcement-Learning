@@ -11,7 +11,7 @@ Training with this kind of feedback is commonly called **reinforcement learning 
 Does a higher reward then mean a higher success rate? Write the two quantities separately. Let the task specification define the desired success indicator
 
 ```math
-R_\star(x,y)\in\{0,1\}.
+R_\star(x,y)\in\{0,1\},
 ```
 
 while the training program returns
@@ -36,7 +36,9 @@ If $`C=R_\star`$, increasing $`J_C`$ improves success under that specification. 
 
 Training recipes combine these sources according to the task. DeepSeek-R1 begins with checkable reasoning rewards and later adds broader alignment feedback [1]; QwQ-32B similarly moves from mathematics and code verification to a general RL stage [9]. Qwen3's general RL combines rule-based checks with model-based feedback, some of it with reference answers and some without [10].
 
-The first four sources in the table apply rules and the last makes a prediction, but the same questions follow for all of them. Section 17.2 asks where training goes when the reward is wrong. Sections 17.3 and 17.4 compare supervision of the outcome with supervision of the process. Section 17.5 asks how intermediate rewards can be added without changing the original objective. Section 17.6 separates inference-time search from parameter training, and Section 17.7 writes out the complete procedure. Rare success, premature concentration, and exploited rewards appear only once the procedure is running; Chapter 18 takes them up. We begin with the grid task because its rules are fully executable, so the consequence of a wrong reward can be calculated exactly.
+The first four sources in the table apply rules and the last makes a prediction, but the same questions follow for all of them. Section 17.2 asks where training goes when the reward is wrong. Sections 17.3 and 17.4 compare supervision of the outcome with supervision of the process. Section 17.5 asks how intermediate rewards can be added without changing the original objective. Section 17.6 separates inference-time search from parameter training, and Section 17.7 writes out the complete procedure. Rare success, premature concentration, and exploited rewards appear only once the procedure is running; Chapter 18 takes them up.
+
+We begin with the grid task because its rules are fully executable, so the consequence of a wrong reward can be calculated exactly.
 
 ## 17.2 A verifier error can reverse the gradient
 
@@ -80,7 +82,7 @@ The two gradients point in opposite directions. Larger sample groups, lower esti
 
 The fault lies in the verification rule, so answer parsing and task execution both need explicit rules. A grid verifier should parse the entire command sequence, specify the treatment of illegal tokens and text after STOP, execute the transitions, and finally inspect the terminal position. Checking only a keyword or an intermediate visit defines a different task.
 
-In more complex settings the error is often less visible. A reward model may favor verbosity, tests may omit difficult inputs, or an answer extractor may read only part of an output. Policy updates also change the response distribution, so a weakness that was rarely triggered can become frequent. Controlled reward-model overoptimization experiments observe a widening gap between proxy scores and reference scores [7]; the reference score there is itself supplied by a model.
+In more complex settings the error is often less visible. A reward model may favor verbosity, tests may omit difficult inputs, or an answer extractor may read only part of an output. Policy updates also change the response distribution, so a weakness that was rarely triggered can become frequent; Section 18.4 calculates how. Controlled reward-model overoptimization experiments observe a widening gap between proxy scores and reference scores [7]; the reference score there is itself supplied by a model.
 
 ## 17.3 Outcome supervision and process supervision
 
@@ -165,7 +167,7 @@ Another option is not to aggregate: set $`r_{t_m}=p_{\psi,m}`$ at each step boun
 
 ### 17.3.4 Using a generative verifier
 
-The reward models above output a score directly. A generative verifier first writes an analysis and then gives a score; the analysis can be a rubric assessment, a criticism of a proof, or a comparison of answers. DeepSeekMath-V2 trains a proof generator with a learned verifier and separately checks the quality of the verifier's criticism [11]. DeepSeek-V4 also uses rubric-guided generative reward modeling for hard-to-verify tasks [12]. Chapter 12 explains how such models are trained; here we ask how their output becomes a reward.
+The reward models above output a score directly. A generative verifier first writes an analysis and then gives a score; the analysis can be a rubric assessment, a criticism of a proof, or a comparison of answers. DeepSeekMath-V2 trains a proof generator with a learned verifier and separately checks the quality of the verifier's criticism [11]. DeepSeek-V4 also uses rubric-guided generative reward modeling for hard-to-verify tasks [12]. Section 12.7.2 explains how such models are trained; here we ask how their output becomes a reward.
 
 Write the verifier's analysis as $`z_j\sim g_\psi(\cdot\mid x,y,\mathcal I)`$, where $`\mathcal I`$ is the evaluation rubric, and let $`s(z_j)`$ extract its score. With $`M`$ analyses, the simplest terminal reward is their average:
 
@@ -454,7 +456,7 @@ Higher single-response accuracy is also different from wider coverage of correct
 
 **Q: Is a reference answer enough to enable RLVR?**
 
-No. We also need a way to extract answers and judge equivalence, and useful learning signals must be reachable within the sampling budget. If every generated response fails, even a well-defined reward offers little guidance. Curricula, continuation feedback, and exploration address this difficulty.
+No. We also need a way to extract answers and judge equivalence, and useful learning signals must be reachable within the sampling budget. If every generated response fails, even a well-defined reward offers little guidance. The continuation feedback of Section 17.4 and the curricula of Section 18.2 address this difficulty.
 
 **Q: Is process feedback always preferable to outcome feedback?**
 
@@ -520,4 +522,4 @@ The numerical examples and the generative-verifier example in this chapter are t
 
 ---
 
-[Previous: Objectives and Stability for Long Responses](16-stable-reasoning-optimization.md) · [Contents](../README.md) · [Next: Keeping Training Effective: Exploration, Entropy, and Reward Hacking](18-exploration-entropy-and-reward-hacking.md)
+[Previous: Objectives and Stability for Long Responses](16-stable-reasoning-optimization.md) · [Contents](../README.md) · [Next: Exploration, Entropy, and Reward Hacking](18-exploration-entropy-and-reward-hacking.md)

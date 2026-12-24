@@ -133,15 +133,16 @@ The chapters share coordinates and commands, but sometimes change the reward or 
 
 | Location | Response or action space | Reward and feedback | What is retained |
 |---|---|---|---|
-| Chapters 11 and 15's initial baseline analysis; baseline experiment in Section 22.4 | $`y_A=`$ `R D STOP`, $`y_B=`$ `D R STOP`, $`y_C=`$ `R STOP` | Success indicator $`(1,1,0)`$ | No hidden obstacle; fixed start and goal |
+| Chapter 11; Chapter 15's initial baseline analysis; entropy in Section 18.3; baseline experiment in Section 22.4; learning curve in Section 23.6.1 | $`y_A=`$ `R D STOP`, $`y_B=`$ `D R STOP`, $`y_C=`$ `R STOP` | Success indicator $`(1,1,0)`$ | No hidden obstacle; fixed start and goal |
 | Chapters 12–14; Chapter 15's two-sample standardization counterexample; regularization experiment in Section 22.3 | The same three responses or the equivalent prefix tree | Route-preference scores $`(2,1,0)`$, recorded separately from success | Reference probabilities $`(0.5,0.25,0.25)`$ |
 | GAE example in Chapter 13 | `R D STOP`, three actual actions | Terminal reward 2; illustrative value predictions | No discounting; zero successor value after termination |
 | Length and ratio examples in Chapter 16 | An explicitly enlarged command-string space, allowing detours | Advantages are fixed in the length example; the ratio example specifies new valid conditional probabilities | Boundary behavior and inclusion of a generated `STOP` in length |
-| Process feedback and exploration in Chapters 17 and 18 | Continuations or candidate sets specified in each subsection | Success verification, process labels, or a potential function | Each new feedback assumption is stated locally |
-| Tool example in Chapter 19 | Query a tool or choose between two routes | One intermediate cell is blocked at random; querying costs 0.1 | Original start, goal, and two basic routes |
+| Verifiers and process feedback in Chapter 17; exploration in Section 18.2 | Continuations or candidate sets specified in each subsection | Success verification, process labels, or a potential function | Each new feedback assumption is stated locally |
+| Reward hacking in Section 18.4 | `D R STOP`, `STOP`, and the log-writing `W STOP` and `N STOP` | Each move costs 0.1; a log that shows arrival earns 1, so a false report is rewarded too | Same start and goal; `W` and `N` do not move the agent |
+| Tool example in Chapter 19; self-distillation example in Section 21.4.5 | Query a tool or choose between two routes | One intermediate cell is blocked at random; querying costs 0.1 | Original start, goal, and two basic routes |
 | Filtering example in Chapter 21 | The original three responses, accepted on success | Conditional accepted distribution $`(2/3,1/3,0)`$ | Old probabilities $`(0.5,0.25,0.25)`$ |
 
-Chapter 20 also uses two-action distributions to isolate importance sampling. Those probabilities are unrelated to the fixed prefix tree in Chapter 11. Illustrative values, advantages, and ratios are set separately in each section and need not come from one training checkpoint.
+Chapter 20 also uses two-action distributions to isolate importance sampling, and Section 20.10 assigns the same probabilities to `D` and `STOP` after the prefix `R`. These probabilities are set separately and are unrelated to the fixed prefix tree in Chapter 11. Illustrative values, advantages, and ratios are set separately in each section and need not come from one training checkpoint.
 
 ## A.6 What to check when moving between chapters
 

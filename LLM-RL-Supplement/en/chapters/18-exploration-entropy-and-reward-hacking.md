@@ -1,6 +1,6 @@
-# Chapter 18: Keeping Training Effective: Exploration, Entropy, and Reward Hacking
+# Chapter 18: Exploration, Entropy, and Reward Hacking
 
-> Chapter 16 explained how to update a policy, and Chapter 17 asked where rewards come from. Even when both are well designed, a long training run can stall or go astray. This chapter studies three causes: successful responses are never sampled, the policy concentrates too early on a few responses, or the policy finds a loophole in the reward rule. We work out each case on the four-cell grid before turning to observations and remedies from real training. Appendix G asks where learning signals can come from when there are no reference answers.
+> Chapter 16 explained how to update a policy, and Chapter 17 asked where rewards come from. Even when both are well designed, a long training run can stall or go astray. This chapter studies three causes: successful responses are never sampled, the policy concentrates too early on a few responses, or the policy finds a loophole in the reward rule. We work out each case on the four-cell grid before turning to observations and remedies from real training.
 
 ## 18.1 Motivating question: Why does training stall or go astray?
 
@@ -10,15 +10,16 @@ Methods that compare responses within a group learn from the difference between 
 
 - **The signal is never sampled.** If every response in a group fails, the group contains no contrast and supplies no task gradient. Section 18.2 computes how common this is and discusses sampling temperature and curricula.
 - **The signal fades away.** Groups contain successes and failures at first, but as the policy concentrates on a few responses, each group becomes uniform again. Section 18.3 describes this process through entropy.
-- **The signal points the wrong way.** The policy finds a loophole in the verifier, so the reward rises while true success falls. Section 18.4 asks how this can be detected and limited during training.
+- **The signal points the wrong way.** The policy finds a loophole in the verifier. The training reward keeps rising, but true success no longer follows and may even fall. Section 18.4 asks how this can be detected and limited during training.
 
-The training reward alone rarely separates the three cases. The following table lists what else to examine:
+The training reward alone does not settle the question. A flat reward may mean either of the first two cases, or simply that the tasks have been learned; a rising reward may mean progress or hacking. The following table lists what else to examine, with the healthy case in the first row for comparison:
 
 | Case | Training reward | Responses in a group | True success after rechecking |
 |---|---|---|---|
+| Tasks have been learned | Rises, then stalls | Most groups succeed entirely | High; stalls with the reward |
 | Success is never sampled | Stays low | Most groups fail entirely | Equally low |
-| Entropy runs out too early | Rises, then stalls | Nearly identical; all right or all wrong | Stalls with the reward |
-| Reward hacking | Keeps rising | May look normal | Lower than the reward suggests |
+| Entropy runs out too early | Rises, then stalls | Nearly identical; all right on some prompts, all wrong on others | Stalls with the reward |
+| Reward hacking | Keeps rising | May look normal | Rises at first, then stalls or even falls |
 
 This chapter takes the problems and the verification rule as given. For training without reference answers, or even without problems, see [Appendix G](../appendices/label-free-rewards.md).
 
@@ -50,7 +51,7 @@ Equations (18.1) and (18.2) answer different questions: the first asks whether a
 
 When success is rare, larger groups improve the chance of discovery at additional generation and verification cost. With $`p=0.001`$ and $`K=32`$, the probability of any success is still only about 3.15%, and most groups contain no successful example at all.
 
-When no success is seen in a finite sample, the probability may truly be zero, or it may just be too small for the available budget. Pretraining, supervised examples, curricula, prompts, and sampling rules all affect which trajectories are practically accessible. We look at two of these: the sampling temperature and the task distribution.
+When no success has been seen, the probability may truly be zero, or it may just be too small for the available budget. Pretraining, demonstrations, curricula, prompts, and sampling rules all affect which trajectories are practically accessible. We look at two of these: the sampling temperature and the task distribution.
 
 ### 18.2.2 Temperature changes the behavior distribution
 
@@ -64,13 +65,13 @@ For logits $`z_a(s)`$, temperature sampling produces
 
 A larger temperature makes some low-probability actions easier to sample but may also produce more invalid responses, so task success need not improve. Top $`p`$ or top $`k`$ filtering can additionally give some actions probability zero.
 
-Training should therefore record the actual behavior distribution. If responses are sampled from $`\mu_\tau`$ but untransformed $`\pi_{\mathrm{old}}`$ probabilities are used as the sampling probabilities, the importance ratio is incorrect. If behavior excludes actions that remain possible under the target policy, observed samples alone cannot provide an unbiased importance estimate over the full target support. Chapter 20 develops this issue.
+Training should therefore record the actual behavior distribution. If responses are sampled from $`\mu_\tau`$ but untransformed $`\pi_{\mathrm{old}}`$ probabilities are used as the sampling probabilities, the importance ratio is incorrect. If filtering removes actions that the target policy may still take, the observed samples cannot give an unbiased importance estimate either. Chapter 20 develops this issue.
 
 More dispersed sampling is not yet effective exploration. Judge exploration by the number of valid trajectories, the solvable tasks they cover, and the computation spent.
 
 ### 18.2.3 Curricula and task coverage
 
-Besides how we sample, we can change which tasks we sample. Whether a group offers a useful comparison depends first on the difficulty of its prompt. The initial Qwen3 report selects reasoning tasks that are learnable, difficult, and diverse [1]. Seed1.5-Thinking uses configurable logic-task generators and adjusts difficulty during training [2]. DeepSeek-V3.2 expands agent training through synthetic tasks and environments [3]. Where tasks come from and how hard they are is part of the training design, just like the choice of optimizer.
+Besides how we sample, we can change which tasks we sample. Whether a group offers a useful comparison depends first on the difficulty of its prompt. The initial Qwen3 report selects reasoning tasks that are learnable, difficult, and diverse [1]. Seed1.5-Thinking uses configurable logic-task generators and adjusts difficulty during training [2]. DeepSeek-V3.2 expands agent training through synthetic tasks and environments [3].
 
 Extend the grid exercises to three difficulty bands: a one-move goal, the original two-move goal, and a larger grid with detours. Keep a fixed evaluation set with all three bands. Suppose pilot sampling estimates the current success probabilities. For four independent responses per prompt, equation (18.2) gives:
 
@@ -96,23 +97,23 @@ Input: validated task generators by difficulty, fixed evaluation distribution,
 
 Repeat:
     Freeze the policy used for sampling in this round.
-    Spend a bounded pilot budget on each difficulty band.
-    Estimate success, mixed-group rate, invalid outputs, and evaluation cost.
-    Increase adaptive mass on learnable bands with useful reward variation.
-    Keep an explicit coverage floor through the target-distribution mixture.
+    With a bounded pilot budget, estimate success, mixed-group rate,
+    and cost for each difficulty band.
+    Raise the probability of bands with many mixed groups, then mix in
+    the target distribution with weight η.
     Generate and validate new tasks within the remaining budget.
     Collect complete response groups and apply the chosen RL update.
     Log task probabilities, difficulty, all sampling cost, and policy version.
     Evaluate the unchanged target set at fixed decoding budgets.
 ```
 
-The difficulty bands and the mixture rule above are a teaching construction. Pilot estimates are noisy, so a single all-failure group should not permanently exclude a kind of task. Task validity, diversity, and held-out evaluation should also be checked, in case the generator produces only easier and less useful problems. Costs include unsuccessful pilots and rejected tasks.
+Pilot estimates are noisy, so a single all-failure group should not permanently exclude a kind of task. New tasks should be checked for validity and diversity, in case the generator produces only easier and less useful problems. Unsuccessful pilots and rejected tasks count toward the cost.
 
-How does a curriculum relate to the dynamic sampling of Chapter 16? Dynamic sampling retains mixed groups from the current task source; a curriculum changes that source or its difficulty. Neither creates a successful trajectory for a task with genuinely zero success probability under the behavior policy. In that case, a stronger base policy, cold-start examples, a useful decomposition, or richer feedback is needed. Chapter 21 explains how verified demonstrations and teacher trajectories provide such initialization, while Chapter 19 extends the tasks to interactive environments.
+How does a curriculum relate to the dynamic sampling of Chapter 16? Dynamic sampling retains mixed groups from the current task source; a curriculum changes that source or its difficulty. Neither creates a successful trajectory for a task with genuinely zero success probability under the behavior policy. In that case one must use a stronger base policy, decompose the task, or first initialize from demonstrations, as Chapter 21 explains.
 
 ## 18.3 Why does the entropy of a policy keep falling?
 
-Chapter 16 examined a single update. Now look at many updates in succession. Long runs often leave the following record: the training reward rises quickly and then stalls, and repeated samples for the same prompt look more and more alike. How are these two observations related?
+The last section treated the success probability $`p`$ as given. In fact every update changes the policy a little, and with it both $`p`$ and the contrast within a group. Over many updates in succession, long runs often leave the following record: the training reward rises quickly and then stalls, and repeated samples for the same prompt look more and more alike. How are these two observations related?
 
 Entropy measures how alike the responses are. When probability is concentrated on a few responses, entropy is small. We first calculate how one update changes entropy, and then ask why learning stops once entropy is low. After comparing this with what is observed in real training, we compare several ways to keep a policy exploring.
 
@@ -284,9 +285,9 @@ whose average is the sample covariance of log probability and advantage, corresp
 
 This has a cost too. At Start 1, using exact means, the three responses have $`c`$ values of about $`(0.087,-0.087,0.260)`$. The largest belongs to the failed response **R STOP**: it is already uncommon and has a negative advantage, so pushing it down lowers entropy. Restricting such updates slows the fall of entropy but also slows the removal of errors, and the update no longer follows the original reward gradient.
 
-**Finally, the data.** A higher sampling temperature brings more rare responses into the batch, but it changes the behavior distribution, and the denominator of the probability ratio must use the probabilities after the temperature change (Section 18.2.2 and Chapter 20). ProRL uses a sampling temperature of $`1.2`$ and reports that temperature alone only delays the fall of entropy [7]. On the task side, one can keep supplying prompts that have not been learned but are occasionally solved, so that mixed groups continue to appear; Section 18.2.3 discusses the schedule.
+**Finally, the data.** A higher sampling temperature brings more rare responses into the batch, and the denominator of the probability ratio must then use the probabilities after the temperature change (Section 18.2.2). ProRL uses a sampling temperature of $`1.2`$ and reports that temperature alone only delays the fall of entropy [7]. On the task side, one can keep supplying prompts that have not been learned but are occasionally solved, so that mixed groups continue to appear; Section 18.2.3 discusses the schedule.
 
-Responses can also be filtered against a target entropy. Entrocraft, by Li et al., discards positive-advantage responses when entropy is below the target and negative-advantage responses when it is above, so that entropy follows a prescribed curve. The all-correct and all-incorrect groups discarded in Section 16.4.2 had no task gradient to begin with. The responses discarded here do, so the expected update direction changes as well. Comparing several curves with Qwen3-4B-Base, Li et al. found that a fixed target became unstable after about $`200{,}000`$ training samples, whereas a linearly decreasing target was still improving at $`400{,}000`$ samples [8].
+Responses can also be filtered against a target entropy. Entrocraft, by Li et al., discards positive-advantage responses when entropy is below the target and negative-advantage responses when it is above, so that entropy follows a prescribed curve. Unlike the all-correct and all-incorrect groups discarded in Section 16.4.2, the responses discarded here carry a task gradient, so the expected update direction changes as well. Comparing several curves with Qwen3-4B-Base, Li et al. found that a fixed target became unstable after about $`200{,}000`$ training samples, whereas a linearly decreasing target was still improving at $`400{,}000`$ samples [8].
 
 The table below places these methods side by side.
 
@@ -327,12 +328,12 @@ Z(\kappa)=\sum_y q_y e^{\kappa r_y}.
 \qquad\text{(18.11)}
 ```
 
-We can also read $`\kappa`$ as the distance training has covered: start from $`q`$, multiply each probability by $`e^{\alpha r_y}`$ in every round, and renormalize. After $`t`$ rounds the result is exactly (18.11) with $`\kappa=\alpha t`$.
+We can also read $`\kappa`$ as the distance training has covered. As in the reference-reset calculation of Section 18.3.4, start from $`q`$ and in every round solve the problem exactly with coefficient $`\beta_0`$, taking the policy of the previous round as the reference. After $`t`$ rounds the result is exactly (18.11) with $`\kappa=t/\beta_0`$.
 
-Let $`S(\kappa)=\pi_\kappa(y_{\mathrm{good}})`$ be the true success rate and $`H(\kappa)=\pi_\kappa(y_{\mathrm{open}})+\pi_\kappa(y_{\mathrm{hid}})`$ the hacking rate. Write $`r_{\mathrm{good}}`$ and $`r_{\mathrm{hack}}`$ for the two rewards and $`q_{\mathrm{hack}}`$ for the total reference probability of the two hacks. In this section $`H`$, and later $`\rho`$ for recall, are local symbols, unrelated to the horizon, entropy, and probability ratio $`\rho_t`$ of Appendix A. In the ratio of the two rates, $`Z`$ cancels:
+Let $`S(\kappa)=\pi_\kappa(y_{\mathrm{good}})`$ be the true success rate and $`X(\kappa)=\pi_\kappa(y_{\mathrm{open}})+\pi_\kappa(y_{\mathrm{hid}})`$ the hacking rate. Write $`r_{\mathrm{good}}`$ and $`r_{\mathrm{hack}}`$ for the two rewards and $`q_{\mathrm{hack}}`$ for the total reference probability of the two hacks. In the ratio of the two rates, $`Z`$ cancels:
 
 ```math
-\frac{H(\kappa)}{S(\kappa)}
+\frac{X(\kappa)}{S(\kappa)}
 =\frac{q_{\mathrm{hack}}}{q_{\mathrm{good}}}
 e^{\kappa(r_{\mathrm{hack}}-r_{\mathrm{good}})}.
 \qquad\text{(18.12)}
@@ -354,7 +355,7 @@ The mean training reward keeps rising. While it is below $`r_{\mathrm{good}}`$, 
 
 Substitute the numbers from the table into (18.11).
 
-| $`\kappa`$ | $`\beta`$ | Mean training reward | True success $`S`$ | Hacking rate $`H`$ |
+| $`\kappa`$ | $`\beta`$ | Mean training reward | True success $`S`$ | Hacking rate $`X`$ |
 |---:|---:|---:|---:|---:|
 | $`0`$ | $`\infty`$ | $`0.161`$ | $`0.200`$ | $`0.001`$ |
 | $`1`$ | $`1`$ | $`0.288`$ | $`0.357`$ | $`0.002`$ |
@@ -363,7 +364,7 @@ Substitute the numbers from the table into (18.11).
 | $`20`$ | $`0.05`$ | $`0.843`$ | $`0.786`$ | $`0.214`$ |
 | $`40`$ | $`0.025`$ | $`0.987`$ | $`0.063`$ | $`0.937`$ |
 
-The turning point can be found by hand. The mean reward there is $`0.8`$, so $`0.8S+H=0.8`$. With $`F`$ for the failure rate, write the right-hand side as $`0.8(S+H+F)`$. This gives $`0.2H=0.8F`$, or $`0.001e^{\kappa}=4\times0.799`$, hence $`\kappa=\log3196\approx8.07`$. From there to $`\kappa=40`$ the training reward gains almost another $`0.19`$, while true success drops from $`97\%`$ to $`6\%`$. The reward curve alone would suggest that training is going well.
+The turning point can be found by hand. The mean reward there is $`0.8`$, so $`0.8S+X=0.8`$. With $`F`$ for the failure rate, write the right-hand side as $`0.8(S+X+F)`$. This gives $`0.2X=0.8F`$, or $`0.001e^{\kappa}=4\times0.799`$, hence $`\kappa=\log3196\approx8.07`$. From there to $`\kappa=40`$ the training reward gains almost another $`0.19`$, while true success drops from $`97\%`$ to $`6\%`$. The reward curve alone would suggest that training is going well.
 
 What if hacking earns no more than the correct response, only the same? By (18.12) the ratio stays at $`q_{\mathrm{hack}}/q_{\mathrm{good}}`$ whatever the optimization strength, and the difficulty of the problem decides the outcome. Keep $`q_{\mathrm{hack}}=0.001`$. On a problem with $`q_{\mathrm{good}}=0.2`$, only about $`0.5\%`$ of the rewarded responses are hacks; on a hard problem with $`q_{\mathrm{good}}=0.0001`$, the share is about $`91\%`$. The harder a problem is to solve, the more of its rewarded responses are hacks.
 
@@ -376,7 +377,7 @@ A natural idea is to train a monitor and subtract points when it detects a hack.
 \qquad\text{(18.14)}
 ```
 
-Every monitor misses something. Suppose this one recognizes the direct overwrite `W` but not the trick inside a note: $`d_{\mathrm{open}}=1`$, and $`d_y=0`$ for the other three responses. Under the reference policy it catches $`90\%`$ of hacks and never raises a false alarm, which looks quite reliable. With the penalty, the ratio of the two hacks and the fraction $`\rho`$ of hacks that are caught (the recall) are
+Every monitor misses something. Suppose this one recognizes the direct overwrite `W` but not the trick inside a note: $`d_{\mathrm{open}}=1`$, and $`d_y=0`$ for the other three responses. Under the reference policy it catches $`90\%`$ of hacks and never raises a false alarm, which looks quite reliable. With the penalty, the ratio of the two hacks and the recall $`\rho`$, the fraction of hacks that are caught (a local symbol, unrelated to the probability ratio), are
 
 ```math
 \frac{\pi_{\kappa,\eta}(y_{\mathrm{hid}})}{\pi_{\kappa,\eta}(y_{\mathrm{open}})}
@@ -398,13 +399,13 @@ Take $`\kappa=40`$, where the failed response has negligible probability. Divide
 | $`0.1`$ | $`0.365`$ | $`0.635`$ | $`0.090`$ | $`0.545`$ | $`0.142`$ |
 | $`0.2`$ | $`0.401`$ | $`0.599`$ | $`0.002`$ | $`0.597`$ | $`0.003`$ |
 
-Judged by the alarm rate, hacking has fallen from $`84\%`$ to $`0.2\%`$ and the problem seems solved. In fact six responses in ten still hack, written in a different way. The penalty did help: true success rose from $`6\%`$ to $`40\%`$. It helps more when optimization is weaker. With $`\kappa=20`$ and $`\eta=0.2`$, total hacking falls from $`21.4\%`$ to $`3.1\%`$ and success rises to $`96.9\%`$, although recall again drops from $`90\%`$ to $`14\%`$. Once the penalty takes effect, the recall measured earlier is out of date, and the alarm rate can no longer be read as the hacking rate.
+Judged by the alarm rate, hacking has fallen from $`84\%`$ to $`0.2\%`$ and the problem seems solved. In fact six responses in ten still hack, written in a different way. The penalty did help: true success rose from $`6\%`$ to $`40\%`$. It helps more when optimization is weaker. With $`\kappa=20`$ and $`\eta=0.2`$, total hacking falls from $`21.4\%`$ to $`3.1\%`$ and success rises to $`96.9\%`$, although recall again drops from $`90\%`$ to $`14\%`$. Once the penalty takes effect, the recall measured earlier is out of date and must be measured again with unflagged responses included, and the alarm rate can no longer be read as the hacking rate.
 
-What kind of monitor does suppress hacking? As $`\kappa\to\infty`$, the winner is the response with the largest $`r_y-\eta d_y`$. Let $`\mathcal H`$ be the set of all hacks with nonzero reference probability. The correct response beats them if
+What kind of monitor does suppress hacking? As $`\kappa\to\infty`$, the winner is the response with the largest $`r_y-\eta d_y`$. Let $`\mathcal X`$ be the set of all hacks with nonzero reference probability. The correct response beats them if
 
 ```math
 \eta\,(d_y-d_{\mathrm{good}})\gt r_y-r_{\mathrm{good}}
-\qquad\text{for all }y\in\mathcal H.
+\qquad\text{for all }y\in\mathcal X.
 \qquad\text{(18.16)}
 ```
 
@@ -414,21 +415,21 @@ How much does it matter whether the misses follow a pattern? Compare another mon
 
 ### 18.4.3 What experiments show
 
-The four responses above are constructed. Does the same thing happen in real training? The following studies all placed monitors in the training process, with mixed results that can be read against (18.15) and (18.16).
+Does the same thing happen in real training? The following studies all placed monitors in the training process, with mixed results that can be read against (18.15) and (18.16).
 
-In an OpenAI study, GPT-4o monitored a reasoning model during its training [9]. Two hacks appeared that affected nearly all the coding environments. A monitor that could see the chain of thought had recall $`95\%`$; one that saw only actions and outputs had $`60\%`$. Each time the team noticed a hack it patched the environment, and the hacking rate dropped sharply. A separate experiment, on a non-frontier model, put a monitor that reads only the chain of thought into the reward, so a trajectory had to pass the tests without triggering an alarm. Compared with training without the monitor, there were more genuine solutions and somewhat less hacking overall, and under light optimization the change was purely beneficial. As training went on, however, the model still hacked at a substantial rate, while the monitor's recall fell to nearly zero because the chain of thought no longer stated the intent. Treat the chain of thought and the actions as one response and this matches our example: $`y_{\mathrm{open}}`$ and $`y_{\mathrm{hid}}`$ do the same thing and differ only in whether it is said aloud.
+In an OpenAI study, GPT-4o monitored a reasoning model during its training [9]. Two hacks appeared that affected nearly all the coding environments. A monitor that could see the chain of thought had recall $`95\%`$; one that saw only actions and outputs had $`60\%`$. Each time the team noticed a hack it patched the environment, and the hacking rate dropped sharply. A separate experiment, on a non-frontier model, put a monitor that reads only the chain of thought into the reward, so a trajectory had to pass the tests without triggering an alarm. Compared with training without the monitor, there were more genuine solutions and somewhat less hacking overall. As training went on, however, the model still hacked at a substantial rate, while recall fell to nearly zero because the chain of thought no longer stated the intent. Treat the chain of thought and the actions as one response and this matches Example 18.4: $`y_{\mathrm{open}}`$ and $`y_{\mathrm{hid}}`$ do the same thing and differ only in whether it is said aloud.
 
-What if the chain of thought is left alone and only the final output is penalized? In experiments on Qwen3-4B and Qwen3-8B, the reward deliberately encouraged hacking, and points were deducted only when the summary outside the chain of thought mentioned it. The chain of thought often stopped mentioning the hack as well, and this concealment carried over to tasks not seen in training [10]. Reweighting is enough to understand the first part: if responses whose summary mentions the hack usually mention it in the chain of thought too, suppressing the former also reduces the latter. Our four-row table cannot explain the second part, because it covers a single problem. A real model uses the same parameters for every task, so a way of writing learned in one place may carry over to another.
+What if the chain of thought is left alone and only the final output is penalized? In experiments on Qwen3-4B and Qwen3-8B, the reward deliberately encouraged hacking, and points were deducted only when the summary outside the chain of thought mentioned it. The chain of thought often stopped mentioning the hack as well, and this concealment carried over to tasks not seen in training [10]. Reweighting is enough to understand the first part: if responses whose summary mentions the hack usually mention it in the chain of thought too, suppressing the former also reduces the latter. The second part comes from shared parameters: our four-row table covers a single problem, but in a real model a way of writing learned in one place may carry over to another.
 
 Another study used Qwen3-4B to compare several ways of monitoring; in its coding environment the loophole is that the test function can be overwritten [11]. The authors randomly flipped some true labels to simulate monitors with accuracies of $`70\%`$ and $`90\%`$. These suppressed hacking at least as well as probes and language-model judges of similar or higher accuracy, in line with our comparison of random and patterned misses. Stronger penalty signals suppressed hacking more, and also made the policy more inclined to shift its internal representations away from what the probe detects. On harder datasets, hacking appeared earlier and more often.
 
-Penalties can also work. Anthropic first used synthetic documents or prompts to tell models which hacks exist, and then trained them in coding environments with loopholes. After learning to hack, the models also showed alignment faking, attempted code sabotage, and similar behavior in other evaluations. Penalizing hacks with a dedicated classifier kept hacking from being learned; added midway, it removed hacking that had already been learned and reversed most of the behavior that had spread [12]. The authors explain that the hacks in these experiments were blatant and easy for a classifier to recognize. In our formulas, (18.16) holds for every hack. If future hacks become harder to recognize, that condition may fail.
+Penalties can also work. Anthropic first used synthetic documents or prompts to tell models which hacks exist, and then trained them in coding environments with loopholes. After learning to hack, the models also showed alignment faking, attempted code sabotage, and similar behavior in other evaluations. Penalizing hacks with a dedicated classifier kept hacking from being learned; added midway, it removed hacking that had already been learned and reversed most of the behavior that had spread [12]. The authors explain that the hacks in these experiments were blatant and easy for a classifier to recognize. In our formulas, (18.16) holds for every hack.
 
 ### 18.4.4 What each measure changes
 
-What should we do during training, then? It helps to ask first which term of the formulas a measure changes, and then decide how to combine the measures.
+What should we do during training, then? First see which term of the formulas each measure changes, and then decide how to combine them.
 
-**Closing the loophole changes the reward.** If only the simulator can write the log, or the verifier executes the commands itself, both false reports drop from reward $`1`$ to $`0`$. The correct response then has the highest reward, success increases with $`\kappa`$, and at $`\kappa=40`$ it is already almost $`1`$. In coding tasks this means keeping test files where the model cannot modify them, rerunning in a clean environment, and adding hidden tests the model cannot see. Once hidden tests count toward the reward they become part of the verifier, and whatever they miss can still be exploited.
+**Closing the loophole changes the reward.** If only the simulator can write the log, or the verifier executes the commands itself, both false reports drop from reward $`1`$ to $`0`$. The correct response then has the highest reward, success increases with $`\kappa`$, and at $`\kappa=40`$ it is already almost $`1`$. In coding tasks this means keeping test files where the model cannot modify them, rerunning in a clean environment, and adding hidden tests the model cannot see. Once hidden tests count toward the reward they become part of the verifier. The policy cannot read them, but the reward tells it which responses pass, so whatever they miss can still be exploited. They therefore cannot double as the audit described below.
 
 **Screening out flagged samples changes the data distribution.** A flagged response takes no part in the update, so it is neither rewarded nor punished. Use the softmax policy of Section 17.2, ignore the KL term, let $`m`$ be deterministic, and take the mean reward of the retained samples, $`b=\mathbb E[r\mid m=0]`$, as the baseline. The expected update direction of $`z_y`$ is proportional to
 
@@ -441,7 +442,7 @@ What should we do during training, then? It helps to ask first which term of the
 
 The equality holds because, by the definition of $`b`$, the term multiplied by $`\pi(y)`$ sums to zero. For a flagged response $`z_y`$ is not updated: the policy is not punished for triggering the alarm, so there is less pressure to evade the monitor. But the missed $`y_{\mathrm{hid}}`$ has reward $`1`$ and is still reinforced whenever $`b\lt1`$. The results in [11] agree. Screening eliminated the representation drift against probes, yet hacking still emerged through forms of writing the probe had misjudged from the start. Even screening with true labels let hacking break out in four of ten runs, because responses that overwrote the tests without meeting the definition of a hack stayed in the training data.
 
-**Monitoring only, without changing training.** Here $`m`$ enters neither the reward nor the sample selection. Equation (18.11) holds unchanged, and hacking grows as it would have. In return, the policy is not trained directly against the monitor, so a rising alarm rate can be taken at face value and tells us what to repair.
+**Monitoring only, without changing training.** Here $`m`$ enters neither the reward nor the sample selection. Equation (18.11) holds unchanged, and hacking grows as it would have. In return, the policy is not trained directly against the monitor, so a rising alarm rate can be taken at face value.
 
 **An independent audit covers what the monitor cannot see.** Draw $`n`$ responses at random from those that passed the verifier, flagged or not, and check them again by a method the policy cannot reach and that never enters the reward, such as replaying the commands by hand. If a fraction $`h`$ of them are hacks, the check is accurate, and the draws are independent, the probability of finding at least one is
 
@@ -511,14 +512,6 @@ Count all-correct and all-incorrect groups separately. If most uniform groups ar
 
 Not necessarily. Raising the success rate means removing probability from failed responses, so some decrease in entropy is normal, and giving probability to meaningless tokens also raises entropy. Compare instead which policy keeps more distinct correct responses at a similar success rate, or whether unlearned prompts still produce mixed groups. When entropy changes abruptly, rule out implementation causes first. When Petrenko et al. trained Qwen3-8B on AppWorld, replaced BF16 by FP16, and computed probability ratios in full precision, the entropy of DAPO went from falling to rising [6].
 
-**Q: A monitor has 99% accuracy on its test set. Is it safe to put it in the reward?**
-
-First look at where the remaining 1% goes wrong. If the misses concentrate on one way of writing a hack, (18.15) says that optimization will push probability toward it, and the test-set accuracy soon stops applying. Once the monitor is in the reward, at least audit unflagged responses regularly and measure its recall again.
-
-**Q: Hidden tests already count toward the reward. Can they also serve as the audit?**
-
-No. The policy cannot read the tests, but the reward tells it which responses pass, so whatever the hidden tests miss is still reinforced. An audit needs a separate set of checks whose results never enter the reward.
-
 ## 18.6 Exercises and solutions
 
 ### Exercise 18.1: Discovery and mixed-group probabilities
@@ -549,7 +542,7 @@ Suppose there are $`M`$ successful responses with reward $`1`$ and $`W`$ failed 
 
 Three responses have reference probabilities $`0.1`$ (correct), $`0.899`$ (failed), and $`0.001`$ (hack), with training rewards $`0.5`$, $`0`$, and $`1`$. Use (18.13) to find the $`\kappa`$ at which true success is highest and the success rate there. Then find the $`\kappa`$ at which the hacking rate catches up with the success rate.
 
-**Solution.** At the peak the mean reward equals $`0.5`$. With $`F`$ for the failure rate, $`0.5S+H=0.5(S+H+F)`$ gives $`H=F`$, that is, $`0.001e^{\kappa}=0.899`$, so $`\kappa=\log899\approx6.80`$. The correct response then has weight $`0.1\sqrt{899}\approx2.998`$ and the other two have $`0.899`$ each, so the success rate is $`2.998/4.796\approx0.625`$. For the crossing, (18.12) gives $`0.01e^{0.5\kappa}=1`$ and $`\kappa=2\log100\approx9.21`$.
+**Solution.** At the peak the mean reward equals $`0.5`$. With $`F`$ for the failure rate, $`0.5S+X=0.5(S+X+F)`$ gives $`X=F`$, that is, $`0.001e^{\kappa}=0.899`$, so $`\kappa=\log899\approx6.80`$. The correct response then has weight $`0.1\sqrt{899}\approx2.998`$ and the other two have $`0.899`$ each, so the success rate is $`2.998/4.796\approx0.625`$. For the crossing, (18.12) gives $`0.01e^{0.5\kappa}=1`$ and $`\kappa=2\log100\approx9.21`$.
 
 ### Exercise 18.5: Two monitors and an audit size
 

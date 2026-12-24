@@ -583,4 +583,4 @@ The navigation task, numerical examples, and exercises are teaching construction
 
 ---
 
-[Previous: Keeping Training Effective: Exploration, Entropy, and Reward Hacking](18-exploration-entropy-and-reward-hacking.md) · [Contents](../README.md) · [Next: Behavior Policies, Asynchronous Sampling, and Training Systems](20-offpolicy-and-systems.md)
+[Previous: Exploration, Entropy, and Reward Hacking](18-exploration-entropy-and-reward-hacking.md) · [Contents](../README.md) · [Next: Behavior Policies, Asynchronous Sampling, and Training Systems](20-offpolicy-and-systems.md)

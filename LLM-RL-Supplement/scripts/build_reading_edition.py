@@ -100,7 +100,7 @@ def main() -> None:
             "An independent supplement to *Mathematical Foundations of Reinforcement Learning*, Chapters 11–23.\n",
             "English edition. Independently written with AI assistance; not an official continuation written or endorsed by the original author.\n",
             f"[Chapter files and shared code]({github}/tree/{args.revision}/LLM-RL-Supplement/en) · Repository revision `{args.revision}`.\n",
-            "This reading edition includes every chapter, worked exercises, notation, an algorithm map, a source guide, reproducibility notes, and two optional appendices. Chapter-local reference numbers restart in each chapter.\n",
+            "This reading edition includes every chapter, worked exercises, notation, an algorithm map, a source guide, reproducibility notes, and three optional appendices. Chapter-local reference numbers restart in each chapter.\n",
             '<a id="contents"></a>\n\n## Contents\n',
         ]
     for path, anchor in sections:

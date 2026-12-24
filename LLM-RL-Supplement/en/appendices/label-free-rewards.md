@@ -4,14 +4,16 @@ Chapters 17 and 18 had problems and a verification rule to work with. Can RL sti
 
 ## G.1 Replacing the reference answer with a majority vote
 
-Sample $`K`$ responses to one problem and use the most frequent answer as a provisional label. Responses that agree with it score 1 and the others score 0; ties are broken by choosing one of the tied answers at random. TTRL uses this reward [1]:
+Sample $`K`$ responses to one problem and use the most frequent answer as a provisional label. Responses that agree with it score 1 and the others score 0. TTRL uses this reward [1]:
 
 ```math
 r_i=\mathbf1\{\mathrm{ans}(y_i)=\mathrm{ans}_{\mathrm{maj}}\}.
 \qquad\text{(G.1)}
 ```
 
-Does it push the policy toward the correct answer? Take the simplest case: $`K=3`$, only two possible answers, independent samples, and probability $`p`$ of being right. A right response scores 1 whenever at least one of the other two is also right, which has probability $`1-(1-p)^2`$. By the same argument, a wrong response scores 1 with probability $`1-p^2`$. Subtracting,
+In the calculations below, a tie is broken by choosing one of the tied answers at random.
+
+Does this reward push the policy toward the correct answer? Take the simplest case: $`K=3`$, only two possible answers, independent samples, and probability $`p`$ of being right. A right response scores 1 whenever at least one of the other two is also right, which has probability $`1-(1-p)^2`$. By the same argument, a wrong response scores 1 with probability $`1-p^2`$. Subtracting,
 
 ```math
 \mathbb E[r\mid\text{right}]-\mathbb E[r\mid\text{wrong}]
@@ -32,7 +34,7 @@ With more than two possible answers, the correct one does not need a majority; i
 
 The two problems start equally well and end in opposite places.
 
-Which row do real data resemble? The TTRL authors trained Qwen2.5-Math-7B on AIME 2024 using the problems without their answers, and single-attempt accuracy rose from 12.9% to 40.2%. They found that only about 37% of the voted labels were correct, yet about 92% of the resulting rewards were [1]. This is close to the second row. Wrong answers were scattered, so even when the vote picked a wrong label, the other wrong responses still scored 0, and those zeros were deserved. Gains shrank as problems became harder. If a model keeps making the same mistake on some type of problem, it falls into the first row.
+Which row do real data resemble? The TTRL authors trained Qwen2.5-Math-7B on AIME 2024 using the problems without their answers, and single-attempt accuracy rose from 12.9% to 40.2%. They found that only about 37% of the initial voted labels were correct, yet about 92% of the resulting rewards were [1]. This is close to the second row. The base model's wrong answers were scattered, so even when the vote picked a wrong label, the other wrong responses still scored 0, and those zeros were deserved. The gain does depend on difficulty: when the authors trained a 1.5B model on MATH-500 separately by difficulty level, harder levels improved less [1]. If a model keeps making the same mistake on some type of problem, it falls into the first row.
 
 Two further points deserve attention. The problems used for training here are the evaluation problems themselves, so the result shows how much the model improved on this set; performance on other problems must be measured separately. Moreover, with only two answers, (G.2) always pushes $`p`$ away from $`1/2`$, so entropy can only fall and the difficulty of Section 18.3 arrives sooner.
 
@@ -40,7 +42,7 @@ Two further points deserve attention. The problems used for training here are th
 
 If the problems must also be created, two questions come first. Who decides the answer, and which problems are worth proposing?
 
-In Absolute Zero, one model alternates between proposing and solving [2]. The problems are small programs: given a program and an input, find the output; given a program and an output, find an input that works; or write a program from several input–output pairs. A code executor determines the answer by running the code, without any vote, so the first question has a reliable basis.
+In Absolute Zero, one model alternates between proposing and solving [2]. The problems are small programs: given a program and an input, find the output; given a program and an output, find an input that works; given several input–output pairs, write the program. A code executor determines the answer by running the code, without any vote, so the first question has a reliable basis.
 
 A reward answers the second. Let the solver make $`n`$ attempts and let $`\bar s`$ be the fraction that succeed. The proposer receives
 
@@ -96,7 +98,7 @@ Use (G.4) to derive the success probability that maximizes the expected reward. 
 
 The examples in this appendix are teaching constructions.
 
-1. Zuo et al. *TTRL: Test-Time Reinforcement Learning*. NeurIPS 2025; checked version: arXiv:2504.16084v3, 30 June 2025, Sections 2.2, 3.2, and 4.2–4.3. Majority-vote rewards, AIME 2024 results, and the accuracy of labels and rewards. [Conference page](https://neurips.cc/virtual/2025/poster/117645); [checked paper version](https://arxiv.org/html/2504.16084v3).
+1. Zuo et al. *TTRL: Test-Time Reinforcement Learning*. NeurIPS 2025; checked version: arXiv:2504.16084v3, 30 June 2025, Sections 2.2, 3.2, and 4.2–4.3. Majority-vote rewards, AIME 2024 results, the accuracy of labels and rewards, and gains by difficulty. [Conference page](https://neurips.cc/virtual/2025/poster/117645); [checked paper version](https://arxiv.org/html/2504.16084v3).
 2. Zhao et al. *Absolute Zero: Reinforced Self-play Reasoning with Zero Data*. arXiv:2505.03335v3, 16 October 2025, Section 3, Equations (4)–(5), and Table 3. Proposer reward, three types of program problems, and executor verification. [Checked paper version](https://arxiv.org/html/2505.03335v3).
 
 ---

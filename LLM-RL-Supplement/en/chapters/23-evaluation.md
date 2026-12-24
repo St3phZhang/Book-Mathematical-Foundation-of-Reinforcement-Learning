@@ -104,7 +104,7 @@ Let $`N`$ be the number of prompt-level comparisons, $`W`$ the wins of the new p
 
 For 100 prompts with 55 wins, 20 ties, and 25 losses, $`\widehat w=0.65`$. This number says how strongly the new policy is favored under the chosen rubric and tie convention; how likely its claims are to be true is a separate question. If several judges score one prompt, first specify how their judgments are aggregated, and retain that prompt as the cluster when estimating uncertainty. Report tie rate and agreement rather than hiding disagreements inside one average.
 
-An AI judge additionally requires its model/version, rubric, visible evidence, decoding settings, and answer-order protocol. A generative judge can inspect reasoning or execute tools, as Chapter 12 explains, but it still makes mistakes. Position, verbosity, and self-preference biases have been documented for LLM judges [7]. Reversing answer order and auditing a stratified human sample help detect such effects; the audited sample should cover the kinds of tasks the judge will actually handle.
+When the judge is an AI model, also record its model and version, the rubric, the evidence it can see, the decoding settings, and how the answer order is arranged. As Section 12.7.3 explained, a judge can rely only on the evidence supplied to it, and a coherent assessment can still be wrong. Position, verbosity, and self-preference biases have been documented for LLM judges [7]. Reversing answer order and auditing a stratified human sample help detect such effects; the audited sample should cover the kinds of tasks the judge will actually handle.
 
 ### Example: Can rubric criteria be averaged?
 
@@ -368,7 +368,7 @@ Candidate coverage and single-sample quality have changed differently. Whether t
 
 **Q: The success-rate curve has flattened. Has the method reached its ceiling?**
 
-Not necessarily; the curve may be waiting for another group of problems to be learned. Suppose the problems fall into two halves that both learn according to (23.6), one starting from 0.1 and the other from 0.01. When the training time grows from 25 to 50, compute doubles but the average success rate rises only from 0.48 to 0.51, as if training had stalled at one half. By 100 it is 0.98, because the second group has finally been learned. A saturating curve fitted only to data up to 50 places the ceiling near 0.5. Plotting curves by difficulty group reveals such cases: look for problems whose success rate is very low but still slowly rising.
+Not necessarily; the curve may be waiting for another group of problems to be learned. Suppose the problems fall into two halves that both learn according to (23.6), one starting from 0.1 and the other from 0.01. When the training time grows from 25 to 50, compute doubles but the average success rate rises only from 0.48 to 0.51, as if training had stalled at one half. By 100 it is 0.98, because the second group has finally been learned. A saturating curve fitted only to data up to 50 places the ceiling near 0.5. Plotting curves by difficulty group reveals such cases: look for problems whose success rate is very low but still slowly rising. Another common cause of a plateau is that the entropy of the policy has become very low, so responses in a group resemble one another and no longer supply a contrast; see Section 18.3.2.
 
 **Q: Why not tune each method at small scale and compare their best results?**
 

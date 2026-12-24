@@ -1,12 +1,12 @@
 # Chapter 15: From REINFORCE to RLOO and GRPO
 
-> This chapter builds on Chapters 9 and 10 of the original book and Chapter 13 of this supplement. We will use one policy-gradient identity to understand methods that do not train a value network: how to construct a baseline, how leave-one-out estimation differs from subtracting a group mean, and how normalization and clipping change the resulting update.
+> This chapter builds on Chapters 9 and 10 of the original book and Chapter 13 of this supplement. We will use one policy-gradient identity to understand methods that do not train a value model: how to construct a baseline, how leave-one-out estimation differs from subtracting a group mean, and how normalization and clipping change the resulting update.
 
 ## 15.1 Motivating question: Does every token need a value estimate?
 
-Chapter 13 used a value function $`V_\phi(s_t)`$ to estimate the return available from a response prefix. GAE then converted these estimates into an advantage for each token. Training the value function requires memory, computation, and data. When the task supplies a reward only after an entire response has been generated, a natural question follows: can we update the policy using the completed response and its final reward directly?
+Chapter 13 used a value function $`V_\phi(s_t)`$ to estimate the return available from a response prefix. GAE then converted these estimates into an advantage for each token. Training the value function requires memory, computation, and data, and on long responses it is itself hard to learn accurately (Section 13.9). When the task supplies a reward only after an entire response has been generated, a natural question follows: can we update the policy using the completed response and its final reward directly?
 
-Yes. REINFORCE, introduced in Chapter 9 of the original book, already supplies the tool we need [6]. The log probability of a response is the sum of its token log probabilities. Consequently, a response-level reward can supply a policy-gradient estimate for every generated action. A value network (the critic) is one way to estimate future returns and reduce variance; the policy-gradient identity does not require one.
+Yes. REINFORCE, introduced in Chapter 9 of the original book, already supplies the tool we need [6]. The log probability of a response is the sum of its token log probabilities. Consequently, a response-level reward can supply a policy-gradient estimate for every generated action. A value model (the critic) is one way to estimate future returns and reduce variance; the policy-gradient identity does not require one.
 
 The difficulty now moves elsewhere. If responses to the same prompt receive very different rewards, multiplying by the final reward gives a high-variance update. If all sampled responses receive the same reward, a relative comparison supplies no learning signal. We first use the leave-one-out baseline (RLOO) to address variance without changing the expected gradient, then develop the group-relative update GRPO [1, 2], and return to equal-reward groups in Section 15.6.
 
@@ -127,9 +127,9 @@ It follows that
 \qquad\text{(15.6)}
 ```
 
-This is the response-level form of baseline invariance from Chapter 10. Subtracting a baseline expresses the reward relative to a reference value while preserving the expected gradient.
+This is the response-level form of baseline invariance from Chapter 10 of the original book. Subtracting a baseline expresses the reward relative to a reference value while preserving the expected gradient.
 
-A baseline can be obtained from a moving average, other responses to the same prompt, a greedily decoded response, or a value network. It may depend on the current parameter. Equation (15.6) still holds at each fixed parameter value, provided the baseline does not depend on the current sampled response. In the policy-gradient update, however, the baseline is treated as a coefficient: its gradient is stopped. Differentiating every factor in $`(R-b_\theta)\log\pi_\theta`$ would introduce the additional term $`-\nabla b_\theta\log\pi_\theta`$.
+A baseline can be obtained from a moving average, other responses to the same prompt, a greedily decoded response, or a value model. It may depend on the current parameter. Equation (15.6) still holds at each fixed parameter value, provided the baseline does not depend on the current sampled response. In the policy-gradient update, however, the baseline is treated as a coefficient: its gradient is stopped. Differentiating every factor in $`(R-b_\theta)\log\pi_\theta`$ would introduce the additional term $`-\nabla b_\theta\log\pi_\theta`$.
 
 A common loss implementation is therefore
 
@@ -298,7 +298,7 @@ Multiple updates on the same generated batch use old-policy data after the first
 
 ## 15.5 GRPO: Group-relative coefficients and a clipped objective
 
-Algorithm 15.1 generates fresh data after every update. GRPO keeps the within-group comparison while allowing a batch to be used several times. It samples several responses to each prompt, replaces the value network by group centering and standardization, and applies PPO-style clipping [2]. Later recipes modify these components: DeepSeek-V3.2, for example, centers rewards but drops the group standard-deviation factor [11]. We first analyze the original formula. For unambiguous calculations, we use the population standard deviation:
+Algorithm 15.1 generates fresh data after every update. GRPO keeps the within-group comparison while allowing a batch to be used several times. It samples several responses to each prompt, replaces the value model by group centering and standardization, and applies PPO-style clipping [2]. Later recipes modify these components: DeepSeek-V3.2, for example, centers rewards but drops the group standard-deviation factor [11]. We first analyze the original formula. For unambiguous calculations, we use the population standard deviation:
 
 ```math
 \bar R=\frac1K\sum_iR_i,\qquad
@@ -424,7 +424,7 @@ Even if that action was sampled from the current $`p_\theta`$, the expectation o
 \end{aligned}
 ```
 
-This is the gradient of the reverse KL, which generally differs from $`\nabla_\theta D_{\mathrm{KL}}(p_\theta\Vert q)`$. The total derivative of the expectation in (15.20) also includes a score term:
+This is the gradient of the KL with its two distributions swapped, which generally differs from $`\nabla_\theta D_{\mathrm{KL}}(p_\theta\Vert q)`$. The total derivative of the expectation in (15.20) also includes a score term:
 
 ```math
 \nabla_\theta\mathbb E_{p_\theta}[\widehat k]
@@ -433,7 +433,7 @@ This is the gradient of the reverse KL, which generally differs from $`\nabla_\t
 \widehat k\nabla_\theta\log p_\theta\right].
 ```
 
-The sample KL therefore estimates the value of the forward KL, while direct backpropagation follows a different gradient. With old-policy samples, even the correspondence with the reverse KL must be rederived from the actual sampling distribution.
+The sample KL therefore estimates the value of $`D_{\mathrm{KL}}(p_\theta\Vert q)`$, while direct backpropagation follows a different gradient. With old-policy samples, even the correspondence with $`D_{\mathrm{KL}}(q\Vert p_\theta)`$ must be rederived from the actual sampling distribution.
 
 ---
 
@@ -451,9 +451,9 @@ How can the gradient be made to match as well? DeepSeek-V3.2 multiplies the samp
 \end{aligned}
 ```
 
-The second line follows by writing $`w\widehat k=[q+p_\theta\log(p_\theta/q)-p_\theta]/\mu`$ before differentiating. Averaging that derivative under the frozen $`\mu`$ gives the forward-KL gradient. Replacing $`w`$ by $`\mathrm{sg}(w)`$ preserves the forward value but changes the gradient: what remains is the direct derivative analyzed in the optional passage, reweighted to $`p_\theta`$.
+The second line follows by writing $`w\widehat k=[q+p_\theta\log(p_\theta/q)-p_\theta]/\mu`$ before differentiating. Averaging that derivative under the frozen $`\mu`$ gives the gradient of the KL in the first line. Replacing $`w`$ by $`\mathrm{sg}(w)`$ preserves the forward value but changes the gradient: what remains is the direct derivative analyzed in the optional passage, reweighted to $`p_\theta`$.
 
-For example, take $`p_\theta=(0.8,0.2)`$, $`q=(0.5,0.5)`$, and $`\mu=(0.6,0.4)`$, and parameterize $`p_\theta(1)=\sigma(z)`$. The correct forward-KL derivative is $`0.8(0.2)\log4\approx0.2218`$; stopping the ratio gradient instead gives $`0.8-0.5=0.3`$. Looking only at the KL value would not reveal the difference.
+For example, take $`p_\theta=(0.8,0.2)`$, $`q=(0.5,0.5)`$, and $`\mu=(0.6,0.4)`$, and parameterize $`p_\theta(1)=\sigma(z)`$. The correct KL derivative is $`0.8(0.2)\log4\approx0.2218`$; stopping the ratio gradient instead gives $`0.8-0.5=0.3`$. Looking only at the KL value would not reveal the difference.
 
 This correction concerns the conditional action distribution at a fixed prefix. The distribution of the prefixes themselves needs a separate correction, which Chapter 20 develops.
 
@@ -497,7 +497,7 @@ P_{\mathrm{informative}}
 \qquad\text{(15.21)}
 ```
 
-For $`p=0.1`$ and $`K=4`$, this probability is $`0.3438`$. Increasing $`K`$ to $`8`$ raises it to approximately $`0.5695`$, while doubling the number of generated responses. If $`p=0`$, no finite group size can produce a success. Improving the initial policy, the curriculum, the sampling distribution, or the feedback may then be necessary.
+For $`p=0.1`$ and $`K=4`$, this probability is $`0.3438`$. Increasing $`K`$ to $`8`$ raises it to approximately $`0.5695`$, while doubling the number of generated responses. If $`p=0`$, no finite group size can produce a success. Improving the initial policy, the curriculum, the sampling distribution, or the feedback may then be necessary; Chapter 18 takes this up.
 
 An all-success group can still contain differences in length or tool cost; the chosen reward has merely mapped them to the same value. A new reward component introduced to separate them should correspond to a stated task requirement.
 

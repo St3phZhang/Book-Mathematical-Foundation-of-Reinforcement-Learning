@@ -12,7 +12,7 @@ A policy gradient must be estimated from samples. For a language model, a respon
 
 This chapter takes them in order: advantage estimation distributes the signal, a surrogate evaluated on old-policy data reuses the samples, and a trust region or clipping limits the step. GAE, TRPO, and PPO address different parts of this problem and can be combined with other components [1–3]. Once they are assembled, Section 13.9 returns to the first question: advantage estimation relies on a value model, and with responses of several thousand tokens the value model is itself hard to learn accurately.
 
-Our default setting is a finite horizon with $`\gamma=1`$. A generation state is $`s_t=(x,a_{\lt t})`$. Freeze the reward model $`r_\psi`$ and reference policy $`\pi_{\mathrm{ref}}`$, and construct the regularized reward
+Our default setting is a finite horizon with $`\gamma=1`$. A generation state is $`s_t=(x,a_{\lt t})`$. Freeze the reward model $`r_\psi`$ and reference policy $`\pi_{\mathrm{ref}}`$, and keep the regularized reward of Chapter 12:
 
 ```math
 r_t^{\mathrm{reg}}
@@ -26,7 +26,7 @@ The policy $`\pi_{\mathrm{old}}`$ is a snapshot taken before this round of sampl
 
 ## 13.2 Policy gradients and advantages
 
-For a terminal task reward that does not explicitly depend on the policy parameters,
+Begin with the first question. For a terminal task reward that does not explicitly depend on the policy parameters, the objective is
 
 ```math
 J(\theta)=\mathbb E_{x\sim\mathcal D,y\sim\pi_\theta}[R(x,y)].
@@ -100,7 +100,7 @@ Let $`V_{\phi_{\mathrm{old}}}`$ be the value model (the critic) saved during sam
 
 After true termination, set $`V_{\mathrm{old}}(s_{T+1})=0`$. If $`V_{\mathrm{old}}`$ equals the true old-policy value, the conditional expectation of $`\delta_t`$ given $`(s_t,a_t)`$ is the old-policy advantage. An inaccurate value function can introduce error into this estimate.
 
-An $`n`$-step estimator is
+To rely less on the value model, we can observe several actual rewards before inserting a value estimate. The $`n`$-step estimator is
 
 ```math
 \widehat A_t^{(n)}
@@ -672,7 +672,7 @@ Another idea is to train no value model and estimate values directly by sampling
 \qquad\text{(13.26)}
 ```
 
-This estimate has no fitting error. At the grid prefix `R`, a continuation earns 2 with probability $`2/3`$ and 0 with probability $`1/3`$, which averages to $`4/3`$, so the expected gradient at the root is $`0.0625`$ even with $`K=1`$. The price is $`K`$ extra continuations at every position to be valued. The paper therefore values reasoning steps rather than individual tokens, with $`K=9`$ by default.
+This estimate has no fitting error. At the grid prefix `R`, a continuation earns 2 with probability $`2/3`$ and 0 with probability $`1/3`$, which averages to $`4/3`$, so the expected gradient at the root is $`0.0625`$ even with $`K=1`$. The price is $`K`$ extra continuations at every position to be valued. The paper therefore values reasoning steps rather than individual tokens, with $`K=9`$ by default. Section 17.4 will use the same continuation success rates to label reasoning steps.
 
 The VinePPO authors also used sampling to examine PPO's value model. With DeepSeekMath 7B on MATH, they took 256 continuations from each reasoning step as ground truth. The value model's errors grew toward the later part of the reasoning, and when asked to pick the best of five candidate next steps, it did about as well as random choice for most of training. A common metric tells a different story. Explained variance is 1 minus the ratio of the squared prediction errors to the squared deviations of the true values from their mean, so a perfect model scores 1. Across tasks the value model reached $`0.7`$–$`0.9`$, which looks well trained [9]. How can both be true? One likely reason is that problems differ greatly in difficulty. Telling hard ones from easy ones is then enough for a high explained variance, whereas an advantage needs the small differences between adjacent prefixes of one response. When checking a value model, then, look beyond the value loss: sample several continuations from a few prefixes and compare the results with its predictions.
 

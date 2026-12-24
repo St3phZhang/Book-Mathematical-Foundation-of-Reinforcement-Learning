@@ -27,7 +27,7 @@ The reference policy defines a regularization cost for moving away from a specif
 
 ### 20.2.1 Temperature changes the behavior distribution
 
-Let $`\pi_{\mathrm{old}}(a\mid s)`$ be the original model distribution. If the only decoding modification is a temperature $`\tau_{\mathrm{temp}}>0`$, the behavior distribution is
+Section 18.2.2 used temperature to widen exploration; here we ask how it affects estimation. Let $`\pi_{\mathrm{old}}(a\mid s)`$ be the original model distribution. If the only decoding modification is a temperature $`\tau_{\mathrm{temp}}>0`$, the behavior distribution is
 
 ```math
 \mu(a\mid s)=

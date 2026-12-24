@@ -47,7 +47,7 @@
 
 表中的内容可以按三类安排顺序。
 
-- **核心**：使用广泛的机制，以及理解它们所需的预备知识。包括第 11—13 章的策略梯度、奖励模型、KL 正则化、GAE 和 PPO，第 14 章的 DPO，第 15 章的 RLOO 和 GRPO，第 17 章的可验证奖励，第 19 章的多轮策略训练，以及第 21 章的多教师同策略蒸馏。PPO、DPO 和 GRPO 都已用于多个重要的模型家族；DeepSeek-V4、Kimi K3 和 MiniMax M4 都采用了多教师同策略蒸馏，阅读时注意区分全词表 KL 与经过裁剪的采样 token 两种实现。
+- **核心**：使用广泛的机制，以及理解它们所需的预备知识。包括第 11—13 章的策略梯度、奖励模型、KL 正则化、GAE 和 PPO，第 14 章的 DPO，第 15 章的 RLOO 和 GRPO，第 17 章的可验证奖励，第 18 章的探索与奖励投机，第 19 章的多轮策略训练，第 20 章的重要性采样，以及第 21 章的多教师同策略蒸馏。PPO、DPO 和 GRPO 都已用于多个重要的模型家族；DeepSeek-V4、Kimi K3 和 MiniMax M4 都采用了多教师同策略蒸馏，阅读时注意区分全词表 KL 与经过裁剪的采样 token 两种实现。
 - **代表性案例**：重要模型公开过的具体做法，适合在掌握核心内容后阅读。例如第 16 章的 GSPO（后续 Qwen3）、CISPO（MiniMax）、Soft Adaptive Policy Optimization（Qwen3-VL）和 Kimi 的更新，以及第 19 章的 PARL。DAPO 的动态采样和长度惩罚也用在 MiniMax-M1 中。第 12 章还简要介绍了 Constitutional AI、deliberative alignment 和 Gemma 3 的奖励模型路线。
 - **选读**：用来加深理解的比较和经典分析，初读可以跳过，见下表。
 

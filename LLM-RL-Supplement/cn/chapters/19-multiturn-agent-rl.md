@@ -583,4 +583,4 @@ R=R_{\mathrm{task}}-\lambda_{\mathrm{time}}C_{\mathrm{elapsed}}
 
 ---
 
-[上一章：让训练持续有效：探索、熵与奖励投机](18-exploration-entropy-and-reward-hacking.md) · [目录](../README.md) · [下一章：行为策略、异步采样与训练系统](20-offpolicy-and-systems.md)
+[上一章：探索、熵与奖励投机](18-exploration-entropy-and-reward-hacking.md) · [目录](../README.md) · [下一章：行为策略、异步采样与训练系统](20-offpolicy-and-systems.md)

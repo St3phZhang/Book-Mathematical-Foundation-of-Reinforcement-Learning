@@ -1,6 +1,6 @@
 # 本 fork 新增：大模型训练中的强化学习
 
-本 fork 为原书增写了一份补充教材，即第 11—23 章和七份附录，有中文和英文两版。它写给学过原书前十章、想弄懂大语言模型如何用强化学习训练的读者，沿用原书的讲法，从网格算例和推导出发，依次讲到 RLHF 与 PPO、DPO、GRPO 与推理训练、工具智能体、异步采样、蒸馏和模型评估。
+本 fork 为原书增写了一份补充教材，即第 11—23 章和七份附录，有中文和英文两版。它写给学过原书前十章、想弄懂大语言模型如何用强化学习训练的读者，沿用原书的讲法，从网格算例和推导出发，依次讲到 RLHF 与 PPO、DPO、GRPO 与推理训练、探索与奖励投机、工具智能体、异步采样、蒸馏和模型评估。
 
 This fork adds a supplement to the original book: Chapters 11–23 and seven appendices, in Chinese and English, for readers who have studied Chapters 1–10 and want to understand how reinforcement learning is used to train language models.
 
