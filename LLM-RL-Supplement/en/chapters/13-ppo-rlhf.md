@@ -22,7 +22,7 @@ r_t^{\mathrm{reg}}
 \qquad\text{(13.1)}
 ```
 
-The policy $`\pi_{\mathrm{old}}`$ is a snapshot taken before this round of sampling. Initially, we assume responses are actually sampled from this distribution. Chapter 19 treats changes caused by temperature, top $`p`$ sampling, and asynchronous policy versions.
+The policy $`\pi_{\mathrm{old}}`$ is a snapshot taken before this round of sampling. Initially, we assume responses are actually sampled from this distribution. Chapter 20 treats changes caused by temperature, top $`p`$ sampling, and asynchronous policy versions.
 
 ## 13.2 Policy gradients and advantages
 
@@ -474,7 +474,7 @@ The surrogate has improved. What about the true objective? Every response in thi
 
 ## 13.8 Combining the components in RLHF
 
-With advantage estimation and the clipped objective, we can return to the framework of Chapter 12 and assemble a complete RLHF procedure. InstructGPT does this: it uses PPO after demonstration and reward-model training [4]. Llama 2-Chat combines PPO with rejection-sampling fine-tuning, first selecting high-reward responses for supervised updates and then improving the resulting policy with PPO [5]; Chapter 20 explains how selection changes the data distribution. OpenAI's o1 announcement also reports large-scale reinforcement learning for reasoning, without naming the policy optimizer [6].
+With advantage estimation and the clipped objective, we can return to the framework of Chapter 12 and assemble a complete RLHF procedure. InstructGPT does this: it uses PPO after demonstration and reward-model training [4]. Llama 2-Chat combines PPO with rejection-sampling fine-tuning, first selecting high-reward responses for supervised updates and then improving the resulting policy with PPO [5]; Chapter 21 explains how selection changes the data distribution. OpenAI's o1 announcement also reports large-scale reinforcement learning for reasoning, without naming the policy optimizer [6].
 
 In an implementation, the identities of the models are the easiest thing to confuse. The following five roles must be distinguished, although they need not be five large models resident in memory at the same time.
 

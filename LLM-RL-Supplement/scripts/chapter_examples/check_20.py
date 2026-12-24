@@ -1,4 +1,4 @@
-"""第 19 章新增 19.10 节：算例 19.1、19.2，19.10.2 的梯度偏差，存储量，习题 19.6、19.7。只用标准库。"""
+"""第 20 章 20.10 节：算例 20.1、20.2，20.10.2 的梯度偏差，存储量，习题 20.6、20.7。只用标准库。"""
 import json
 import math
 
@@ -38,7 +38,7 @@ def main() -> dict:
     out = {}
     experts = [[math.log(4), 0.0], [0.0, math.log(1.5)]]  # 两个专家给 (STOP, D) 的 logit
 
-    # 算例 19.1
+    # 算例 20.1
     z_mu, l_mu = moe([0.501, 0.500], experts, 1)
     mu = softmax(l_mu)
     shifted = [[math.log(4) - 0.002, 0.0], experts[1]]
@@ -46,13 +46,13 @@ def main() -> dict:
     same = softmax(l_same)
     z_flip, l_flip = moe([0.500, 0.501], experts, 1)
     pi = softmax(l_flip)
-    assert (z_mu, z_same, z_flip) == ((0,), (0,), (1,)), "算例 19.1 的路由"
-    close(mu[1], 0.2, 1e-12, "算例 19.1 行为概率")
-    close(pi[1], 0.6, 1e-12, "算例 19.1 翻转后概率")
-    close(same[1] / mu[1], 1.0016, 5e-5, "算例 19.1 路由不变时 D 的比率")
-    close(same[0] / mu[0], 0.9996, 5e-5, "算例 19.1 路由不变时 STOP 的比率")
-    close(pi[0] / mu[0], 0.5, 1e-12, "算例 19.1 翻转时 STOP 的比率")
-    close(pi[1] / mu[1], 3.0, 1e-12, "算例 19.1 翻转时 D 的比率")
+    assert (z_mu, z_same, z_flip) == ((0,), (0,), (1,)), "算例 20.1 的路由"
+    close(mu[1], 0.2, 1e-12, "算例 20.1 行为概率")
+    close(pi[1], 0.6, 1e-12, "算例 20.1 翻转后概率")
+    close(same[1] / mu[1], 1.0016, 5e-5, "算例 20.1 路由不变时 D 的比率")
+    close(same[0] / mu[0], 0.9996, 5e-5, "算例 20.1 路由不变时 STOP 的比率")
+    close(pi[0] / mu[0], 0.5, 1e-12, "算例 20.1 翻转时 STOP 的比率")
+    close(pi[1] / mu[1], 3.0, 1e-12, "算例 20.1 翻转时 D 的比率")
     out.update(ex1_same_D=same[1] / mu[1], ex1_same_STOP=same[0] / mu[0],
                ex1_flip_D=pi[1] / mu[1], ex1_flip_STOP=pi[0] / mu[0])
 
@@ -63,7 +63,7 @@ def main() -> dict:
     _, right = moe([math.log(2), 0.0, eps], F3, 2)
     close(right[0] - left[0], (1 / 3) * (-3 - 1), 1e-7, "平局跳变公式")
 
-    # 19.10.2：期望梯度（奖励 0,1；对 D 的 logit 求导）
+    # 20.10.2：期望梯度（奖励 0,1；对 D 的 logit 求导）
     R = (0.0, 1.0)
     g = [score_grad(l_flip, a) for a in range(2)]
     close(g[0], -0.6, 1e-8, "STOP 的得分")
@@ -80,7 +80,7 @@ def main() -> dict:
     close(naive() - true, bias, 1e-8, "偏差项")
     out.update(grad_true=true, grad_naive=naive(), grad_cap2=ex(2.0), grad_bias=bias)
 
-    # 算例 19.2：更新使两个专家给 D 的赔率都乘 1.5
+    # 算例 20.2：更新使两个专家给 D 的赔率都乘 1.5
     new = [[l[0], l[1] + math.log(1.5)] for l in experts]
     old_p = [softmax(l)[1] for l in experts]
     new_p = [softmax(l)[1] for l in new]
@@ -92,8 +92,8 @@ def main() -> dict:
     for name, (po, pn) in rows.items():
         got = (po / m, pn / po, pn / m)
         for x, y in zip(got, want[name]):
-            close(x, y, 5e-5, f"算例 19.2 {name}")
-        close(got[0] * got[1], got[2], 1e-12, f"算例 19.2 {name} 分解")
+            close(x, y, 5e-5, f"算例 20.2 {name}")
+        close(got[0] * got[1], got[2], 1e-12, f"算例 20.2 {name} 分解")
         out[f"ex2_{name}"] = got
     param, route = new_p[1] - old_p[1], new_p[0] - new_p[1]
     close(param, 0.0923, 5e-5, "同一路由下的参数变化")
@@ -101,7 +101,7 @@ def main() -> dict:
     close(param + route, -0.3273, 5e-5, "总变化")
     out.update(ex2_param=param, ex2_route=route, ex2_total=param + route)
 
-    # 19.10.3：同一参数下，式 (19.10) 与式 (19.21) 之差（奖励 0,1，枚举动作）
+    # 20.10.3：同一参数下，式 (20.10) 与式 (20.21) 之差（奖励 0,1，枚举动作）
     def surrogate(p_d):
         target = (1 - p_d, p_d)
         return sum(mu[a] * target[a] / mu[a] * R[a] for a in range(2))
@@ -113,7 +113,7 @@ def main() -> dict:
     close(gap_r2_later, route, 1e-12, "重放旧路由：更新后目标之差等于换专家一项")
     out.update(gap_r3_first=gap_r3_first, gap_r2_later=gap_r2_later)
 
-    # 19.10.4：存储量
+    # 20.10.4：存储量
     per_token = 48 * 8 * 2
     per_response = sum(per_token for _ in range(32768))
     batch = per_response * 256 * 8
@@ -122,20 +122,20 @@ def main() -> dict:
     assert batch == 48 * 2**30, "一批 48 GiB"
     out.update(route_bytes_token=per_token, route_MiB_response=per_response / 2**20, route_GiB_batch=batch / 2**30)
 
-    # 习题 19.6
+    # 习题 20.6
     p_inf = softmax([0.0, left[0]])[1]
     p_tr = softmax([0.0, right[0]])[1]
-    close(left[0], 5 / 3, 1e-7, "习题 19.6 推理引擎的 logit 差")
-    close(right[0], 1 / 3, 1e-7, "习题 19.6 训练引擎的 logit 差")
-    close(p_inf, 0.841, 5e-4, "习题 19.6 推理概率")
-    close(p_tr, 0.583, 5e-4, "习题 19.6 训练概率")
-    close(p_tr / p_inf, 0.693, 5e-4, "习题 19.6 比率")
+    close(left[0], 5 / 3, 1e-7, "习题 20.6 推理引擎的 logit 差")
+    close(right[0], 1 / 3, 1e-7, "习题 20.6 训练引擎的 logit 差")
+    close(p_inf, 0.841, 5e-4, "习题 20.6 推理概率")
+    close(p_tr, 0.583, 5e-4, "习题 20.6 训练概率")
+    close(p_tr / p_inf, 0.693, 5e-4, "习题 20.6 比率")
     out.update(q6_p_infer=p_inf, q6_p_train=p_tr, q6_ratio=p_tr / p_inf)
 
-    # 习题 19.7：基线 0.2
-    close(naive(0.2), 0.16, 1e-8, "习题 19.7 不加权")
-    close(ex(math.inf, 0.2), 0.24, 1e-8, "习题 19.7 加权")
-    close(sum(mu[a] * g[a] for a in range(2)), -0.4, 1e-8, "习题 19.7 得分的期望")
+    # 习题 20.7：基线 0.2
+    close(naive(0.2), 0.16, 1e-8, "习题 20.7 不加权")
+    close(ex(math.inf, 0.2), 0.24, 1e-8, "习题 20.7 加权")
+    close(sum(mu[a] * g[a] for a in range(2)), -0.4, 1e-8, "习题 20.7 得分的期望")
     out.update(q7_naive=naive(0.2), q7_weighted=ex(math.inf, 0.2))
     return out
 

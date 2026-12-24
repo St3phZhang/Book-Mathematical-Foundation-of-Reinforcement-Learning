@@ -108,7 +108,7 @@ def run():
                          "shaped_target": str(bootstrapped), "complete_return": str(full)})
     results["shaping_truncation"] = cuts
 
-    # Ch18: detached data-dependent fits do not satisfy baseline cancellation.
+    # Ch19: detached data-dependent fits do not satisfy baseline cancellation.
     p = F(1, 2)
     true_gradient = sum(prob * action * (action - p)
                         for action, prob in [(0, 1 - p), (1, p)])
@@ -118,7 +118,7 @@ def run():
     results["fitted_baseline"] = {"true_gradient": str(true_gradient),
                                   "same_sample_fitted_gradient": str(fitted_gradient)}
 
-    # Ch19: compute V-trace recursively and actor coefficients independently.
+    # Ch20: compute V-trace recursively and actor coefficients independently.
     V, r, rho = [F(2, 5), F(1, 2), F(0)], [F(0), F(1)], [F(2), F(1, 2)]
     vtrace_rows = []
     for cap in [F(1), F(1, 2)]:
@@ -138,7 +138,7 @@ def run():
                            "actor_coefficients": list(map(str, actor))})
     results["vtrace_caps"] = vtrace_rows
 
-    # Ch20: a many-to-one retokenization map induces a new distribution.
+    # Ch21: a many-to-one retokenization map induces a new distribution.
     teacher, mapping, student = [0.2, 0.3, 0.5], [0, 0, 1], [0.4, 0.6]
     induced = [sum(p for p, target in zip(teacher, mapping) if target == i) for i in range(2)]
     sampled_ce = -sum(p * math.log(student[target]) for p, target in zip(teacher, mapping))

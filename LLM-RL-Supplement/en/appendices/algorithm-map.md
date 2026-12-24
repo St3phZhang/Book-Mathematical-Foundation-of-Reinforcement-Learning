@@ -24,21 +24,22 @@ This appendix helps you find the chapter that covers each method and relate an i
 | GSPO | Group returns | Response-level geometric ratio and clipping | The geometric ratio is not exact trajectory importance sampling | [16](../chapters/16-stable-reasoning-optimization.md) |
 | CISPO | Group returns | Clipped, stopped-gradient weight multiplying log probability | Gradient behavior differs from PPO's flat regions | [16](../chapters/16-stable-reasoning-optimization.md) |
 | Soft Adaptive Policy Optimization | Group returns | Smooth ratio-dependent gradient attenuation | Temperature, length weighting, and local approximation | [16](../chapters/16-stable-reasoning-optimization.md) |
-| Entropy bonus, Clip-Cov / KL-Cov | The policy's own probabilities | Reward a spread-out distribution, or restrain the tokens that reduce entropy most | The former changes the objective; the latter changes the update rule | [16.8](../chapters/16-stable-reasoning-optimization.md) |
-| RLVR | Rule-based or execution-based verification | Verifiable task reward | False positives and exploitable verifiers | [17](../chapters/17-verifiable-rewards-and-exploration.md) |
-| Monitor penalties and independent audits | A monitor's judgment of reward hacking | Subtract a penalty from the reward, or use the monitor only to find problems and repair the verifier | Monitors miss cases; putting one in the reward may teach the policy to evade it | [17.9](../chapters/17-verifiable-rewards-and-exploration.md) |
-| Process rewards / reward shaping | Step feedback or a potential function | Stepwise return modification | Policy invariance requires conditions, including terminal potentials | [17](../chapters/17-verifiable-rewards-and-exploration.md) |
-| Best-of-N / MCTS / PUCT | Candidate or process scores | Inference-time search and selection | Search with a fixed model does not update its parameters | [17](../chapters/17-verifiable-rewards-and-exploration.md), [20](../chapters/20-pretraining-distillation.md) |
-| Multi-turn policy training | Environment rewards and costs | Trajectory returns and turn-level advantages | Partial observation, tool masks, and compressed histories | [18](../chapters/18-multiturn-agent-rl.md) |
-| Trajectory importance sampling | Behavior and target probabilities | Exact change of measure over trajectories | Support coverage and potentially large variance | [19](../chapters/19-offpolicy-and-systems.md) |
-| V-trace (optional) | Off-policy TD residuals | Multi-step value target with truncated ratios | Truncation-dependent fixed point and coverage | [19](../chapters/19-offpolicy-and-systems.md) |
-| MoE routing replay | Expert choices recorded during sampling | Compute ratios and gradients under the given routes | Which engine's routes are replayed; the objective is a surrogate conditioned on the routes | [19.10](../chapters/19-offpolicy-and-systems.md) |
-| Filtered SFT (STaR / ReST-EM analysis) | Acceptance or filtering feedback | Generate, filter, and fit a likelihood objective | Task acceptance rates, support, and approximate EM | [20](../chapters/20-pretraining-distillation.md) |
-| Sequence distillation / GKD | Teacher responses or distributions | Likelihood or distribution matching | Teacher/student prefixes and sampling-gradient conventions | [20](../chapters/20-pretraining-distillation.md) |
-| Generative and rubric feedback | Criteria, observed evidence and AI comparisons | Convert judged outcomes into scalar scores or preferences | Judge competence, aggregation and independent verification | [12](../chapters/12-reward-and-kl.md), [17](../chapters/17-verifiable-rewards-and-exploration.md) |
+| Entropy bonus, Clip-Cov / KL-Cov | The policy's own probabilities | Reward a spread-out distribution, or restrain the tokens that reduce entropy most | The former changes the objective; the latter changes the update rule | [18.3](../chapters/18-exploration-entropy-and-reward-hacking.md) |
+| RLVR | Rule-based or execution-based verification | Verifiable task reward | False positives and exploitable verifiers | [17](../chapters/17-verifiable-rewards-and-search.md) |
+| Monitor penalties and independent audits | A monitor's judgment of reward hacking | Subtract a penalty from the reward, or use the monitor only to find problems and repair the verifier | Monitors miss cases; putting one in the reward may teach the policy to evade it | [18.4](../chapters/18-exploration-entropy-and-reward-hacking.md) |
+| Process rewards / reward shaping | Step feedback or a potential function | Stepwise return modification | Policy invariance requires conditions, including terminal potentials | [17](../chapters/17-verifiable-rewards-and-search.md) |
+| Best-of-N / MCTS / PUCT | Candidate or process scores | Inference-time search and selection | Search with a fixed model does not update its parameters | [17](../chapters/17-verifiable-rewards-and-search.md), [21](../chapters/21-pretraining-distillation.md) |
+| Multi-turn policy training | Environment rewards and costs | Trajectory returns and turn-level advantages | Partial observation, tool masks, and compressed histories | [19](../chapters/19-multiturn-agent-rl.md) |
+| Trajectory importance sampling | Behavior and target probabilities | Exact change of measure over trajectories | Support coverage and potentially large variance | [20](../chapters/20-offpolicy-and-systems.md) |
+| V-trace (optional) | Off-policy TD residuals | Multi-step value target with truncated ratios | Truncation-dependent fixed point and coverage | [20](../chapters/20-offpolicy-and-systems.md) |
+| MoE routing replay | Expert choices recorded during sampling | Compute ratios and gradients under the given routes | Which engine's routes are replayed; the objective is a surrogate conditioned on the routes | [20.10](../chapters/20-offpolicy-and-systems.md) |
+| Filtered SFT (STaR / ReST-EM analysis) | Acceptance or filtering feedback | Generate, filter, and fit a likelihood objective | Task acceptance rates, support, and approximate EM | [21](../chapters/21-pretraining-distillation.md) |
+| Sequence distillation / GKD | Teacher responses or distributions | Likelihood or distribution matching | Teacher/student prefixes and sampling-gradient conventions | [21](../chapters/21-pretraining-distillation.md) |
+| Generative and rubric feedback | Criteria, observed evidence and AI comparisons | Convert judged outcomes into scalar scores or preferences | Judge competence, aggregation and independent verification | [12](../chapters/12-reward-and-kl.md), [17](../chapters/17-verifiable-rewards-and-search.md) |
 | Kimi's KL-derived update | Group-centered rewards and a changing reference | Regress a log-policy ratio toward a relative reward target | Partition-function approximation and local surrogate | [16.7](../chapters/16-stable-reasoning-optimization.md) |
-| PARL (representative case) | Task outcome and orchestration feedback | Update the orchestrator with frozen workers | Delegation incentives and critical-path costs | [18](../chapters/18-multiturn-agent-rl.md) |
-| Multi-teacher on-policy distillation | Assigned expert distributions at student prefixes | Full-vocabulary local KL or sampled-token log-ratio feedback | Teacher assignment, state visitation, clipping and freshness | [20](../chapters/20-pretraining-distillation.md) |
+| PARL (representative case) | Task outcome and orchestration feedback | Update the orchestrator with frozen workers | Delegation incentives and critical-path costs | [19](../chapters/19-multiturn-agent-rl.md) |
+| Multi-teacher on-policy distillation | Assigned expert distributions at student prefixes | Full-vocabulary local KL or sampled-token log-ratio feedback | Teacher assignment, state visitation, clipping and freshness | [21](../chapters/21-pretraining-distillation.md) |
+| On-policy self-distillation | Information available only in training, such as reference solutions or error messages | Probabilities that the same model, given this information, assigns at student prefixes | The student cannot see the information and can learn only a policy averaged over it | [21.4.5](../chapters/21-pretraining-distillation.md) |
 
 The sources of each method are given in the references of the corresponding chapter. Methods with the same feedback can still have different objectives and computational costs; compare them through the "Learning signal" and "Main assumptions or choices" columns.
 
@@ -46,8 +47,8 @@ The sources of each method are given in the references of the corresponding chap
 
 The material in the table can be read in three groups.
 
-- **Core**: widely used mechanisms and the background needed to understand them. These are policy gradients, reward models, KL regularization, GAE, and PPO in Chapters 11–13; DPO in Chapter 14; RLOO and GRPO in Chapter 15; verifiable rewards in Chapter 17; multi-turn policy training in Chapter 18; and multi-teacher on-policy distillation in Chapter 20. PPO, DPO, and GRPO have been used in multiple important model families. DeepSeek-V4, Kimi K3, and MiniMax M4 all use multi-teacher on-policy distillation; when reading about it, distinguish full-vocabulary KL from clipped sampled-token implementations.
-- **Representative cases**: specific procedures disclosed for important models, best read after the core material. Examples are GSPO (later Qwen3), CISPO (MiniMax), Soft Adaptive Policy Optimization (Qwen3-VL), and Kimi's update in Chapter 16, and PARL in Chapter 18. DAPO's dynamic sampling and length penalty are also used in MiniMax-M1. Chapter 12 briefly describes Constitutional AI, deliberative alignment, and Gemma 3's reward-model lineage.
+- **Core**: widely used mechanisms and the background needed to understand them. These are policy gradients, reward models, KL regularization, GAE, and PPO in Chapters 11–13; DPO in Chapter 14; RLOO and GRPO in Chapter 15; verifiable rewards in Chapter 17; multi-turn policy training in Chapter 19; and multi-teacher on-policy distillation in Chapter 21. PPO, DPO, and GRPO have been used in multiple important model families. DeepSeek-V4, Kimi K3, and MiniMax M4 all use multi-teacher on-policy distillation; when reading about it, distinguish full-vocabulary KL from clipped sampled-token implementations.
+- **Representative cases**: specific procedures disclosed for important models, best read after the core material. Examples are GSPO (later Qwen3), CISPO (MiniMax), Soft Adaptive Policy Optimization (Qwen3-VL), and Kimi's update in Chapter 16, and PARL in Chapter 19. DAPO's dynamic sampling and length penalty are also used in MiniMax-M1. Chapter 12 briefly describes Constitutional AI, deliberative alignment, and Gemma 3's reward-model lineage.
 - **Optional**: comparisons and classical analyses that deepen understanding. They can be skipped on a first reading and are listed below.
 
 | Optional material | What it teaches | Location |
@@ -55,7 +56,8 @@ The material in the table can be read in three groups.
 | IPO; KTO/ORPO/SimPO | A finite-margin objective; the effect of changing labels, scores, and reference choices | [Appendix F](dpo-variants.md) |
 | ReMax / REINFORCE++ | Alternative baselines or normalization | Chapter 15 |
 | Process estimators, potential shaping, tree search | Credit, policy invariance, and inference-time computation | Chapter 17 |
-| V-trace | How truncated importance weights change the fixed point | Chapter 19 |
+| Majority-vote rewards and self-proposed problems | Where a signal comes from without reference answers, and when it pushes the policy the wrong way | Section 18.5 |
+| V-trace | How truncated importance weights change the fixed point | Chapter 20 |
 | RPT / Quiet-STaR / RLP | Predictive targets versus sampled actions and stopped-gradient rewards | [Appendix E](rl-pretraining-research.md) |
 
 ## B.2 How to read an implementation
@@ -68,9 +70,9 @@ Many details lie between a formula in a paper and its code. Checking the followi
 4. Write the return or advantage estimator, including every stop-gradient operation.
 5. Expand ratios, clipping, KL terms, and denominators. State whether each statistic is per response, per task group, per microbatch, per worker, or global.
 6. Separate the one-update mathematical objective from the data-refresh loop and the approximations introduced by distributed execution.
-7. Evaluate on independent tasks under an explicit compute budget, as described in Chapter 22.
+7. Evaluate on independent tasks under an explicit compute budget, as described in Chapter 23.
 
-For example, two implementations can use the same clipped token objective while one divides by the token count of each response and the other by that of the whole batch. Both are called GRPO, but their parameters may follow different average update directions. Chapter 16 gives a finite example of this effect; Chapter 19 explains how worker-level reductions can introduce it.
+For example, two implementations can use the same clipped token objective while one divides by the token count of each response and the other by that of the whole batch. Both are called GRPO, but their parameters may follow different average update directions. Chapter 16 gives a finite example of this effect; Chapter 20 explains how worker-level reductions can introduce it.
 
 This appendix covers only discrete-token language-model training, so methods for other settings, such as DDPG, TD3, and SAC, are not listed. The same steps can be used to identify the objective, distributions, and estimator of a new method that this book does not cover.
 

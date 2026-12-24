@@ -25,7 +25,7 @@ We introduce a four-cell navigation task that will be used throughout this suppl
 
 The commands `R`, `D`, `L`, and `U` move right, down, left, and up. An attempted move outside the grid leaves the position unchanged. The token `STOP` terminates the response and serves as the end-of-sequence token, or EOS, in this example. After generation ends, a verifier executes the command sequence. The reward is 1 if the final position is the goal and 0 otherwise.
 
-For now, the model generates the entire response before receiving feedback. In [Chapter 18](18-multiturn-agent-rl.md), it will instead take an action, receive an observation, and then decide what to do next.
+For now, the model generates the entire response before receiving feedback. In [Chapter 19](19-multiturn-agent-rl.md), it will instead take an action, receive an observation, and then decide what to do next.
 
 To keep the calculations small, first restrict the response space to three possibilities. Figure 11.1 shows the corresponding routes.
 
@@ -314,7 +314,7 @@ How do actual models combine these stages? Here are four documented examples.
 | Llama 4 | Lightweight SFT → online RL → lightweight DPO [5] | Preference fitting and online reward optimization can serve different stages |
 | DeepSeek-R1 | Cold-start SFT, reasoning RL, selected-data SFT, and a later mixed-task RL stage [3] | Successful RL outputs can become the next stage's supervised data |
 
-The R1-Zero experiment, in contrast, omits the cold-start SFT stage [3]. Chapter 20 reconstructs the data and checkpoint dependencies between the R1 stages in detail.
+The R1-Zero experiment, in contrast, omits the cold-start SFT stage [3]. Chapter 21 reconstructs the data and checkpoint dependencies between the R1 stages in detail.
 
 Public descriptions sometimes name only a class of methods. Llama 4's official description, for example, states that online RL is used but does not identify the optimizer [5]. When a closed-model report says “reasoning RL,” we should likewise not equate it with a familiar algorithm.
 
@@ -335,7 +335,7 @@ flowchart TD
     I --> C
 ```
 
-The diagram connects these stages; each edge indicates one possible data or model dependency. The main path starts from conventional pretraining. Continued training on raw text with an RL objective remains a research direction; see the brief introduction in Chapter 20 and Appendix E.
+The diagram connects these stages; each edge indicates one possible data or model dependency. The main path starts from conventional pretraining. Continued training on raw text with an RL objective remains a research direction; see the brief introduction in Chapter 21 and Appendix E.
 
 ## 11.7 From equations to training tensors
 
@@ -380,7 +380,7 @@ Repeat:
     Take one gradient-descent step on θ, then discard these trajectories.
 ```
 
-The generation policy must match the policy at which the gradient is evaluated, so each batch of trajectories is used once and discarded. The condition fails if we cache trajectories, update repeatedly on the same responses, or change the sampling distribution through temperature or top $`p`$ sampling. Chapter 13 discusses how to reuse trajectories locally, and Chapter 19 discusses how to correct for a different behavior policy.
+The generation policy must match the policy at which the gradient is evaluated, so each batch of trajectories is used once and discarded. The condition fails if we cache trajectories, update repeatedly on the same responses, or change the sampling distribution through temperature or top $`p`$ sampling. Chapter 13 discusses how to reuse trajectories locally, and Chapter 20 discusses how to correct for a different behavior policy.
 
 ## 11.8 Questions and answers
 
@@ -398,7 +398,7 @@ They do receive one. Equation (11.11) differentiates the log probability of the 
 
 **Q: Is the full text prefix always the complete state of an agent?**
 
-It is sufficient for the generation problem defined in this chapter. A tool environment may contain hidden state, and a context window may omit part of the history. Chapter 18 distinguishes the environment state from the agent's visible history.
+It is sufficient for the generation problem defined in this chapter. A tool environment may contain hidden state, and a context window may omit part of the history. Chapter 19 distinguishes the environment state from the agent's visible history.
 
 ## 11.9 Exercises and solutions
 

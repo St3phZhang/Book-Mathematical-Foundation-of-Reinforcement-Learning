@@ -1,4 +1,4 @@
-"""Checks for Section 22.6 (training-compute curves). Standard library only."""
+"""Checks for Section 23.6 (training-compute curves). Standard library only."""
 import json
 import math
 
@@ -113,7 +113,7 @@ def feasible(last, truth=(0.8, 1.0, 3.0), tol=0.01, na=200, nb=50):
 
 def main() -> dict:
     out = {}
-    # opening of 22.6: two constructed curves
+    # opening of 23.6: two constructed curves
     r1 = lambda c: curve(c, 0.6, 1, 1)
     r2 = lambda c: curve(c, 0.8, 1, 3)
     assert close(r1(1), 0.30, 1e-12) and close(r2(1), 0.20, 1e-12), "budget 1: method 1 leads"
@@ -122,7 +122,7 @@ def main() -> dict:
     assert close(x, 5, 1e-9) and close(r1(x), 0.5, 1e-9), "curves cross at budget 5, height 0.5"
     out["crossing_opening"] = x
 
-    # 22.6.1: dJ/dt equals squared gradient norm; symmetric start gives 3/2 J^2 (1-J)^2
+    # 23.6.1: dJ/dt equals squared gradient norm; symmetric start gives 3/2 J^2 (1-J)^2
     for pi in ((0.5, 0.25, 0.25), (0.05, 0.05, 0.9), (0.1, 0.3, 0.6)):
         th = [math.log(p) for p in pi]
         g = fd_grad(th)
@@ -130,10 +130,10 @@ def main() -> dict:
         dj = (success([t + dt * v for t, v in zip(th, g)])
               - success([t - dt * v for t, v in zip(th, g)])) / (2 * dt)
         j = pi[0] + pi[1]
-        assert close(dj, (1 - j) ** 2 * (pi[0] ** 2 + pi[1] ** 2 + j * j), 1e-7), "general speed (22.5)"
+        assert close(dj, (1 - j) ** 2 * (pi[0] ** 2 + pi[1] ** 2 + j * j), 1e-7), "general speed (23.5)"
     for j, v in ((0.1, 0.01215), (0.5, 0.09375), (0.9, 0.01215), (0.99, 0.000147)):
         g = velocity(start(j))
-        assert close(sum(z * z for z in g), v, 5e-7), "speeds in Example 22.3"
+        assert close(sum(z * z for z in g), v, 5e-7), "speeds in Example 23.3"
     t5, t9, t99 = hitting_times(0.1, (0.5, 0.9, 0.99))
     assert close(t5, 8.86, 0.01), "0.1 to 0.5"
     assert close(t9 - t5, 8.86, 0.01), "0.5 to 0.9"
@@ -145,7 +145,7 @@ def main() -> dict:
     assert close(f100, 0.0078, 5e-5) and close(f200, 0.0036, 5e-5), "doubling compute in the tail"
     out["failure_t100_t200"] = [f100, f200]
 
-    # 22.6.2: interpretation of the fitted form
+    # 23.6.2: interpretation of the fitted form
     for b, ratio in ((1, 81), (2, 9)):
         f = lambda s: bisect(lambda c: curve(c, 0.7, b, 5, 0.1) - (0.1 + s * 0.6), 1e-6, 1e6)
         assert close(f(0.9) / f(0.1), ratio, 1e-6), "10% to 90% of the gain costs 81^(1/B)"
@@ -157,14 +157,14 @@ def main() -> dict:
     a1, a2, m1, m2, b, r0 = 0.55, 0.75, 1.0, 3.0, 1.5, 0.1
     xb = (((a1 - r0) * m2 ** b - (a2 - r0) * m1 ** b) / (a2 - a1)) ** (1 / b)
     xn = bisect(lambda c: curve(c, a1, b, m1, r0) - curve(c, a2, b, m2, r0), 0.01, 1e4)
-    assert close(xb, xn, 1e-6), "crossing formula (22.10)"
+    assert close(xb, xn, 1e-6), "crossing formula (23.10)"
 
-    # Example 22.4: two parameter sets agree early, differ late
+    # Example 23.4: two parameter sets agree early, differ late
     s1, s2 = (0.65, 1.2, 2.0), (1.0, 0.9, 4.75)
     e1 = [curve(c, *s1) for c in (1, 2, 4, 100)]
     e2 = [curve(c, *s2) for c in (1, 2, 4, 100)]
     for got, want in ((e1, (0.197, 0.325, 0.453, 0.644)), (e2, (0.197, 0.315, 0.461, 0.939))):
-        assert all(close(g, w, 5.1e-4) for g, w in zip(got, want)), "table of Example 22.4"
+        assert all(close(g, w, 5.1e-4) for g, w in zip(got, want)), "table of Example 23.4"
     tr = [curve(c, 0.8, 1, 3) for c in (1, 2, 4, 100)]
     assert all(close(g, w, 5.1e-4) for g, w in zip(tr, (0.2, 0.32, 0.457, 0.777)))
     assert max(abs(e[i] - tr[i]) for e in (e1, e2) for i in range(3)) <= 0.01
@@ -192,12 +192,12 @@ def main() -> dict:
     assert close(fit[1], 0.50, 0.021), "saturating fit up to t=50 puts the ceiling near 0.5"
     out["mixture_fitted_ceiling"] = fit[1]
 
-    # Exercise 22.6
+    # Exercise 23.6
     f = lambda m2: bisect(lambda c: curve(c, 0.5, 1, 2) - curve(c, 0.7, 1, m2), 1e-3, 1e3)
     assert close(f(6), 8, 1e-9) and close(curve(8, 0.5, 1, 2), 0.4, 1e-12)
     assert close(f(3), 0.5, 1e-9) and close(curve(0.5, 0.5, 1, 2), 0.1, 1e-12)
     out["exercise_22_6"] = [f(6), f(3)]
-    # Exercise 22.7: P 1M tokens/step, Q 2M tokens/step
+    # Exercise 23.7: P 1M tokens/step, Q 2M tokens/step
     p = lambda steps: curve(steps, 0.8, 1, 100)
     q = lambda steps: curve(steps, 0.8, 1, 60)
     assert close(p(100), 0.40, 1e-12) and close(q(100), 0.50, 1e-12), "same steps: Q ahead"

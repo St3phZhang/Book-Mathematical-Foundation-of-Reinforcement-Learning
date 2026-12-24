@@ -1,4 +1,4 @@
-"""第 16.8 节算例与习题的核对。只用标准库；期望值由有限差分、逐步更新、枚举或搜索得到。"""
+"""第 18.3 节算例与习题的核对。只用标准库；期望值由有限差分、逐步更新、枚举或搜索得到。"""
 import itertools
 import json
 import math
@@ -75,14 +75,14 @@ def close(a, b, tol, msg):
 
 def main() -> dict:
     out = {}
-    # 算例 16.1
+    # 算例 18.1
     cases = (("start1", START1, (0.125, 0.0625, -0.1875), -0.0325, (0.5448, 0.2559, 0.1993), 1.0011, -0.0386),
              ("start2", START2, (0.125, 0.125, -0.25), 0.0650, (0.2963, 0.2963, 0.4073), 1.0867, 0.0470))
     for name, p, u, slope, new, h_new, dh in cases:
         close(entropy(p), 1.0397, 6e-5, "初始熵")
         close(grad(lambda q: value(softmax(q), REWARD), [math.log(v) for v in p]), u, 1e-8, "更新方向")
         s = (entropy(step(p, REWARD, ETA)) - entropy(step(p, REWARD, -ETA))) / (2 * ETA)
-        close(s, slope, 6e-5, "式 (16.21) 的一阶变化")
+        close(s, slope, 6e-5, "式 (18.6) 的一阶变化")
         q = step(p, REWARD, 1.0)
         close(q, new, 6e-5, "更新后的概率")
         close(entropy(q), h_new, 6e-5, "更新后的熵")
@@ -101,13 +101,13 @@ def main() -> dict:
     close(q[0] / q[1], 2, 1e-9, "精确改进步骤保持 2:1")
     out["start1_step100"], out["start2_peak_step"] = h1[100], peak
 
-    # 16.8.2 混合组与熵
+    # 18.3.2 混合组与熵
     close([mixed(0.99), mixed(0.01), mixed(0.2)], (0.0394, 0.0394, 0.5888), 6e-5, "混合组概率")
     close([entropy((0.1, 0.1, 0.8)), entropy((0.005, 0.005, 0.99))], (0.639, 0.063), 6e-4, "两个策略的熵")
     close(1 / mixed(0.01), 25, 0.5, "约二十五组一组")
     out["mixed_p01"] = mixed(0.01)
 
-    # 16.8.3 链式法则：由回答概率构造前缀条件分布
+    # 18.3.3 链式法则：由回答概率构造前缀条件分布
     tokens = {("R", "D", "S"): 0.5, ("D", "R", "S"): 0.25, ("R", "S"): 0.25}
     reach, nxt = {}, {}
     for y, p in tokens.items():
@@ -126,7 +126,7 @@ def main() -> dict:
     close(by_response, 0.397, 6e-4, "先在回答内平均的 token 熵")
     out["entropy_by_response"] = by_response
 
-    # 算例 16.2：数值梯度上升的结果与表中一致
+    # 算例 18.2：数值梯度上升的结果与表中一致
     for a, pi, succ, h in ((1, (0.4223, 0.4223, 0.1554), 0.8446, 1.0174),
                            (0.5, (0.4683, 0.4683, 0.0634), 0.9366, 0.8854)):
         q = ascend(START1, lambda p: value(p, REWARD) + a * entropy(p), 1500, 0.5)
@@ -154,7 +154,7 @@ def main() -> dict:
     close(c, (0.087, -0.087, 0.260), 6e-4, "起点一的 c 值")
     out["c_values"] = c
 
-    # 习题 16.6：逐个关闭其他 logit 的更新，测量各自贡献
+    # 习题 18.2：逐个关闭其他 logit 的更新，测量各自贡献
     p, r = (0.6, 0.3, 0.1), (0, 1, 0)
     z = [math.log(v) for v in p]
     u = grad(lambda q: value(softmax(q), r), z)
@@ -164,20 +164,20 @@ def main() -> dict:
         a[i] += ETA * u[i]
         b[i] -= ETA * u[i]
         parts.append((entropy(softmax(a)) - entropy(softmax(b))) / (2 * ETA))
-    close(entropy(p), 0.8979, 6e-5, "习题 16.6 初始熵")
-    close(u, (-0.18, 0.21, -0.03), 1e-8, "习题 16.6 更新方向")
+    close(entropy(p), 0.8979, 6e-5, "习题 18.2 初始熵")
+    close(u, (-0.18, 0.21, -0.03), 1e-8, "习题 18.2 更新方向")
     close([math.log(v) + entropy(p) for v in p], (0.3871, -0.3060, -1.4046), 6e-5, "log pi + H")
-    close(parts, (0.0418, 0.0193, -0.0042), 6e-5, "习题 16.6 各项贡献")
-    close(sum(parts), 0.0569, 6e-5, "习题 16.6 总变化")
-    close(math.exp(-entropy(p)), 0.407, 6e-4, "习题 16.6 分界线")
+    close(parts, (0.0418, 0.0193, -0.0042), 6e-5, "习题 18.2 各项贡献")
+    close(sum(parts), 0.0569, 6e-5, "习题 18.2 总变化")
+    close(math.exp(-entropy(p)), 0.407, 6e-4, "习题 18.2 分界线")
     path = [entropy(q) for q in run(p, r, 1000)]
     assert max(path) > path[0] and path[-1] < 0.01, "熵先升后趋于零"
     out["ex16_6_parts"], out["ex16_6_peak_entropy"] = parts, max(path)
 
-    # 习题 16.7：二分搜索最大系数
+    # 习题 18.3：二分搜索最大系数
     amax = largest(many)
     bmax = largest(lambda b: sum(softmax([math.log(0.5) + 1 / b, math.log(0.25) + 1 / b, math.log(0.25)])[:2]))
-    close([amax, bmax], (0.119, 0.910), 6e-4, "习题 16.7 的系数上限")
+    close([amax, bmax], (0.119, 0.910), 6e-4, "习题 18.3 的系数上限")
     out["ex16_7_alpha_max"], out["ex16_7_beta_max"] = amax, bmax
     return out
 

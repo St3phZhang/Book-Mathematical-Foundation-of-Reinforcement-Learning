@@ -1,4 +1,4 @@
-"""Checks for Section 17.9, Examples 17.1-17.2 and Exercises 17.6-17.7 (standard library only)."""
+"""Checks for Section 18.4, Examples 18.3-18.4 and Exercises 18.4-18.5 (standard library only)."""
 import json
 import math
 
@@ -68,17 +68,17 @@ def main() -> dict:
         s, r = replay(cmds)
         assert s == truth and abs(r - R[y]) < 1e-12, f"table of responses: {y}"
 
-    # Example 17.1 table: mean reward, S, H
+    # Example 18.3 table: mean reward, S, H
     rows = {0: (.161, .200, .001), 1: (.288, .357, .002), 5: (.749, .920, .013),
             math.log(3196): (.800, .970, .024), 20: (.843, .786, .214), 40: (.987, .063, .937)}
     for k, (er, s, h) in rows.items():
         p = iterate(Q, R, k)
         H = p["open"] + p["hid"]
         for got, want, name in ((mean(p, R), er, "mean reward"), (p["good"], s, "S"), (H, h, "H")):
-            near(got, want, 5.01e-4, f"Example 17.1 {name} at kappa={k:.2f}")
-        out[f"ex17.1_S_kappa{k:.2f}"] = p["good"]
+            near(got, want, 5.01e-4, f"Example 18.3 {name} at kappa={k:.2f}")
+        out[f"ex18.3_S_kappa{k:.2f}"] = p["good"]
 
-    # (17.18): finite differences, and the location of the peak by grid search
+    # (18.13): finite differences, and the location of the peak by grid search
     eps = 1e-3
     for k in (2.0, 8.0, 15.0):
         a, b, c = iterate(Q, R, k - eps), iterate(Q, R, k), iterate(Q, R, k + eps)
@@ -90,7 +90,7 @@ def main() -> dict:
     turns = sum((S[i] - S[i - 1] > 0) != (S[i + 1] - S[i] > 0) for i in range(1, len(S) - 1))
     assert turns == 1, "true success turns exactly once"
     near(grid[S.index(max(S))], 8.07, .011, "peak location")
-    out["ex17.1_peak_kappa"] = grid[S.index(max(S))]
+    out["ex18.3_peak_kappa"] = grid[S.index(max(S))]
 
     # equal rewards: hack share among rewarded responses does not depend on kappa
     for g, share in ((.2, .005), (.0001, .909)):
@@ -100,7 +100,7 @@ def main() -> dict:
             near(p["h"] / (p["h"] + p["g"]), share, 5e-4, "equal-reward hack share")
         out[f"equal_reward_share_q{g}"] = share
 
-    # Example 17.2 table at kappa=40
+    # Example 18.4 table at kappa=40
     mon = {"open": 1.0}
     near(.0001 * math.exp(8), .2981, 5e-5, "hid weight")
     near(.0009 * math.exp(8), 2.6829, 5e-5, "open weight")
@@ -110,10 +110,10 @@ def main() -> dict:
         p = iterate(Q, penalised(eta, mon), 40)
         H = p["open"] + p["hid"]
         for got, w in zip((p["good"], H, p["open"], p["hid"], p["open"] / H), want):
-            near(got, w, 5.01e-4, f"Example 17.2 at eta={eta}")
+            near(got, w, 5.01e-4, f"Example 18.4 at eta={eta}")
         assert p["hid"] > prev, "undetected hack grows with eta"
         prev = p["hid"]
-        out[f"ex17.2_H_eta{eta}"] = H
+        out[f"ex18.4_H_eta{eta}"] = H
     hack_last = H
     p0, p = iterate(Q, R, 20), iterate(Q, penalised(.2, mon), 20)
     near(p0["open"] + p0["hid"], .214, 5e-4, "kappa=20 before penalty")
@@ -134,7 +134,7 @@ def main() -> dict:
     fixed = iterate(Q, {**R, "open": 0.0, "hid": 0.0}, 40)
     assert fixed["good"] > 1 - 1e-9, "repaired verifier"
 
-    # (17.22): masked policy gradient by explicit enumeration
+    # (18.17): masked policy gradient by explicit enumeration
     pi, m = iterate(Q, R, 3), {"good": 0, "fail": 0, "open": 1, "hid": 0}
     kept = sum(pi[y] * (1 - m[y]) for y in pi)
     base = sum(pi[y] * (1 - m[y]) * R[y] for y in pi) / kept
@@ -156,17 +156,17 @@ def main() -> dict:
     near(s10, .963, 5e-4, "S at kappa=10")
     assert 1 - (1 - s10) ** 4 > .9999, "one correct in four at kappa=10"
 
-    # Exercise 17.6
+    # Exercise 18.4
     q6, r6 = {"g": .1, "f": .899, "h": .001}, {"g": .5, "f": 0.0, "h": 1.0}
     pk = bisect(lambda k: mean(iterate(q6, r6, k, 1), r6) - .5, 0, 20)
-    near(pk, 6.80, .005, "Exercise 17.6 peak")
-    near(iterate(q6, r6, pk)["g"], .625, 5e-4, "Exercise 17.6 success at peak")
-    near(.1 * math.exp(.5 * pk), 2.998, 5e-4, "Exercise 17.6 weight")
+    near(pk, 6.80, .005, "Exercise 18.4 peak")
+    near(iterate(q6, r6, pk)["g"], .625, 5e-4, "Exercise 18.4 success at peak")
+    near(.1 * math.exp(.5 * pk), 2.998, 5e-4, "Exercise 18.4 weight")
     cross = bisect(lambda k: iterate(q6, r6, k, 1)["h"] - iterate(q6, r6, k, 1)["g"], 0, 20)
-    near(cross, 9.21, .005, "Exercise 17.6 crossing")
-    out["exr17.6_peak"], out["exr17.6_cross"] = pk, cross
+    near(cross, 9.21, .005, "Exercise 18.4 crossing")
+    out["exr18.4_peak"], out["exr18.4_cross"] = pk, cross
 
-    # Exercise 17.7: smallest eta on a fine grid for which the correct response has the largest net reward
+    # Exercise 18.5: smallest eta on a fine grid for which the correct response has the largest net reward
     def wins(eta, d):
         net = penalised(eta, d)
         return max(net["open"], net["hid"]) < net["good"]
@@ -175,14 +175,14 @@ def main() -> dict:
         return max(net, key=net.get)
     A, B = {"open": .8, "hid": .8, "good": .05}, {"open": 1.0}
     eta_min = next(i / 1e4 for i in range(1, 100000) if wins(i / 1e4, A))
-    near(eta_min, 4 / 15, 1.1e-4, "Exercise 17.7 threshold for A")
+    near(eta_min, 4 / 15, 1.1e-4, "Exercise 18.5 threshold for A")
     eta_max = next(i / 100 for i in range(100, 100000) if argmax(i / 100, A) != "good")
-    near(eta_max, 16, .011, "Exercise 17.7 upper limit for A")
+    near(eta_max, 16, .011, "Exercise 18.5 upper limit for A")
     assert argmax(17, A) == "fail", "too heavy a penalty makes the failed response win"
-    assert not any(wins(i / 10, B) for i in range(1, 10000)), "Exercise 17.7: B never suffices"
-    out["exr17.7_eta_max"] = eta_max
-    out["exr17.7_eta"], out["exr17.7_n"] = eta_min, smallest_n(.02, .95)
-    assert out["exr17.7_n"] == 149, "Exercise 17.7 audit size"
+    assert not any(wins(i / 10, B) for i in range(1, 10000)), "Exercise 18.5: B never suffices"
+    out["exr18.5_eta_max"] = eta_max
+    out["exr18.5_eta"], out["exr18.5_n"] = eta_min, smallest_n(.02, .95)
+    assert out["exr18.5_n"] == 149, "Exercise 18.5 audit size"
     return out
 
 

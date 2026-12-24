@@ -274,7 +274,7 @@ Now consider refreshing the data. Put into a loop, the steps look roughly as fol
 6. Evaluate new generations independently before refreshing the data.
 ```
 
-Models differ in reference policy, optimizer schedule, and data mixture; this loop keeps only the common data flow. The DPO update itself does not call a reward model, but step 3 may still use one to rank SFT candidates. Fresh data narrow the gap to current generations. Judge bias and selection effects remain, which is why step 6 evaluates independently. Chapter 20 studies the distribution induced by response selection.
+Models differ in reference policy, optimizer schedule, and data mixture; this loop keeps only the common data flow. The DPO update itself does not call a reward model, but step 3 may still use one to rank SFT candidates. Fresh data narrow the gap to current generations. Judge bias and selection effects remain, which is why step 6 evaluates independently. Chapter 21 studies the distribution induced by response selection.
 
 ## 14.6 Online and iterative preference optimization
 

@@ -1,12 +1,12 @@
 # Reinforcement Learning for Language Models: Mathematical Principles and Algorithms
 
-An independent English supplement to *Mathematical Foundations of Reinforcement Learning*, Chapters 11–22.
+An independent English supplement to *Mathematical Foundations of Reinforcement Learning*, Chapters 11–23.
 
 **Who it is for.** Readers who have studied the original book's ten chapters, or who already know MDPs, Bellman equations, temporal-difference learning, policy gradients, baselines, actor-critic methods, and importance sampling. No experience in training large models is needed.
 
 **What you will learn.** A language model generates one token at a time, choosing each by probability, so it can be treated as a policy. Where, then, does the reward come from? How is an advantage estimated? How should we update when the data came from an older policy? When a model calls tools over several turns, which step deserves the credit? Following these questions, the supplement derives PPO, DPO, RLOO, GRPO, and later variants, then turns to verifiable rewards, tool agents, asynchronous training, distillation, and evaluation. Each chapter starts from a problem, states the objective and its estimator, and continues with hand calculations, algorithms, questions and answers, and exercises with solutions.
 
-**Where it stops.** The supplement covers the core mechanisms of mainstream training pipelines for text language models. It does not develop multimodal or diffusion language models, robot control, game-theoretic preference learning, RL with safety constraints, or self-play with automatically generated tasks.
+**Where it stops.** The supplement covers the core mechanisms of mainstream training pipelines for text language models. It does not develop multimodal or diffusion language models, robot control, game-theoretic preference learning, or RL with safety constraints. Rewards without labels and self-proposed problems appear only as optional reading.
 
 **Where to start.** Go straight to [Chapter 11](chapters/11-language-model-as-policy.md). For a refresher, reread Chapters 9–10 of the original book first. If you have one topic in mind, choose chapters from the [reading routes](#three-reading-routes) below.
 
@@ -23,13 +23,14 @@ The supplement was written independently with AI assistance; it is not written o
 | 13 | [From advantage estimation to PPO and RLHF](chapters/13-ppo-rlhf.md) | How do we assign credit to tokens, estimate advantages, and reuse a batch without letting the policy move too far? Can a value model still be trusted on very long responses? |
 | 14 | [Direct preference optimization in training pipelines](chapters/14-direct-preference-optimization.md) | Can preference data update the policy directly, without a reward model, and what does this assume? |
 | 15 | [From REINFORCE to RLOO and GRPO](chapters/15-reinforce-rloo-grpo.md) | What do independent baselines, group centering, standardization, and clipping each do to the gradient estimator? |
-| 16 | [Objectives and stability for long responses](chapters/16-stable-reasoning-optimization.md) | When responses differ in length, how do weighting, filtering, clipping, and the definition of the ratio change the update? Why does the entropy of a policy keep falling? |
-| 17 | [Verifiable rewards, process supervision, and exploration](chapters/17-verifiable-rewards-and-exploration.md) | What information do verifiers, process labels, reward shaping, and search each contribute? How can reward hacking be found and limited during training? |
-| 18 | [Reinforcement learning for multi-turn tool-using agents](chapters/18-multiturn-agent-rl.md) | How do histories, tool observations, costs, and credit across turns enter the policy gradient? |
-| 19 | [Behavior policies, asynchronous sampling, and training systems](chapters/19-offpolicy-and-systems.md) | Which policy generated the data, and which differences can importance sampling and V-trace correct? What if the routes of an MoE model change? |
-| 20 | [Pretraining, self-training, reinforcement learning, and distillation](chapters/20-pretraining-distillation.md) | How do filtering, reinforcement learning, and teacher distillation fit together in real training pipelines? |
-| 21 | [Checking formulas with finite examples](chapters/21-finite-experiments.md) | Can formulas and gradient estimates be verified independently on a small example? If two methods share an end point, do they share a path? |
-| 22 | [Evaluating actual language models](chapters/22-evaluation.md) | How should success rates, preference win rates, and reward models each be evaluated? How can two methods be compared fairly under a stated budget, and how can results at a larger budget be predicted? |
+| 16 | [Objectives and stability for long responses](chapters/16-stable-reasoning-optimization.md) | When responses differ in length, how do weighting, filtering, clipping, and the definition of the ratio change the update? |
+| 17 | [Verifiable rewards, process supervision, and search](chapters/17-verifiable-rewards-and-search.md) | What information do verifiers, process labels, reward shaping, and search each contribute? |
+| 18 | [Keeping training effective: exploration, entropy, and reward hacking](chapters/18-exploration-entropy-and-reward-hacking.md) | What can be done when successful responses are never sampled? Why does the entropy of a policy keep falling? How can reward hacking be found and limited during training? |
+| 19 | [Reinforcement learning for multi-turn tool-using agents](chapters/19-multiturn-agent-rl.md) | How do histories, tool observations, costs, and credit across turns enter the policy gradient? |
+| 20 | [Behavior policies, asynchronous sampling, and training systems](chapters/20-offpolicy-and-systems.md) | Which policy generated the data, and which differences can importance sampling and V-trace correct? What if the routes of an MoE model change? |
+| 21 | [Pretraining, self-training, reinforcement learning, and distillation](chapters/21-pretraining-distillation.md) | How do filtering, reinforcement learning, and teacher distillation fit together in real training pipelines? Can a model teach itself when no stronger teacher exists? |
+| 22 | [Checking formulas with finite examples](chapters/22-finite-experiments.md) | Can formulas and gradient estimates be verified independently on a small example? If two methods share an end point, do they share a path? |
+| 23 | [Evaluating actual language models](chapters/23-evaluation.md) | How should success rates, preference win rates, and reward models each be evaluated? How can two methods be compared fairly under a stated budget, and how can results at a larger budget be predicted? |
 
 ### Appendices
 
@@ -42,11 +43,11 @@ The supplement was written independently with AI assistance; it is not written o
 
 ## Three reading routes
 
-1. **Complete course:** study Chapters 1–10 of the original book, then read Chapters 11–22 in order.
-2. **Preference learning and RLHF:** review original Chapters 9–10, then read Chapters 11–14, 19, and 22. Continue with Appendix F to compare further preference losses.
-3. **Reasoning and tool agents:** read Chapters 11–13 and 15–22, returning to Chapter 14 when direct preference losses come up.
+1. **Complete course:** study Chapters 1–10 of the original book, then read Chapters 11–23 in order.
+2. **Preference learning and RLHF:** review original Chapters 9–10, then read Chapters 11–14, 20, and 23. Continue with Appendix F to compare further preference losses.
+3. **Reasoning and tool agents:** read Chapters 11–13 and 15–23, returning to Chapter 14 when direct preference losses come up.
 
-Passages marked "Optional" and Appendices E and F can be skipped at first with little effect on later chapters. Section 21.5.2 refers back to the optional V-trace material in Chapter 19, which you can read at that point.
+Passages marked "Optional" and Appendices E and F can be skipped at first with little effect on later chapters. Section 22.5.2 refers back to the optional V-trace material in Chapter 20, which you can read at that point.
 
 ## The running example: grid commands, responses, and tool actions
 
@@ -69,7 +70,7 @@ python3 LLM-RL-Supplement/examples/toy_text_grid.py --check --plot --output /tmp
 
 The program depends only on NumPy, plus Matplotlib for plotting. It needs no GPU and downloads no model. It checks formulas from the text by exact enumeration and finite differences, and compares KL-regularized policy optimization with DPO on three candidate responses.
 
-The repository includes one set of results: the [numerical report](../examples/results/report.json), [training values](../examples/results/training.csv), and [convergence plot](../examples/results/convergence.svg). [Chapter 21](chapters/21-finite-experiments.md) explains how to read them, and [Appendix D](appendices/validation-and-reproducibility.md) lists the checks.
+The repository includes one set of results: the [numerical report](../examples/results/report.json), [training values](../examples/results/training.csv), and [convergence plot](../examples/results/convergence.svg). [Chapter 22](chapters/22-finite-experiments.md) explains how to read them, and [Appendix D](appendices/validation-and-reproducibility.md) lists the checks.
 
 ## Building the continuous edition
 

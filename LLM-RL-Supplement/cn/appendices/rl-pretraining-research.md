@@ -2,7 +2,7 @@
 
 普通文本没有人给它打分，能不能也用来做强化学习？本附录通过 RPT、Quiet-STaR 和 RLP 三项研究回答这个问题：先把“预测下一个 token”改写成可以打分的任务，再用预测的改善程度代替对错，最后看清奖励里的参数是否参与求导。
 
-阅读本附录需要第 11 章的下一 token 目标与策略梯度，以及第 15 章的组基线。它与第 20 章相互补充：那里讲常规预训练、筛选式 SFT、推理 RL 和专家整合。跳过本附录，不影响正文其余章节。
+阅读本附录需要第 11 章的下一 token 目标与策略梯度，以及第 15 章的组基线。它与第 21 章相互补充：那里讲常规预训练、筛选式 SFT、推理 RL 和专家整合。跳过本附录，不影响正文其余章节。
 
 ## E.1 从普通文本构造强化学习任务
 
@@ -170,4 +170,4 @@ R_i-\bar R=(S_i-B)-(\bar S-B)=S_i-\bar S.
 2. Eric Zelikman et al. **Quiet-STaR: Language Models Can Teach Themselves to Think Before Speaking.** arXiv:2403.09629v2，2024 年 3 月 18 日。第 4.3—4.4 节讨论预测混合、思考策略反馈、附加似然损失与负奖励抑制。[论文](https://arxiv.org/html/2403.09629v2)。
 3. Ali Hatamizadeh et al. **RLP: Reinforcement as a Pretraining Objective.** ICLR 2026 camera-ready；arXiv:2510.01265v2，2026 年 3 月 1 日。第 2 节、式 (5)–(8) 及算法 1 支持所述奖励和更新。本附录 E.2.3—E.2.4 节另行分析共享参数求导和基线消去。[论文](https://arxiv.org/html/2510.01265v2)。
 
-[返回第 20 章](../chapters/20-pretraining-distillation.md) · [中文目录](../README.md)
+[返回第 21 章](../chapters/21-pretraining-distillation.md) · [中文目录](../README.md)

@@ -1,8 +1,8 @@
 # 大模型训练中的强化学习 / Reinforcement Learning for Language Models
 
-《Mathematical Foundations of Reinforcement Learning》的独立补充教材，第 11—22 章。它写给学过原书前十章的读者，用同一个四格网格任务，从策略梯度一路讲到大语言模型的偏好学习、推理训练、工具智能体和蒸馏。
+《Mathematical Foundations of Reinforcement Learning》的独立补充教材，第 11—23 章。它写给学过原书前十章的读者，用同一个四格网格任务，从策略梯度一路讲到大语言模型的偏好学习、推理训练、工具智能体和蒸馏。
 
-An independent supplement to *Mathematical Foundations of Reinforcement Learning*, Chapters 11–22, for readers who have studied Chapters 1–10. A single four-cell grid task carries the reader from policy gradients to preference learning, reasoning, tool agents, and distillation in language-model training.
+An independent supplement to *Mathematical Foundations of Reinforcement Learning*, Chapters 11–23, for readers who have studied Chapters 1–10. A single four-cell grid task carries the reader from policy gradients to preference learning, reasoning, tool agents, and distillation in language-model training.
 
 | | 中文 | English |
 |---|---|---|

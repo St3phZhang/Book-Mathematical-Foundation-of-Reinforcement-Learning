@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the numbers in Sections 13.9, 16.8, 17.9, 19.10, and 22.6 and their exercises.
+"""Check the numbers in Sections 13.9, 18.3–18.5, 20.10, 21.4.5, and 23.6 and their exercises.
 
 Standard library only. Each module in chapter_examples/ recomputes one chapter's
 examples and raises AssertionError when a stated value does not match.

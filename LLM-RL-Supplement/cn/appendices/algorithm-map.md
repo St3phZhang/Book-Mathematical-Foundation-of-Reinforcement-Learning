@@ -24,21 +24,22 @@
 | GSPO | 组内回报 | 回答级几何比率与裁剪 | 几何比率不构成精确的轨迹重要性采样 | [16](../chapters/16-stable-reasoning-optimization.md) |
 | CISPO | 组内回报 | 经裁剪并停止梯度的权重乘以对数概率 | 梯度行为与 PPO 的平坦区间不同 | [16](../chapters/16-stable-reasoning-optimization.md) |
 | Soft Adaptive Policy Optimization | 组内回报 | 依赖概率比率的平滑梯度衰减 | 温度、长度权重与局部近似 | [16](../chapters/16-stable-reasoning-optimization.md) |
-| 熵奖励、Clip-Cov / KL-Cov | 策略自身的概率 | 奖励分散的分布，或限制使熵下降最多的 token | 前者改变目标，后者改变更新规则 | [16.8](../chapters/16-stable-reasoning-optimization.md) |
-| RLVR | 基于规则或执行的验证 | 可验证任务奖励 | 假阳性与可被利用的验证器 | [17](../chapters/17-verifiable-rewards-and-exploration.md) |
-| 监控惩罚与独立审计 | 监控器对投机行为的判断 | 从奖励中扣除惩罚，或只用来发现问题并修复验证器 | 监控器会漏检；把它写进奖励，可能教会策略绕开它 | [17.9](../chapters/17-verifiable-rewards-and-exploration.md) |
-| 过程奖励／奖励塑形 | 步骤反馈或势函数 | 修改逐步回报 | 策略不变性需要条件，包括终止势函数条件 | [17](../chapters/17-verifiable-rewards-and-exploration.md) |
-| Best-of-N / MCTS / PUCT | 候选或过程分数 | 推理时搜索与选择 | 用固定模型搜索不会更新模型参数 | [17](../chapters/17-verifiable-rewards-and-exploration.md)、[20](../chapters/20-pretraining-distillation.md) |
-| 多轮策略训练 | 环境奖励与成本 | 轨迹回报与轮次优势 | 部分可观测、工具掩码和压缩历史 | [18](../chapters/18-multiturn-agent-rl.md) |
-| 轨迹重要性采样 | 行为概率与目标概率 | 轨迹上的精确换测度 | 支持集覆盖，以及可能很大的方差 | [19](../chapters/19-offpolicy-and-systems.md) |
-| V-trace（选读） | 离策略 TD 残差 | 使用截断比率的多步价值目标 | 固定点依赖截断方式；还需覆盖条件 | [19](../chapters/19-offpolicy-and-systems.md) |
-| MoE 路由重放 | 采样时记录的专家选择 | 在给定路由下计算概率比与梯度 | 重放哪个引擎的路由；优化的是给定路由下的代理目标 | [19.10](../chapters/19-offpolicy-and-systems.md) |
-| 筛选后 SFT（STaR / ReST-EM 分析） | 接受或筛选反馈 | 生成、筛选，再拟合似然目标 | 任务接受率、支持集和近似 EM | [20](../chapters/20-pretraining-distillation.md) |
-| 序列蒸馏 / GKD | 教师回答或分布 | 似然或分布匹配 | 教师／学生前缀，以及采样过程的求导约定 | [20](../chapters/20-pretraining-distillation.md) |
-| 生成式反馈与评分准则反馈 | 评分准则、已观测的证据和 AI 比较 | 将评判结果转为标量分数或偏好 | 评判者能力、汇总方式与独立验证 | [12](../chapters/12-reward-and-kl.md)、[17](../chapters/17-verifiable-rewards-and-exploration.md) |
+| 熵奖励、Clip-Cov / KL-Cov | 策略自身的概率 | 奖励分散的分布，或限制使熵下降最多的 token | 前者改变目标，后者改变更新规则 | [18.3](../chapters/18-exploration-entropy-and-reward-hacking.md) |
+| RLVR | 基于规则或执行的验证 | 可验证任务奖励 | 假阳性与可被利用的验证器 | [17](../chapters/17-verifiable-rewards-and-search.md) |
+| 监控惩罚与独立审计 | 监控器对投机行为的判断 | 从奖励中扣除惩罚，或只用来发现问题并修复验证器 | 监控器会漏检；把它写进奖励，可能教会策略绕开它 | [18.4](../chapters/18-exploration-entropy-and-reward-hacking.md) |
+| 过程奖励／奖励塑形 | 步骤反馈或势函数 | 修改逐步回报 | 策略不变性需要条件，包括终止势函数条件 | [17](../chapters/17-verifiable-rewards-and-search.md) |
+| Best-of-N / MCTS / PUCT | 候选或过程分数 | 推理时搜索与选择 | 用固定模型搜索不会更新模型参数 | [17](../chapters/17-verifiable-rewards-and-search.md)、[21](../chapters/21-pretraining-distillation.md) |
+| 多轮策略训练 | 环境奖励与成本 | 轨迹回报与轮次优势 | 部分可观测、工具掩码和压缩历史 | [19](../chapters/19-multiturn-agent-rl.md) |
+| 轨迹重要性采样 | 行为概率与目标概率 | 轨迹上的精确换测度 | 支持集覆盖，以及可能很大的方差 | [20](../chapters/20-offpolicy-and-systems.md) |
+| V-trace（选读） | 离策略 TD 残差 | 使用截断比率的多步价值目标 | 固定点依赖截断方式；还需覆盖条件 | [20](../chapters/20-offpolicy-and-systems.md) |
+| MoE 路由重放 | 采样时记录的专家选择 | 在给定路由下计算概率比与梯度 | 重放哪个引擎的路由；优化的是给定路由下的代理目标 | [20.10](../chapters/20-offpolicy-and-systems.md) |
+| 筛选后 SFT（STaR / ReST-EM 分析） | 接受或筛选反馈 | 生成、筛选，再拟合似然目标 | 任务接受率、支持集和近似 EM | [21](../chapters/21-pretraining-distillation.md) |
+| 序列蒸馏 / GKD | 教师回答或分布 | 似然或分布匹配 | 教师／学生前缀，以及采样过程的求导约定 | [21](../chapters/21-pretraining-distillation.md) |
+| 生成式反馈与评分准则反馈 | 评分准则、已观测的证据和 AI 比较 | 将评判结果转为标量分数或偏好 | 评判者能力、汇总方式与独立验证 | [12](../chapters/12-reward-and-kl.md)、[17](../chapters/17-verifiable-rewards-and-search.md) |
 | Kimi 从 KL 推导的更新 | 组中心化奖励与变化的参考策略 | 使对数策略比率回归到相对奖励目标 | 配分函数近似与局部替代目标 | [16.7](../chapters/16-stable-reasoning-optimization.md) |
-| PARL（代表性案例） | 任务结果与编排反馈 | 冻结子智能体，更新编排器 | 委派激励与关键路径成本 | [18](../chapters/18-multiturn-agent-rl.md) |
-| 多教师同策略蒸馏 | 指定专家在学生前缀上的分布 | 全词表局部 KL，或采样 token 的对数比率反馈 | 教师分配、状态访问、裁剪与数据新鲜度 | [20](../chapters/20-pretraining-distillation.md) |
+| PARL（代表性案例） | 任务结果与编排反馈 | 冻结子智能体，更新编排器 | 委派激励与关键路径成本 | [19](../chapters/19-multiturn-agent-rl.md) |
+| 多教师同策略蒸馏 | 指定专家在学生前缀上的分布 | 全词表局部 KL，或采样 token 的对数比率反馈 | 教师分配、状态访问、裁剪与数据新鲜度 | [21](../chapters/21-pretraining-distillation.md) |
+| 同策略自蒸馏 | 参考解答、报错信息等训练时才有的信息 | 同一模型看过这些信息后，在学生前缀上给出的概率 | 学生看不到这些信息；只能学到对它们取平均的策略 | [21.4.5](../chapters/21-pretraining-distillation.md) |
 
 各方法的出处见相应章节的参考文献。反馈相同的方法，优化的目标和计算成本仍可能不同，比较时要看“学习信号”和“主要假设或选择”两列。
 
@@ -46,8 +47,8 @@
 
 表中的内容可以按三类安排顺序。
 
-- **核心**：使用广泛的机制，以及理解它们所需的预备知识。包括第 11—13 章的策略梯度、奖励模型、KL 正则化、GAE 和 PPO，第 14 章的 DPO，第 15 章的 RLOO 和 GRPO，第 17 章的可验证奖励，第 18 章的多轮策略训练，以及第 20 章的多教师同策略蒸馏。PPO、DPO 和 GRPO 都已用于多个重要的模型家族；DeepSeek-V4、Kimi K3 和 MiniMax M4 都采用了多教师同策略蒸馏，阅读时注意区分全词表 KL 与经过裁剪的采样 token 两种实现。
-- **代表性案例**：重要模型公开过的具体做法，适合在掌握核心内容后阅读。例如第 16 章的 GSPO（后续 Qwen3）、CISPO（MiniMax）、Soft Adaptive Policy Optimization（Qwen3-VL）和 Kimi 的更新，以及第 18 章的 PARL。DAPO 的动态采样和长度惩罚也用在 MiniMax-M1 中。第 12 章还简要介绍了 Constitutional AI、deliberative alignment 和 Gemma 3 的奖励模型路线。
+- **核心**：使用广泛的机制，以及理解它们所需的预备知识。包括第 11—13 章的策略梯度、奖励模型、KL 正则化、GAE 和 PPO，第 14 章的 DPO，第 15 章的 RLOO 和 GRPO，第 17 章的可验证奖励，第 19 章的多轮策略训练，以及第 21 章的多教师同策略蒸馏。PPO、DPO 和 GRPO 都已用于多个重要的模型家族；DeepSeek-V4、Kimi K3 和 MiniMax M4 都采用了多教师同策略蒸馏，阅读时注意区分全词表 KL 与经过裁剪的采样 token 两种实现。
+- **代表性案例**：重要模型公开过的具体做法，适合在掌握核心内容后阅读。例如第 16 章的 GSPO（后续 Qwen3）、CISPO（MiniMax）、Soft Adaptive Policy Optimization（Qwen3-VL）和 Kimi 的更新，以及第 19 章的 PARL。DAPO 的动态采样和长度惩罚也用在 MiniMax-M1 中。第 12 章还简要介绍了 Constitutional AI、deliberative alignment 和 Gemma 3 的奖励模型路线。
 - **选读**：用来加深理解的比较和经典分析，初读可以跳过，见下表。
 
 | 选读内容 | 能学到什么 | 位置 |
@@ -55,7 +56,8 @@
 | IPO；KTO/ORPO/SimPO | 有限间隔的目标；改变标签、分数和参考策略会怎样 | [附录 F](dpo-variants.md) |
 | ReMax / REINFORCE++ | 其他的基线或归一化方式 | 第 15 章 |
 | 过程估计器、势函数塑形、树搜索 | 信用分配、策略不变性与推理时计算 | 第 17 章 |
-| V-trace | 截断重要性权重怎样改变固定点 | 第 19 章 |
+| 多数投票奖励、自己出题 | 没有标准答案时信号从哪里来，什么时候会把策略推错 | 第 18.5 节 |
+| V-trace | 截断重要性权重怎样改变固定点 | 第 20 章 |
 | RPT / Quiet-STaR / RLP | 预测目标、采样动作与停止梯度奖励的区别 | [附录 E](rl-pretraining-research.md) |
 
 ## B.2 怎样阅读一份实现
@@ -68,9 +70,9 @@
 4. 写出回报或优势估计器，包括每一个停止梯度操作。
 5. 展开概率比率、裁剪、KL 项和分母。说明每个统计量是按回答、任务组、微批次、工作进程还是全局计算的。
 6. 区分单次更新的数学目标、数据刷新循环，以及分布式执行引入的近似。
-7. 在明确的计算预算下，用独立的任务评估，方法见第 22 章。
+7. 在明确的计算预算下，用独立的任务评估，方法见第 23 章。
 
-例如，两个实现使用相同的 token 裁剪目标，但一个除以本条回答的 token 数，一个除以整个批次的 token 数。它们都叫 GRPO，平均的参数更新方向却可能不同。第 16 章用有限算例说明了这种差别，第 19 章解释各工作进程分别求平均时，为什么也会出现同样的问题。
+例如，两个实现使用相同的 token 裁剪目标，但一个除以本条回答的 token 数，一个除以整个批次的 token 数。它们都叫 GRPO，平均的参数更新方向却可能不同。第 16 章用有限算例说明了这种差别，第 20 章解释各工作进程分别求平均时，为什么也会出现同样的问题。
 
 本附录只涉及离散 token 的语言模型训练，DDPG、TD3 和 SAC 等用于其他场景的方法没有列入。遇到书中没有的新方法，也可以用同样的步骤弄清它的目标、分布和估计器。
 

@@ -1,26 +1,26 @@
-# Chapter 22: Evaluating Actual Language Models
+# Chapter 23: Evaluating Actual Language Models
 
-> Chapter 21 could enumerate every outcome, so its answers were computed. An actual model has far too many possible responses to enumerate. We can only sample, and every number carries its own measurement conditions. This chapter first explains how to report success rates for tasks that can be checked automatically, then how to judge answers without a standard solution. It next treats the evaluation of reward models and agents, asks how small experiments can predict performance at larger training budgets, and ends with a course project that leads from the small example to an actual model.
+> Chapter 22 could enumerate every outcome, so its answers were computed. An actual model has far too many possible responses to enumerate. We can only sample, and every number carries its own measurement conditions. This chapter first explains how to report success rates for tasks that can be checked automatically, then how to judge answers without a standard solution. It next treats the evaluation of reward models and agents, asks how small experiments can predict performance at larger training budgets, and ends with a course project that leads from the small example to an actual model.
 
-## 22.1 Motivating question: 70% or 80%, which model is better?
+## 23.1 Motivating question: 70% or 80%, which model is better?
 
 Two reports are in front of us. On the same mathematics test set, model A has a success rate of 70% and model B has 80%. Is B better?
 
 Not necessarily. Perhaps A answers each problem once, while B answers sixteen times and counts a problem as solved if any attempt succeeds. Perhaps B's prompt was tuned repeatedly on these very test problems. Perhaps the test set has only one hundred problems, and the gap would disappear on another hundred. A success rate is one number, but several conditions lie behind it: how many attempts were allowed, how much budget was used, whether the problems took part in model selection, and how uncertain the difference is.
 
-Tasks without a standard answer add another layer, because the score comes from a person or a model that can also be wrong. Section 22.2 treats tasks that can be checked automatically. Section 22.3 discusses preference win rates for open-ended answers. Section 22.4 explains why a reward model used for training needs three evaluations. Section 22.5 asks whether an agent can succeed repeatedly. Section 22.6 returns to the choice of training method and asks whether a method that leads at a small budget still leads at a large one. Section 22.7 combines the methods of both chapters in a course project.
+Tasks without a standard answer add another layer, because the score comes from a person or a model that can also be wrong. Section 23.2 treats tasks that can be checked automatically. Section 23.3 discusses preference win rates for open-ended answers. Section 23.4 explains why a reward model used for training needs three evaluations. Section 23.5 asks whether an agent can succeed repeatedly. Section 23.6 returns to the choice of training method and asks whether a method that leads at a small budget still leads at a large one. Section 23.7 combines the methods of both chapters in a course project.
 
-## 22.2 Reporting success rates when answers can be checked
+## 23.2 Reporting success rates when answers can be checked
 
 We begin with tasks whose answers can be checked automatically, such as mathematics and programming problems. Judging one response is easy; reporting one overall number is harder. We consider the number of attempts, the budget, the data split, and the comparison of two models in turn.
 
-### 22.2.1 pass@1, pass@k, and answer selection
+### 23.2.1 pass@1, pass@k, and answer selection
 
 For a fixed input, suppose each independent generation succeeds with probability $`p`$. The probability that at least one of $`k`$ generations succeeds is
 
 ```math
 \mathrm{pass}@k=1-(1-p)^k.
-\qquad\text{(22.1)}
+\qquad\text{(23.1)}
 ```
 
 This measures whether the candidate set contains a successful answer. A deployed system must also select an answer. If its selector cannot identify the successful candidate, the actual delivered-answer success rate can be lower. Report candidate coverage and the result of the selection procedure separately.
@@ -30,29 +30,29 @@ In practice $`p`$ is unknown. If $`n`$ responses are sampled for a problem and $
 ```math
 \widehat{\mathrm{pass}@k}
 =1-\frac{\binom{n-c}{k}}{\binom nk},\qquad n\geq k.
-\qquad\text{(22.2)}
+\qquad\text{(23.2)}
 ```
 
 The ratio is the fraction of ways to choose $`k`$ of the $`n`$ responses that contain only failures. Subtracting it from one gives the fraction containing at least one success. If $`n-c\lt k`$, no all-failure subset exists and the numerator is zero.
 
-**Why is this an unbiased estimator of (22.1)?** Fix the problem and generation protocol. Let $`X_i`$ indicate success of response $`i`$, with $`X_1,\ldots,X_n`$ independently distributed as $`\mathrm{Bernoulli}(p)`$. For an index set $`S`$ of size $`k`$, the all-failure indicator is
+**Why is this an unbiased estimator of (23.1)?** Fix the problem and generation protocol. Let $`X_i`$ indicate success of response $`i`$, with $`X_1,\ldots,X_n`$ independently distributed as $`\mathrm{Bernoulli}(p)`$. For an index set $`S`$ of size $`k`$, the all-failure indicator is
 
 ```math
 I_S=\prod_{i\in S}(1-X_i),\qquad
 \mathbb E[I_S]=(1-p)^k.
 ```
 
-Average $`I_S`$ over all $`\binom nk`$ subsets. Its observed value is exactly $`\binom{n-c}{k}/\binom nk`$. By linearity of expectation, (22.2) therefore has expectation $`1-(1-p)^k`$. The subsets overlap, but independence *between subsets* is unnecessary for this mean calculation. Independence of the original generation outcomes supplies the product expectation.
+Average $`I_S`$ over all $`\binom nk`$ subsets. Its observed value is exactly $`\binom{n-c}{k}/\binom nk`$. By linearity of expectation, (23.2) therefore has expectation $`1-(1-p)^k`$. The subsets overlap, but independence *between subsets* is unnecessary for this mean calculation. Independence of the original generation outcomes supplies the product expectation.
 
 The argument no longer applies when the outputs are not generated independently: for example, when they come from a search whose branches constrain one another, cross-sample deduplication, a changing policy, or a procedure that stops after success. The combinatorial expression still describes subset coverage of the observed candidate set, but it need not be an unbiased estimate for $`k`$ fresh independent generations.
 
-Success probabilities also differ across problems, so compute the metric for each problem before averaging. Suppose half the problems always succeed and half always fail. Average pass@1 and average pass@2 both equal 0.5. Substituting the mean single-sample probability into (22.1) would incorrectly give pass@2 equal to 0.75.
+Success probabilities also differ across problems, so compute the metric for each problem before averaging. Suppose half the problems always succeed and half always fail. Average pass@1 and average pass@2 both equal 0.5. Substituting the mean single-sample probability into (23.1) would incorrectly give pass@2 equal to 0.75.
 
-### Example 22.1: Combinatorial estimate versus direct substitution
+### Example 23.1: Combinatorial estimate versus direct substitution
 
-For $`n=10`$, $`c=2`$, and $`k=3`$, (22.2) gives $`1-56/120\approx0.5333`$. Substituting the empirical success probability $`0.2`$ into (22.1) gives $`0.488`$. These are different finite-sample estimators, so a report should state which one it uses.
+For $`n=10`$, $`c=2`$, and $`k=3`$, (23.2) gives $`1-56/120\approx0.5333`$. Substituting the empirical success probability $`0.2`$ into (23.1) gives $`0.488`$. These are different finite-sample estimators, so a report should state which one it uses.
 
-### 22.2.2 A success rate needs a specified budget
+### 23.2.2 A success rate needs a specified budget
 
 More samples or more tool calls often raise the success rate. A report should therefore record generations per problem, generated tokens, tool calls, verifier cost, timeouts, and total elapsed time. Which quantity to hold fixed depends on the question.
 
@@ -64,19 +64,19 @@ More samples or more tool calls often raise the success rate. A report should th
 | Elapsed time and hardware | How efficient is the complete training system in time? |
 | Deployment latency or cost | What answer quality is available within the intended operating budget? |
 
-Training compute and inference compute should be reported separately. Whether the ranking of methods changes as the training budget grows is the subject of Section 22.6. Additional inference effort can change the comparison, and search is a resource expenditure. Snell et al. study how to allocate test-time compute for particular models and tasks, treating the budget as an explicit condition of the comparison [2]. How far test-time compute can substitute for a larger model also depends on such conditions.
+Training compute and inference compute should be reported separately. Whether the ranking of methods changes as the training budget grows is the subject of Section 23.6. Additional inference effort can change the comparison, and search is a resource expenditure. Snell et al. study how to allocate test-time compute for particular models and tasks, treating the budget as an explicit condition of the comparison [2]. How far test-time compute can substitute for a larger model also depends on such conditions.
 
-### 22.2.3 Training reward, verification, and generalization
+### 23.2.3 Training reward, verification, and generalization
 
 Training reward can also rise because the policy has found weaknesses in its reward model or verifier; Chapter 17 gave an explicit example of how verifier error changes the optimization direction. Independent evaluation should therefore examine exact or near duplication with training data, whether the verifier covers the task requirements, and whether timeouts or formatting failures were improperly removed.
 
-Separate training, validation, and final test data by their roles. Use validation data to choose checkpoints, prompts, decoding budgets, hyperparameters, and the next training round, as in Chapter 20. Then freeze the selected model and inference protocol before evaluating on the final test set. Once a test result influences these choices, that data set has participated in model selection and no longer provides an untouched final evaluation. Repeated selection can favor configurations that happen to score well on the finite evaluation sample, even when those examples never enter a gradient update. Cawley and Talbot analyze this source of selection bias [3]. Report the selection procedure and its budget together with the final test results.
+Separate training, validation, and final test data by their roles. Use validation data to choose checkpoints, prompts, decoding budgets, hyperparameters, and the next training round, as in Chapter 21. Then freeze the selected model and inference protocol before evaluating on the final test set. Once a test result influences these choices, that data set has participated in model selection and no longer provides an untouched final evaluation. Repeated selection can favor configurations that happen to score well on the finite evaluation sample, even when those examples never enter a gradient update. Cawley and Talbot analyze this source of selection bias [3]. Report the selection procedure and its budget together with the final test results.
 
 When comparing models, use the same test problems and consistent inference protocols where possible. Retain both models' outcomes for every problem and analyze the paired differences. Repeated generation measures generation variability. Multiple independent training runs are needed to investigate variability from training. These are different sources of uncertainty. Agarwal et al. likewise emphasize reporting uncertainty from finite evaluation data and training runs in their analysis of deep RL evaluation [4].
 
 Such variability is often estimated with the bootstrap, which resamples the existing data with replacement and observes how a statistic changes [5]. The key choice is the sampling unit. For a bootstrap over problems, resample each problem together with all its associated generations. Treating every generation as an independent new problem would discard the shared difficulty of those outputs. When reporting an interval, specify whether it represents variation in sampled problems, generated answers, or training seeds.
 
-### Example 22.2: A paired comparison
+### Example 23.2: A paired comparison
 
 On 100 common problems, both models answer 60 correctly, only A answers 10 correctly, only B answers 20 correctly, and neither answers the remaining 10 correctly. A and B have success rates 0.70 and 0.80, with difference 0.10. Define
 
@@ -89,7 +89,7 @@ There are 20 values of $`1`$, 10 values of $`-1`$, and 70 values of $`0`$. A pai
 
 This measures the uncertainty from drawing a different set of problems. If the test problems are fixed and the question concerns repeated-generation variability, fresh generations or an explicit generation model are required.
 
-## 22.3 Without a standard answer: What does a preference win rate measure?
+## 23.3 Without a standard answer: What does a preference win rate measure?
 
 When a model explains a concept or converses with a user, there is often no program that can decide whether the answer is correct, so we rely on people or models as judges. Judges make mistakes, so we must first ask what a score measures.
 
@@ -99,7 +99,7 @@ Let $`N`$ be the number of prompt-level comparisons, $`W`$ the wins of the new p
 
 ```math
 \widehat w=\frac{W+\tfrac12T}{N}.
-\qquad\text{(22.3)}
+\qquad\text{(23.3)}
 ```
 
 For 100 prompts with 55 wins, 20 ties, and 25 losses, $`\widehat w=0.65`$. This number says how strongly the new policy is favored under the chosen rubric and tie convention; how likely its claims are to be true is a separate question. If several judges score one prompt, first specify how their judgments are aggregated, and retain that prompt as the cluster when estimating uncertainty. Report tie rate and agreement rather than hiding disagreements inside one average.
@@ -110,7 +110,7 @@ An AI judge additionally requires its model/version, rubric, visible evidence, d
 
 In the grid task, score (i) reaching the goal, (ii) respecting the blocked cell, and (iii) reporting tool use accurately. Suppose an answer receives $`(1,0,1)`$. The arithmetic mean is $`2/3`$, while a task definition requiring all three conditions gives zero. Averaging the criteria changes the intended objective. Report critical failures separately, alongside aggregate preference, cost, refusal behavior, and task completion, so that one total score does not hide them.
 
-## 22.4 A reward model needs three distinct evaluations
+## 23.4 A reward model needs three distinct evaluations
 
 A reward model can classify stored preference pairs correctly and still rank newly generated candidates poorly. Optimizing a policy against it changes the answers it sees again. RewardBench 2 studies the empirical relationship between static reward-model evaluation and performance in candidate selection and RLHF training [8]. The same progression suggests three layers of evaluation:
 
@@ -137,24 +137,24 @@ Compare selected answers and post-training policies under matched budgets.
 Use validation disagreements to revise training; keep final test outcomes untouched.
 ```
 
-For multi-domain or multi-teacher training, inspect each domain and effort level in addition to the weighted aggregate. Otherwise, a larger weight on easy tasks can hide a regression in a difficult domain. The task weights discussed in Chapter 20 are part of how an aggregate score should be read.
+For multi-domain or multi-teacher training, inspect each domain and effort level in addition to the weighted aggregate. Otherwise, a larger weight on easy tasks can hide a regression in a difficult domain. The task weights discussed in Chapter 21 are part of how an aggregate score should be read.
 
-## 22.5 Can an agent succeed repeatedly?
+## 23.5 Can an agent succeed repeatedly?
 
-An agent task often has a final state that can be checked, but one success is not enough. Section 22.2.1 asked whether at least one of $`k`$ attempts succeeds. An agent that must carry out a task repeatedly needs to succeed every time. Under independent, identically configured attempts with success probability $`p`$, the probability that at least one of $`k`$ attempts succeeds is $`1-(1-p)^k`$, while the probability that *all* $`k`$ attempts succeed is
+An agent task often has a final state that can be checked, but one success is not enough. Section 23.2.1 asked whether at least one of $`k`$ attempts succeeds. An agent that must carry out a task repeatedly needs to succeed every time. Under independent, identically configured attempts with success probability $`p`$, the probability that at least one of $`k`$ attempts succeeds is $`1-(1-p)^k`$, while the probability that *all* $`k`$ attempts succeed is
 
 ```math
 P(\text{all }k\text{ attempts succeed})=p^k.
-\qquad\text{(22.4)}
+\qquad\text{(23.4)}
 ```
 
 At $`p=0.8`$ and $`k=5`$, these are $`0.99968`$ and $`0.32768`$. When reliable repeated execution matters, report the second quantity. Across heterogeneous tasks, compute each task's statistic before averaging; $`(\mathbb E p)^k`$ generally differs from $`\mathbb E[p^k]`$. Shared caches, adaptive retries, or changing external services also break the independence assumption, and the formula no longer applies.
 
 To make the evaluation reproducible, record the environment snapshot, tool schemas, initial files and state, reset procedure, user simulator if any, and agent harness. Compare the resulting artifacts and action traces, not only the final text. Also report turn counts, generated tokens, latency, timeout rate, and the treatment of failed infrastructure calls. The distinction between termination and truncation matters here too: a partially collected training trajectory should not be counted directly as a failed task at evaluation, whereas a deployment deadline can be genuine termination.
 
-To measure behavioral variability, repeat generation on a fixed task/environment configuration. To measure robustness to task conditions, vary the environment in a declared way and keep that variation in the sampling unit. A training-system improvement should finally be assessed by time and total resources needed to reach a specified independent quality level, connecting the system analysis in Chapter 19 with this chapter's evaluation design.
+To measure behavioral variability, repeat generation on a fixed task/environment configuration. To measure robustness to task conditions, vary the environment in a declared way and keep that variation in the sampling unit. A training-system improvement should finally be assessed by time and total resources needed to reach a specified independent quality level, connecting the system analysis in Chapter 20 with this chapter's evaluation design.
 
-## 22.6 How does performance change with more training compute?
+## 23.6 How does performance change with more training compute?
 
 The previous sections compared models that had already been trained. When we study training methods, the comparison usually comes earlier: we can afford only small experiments, yet we must decide which method will receive the large budget. If one method leads at a small budget, does it still lead when the budget is ten times larger?
 
@@ -175,7 +175,7 @@ Choose method 1 for budgets below 5 and method 2 above it. A comparison made onl
 
 The curves differ in two ways. Method 1 rises quickly but can never exceed 0.6; method 2 rises slowly but can reach 0.8. A single point mixes the two effects in one number. To predict which method wins at a large budget, we need to describe the whole curve and separate how fast it rises from how high it can go. So what does a learning curve typically look like?
 
-### 22.6.1 Why progress is slow, then fast, then flat
+### 23.6.1 Why progress is slow, then fast, then flat
 
 In the four-cell grid we can derive the curve. Keep the three responses and the reward $`R=(1,1,0)`$, use a response-level softmax policy, and write the success rate as $`J=\pi_A+\pi_B`$. Suppose every update uses the exact gradient with a very small step. The updates then approximate the continuous gradient flow $`d\theta_i/dt=\partial J/\partial\theta_i`$, where the training time $`t`$ is the number of steps times the learning rate. If each step costs the same, $`t`$ is proportional to compute.
 
@@ -184,19 +184,19 @@ The subscripts $`A,B,C`$ still label the three responses of Chapter 11 and have 
 ```math
 \frac{dJ}{dt}=\sum_i\left(\frac{\partial J}{\partial\theta_i}\right)^2
 =(1-J)^2(\pi_A^2+\pi_B^2)+J^2(1-J)^2.
-\qquad\text{(22.5)}
+\qquad\text{(23.5)}
 ```
 
 The second term comes from $`y_C`$, using $`\pi_C=1-J`$. To obtain an equation in $`J`$ alone, let the two successful routes start with equal probability. Their gradients are then equal too, so $`\pi_A=\pi_B=J/2`$ holds throughout, and
 
 ```math
 \frac{dJ}{dt}=\frac32J^2(1-J)^2.
-\qquad\text{(22.6)}
+\qquad\text{(23.6)}
 ```
 
 When $`J`$ is small, successful responses are rarely sampled, the gradient is small, and progress is slow. When $`J`$ is near 1, failures are rarely sampled, little is left to correct, and progress slows again. In between, both kinds of response are common, and the speed peaks at $`J=1/2`$.
 
-The familiar logistic curve satisfies $`dJ/dt=kJ(1-J)`$. Equation (22.6) carries one more factor of $`J(1-J)`$, so it is slower at both ends. Solving the equation shows by how much. Using
+The familiar logistic curve satisfies $`dJ/dt=kJ(1-J)`$. Equation (23.6) carries one more factor of $`J(1-J)`$, so it is slower at both ends. Solving the equation shows by how much. Using
 
 ```math
 \frac1{J^2(1-J)^2}=\left(\frac1J+\frac1{1-J}\right)^2
@@ -208,16 +208,16 @@ we integrate term by term and obtain
 ```math
 F(J)=\frac1{1-J}-\frac1J+2\log\frac J{1-J},\qquad
 F(J_t)-F(J_0)=\frac32t.
-\qquad\text{(22.7)}
+\qquad\text{(23.7)}
 ```
 
 For large $`t`$, the term $`1/(1-J_t)`$ dominates $`F(J_t)`$; the other terms and the constant $`F(J_0)`$ can be dropped, so $`1-J_t\approx2/(3t)`$. Since $`t`$ is proportional to compute, doubling the compute in this regime only about halves the remaining failure rate. Starting from $`J_0=0.1`$, for example, the failure rate is 0.78% at $`t=100`$ and 0.36% at $`t=200`$. Each doubling buys a smaller improvement than the one before.
 
 This example eventually reaches 1. Actual tasks usually do not. Suppose that for three problems out of ten, the model has zero probability of writing a correct answer, perhaps because the length limit is too short. Those three always receive zero reward and contribute no gradient. Even if the other seven are learned perfectly, the average success rate is only 0.7. The ceiling is thus set jointly by the model, the tasks, the length limit, and the verifier; the fact that a success rate cannot exceed 1 is only the loosest bound.
 
-### Example 22.3: Learning curve of the three-response policy
+### Example 23.3: Learning curve of the three-response policy
 
-Start from $`\pi=(0.05,0.05,0.90)`$, a success rate of 0.1. Equation (22.7) gives $`F(0.1)\approx-13.28`$, $`F(0.5)=0`$, $`F(0.9)\approx13.28`$, and $`F(0.99)\approx108.18`$. Multiplying successive differences by $`2/3`$ gives the time spent on each segment:
+Start from $`\pi=(0.05,0.05,0.90)`$, a success rate of 0.1. Equation (23.7) gives $`F(0.1)\approx-13.28`$, $`F(0.5)=0`$, $`F(0.9)\approx13.28`$, and $`F(0.99)\approx108.18`$. Multiplying successive differences by $`2/3`$ gives the time spent on each segment:
 
 | Change in success rate | Speed $`dJ/dt`$ at the start | Time needed |
 |---|---:|---:|
@@ -227,14 +227,14 @@ Start from $`\pi=(0.05,0.05,0.90)`$, a success rate of 0.1. Equation (22.7) give
 
 The first two segments each gain 0.4 and together take about 17.7. The last gains only 0.09, yet it takes more than three times as long as the first two combined. If training stopped at 0.9, the curve would look almost finished while it was still slowly rising.
 
-### 22.6.2 Describing a curve with three parameters
+### 23.6.2 Describing a curve with three parameters
 
 No such equation is available for an actual model, so we choose a function of similar shape and fit it to data. In the ScaleRL paper, Khatri et al. use [10]
 
 ```math
 J(C)=J_0+\frac{A-J_0}{1+(C_{\mathrm{mid}}/C)^B},\qquad
 0\leq A\leq1,\quad B>0.
-\qquad\text{(22.8)}
+\qquad\text{(23.8)}
 ```
 
 Here $`J(C)`$ is the average pass rate on held-out problems from the training distribution after compute $`C`$ has been spent, $`J_0`$ is the pass rate before training, and the other three quantities are fitted. The paper writes these two pass rates as $`R_C`$ and $`R_0`$; we keep the $`J`$ of the previous subsection and reserve $`R`$ for rewards. The two curves at the start of this section are the special case $`J_0=0`$, $`B=1`$. Note that $`A`$ is a ceiling here, unrelated to the advantage of Chapter 13, and $`B`$ is an exponent, unrelated to the batch size. Each parameter has its own job:
@@ -245,41 +245,41 @@ Here $`J(C)`$ is the average pass rate on held-out problems from the training di
 
 ```math
 C=C_{\mathrm{mid}}\left(\frac g{1-g}\right)^{1/B}.
-\qquad\text{(22.9)}
+\qquad\text{(23.9)}
 ```
 
 Going from 10% to 90% of the gain therefore multiplies the compute by $`81^{1/B}`$: 81 times for $`B=1`$, but 9 times for $`B=2`$. The paper uses $`B`$ to measure compute efficiency. For a fixed $`C_{\mathrm{mid}}`$, however, a curve with larger $`B`$ is lower before the midpoint and higher only after it, so speed should be judged from $`B`$ and $`C_{\mathrm{mid}}`$ together.
 
-Plotted against $`\log C`$, (22.8) is an ordinary logistic curve, because $`1/(1+(C_{\mathrm{mid}}/C)^B)=\sigma(B\log(C/C_{\mathrm{mid}}))`$. When the compute is far beyond the midpoint,
+Plotted against $`\log C`$, (23.8) is an ordinary logistic curve, because $`1/(1+(C_{\mathrm{mid}}/C)^B)=\sigma(B\log(C/C_{\mathrm{mid}}))`$. When the compute is far beyond the midpoint,
 
 ```math
 A-J(C)\approx(A-J_0)\left(\frac{C_{\mathrm{mid}}}C\right)^B,
 ```
 
-so the distance to the ceiling shrinks as a power law. The grid result $`1-J_t\approx2/(3t)`$ corresponds to a tail with $`B=1`$. The two complete curves are still different functions, and data must decide whether (22.8) describes actual training.
+so the distance to the ceiling shrinks as a power law. The grid result $`1-J_t\approx2/(3t)`$ corresponds to a tail with $`B=1`$. The two complete curves are still different functions, and data must decide whether (23.8) describes actual training.
 
 With parameters in hand, we can answer the opening question in general. Let two methods share $`J_0`$ and $`B`$, write their total gains as $`G_i=A_i-J_0`$ and their midpoints as $`m_i`$, and let $`G_2>G_1`$. Equating the curves and rearranging gives the crossing point
 
 ```math
 C_\times^B=\frac{G_1m_2^B-G_2m_1^B}{G_2-G_1}.
-\qquad\text{(22.10)}
+\qquad\text{(23.10)}
 ```
 
 The curves cross only if the numerator is positive, that is, if $`G_1/m_1^B>G_2/m_2^B`$: the method with the lower ceiling leads at small budgets. Substituting $`(G_1,m_1)=(0.6,1)`$ and $`(G_2,m_2)=(0.8,3)`$ recovers $`C_\times=5`$. If the methods have different $`B`$, plot the curves and find the crossing numerically.
 
 Do data support this shape? The ScaleRL experiments used more than 400,000 GPU-hours in total, mainly for RL on mathematics problems with an 8B model. The authors fitted one run on its first 50,000 GPU-hours and extrapolated to 100,000; the prediction agreed with the continued run [10]. They also observed genuine crossings. Raising the generation length from 14k to 32k tokens, or the batch size from 768 to 2048, slowed early progress but raised the fitted ceiling [10].
 
-The functional form remains an empirical choice. Tan et al. train Qwen2.5 models from 0.5B to 72B on mathematics problems with GRPO and write the error rate $`L=1-\text{pass rate}`$ as a power law in compute, so $`\log L`$ is linear in $`\log C`$ with no separate ceiling. Their Appendix D also gives a formula with a floor on the loss, which has the same shape as (22.8) with the amount of data on the horizontal axis and fits the same measurements [11]. Pretraining offers another contrast. Hoffmann et al. fit the final losses of many separate runs with $`E+aN^{-\alpha}+bD^{-\beta}`$, where $`N`$ is the parameter count and $`D`$ the number of tokens, and use the fit to divide a budget between model size and data [12]. The constant $`E`$ is a floor on the loss and plays the role that $`A`$ plays here. Equation (22.8), by contrast, fixes the model and the training data and asks only what happens if the same training continues.
+The functional form remains an empirical choice. Tan et al. train Qwen2.5 models from 0.5B to 72B on mathematics problems with GRPO and write the error rate $`L=1-\text{pass rate}`$ as a power law in compute, so $`\log L`$ is linear in $`\log C`$ with no separate ceiling. Their Appendix D also gives a formula with a floor on the loss, which has the same shape as (23.8) with the amount of data on the horizontal axis and fits the same measurements [11]. Pretraining offers another contrast. Hoffmann et al. fit the final losses of many separate runs with $`E+aN^{-\alpha}+bD^{-\beta}`$, where $`N`$ is the parameter count and $`D`$ the number of tokens, and use the fit to divide a budget between model size and data [12]. The constant $`E`$ is a floor on the loss and plays the role that $`A`$ plays here. Equation (23.8), by contrast, fixes the model and the training data and asks only what happens if the same training continues.
 
-### 22.6.3 How reliable is extrapolation?
+### 23.6.3 How reliable is extrapolation?
 
 Fitting a curve is easy; knowing how far to trust it is harder. The ceiling describes the part of the curve we have not seen, and early measurements barely constrain it.
 
-The first risk is the functional form. The ScaleRL paper reports a direct comparison. On the same 8B run, using data from 1,500 to 50,000 GPU-hours, (22.8) gives a ceiling of 0.645, while the power law $`A-d/C^B`$, with $`d`$ also fitted, gives 1.0. Moving the start of the fit to 5,000 changes the power-law ceiling to 0.74, and (22.8) still gives 0.645. The actual curve flattens near 0.65 [10]. We saw above that (22.8) itself reduces to such a power law when the compute is far beyond the midpoint. The two forms share the same tail and differ only in whether they describe the bend around the midpoint, yet the ceilings they extrapolate to are far apart.
+The first risk is the functional form. The ScaleRL paper reports a direct comparison. On the same 8B run, using data from 1,500 to 50,000 GPU-hours, (23.8) gives a ceiling of 0.645, while the power law $`A-d/C^B`$, with $`d`$ also fitted, gives 1.0. Moving the start of the fit to 5,000 changes the power-law ceiling to 0.74, and (23.8) still gives 0.645. The actual curve flattens near 0.65 [10]. We saw above that (23.8) itself reduces to such a power law when the compute is far beyond the midpoint. The two forms share the same tail and differ only in whether they describe the bend around the midpoint, yet the ceilings they extrapolate to are far apart.
 
 The second risk is that early data cannot pin down the parameters even when the form is right. A small calculation shows this.
 
-### Example 22.4: The same early points, but what at 100,000 GPU-hours?
+### Example 23.4: The same early points, but what at 100,000 GPU-hours?
 
 Suppose the true curve is method 2 from the start of this section, $`(A,B,C_{\mathrm{mid}})=(0.8,1,3)`$ with $`J_0=0`$, again in units of one thousand GPU-hours. By $`C=4`$ we have three measurements. Two parameter sets are proposed to fit them:
 
@@ -291,7 +291,7 @@ Suppose the true curve is method 2 from the start of this section, $`(A,B,C_{\ma
 
 At the first three points, both sets lie within 0.01 of the true values. Measuring a success rate near 0.3 with 1,000 problems and one answer each already has a standard error of 0.0145, so such measurements cannot tell the sets apart. At $`C=100`$ their predictions differ by almost 0.3.
 
-What if the run is longer? Take the true curve at $`C=1,2,4,\ldots`$, without noise, and ask which parameters keep the error at every point within 0.01. Fix $`J_0=0`$, scan $`A`$ from 0.4 to 1 in steps of 0.005, and scan $`B`$ from 0.4 to 2.4 in steps of 0.02. For each pair $`(A,B)`$, solve (22.9) for the interval of $`C_{\mathrm{mid}}`$ that each point allows; the pair is feasible if these intervals overlap. The two ends of the common interval then give the range of predictions at $`C=100`$:
+What if the run is longer? Take the true curve at $`C=1,2,4,\ldots`$, without noise, and ask which parameters keep the error at every point within 0.01. Fix $`J_0=0`$, scan $`A`$ from 0.4 to 1 in steps of 0.005, and scan $`B`$ from 0.4 to 2.4 in steps of 0.02. For each pair $`(A,B)`$, solve (23.9) for the interval of $`C_{\mathrm{mid}}`$ that each point allows; the pair is feasible if these intervals overlap. The two ends of the common interval then give the range of predictions at $`C=100`$:
 
 | Data up to | Feasible ceiling $`A`$ | Prediction at $`C=100`$ |
 |---:|---:|---:|
@@ -302,7 +302,7 @@ What if the run is longer? Take the true curve at $`C=1,2,4,\ldots`$, without no
 
 The 1.00 in the first two rows is the upper limit of the scan: the data cannot yet rule out a ceiling as high as 1. The ceiling is determined only after the data pass the midpoint and the curve visibly begins to flatten. Here the midpoint is 3. By $`C=16`$ the run has achieved 84% of the total gain, and only then does the interval narrow substantially.
 
-### 22.6.4 Designing the experiment
+### 23.6.4 Designing the experiment
 
 We now have two sources of uncertainty: a run that is too short and a functional form that may be wrong. The remedy is to hold out the later part of the curve and test the prediction on it.
 
@@ -313,7 +313,7 @@ We now have two sources of uncertainty: a run that is too short and a functional
 
 ScaleRL repeated its training three times. The fitted ceilings deviated by at most 0.015, so the authors adopt 0.02 as an error margin. When two ceilings differ by less than that, they refit with the ceiling fixed at the average of the two and compare the exponent $`B`$ [10]. The number belongs to their setting and must be estimated again for another task or number of problems. Extrapolation also cannot foresee instability: the same paper's baseline recipe became unstable after roughly 3,500 GPU-hours [10].
 
-**Which unit belongs on the horizontal axis?** Return to the budget table in Section 22.2.2. GPU-hours include waiting and communication, so they suit comparisons of complete systems, but they depend on the hardware. Generated tokens do not depend on machine speed and suit comparisons of how an algorithm uses samples, but they hide idle time. Update steps are the easiest to record, yet doubling the batch also doubles the cost of each step, so this axis makes large batches look faster; Exercise 22.7 gives an example. Preferably record all three, and compare on the one that matches the question.
+**Which unit belongs on the horizontal axis?** Return to the budget table in Section 23.2.2. GPU-hours include waiting and communication, so they suit comparisons of complete systems, but they depend on the hardware. Generated tokens do not depend on machine speed and suit comparisons of how an algorithm uses samples, but they hide idle time. Update steps are the easiest to record, yet doubling the batch also doubles the cost of each step, so this axis makes large batches look faster; Exercise 23.7 gives an example. Preferably record all three, and compare on the one that matches the question.
 
 **The vertical axis must extrapolate too.** Zheng et al. study scaling laws for A2C in two game environments, Starpilot and Craftax. They fit training runs of up to $`10^{17}`$ FLOPs and predict the best performance at larger budgets. Extrapolating the mean episode return to $`10^{18}`$ clearly overestimates it on Starpilot and underestimates it by a wide margin on Craftax. With Elo scores, the error expressed as a win rate is only about 6 percentage points there, and it grows to about 11 points at $`10^{19}`$ [13]. The Elo scores come from pairwise comparisons: two agents face the same set of environment instances, the higher return wins, and the Bradley–Terry model of Chapter 12 is fitted to the win rates.
 
@@ -321,9 +321,9 @@ ScaleRL repeated its training three times. The fitted ceilings deviated by at mo
 
 Leave-one-out comparisons follow the same logic. Start from the full recipe, revert one choice at a time to its earlier version, keep everything else fixed, and draw a curve for each variant. Then compare the ceilings and the compute needed to reach a common level separately. The same change can have different effects from different starting points. When ScaleRL was built up from its baseline, computing the output layer in FP32 precision raised the fitted ceiling from 0.52 to 0.61. When single components were removed from the full recipe, most variants had similar ceilings and differed mainly in efficiency [10]. A report on the effect of a change should therefore state which recipe it was added to or removed from.
 
-## 22.7 A course project with increasing complexity
+## 23.7 A course project with increasing complexity
 
-The following four stages are for you to carry out. They start from the experiment supplied with Chapter 21. Each stage adds only a few new difficulties, and the last one reaches a small actual model.
+The following four stages are for you to carry out. They start from the experiment supplied with Chapter 22. Each stage adds only a few new difficulties, and the last one reaches a small actual model.
 
 ### Stage 1: An enumerable model
 
@@ -331,17 +331,17 @@ Begin with three responses. Vary the reward, reference probabilities, $`\beta`$,
 
 ### Stage 2: A complete token-prefix tree
 
-Allow longer strings of `R/D/L/U/STOP` commands generated by a softmax at each prefix. Start with separate parameters for each prefix, then introduce parameter sharing. Compare response-level REINFORCE, RLOO, and token-level value baselines. Record the true expected gradient, variance, success rate, and termination distribution. Then plot the learning curve against generated tokens, fit (22.8) to its first half, and see whether the fit predicts the second.
+Allow longer strings of `R/D/L/U/STOP` commands generated by a softmax at each prefix. Start with separate parameters for each prefix, then introduce parameter sharing. Compare response-level REINFORCE, RLOO, and token-level value baselines. Record the true expected gradient, variance, success rate, and termination distribution. Then plot the learning curve against generated tokens, fit (23.8) to its first half, and see whether the fit predicts the second.
 
 ### Stage 3: Partially observed interaction
 
-Add the hidden obstacle and query action from Chapter 18. Record tool costs, query frequency, and actions after the observation. Then deliberately make two mistakes: count tool observations as policy actions, or treat a collection cutoff as terminal. Predict the consequences first and check them experimentally; these are negative controls.
+Add the hidden obstacle and query action from Chapter 19. Record tool costs, query frequency, and actions after the observation. Then deliberately make two mistakes: count tool observations as policy actions, or treat a collection cutoff as terminal. Predict the consequences first and check them experimentally; these are negative controls.
 
 ### Stage 4: An actual small language model
 
-Hold the training data, verifier, budget, and evaluation protocol fixed while introducing a small autoregressive model. New issues include tokenization, format drift, long answers, generalization from incorrect prefixes, and numerical differences between training and inference. Record behavior probabilities and model versions as discussed in Chapter 19, and follow Section 22.6.4 in plotting a learning curve for each method over several random seeds.
+Hold the training data, verifier, budget, and evaluation protocol fixed while introducing a small autoregressive model. New issues include tokenization, format drift, long answers, generalization from incorrect prefixes, and numerical differences between training and inference. Record behavior probabilities and model versions as discussed in Chapter 20, and follow Section 23.6.4 in plotting a learning curve for each method over several random seeds.
 
-### Algorithm 22.1: An interpretable algorithm comparison
+### Algorithm 23.1: An interpretable algorithm comparison
 
 ```text
 Fix training, validation, and final test splits, initialization, reward/verifier,
@@ -356,7 +356,7 @@ Check whether the improvement persists under independent verification and a fixe
 Limit conclusions to the models, tasks, and sampling conditions actually tested.
 ```
 
-## 22.8 Questions and answers
+## 23.8 Questions and answers
 
 **Q: Can zero-variance GRPO groups be excluded from the compute budget because their reward advantages are zero?**
 
@@ -368,51 +368,51 @@ Candidate coverage and single-sample quality have changed differently. Whether t
 
 **Q: The success-rate curve has flattened. Has the method reached its ceiling?**
 
-Not necessarily; the curve may be waiting for another group of problems to be learned. Suppose the problems fall into two halves that both learn according to (22.6), one starting from 0.1 and the other from 0.01. When the training time grows from 25 to 50, compute doubles but the average success rate rises only from 0.48 to 0.51, as if training had stalled at one half. By 100 it is 0.98, because the second group has finally been learned. A saturating curve fitted only to data up to 50 places the ceiling near 0.5. Plotting curves by difficulty group reveals such cases: look for problems whose success rate is very low but still slowly rising.
+Not necessarily; the curve may be waiting for another group of problems to be learned. Suppose the problems fall into two halves that both learn according to (23.6), one starting from 0.1 and the other from 0.01. When the training time grows from 25 to 50, compute doubles but the average success rate rises only from 0.48 to 0.51, as if training had stalled at one half. By 100 it is 0.98, because the second group has finally been learned. A saturating curve fitted only to data up to 50 places the ceiling near 0.5. Plotting curves by difficulty group reveals such cases: look for problems whose success rate is very low but still slowly rising.
 
 **Q: Why not tune each method at small scale and compare their best results?**
 
-Because the outcome of tuning depends on the budget too. Short runs tend to favor a small batch that rises quickly, and Section 22.6.2 noted that in ScaleRL larger batches were slower at first but ended higher [10]. If the target is a large budget, train at least a few candidates until their curves begin to flatten and choose by predicted performance. Use validation problems for this choice, and still use the final test problems only once.
+Because the outcome of tuning depends on the budget too. Short runs tend to favor a small batch that rises quickly, and Section 23.6.2 noted that in ScaleRL larger batches were slower at first but ended higher [10]. If the target is a large budget, train at least a few candidates until their curves begin to flatten and choose by predicted performance. Use validation problems for this choice, and still use the final test problems only once.
 
-## 22.9 Exercises and solutions
+## 23.9 Exercises and solutions
 
-### Exercise 22.1: Computing the pass@k estimate
+### Exercise 23.1: Computing the pass@k estimate
 
-Evaluate (22.2) for $`n=5`$, $`c=1`$, and $`k=2`$.
+Evaluate (23.2) for $`n=5`$, $`c=1`$, and $`k=2`$.
 
 **Solution.** The answer is $`1-\binom42/\binom52=1-6/10=0.4`$.
 
-### Exercise 22.2: Do faster updates mean faster training?
+### Exercise 23.2: Do faster updates mean faster training?
 
 An algorithm reduces time per optimizer update by 20%, but needs twice as many generated answers to obtain the same number of usable groups. Is total training necessarily faster?
 
 **Solution.** No. Account for generation, verification, optimization, waiting, and retries, including which operations overlap. Reporting only optimizer-update time can omit the dominant cost.
 
-### Exercise 22.3: Scoring ties
+### Exercise 23.3: Scoring ties
 
-On 100 prompts, a new policy wins 40, ties 40, and loses 20. What is its score under (22.3)? What is its win rate if ties are dropped and only decided comparisons are counted?
+On 100 prompts, a new policy wins 40, ties 40, and loses 20. What is its score under (23.3)? What is its win rate if ties are dropped and only decided comparisons are counted?
 
-**Solution.** Equation (22.3) gives $`(40+20)/100=0.60`$. Dropping ties gives $`40/60\approx0.667`$. The same results produce two numbers, so a report should state the tie convention and the tie rate.
+**Solution.** Equation (23.3) gives $`(40+20)/100=0.60`$. Dropping ties gives $`40/60\approx0.667`$. The same results produce two numbers, so a report should state the tie convention and the tie rate.
 
-### Exercise 22.4: Average first or take the power first?
+### Exercise 23.4: Average first or take the power first?
 
-Two tasks have single-attempt success probabilities $`1`$ and $`0.6`$, and each is attempted twice independently. On average, what is the probability that both attempts succeed? What results from averaging the success probabilities first and then using (22.4)?
+Two tasks have single-attempt success probabilities $`1`$ and $`0.6`$, and each is attempted twice independently. On average, what is the probability that both attempts succeed? What results from averaging the success probabilities first and then using (23.4)?
 
 **Solution.** Computing each task before averaging gives $`(1+0.36)/2=0.68`$. Averaging first gives $`0.8`$, whose square is $`0.64`$, an underestimate of repeated success. The error reverses for at least one success: the correct value is $`(1+0.84)/2=0.92`$, while averaging first gives $`0.96`$, which is too high.
 
-### Exercise 22.5: What does pairing gain?
+### Exercise 23.5: What does pairing gain?
 
-Using the data of Example 22.2, estimate the standard error of the success-rate difference $`\bar d`$. What would it be if pairing were ignored and the results of A and B were treated as two independent samples? (Use $`n=100`$ in every variance denominator.)
+Using the data of Example 23.2, estimate the standard error of the success-rate difference $`\bar d`$. What would it be if pairing were ignored and the results of A and B were treated as two independent samples? (Use $`n=100`$ in every variance denominator.)
 
 **Solution.** With pairing, $`d_x`$ has mean $`0.1`$ and mean square $`0.3`$, so its variance is $`0.3-0.01=0.29`$ and the standard error is $`\sqrt{0.29/100}\approx0.054`$. Treated as independent samples, the variances add to $`0.7\times0.3+0.8\times0.2=0.37`$, and the standard error is approximately $`0.061`$. The two models succeed or fail together on many problems, and pairing removes this shared variation.
 
-### Exercise 22.6: Where do the curves cross?
+### Exercise 23.6: Where do the curves cross?
 
-Two methods satisfy (22.8) with $`J_0=0`$ and $`B=1`$. Method 1 has $`(A,C_{\mathrm{mid}})=(0.5,2)`$ and method 2 has $`(0.7,6)`$. Find the crossing point and the success rate there. Where does it move if the midpoint of method 2 shrinks to 3?
+Two methods satisfy (23.8) with $`J_0=0`$ and $`B=1`$. Method 1 has $`(A,C_{\mathrm{mid}})=(0.5,2)`$ and method 2 has $`(0.7,6)`$. Find the crossing point and the success rate there. Where does it move if the midpoint of method 2 shrinks to 3?
 
-**Solution.** By (22.10), $`C_\times=(0.5\times6-0.7\times2)/0.2=8`$, where both methods have success rate $`0.5\times8/10=0.4`$. With a midpoint of 3, $`C_\times=(1.5-1.4)/0.2=0.5`$ and the success rate is $`0.1`$. The speedup leaves the ceiling of method 2 unchanged but lets it overtake method 1 much earlier.
+**Solution.** By (23.10), $`C_\times=(0.5\times6-0.7\times2)/0.2=8`$, where both methods have success rate $`0.5\times8/10=0.4`$. With a midpoint of 3, $`C_\times=(1.5-1.4)/0.2=0.5`$ and the success rate is $`0.1`$. The speedup leaves the ceiling of method 2 unchanged but lets it overtake method 1 much earlier.
 
-### Exercise 22.7: Changing the unit of the horizontal axis
+### Exercise 23.7: Changing the unit of the horizontal axis
 
 Two methods both have ceiling $`0.8`$, $`J_0=0`$, and $`B=1`$. Method P generates 1 million tokens per step and has its midpoint at 100 steps. Method Q generates 2 million per step and has its midpoint at 60 steps. Which has the higher success rate after 100 steps each? After 100 million generated tokens each?
 
@@ -438,4 +438,4 @@ All examples in this chapter are teaching constructions.
 
 ---
 
-[Previous: Checking Formulas with Finite Examples](21-finite-experiments.md) · [Contents](../README.md)
+[Previous: Checking Formulas with Finite Examples](22-finite-experiments.md) · [Contents](../README.md)

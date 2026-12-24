@@ -455,9 +455,9 @@ The second line follows by writing $`w\widehat k=[q+p_\theta\log(p_\theta/q)-p_\
 
 For example, take $`p_\theta=(0.8,0.2)`$, $`q=(0.5,0.5)`$, and $`\mu=(0.6,0.4)`$, and parameterize $`p_\theta(1)=\sigma(z)`$. The correct forward-KL derivative is $`0.8(0.2)\log4\approx0.2218`$; stopping the ratio gradient instead gives $`0.8-0.5=0.3`$. Looking only at the KL value would not reveal the difference.
 
-This correction concerns the conditional action distribution at a fixed prefix. The distribution of the prefixes themselves needs a separate correction, which Chapter 19 develops.
+This correction concerns the conditional action distribution at a fixed prefix. The distribution of the prefixes themselves needs a separate correction, which Chapter 20 develops.
 
-Finally, two policies are easily confused. $`\pi_{\mathrm{old}}`$ is the snapshot that generated the samples; $`\pi_{\mathrm{ref}}`$ is the policy toward which regularization is applied. Chapters 12 and 19 discuss these objectives and distribution corrections in greater detail.
+Finally, two policies are easily confused. $`\pi_{\mathrm{old}}`$ is the snapshot that generated the samples; $`\pi_{\mathrm{ref}}`$ is the policy toward which regularization is applied. Chapters 12 and 20 discuss these objectives and distribution corrections in greater detail.
 
 ### Algorithm 15.2: A basic terminal-reward GRPO loop
 
@@ -540,7 +540,7 @@ They multiply different score gradients. From $`\sum_iA_i=0`$ we cannot conclude
 
 **Q: Does starting RL from a base model make pretraining unimportant?**
 
-No. The initial policy determines which useful responses are accessible within a sampling budget. DeepSeek-R1-Zero's absence of a preceding SFT stage refers to RL starting from an already pretrained base model [3]. Chapter 20 places this choice within the complete training process.
+No. The initial policy determines which useful responses are accessible within a sampling budget. DeepSeek-R1-Zero's absence of a preceding SFT stage refers to RL starting from an already pretrained base model [3]. Chapter 21 places this choice within the complete training process.
 
 ## 15.9 Exercises and solutions
 

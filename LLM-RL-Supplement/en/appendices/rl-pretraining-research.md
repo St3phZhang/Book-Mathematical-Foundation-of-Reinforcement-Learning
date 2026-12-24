@@ -2,7 +2,7 @@
 
 Nobody scores ordinary text. Can it still be used for reinforcement learning? This appendix answers the question through three studies: RPT, Quiet-STaR, and RLP. We first turn next-token prediction into a task that can be scored, then replace right-or-wrong scoring with predictive improvement, and finally ask whether the parameters inside the reward are differentiated.
 
-Prerequisites are the next-token objective and policy gradient from Chapter 11 and the group baselines from Chapter 15. The appendix complements Chapter 20, which covers conventional pretraining, filtered SFT, reasoning RL, and specialist consolidation. The other chapters do not depend on it.
+Prerequisites are the next-token objective and policy gradient from Chapter 11 and the group baselines from Chapter 15. The appendix complements Chapter 21, which covers conventional pretraining, filtered SFT, reasoning RL, and specialist consolidation. The other chapters do not depend on it.
 
 ## E.1 Constructing reinforcement-learning tasks from ordinary text
 
@@ -170,4 +170,4 @@ Equality holds when all thoughts with positive probability assign the same proba
 2. Eric Zelikman et al. **Quiet-STaR: Language Models Can Teach Themselves to Think Before Speaking.** arXiv:2403.09629v2, 18 March 2024. Sections 4.3–4.4 cover prediction mixing, rationale-policy feedback, the additional likelihood loss, and negative-reward suppression. [Paper](https://arxiv.org/html/2403.09629v2).
 3. Ali Hatamizadeh et al. **RLP: Reinforcement as a Pretraining Objective.** ICLR 2026 camera-ready; arXiv:2510.01265v2, 1 March 2026. Section 2, equations (5)–(8), and Algorithm 1 support the specified reward and update. Sections E.2.3–E.2.4 of this appendix separately analyze shared-parameter differentiation and baseline cancellation. [Paper](https://arxiv.org/html/2510.01265v2).
 
-[Return to Chapter 20](../chapters/20-pretraining-distillation.md) · [English contents](../README.md)
+[Return to Chapter 21](../chapters/21-pretraining-distillation.md) · [English contents](../README.md)

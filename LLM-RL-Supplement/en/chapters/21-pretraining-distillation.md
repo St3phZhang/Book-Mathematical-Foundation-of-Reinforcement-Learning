@@ -1,8 +1,8 @@
-# Chapter 20: Pretraining, Self-Training, Reinforcement Learning, and Distillation
+# Chapter 21: Pretraining, Self-Training, Reinforcement Learning, and Distillation
 
-> This chapter builds on the likelihood and policy-gradient objectives in Chapter 11, the KL analysis in Chapter 12, and the group baselines in Chapter 15. We examine the complete training process by writing down the objective at each stage: when a model imitates data, when it optimizes its sampled behavior, when a student learns from a teacher, and how RL-trained specialists are consolidated into one model. Research that constructs RL rewards from ordinary text is optional reading in Appendix E.
+> This chapter builds on the likelihood and policy-gradient objectives in Chapter 11, the KL analysis in Chapter 12, and the group baselines in Chapter 15. We examine the complete training process by writing down the objective at each stage: when a model imitates data, when it optimizes its sampled behavior, when a student learns from a teacher, how RL-trained specialists are consolidated into one model, and how a model can teach itself with information available only during training. Research that constructs RL rewards from ordinary text is optional reading in Appendix E.
 
-## 20.1 Motivating question: What does a training-stage name tell us?
+## 21.1 Motivating question: What does a training-stage name tell us?
 
 Consider three operations. We can keep successful routes and apply supervised fine-tuning. We can sample routes and use success rewards in a policy gradient. We can also let a student visit a prefix and ask an RL-trained teacher for a distribution over its next action. All three may appear in one language-model project, but their optimization variables and gradient paths differ.
 
@@ -12,15 +12,15 @@ Initialization is another separate choice. Training from random parameters, cont
 
 We begin with the simplest operation: keeping only successful responses.
 
-## 20.2 How filtering creates a new training distribution
+## 21.2 How filtering creates a new training distribution
 
-### 20.2.1 The acceptance function
+### 21.2.1 The acceptance function
 
 Fix an input $`x`$. Generate $`y`$ using $`\pi_{\mathrm{old}}`$, and accept it with probability $`a(x,y)\in[0,1]`$. The acceptance rate is
 
 ```math
 Z(x)=\sum_y\pi_{\mathrm{old}}(y\mid x)a(x,y).
-\qquad\text{(20.1)}
+\qquad\text{(21.1)}
 ```
 
 If $`Z(x)>0`$, the conditional distribution of accepted responses is
@@ -28,7 +28,7 @@ If $`Z(x)>0`$, the conditional distribution of accepted responses is
 ```math
 q(y\mid x,\mathrm{accept})=
 \frac{\pi_{\mathrm{old}}(y\mid x)a(x,y)}{Z(x)}.
-\qquad\text{(20.2)}
+\qquad\text{(21.2)}
 ```
 
 This is the conditional-probability formula. The numerator is the probability of generating $`y`$ and accepting it; the denominator is the probability of acceptance. For a binary correctness verifier, one can take $`a(x,y)=R(x,y)`$.
@@ -39,27 +39,27 @@ Now apply SFT to accepted responses. Use the sum of token log probabilities for 
 \mathcal L_{\mathrm{accepted}}(\theta)
 =-\mathbb E_{y\sim q}\log\pi_\theta(y\mid x)
 =H(q)+D_{\mathrm{KL}}(q\Vert\pi_\theta).
-\qquad\text{(20.3)}
+\qquad\text{(21.3)}
 ```
 
 With adequate model capacity and exact optimization, the new policy approaches $`q`$. If acceptance means true binary success, $`q`$ assigns mass only to successful responses. This explains the improvement in the ideal filtering problem. A general acceptance function need not have this property: one that rewards formatting while overlooking correctness may reduce actual success.
 
 The accepted distribution also inherits the old policy's support. A solution that the old policy never generates cannot appear through filtering alone.
 
-### Example 20.1: Conditioning the grid policy on success
+### Example 21.1: Conditioning the grid policy on success
 
 Use the three Chapter 11 responses, with old probabilities $`(0.5,0.25,0.25)`$ and binary rewards $`(1,1,0)`$. The acceptance rate is $`Z=0.75`$, giving
 
 ```math
 q=(2/3,\ 1/3,\ 0).
-\qquad\text{(20.4)}
+\qquad\text{(21.4)}
 ```
 
-Exact imitation would raise success to one while retaining the original $`2:1`$ ratio between the two successful routes. A success label supplies no preference between them. A finite-logit softmax can approach, but cannot attain, the exact zero in (20.4).
+Exact imitation would raise success to one while retaining the original $`2:1`$ ratio between the two successful routes. A success label supplies no preference between them. A finite-logit softmax can approach, but cannot attain, the exact zero in (21.4).
 
 If $`Z(x)=0`$ for a task, filtering produces no examples for it. If accepted responses from all tasks are pooled directly, high-acceptance tasks can contribute more examples. Per-task quotas, reweighting, and additional exploration define different training distributions.
 
-### 20.2.2 The local connection to policy gradients
+### 21.2.2 The local connection to policy gradients
 
 How does imitating filtered responses relate to a policy gradient on the reward itself? For a fixed input, write $`J(\theta)=\mathbb E_{y\sim\pi_\theta}[R(x,y)]`$. Freeze a sampling snapshot and define
 
@@ -67,7 +67,7 @@ How does imitating filtered responses relate to a policy gradient on the reward 
 F(\theta;\theta_{\mathrm{old}})
 =\mathbb E_{y\sim\pi_{\mathrm{old}}}
 [R(x,y)\log\pi_\theta(y\mid x)].
-\qquad\text{(20.5)}
+\qquad\text{(21.5)}
 ```
 
 When $`a=R`$ is a valid acceptance probability and $`Z(x)>0`$,
@@ -86,14 +86,14 @@ At $`\theta=\theta_{\mathrm{old}}`$, with a parameter-independent reward,
 \left.\nabla_\theta F\right|_{\theta_{\mathrm{old}}}
 =\mathbb E_{\pi_{\mathrm{old}}}[R\nabla_\theta\log\pi_\theta]
 =\left.\nabla_\theta J\right|_{\theta_{\mathrm{old}}}.
-\qquad\text{(20.6)}
+\qquad\text{(21.6)}
 ```
 
 In the grid example, the ascent gradient of accepted-data log likelihood with respect to the three softmax logits is $`q-\pi_{\mathrm{old}}=(1/6,1/12,-1/4)`$. The reward gradient is $`(1/8,1/16,-3/16)`$; dividing it by $`Z=3/4`$ gives exactly the accepted-data gradient.
 
 This equality holds only at the sampling snapshot. After several epochs on fixed samples, the parameters have moved but the sampling distribution has not, so the update direction departs from the policy gradient.
 
-## 20.3 STaR and ReST: Feeding generated data into the next iteration
+## 21.3 STaR and ReST: Feeding generated data into the next iteration
 
 Once the model has been updated, we can generate, filter, and fit again with the new model. What does this repetition improve? We proceed in four steps: how STaR constructs its data, how ReST splits the cycle in two, how an EM lower bound explains improvement on a single task, and how several tasks should be weighted.
 
@@ -106,7 +106,7 @@ Once the model has been updated, we can generate, filter, and fit again with the
 ```math
 \log P_\theta(O=1\mid x)
 =\log\sum_y\pi_\theta(y\mid x)a(x,y).
-\qquad\text{(20.7)}
+\qquad\text{(21.7)}
 ```
 
 The sum inside the logarithm is awkward to optimize directly. Introduce a distribution $`q(y\mid x)`$ covering the relevant accepted support; Jensen's inequality gives
@@ -119,12 +119,12 @@ The sum inside the logarithm is awkward to optimize directly. Introduce a distri
 &\geq\mathbb E_q\left[
 \log\pi_\theta(y\mid x)+\log a(x,y)-\log q(y\mid x)\right].
 \end{aligned}
-\qquad\text{(20.8)}
+\qquad\text{(21.8)}
 ```
 
-The two factors can now be optimized alternately. The E-step sets $`q`$ to the accepted posterior (20.2) under the old policy; the M-step fixes $`q`$ and maximizes $`\mathbb E_q\log\pi_\theta`$. The first is generation plus filtering, and the second is the supervised update. With binary acceptance, $`q`$ places mass only on accepted responses, so it does not average $`\log0`$; for finitely many accepted outcomes, a full-support softmax also avoids complications from changing support.
+The two factors can now be optimized alternately. The E-step sets $`q`$ to the accepted posterior (21.2) under the old policy; the M-step fixes $`q`$ and maximizes $`\mathbb E_q\log\pi_\theta`$. The first is generation plus filtering, and the second is the supervised update. With binary acceptance, $`q`$ places mass only on accepted responses, so it does not average $`\log0`$; for finitely many accepted outcomes, a full-support softmax also avoids complications from changing support.
 
-Why choose that posterior in the E-step? Denote the right-hand side of (20.8) by $`\mathcal B(\theta,q)`$ and the accepted posterior under the current policy by $`q_\theta`$. For compatible support and $`Z_\theta(x)>0`$,
+Why choose that posterior in the E-step? Denote the right-hand side of (21.8) by $`\mathcal B(\theta,q)`$ and the accepted posterior under the current policy by $`q_\theta`$. For compatible support and $`Z_\theta(x)>0`$,
 
 ```math
 \log Z_\theta(x)-\mathcal B(\theta,q)
@@ -136,14 +136,14 @@ Taking $`q=q_{\mathrm{old}}`$ makes the bound tight at the old policy. The M-ste
 
 This argument requires each step to be exact enough, or at least to improve its objective. Real procedures use finite samples, imperfect filters, limited optimization, and parameters shared across tasks, so validation must still check whether an SFT iteration improves overall success.
 
-**Task weighting: How to average several tasks.** For a fixed task distribution $`\mathcal D`$, averaging (20.7) gives an M-step of the form
+**Task weighting: How to average several tasks.** For a fixed task distribution $`\mathcal D`$, averaging (21.7) gives an M-step of the form
 
 ```math
 \max_\theta\ \mathbb E_{x\sim\mathcal D}\left[
 \frac1{Z_{\mathrm{old}}(x)}
 \mathbb E_{y\sim\pi_{\mathrm{old}}(\cdot\mid x)}
 [a(x,y)\log\pi_\theta(y\mid x)]\right].
-\qquad\text{(20.9)}
+\qquad\text{(21.9)}
 ```
 
 The outer objective is $`\mathbb E_x[\log Z_\theta(x)]`$, which differs from average success $`\mathbb E_x[Z_\theta(x)]`$. For a single task with $`Z>0`$, monotonicity of the logarithm makes the two equivalent; with several tasks and shared parameters, one can rise while the other falls. Suppose two equally weighted tasks change their success probabilities from $`(0.9,0.1)`$ to $`(0.5,0.25)`$. Average log success rises from $`\tfrac12\log0.09`$ to $`\tfrac12\log0.125`$, while average success falls from $`0.5`$ to $`0.375`$. These numbers compare the two objectives; they are not the result of an EM update.
@@ -152,7 +152,7 @@ Dropping $`1/Z_{\mathrm{old}}(x)`$ and directly pooling accepted examples produc
 
 Finally, each round needs a starting model. $`\mathrm{ReST}^{\mathrm{EM}}`$ fine-tunes the base pretrained model in every round to limit task-specific overfitting [2, Section 3]. The following teaching algorithm permits either a fixed base model or continued updates from the preceding round.
 
-### Algorithm 20.1: Generate, filter, and retrain
+### Algorithm 21.1: Generate, filter, and retrain
 
 ```text
 Input: training tasks D, held-out validation tasks, initial policy π0,
@@ -166,13 +166,13 @@ For m = 0, ..., M-1:
     Evaluate success, coverage, and diversity on validation tasks.
 ```
 
-The two initializations produce different optimization paths and should be reported as experimental settings. Validation results may guide the iteration count and other choices. Keep a separate final test set for evaluating the selected procedure after these choices are fixed; Section 22.2.3 explains the distinction.
+The two initializations produce different optimization paths and should be reported as experimental settings. Validation results may guide the iteration count and other choices. Keep a separate final test set for evaluating the selected procedure after these choices are fixed; Section 23.2.3 explains the distinction.
 
-## 20.4 Distillation: Learning a teacher's behavior
+## 21.4 Distillation: Learning a teacher's behavior
 
 In self-training, the data come from the model itself. If a stronger model is available, it can supply the training signal instead; this is distillation. From coarse to fine, a teacher can provide complete responses or a token distribution at every position.
 
-### 20.4.1 Distilling complete responses
+### 21.4.1 Distilling complete responses
 
 Let $`\pi_T`$ be a teacher and $`\pi_\theta`$ a student, initially using the same response tokenization and ending convention. Sampling complete responses from the teacher and training the student to imitate them gives
 
@@ -180,10 +180,10 @@ Let $`\pi_T`$ be a teacher and $`\pi_\theta`$ a student, initially using the sam
 \mathcal L_{\mathrm{seqKD}}
 =-\mathbb E_x\mathbb E_{y\sim\pi_T(\cdot\mid x)}
 \log\pi_\theta(y\mid x).
-\qquad\text{(20.10)}
+\qquad\text{(21.10)}
 ```
 
-At fixed $`x`$, this differs from $`D_{\mathrm{KL}}(\pi_T\Vert\pi_\theta)`$ only by the teacher entropy. Kim and Rush formulate this sequence-level distillation objective; their practical method uses a beam-search approximation to the teacher's mode [9]. Equation (20.10) describes the population objective or sampling version. Selecting a decoded mode is a further approximation with a different generated-data distribution.
+At fixed $`x`$, this differs from $`D_{\mathrm{KL}}(\pi_T\Vert\pi_\theta)`$ only by the teacher entropy. Kim and Rush formulate this sequence-level distillation objective; their practical method uses a beam-search approximation to the teacher's mode [9]. Equation (21.10) describes the population objective or sampling version. Selecting a decoded mode is a further approximation with a different generated-data distribution.
 
 Different tokenizers require an explicit common sample space. Let a fixed map $`m`$ decode a teacher token sequence $`y_T`$ and retokenize its text for the student, with a specified ending convention. The distribution to imitate on student sequences is then
 
@@ -196,7 +196,7 @@ The cross-entropy identity now uses $`D_{\mathrm{KL}}(q_{T\to S}\Vert\pi_\theta)
 
 Teacher responses can include reasoning, tool calls, or verified answers. If they are filtered, the student fits the teacher's accepted conditional distribution. A student can therefore learn behavior acquired by an RL-trained teacher while receiving only supervised updates itself. The DeepSeek-R1 distillation experiments are an example [8]. A model that reasons well therefore need not have undergone RL itself.
 
-### 20.4.2 Distilling token distributions
+### 21.4.2 Distilling token distributions
 
 When teacher and student share an action vocabulary and the teacher distribution is available at a prefix $`s`$, a token-level objective is
 
@@ -204,7 +204,7 @@ When teacher and student share an action vocabulary and the teacher distribution
 D_{\mathrm{KL}}(\pi_T(\cdot\mid s)\Vert\pi_\theta(\cdot\mid s))
 =\sum_a\pi_T(a\mid s)
 \log\frac{\pi_T(a\mid s)}{\pi_\theta(a\mid s)}.
-\qquad\text{(20.11)}
+\qquad\text{(21.11)}
 ```
 
 The teacher supplies information about several possible tokens rather than only one discrete label. Temperature distillation scales the logits before forming these distributions. The teacher and student temperatures and the loss-scaling convention must be stated [6].
@@ -233,7 +233,7 @@ It requires matching support, a sum over positions, and teacher prefixes. Averag
 
 ---
 
-### 20.4.3 On-policy distillation: Sampling and differentiation
+### 21.4.3 On-policy distillation: Sampling and differentiation
 
 So far, the prefixes came from the teacher. A deployed student instead encounters its own prefixes, and after a mistake it may reach states that the teacher's data never cover. GKD lets a student generate responses and queries the teacher at those prefixes [7].
 
@@ -243,14 +243,14 @@ A teaching expression for the fully student-generated case is
 \widehat{\mathcal L}_{\mathrm{GKD}}
 =\frac1B\sum_{i=1}^{B}\frac1{T_i}\sum_{t=1}^{T_i}
 D\bigl(\pi_T(\cdot\mid s_{i,t}),\pi_\theta(\cdot\mid s_{i,t})\bigr).
-\qquad\text{(20.12)}
+\qquad\text{(21.12)}
 ```
 
-Here $`B`$ is the number of student-generated responses, $`T_i`$ their valid lengths, and $`s_{i,t}`$ their prefixes. This convention gives equal weight to responses and averages positions within each response. General GKD also allows a mixture of student-generated sequences and fixed teacher-generated or ground-truth sequences; (20.12) uses a student-data fraction of one. During an update, the sampled prefixes are treated as fixed data and the local divergence is differentiated. This differentiation convention also applies to the mixture. “On-policy” thus describes where the prefixes came from; the update contains no REINFORCE term for their generation probability. The GKD paper explicitly distinguishes its update from backpropagating through the sampling process [7, Section 3.1].
+Here $`B`$ is the number of student-generated responses, $`T_i`$ their valid lengths, and $`s_{i,t}`$ their prefixes. This convention gives equal weight to responses and averages positions within each response. General GKD also allows a mixture of student-generated sequences and fixed teacher-generated or ground-truth sequences; (21.12) uses a student-data fraction of one. During an update, the sampled prefixes are treated as fixed data and the local divergence is differentiated. This differentiation convention also applies to the mixture. “On-policy” thus describes where the prefixes came from; the update contains no REINFORCE term for their generation probability. The GKD paper explicitly distinguishes its update from backpropagating through the sampling process [7, Section 3.1].
 
-If the objective is instead written as $`\mathbb E_{s\sim d_{\pi_\theta}}[D_s(\theta)]`$ and its complete derivative is desired, the parameter dependence of $`d_{\pi_\theta}`$ must also be handled. This is the same kind of question as Chapter 19's distinction between behavior and target distributions.
+If the objective is instead written as $`\mathbb E_{s\sim d_{\pi_\theta}}[D_s(\theta)]`$ and its complete derivative is desired, the parameter dependence of $`d_{\pi_\theta}`$ must also be handled. This is the same kind of question as Chapter 20's distinction between behavior and target distributions.
 
-### 20.4.4 Consolidating RL-trained specialists with on-policy distillation
+### 21.4.4 Consolidating RL-trained specialists with on-policy distillation
 
 Suppose one expert solves navigation tasks and another uses a query tool well. We want one student that can do both. Sampling only successful teacher responses supplies demonstrations, but gives little supervision at prefixes produced by the student's own mistakes. On-policy distillation instead lets the student act and asks the relevant teacher how it would distribute probability at those same prefixes.
 
@@ -267,7 +267,7 @@ How are the full-vocabulary KL and the sampled-token log ratio connected? Fix a 
 \left[\log\frac{p_\theta(a\mid s)}{q(a\mid s)}
 \nabla_\theta\log p_\theta(a\mid s)\right].
 \end{aligned}
-\qquad\text{(20.13)}
+\qquad\text{(21.13)}
 ```
 
 The derivative initially contains an additional $`1`$ in the coefficient. It cancels because $`\sum_a\nabla_\theta p_\theta(a\mid s)=0`$. Therefore, at the sampling snapshot, ascending with detached coefficient
@@ -276,19 +276,19 @@ The derivative initially contains an additional $`1`$ in the coefficient. It can
 a_{\mathrm{KD}}(s,a)=
 \mathrm{sg}\!\left[
 \log q(a\mid s)-\log p_{\mathrm{old}}(a\mid s)\right]
-\qquad\text{(20.14)}
+\qquad\text{(21.14)}
 ```
 
-has the negative expected local-KL gradient. This result applies to a fixed prefix, on-policy sampling, and no clipping. As in Section 20.4.3, it does not differentiate the student's state-visitation distribution, and the token-local coefficient differs from the reward-to-go gradient of a full sequence objective.
+has the negative expected local-KL gradient. This result applies to a fixed prefix, on-policy sampling, and no clipping. As in Section 21.4.3, it does not differentiate the student's state-visitation distribution, and the token-local coefficient differs from the reward-to-go gradient of a full sequence objective.
 
-### Example 20.2: Learning at a student's mistaken prefix
+### Example 21.2: Learning at a student's mistaken prefix
 
 After an unnecessary query, let the student assign $`(0.5,0.5)`$ to “move toward the goal” and “query again,” while a teacher assigns $`(0.8,0.2)`$. The two coefficients are $`\log(1.6)\approx0.4700`$ and $`\log(0.4)\approx-0.9163`$. If $`\alpha`$ is the student's binary logit, the expected ascent update at $`p=1/2`$ is
 
 ```math
 \mathbb E[a_{\mathrm{KD}}\nabla_\alpha\log p_\alpha]
 =\frac14\log4\approx0.3466.
-\qquad\text{(20.15)}
+\qquad\text{(21.15)}
 ```
 
 The student learns to stop repeating the query even though this prefix need not occur in the teacher's own demonstrations. If the teacher is unreliable at that prefix, the same mechanism transfers its error.
@@ -301,7 +301,7 @@ With several experts, which one should be asked? Let $`d`$ denote a task domain 
 \left[D_{\mathrm{KL}}\!\left(
 \pi_\theta(\cdot\mid s,e)\Vert q_{d,e}(\cdot\mid s)
 \right)\right].
-\qquad\text{(20.16)}
+\qquad\text{(21.16)}
 ```
 
 Here $`d_{\pi_{\mathrm{old}}}`$ is a frozen prefix distribution with an explicitly chosen weighting over positions. Routing teachers by domain avoids requiring a coding expert to supervise an unrelated task. Averaging reverse KLs to several teachers at the *same* prefix instead favors a normalized geometric combination of their probabilities; matching an arithmetic mixture defines a different objective. Both operations combine output distributions, which is different from averaging model weights.
@@ -319,11 +319,73 @@ Update only the student on trainable action tokens; then refresh its snapshot.
 Evaluate each domain, effort budget, and the consolidated model independently.
 ```
 
-The unclipped calculation (20.13) is the mathematical reference. Production clipping limits extreme signals but changes that gradient; local importance weights do not fully correct a changed distribution of prefixes. Teacher scoring also consumes compute, and access to only text continuations cannot supply arbitrary token distributions. Long trajectories may reach states outside the teacher's competence. Teacher selection, rollout freshness, horizon, masks, and independent evaluation are therefore part of the method, alongside the KL direction.
+The unclipped calculation (21.13) is the mathematical reference. Production clipping limits extreme signals but changes that gradient; local importance weights do not fully correct a changed distribution of prefixes. Teacher scoring also consumes compute, and access to only text continuations cannot supply arbitrary token distributions. Long trajectories may reach states outside the teacher's competence. Teacher selection, rollout freshness, horizon, masks, and independent evaluation are therefore part of the method, alongside the KL direction.
 
-## 20.5 Conventional pretraining and the boundary of RL-derived text objectives
+### 21.4.5 Teaching oneself: On-policy self-distillation
 
-Every post-training operation starts from a pretrained model. Conventional pretraining supplies the initial distribution from which later rollouts are drawn. Its next-token likelihood objective was derived in Section 11.4. SFT changes the examples and the scored positions; filtered SFT changes their distribution according to (20.2). None of these changes introduces a score-function reward update.
+The teachers above were separately trained experts. What if no stronger teacher is available? During training we often know something that will be missing at deployment: a reference solution, a program's error message, or the position of a blocked cell. Put such information $`z`$ into the context, and the same model usually answers better. **On-policy self-distillation** (OPSD) lets the model that has seen $`z`$ teach the model that has not [16].
+
+The student is still $`p_\theta(a\mid s)`$, which sees only the problem and the prefix written so far. The teacher is the same model with $`z`$ added to its context, written $`q(a\mid s,z)`$, and its gradient is stopped during the update. The student generates the response. The teacher generates nothing; it only assigns probabilities again at each prefix that the student wrote. Following (21.14), the coefficient of a sampled token is
+
+```math
+a_{\mathrm{SD}}(s,a;z)=\mathrm{sg}\left[
+\log q(a\mid s,z)-\log p_{\mathrm{old}}(a\mid s)\right].
+\qquad\text{(21.17)}
+```
+
+What does this coefficient measure? If the model's conditional probabilities are mutually consistent, meaning that they all come from one joint distribution, Bayes' rule gives
+
+```math
+\log\frac{q(a\mid s,z)}{p_{\mathrm{old}}(a\mid s)}
+=\log\frac{P(z\mid s,a)}{P(z\mid s)}.
+\qquad\text{(21.18)}
+```
+
+The right-hand side asks whether writing $`a`$ makes $`z`$ more likely or less likely than before. If $`z`$ is a reference solution, tokens that agree with it receive positive coefficients and tokens that depart from it receive negative ones. A single score shared by the whole response cannot tell which step deserves the credit; here every token has its own feedback. The conditional probabilities of a real model are only roughly consistent, so this interpretation is approximate.
+
+Methods differ mainly in the choice of $`z`$. OPSD uses a reference solution [16]. SDPO uses feedback from the environment, such as an error message, or another response in the group that succeeded [17]. The OPSD authors compared several Qwen3 models on mathematics. At 4B and 8B the scores were close to GRPO's with one-eighth to one-twelfth as many generated tokens; at 1.7B they were slightly below GRPO's [16]. With Qwen3-8B on LiveCodeBench v6, SDPO reached 48.8% against 41.2% for GRPO, but with Qwen2.5-1.5B it fell behind GRPO [17]. A model must be able to make use of $`z`$ before it can teach itself.
+
+What does the student finally learn? It cannot see $`z`$, and one $`s`$ may go with different values of $`z`$. Average the teacher over $`z`$ and write $`\bar q(a\mid s)=\mathbb E_{z\mid s}[q(a\mid s,z)]`$. For a forward-KL loss, split $`\log(q/p_\theta)`$ into $`\log(q/\bar q)+\log(\bar q/p_\theta)`$ and take the expectation over $`z`$:
+
+```math
+\mathbb E_{z\mid s}D_{\mathrm{KL}}\bigl(q(\cdot\mid s,z)\Vert p_\theta\bigr)
+=D_{\mathrm{KL}}\bigl(\bar q\Vert p_\theta\bigr)
++\mathbb E_{z\mid s}D_{\mathrm{KL}}\bigl(q(\cdot\mid s,z)\Vert\bar q\bigr).
+\qquad\text{(21.19)}
+```
+
+The second term does not involve the student. It is the mutual information between the action and $`z`$ given $`s`$, and no amount of training reduces it. The best the student can do is make the first term zero, which means $`p_\theta=\bar q`$. With reverse KL, the student instead moves toward the normalized geometric combination of the teachers, as with several teachers in Section 21.4.4. If $`z`$ can be inferred from $`s`$, the mutual information is zero and the student can in principle match the teacher. If $`z`$ contains information absent from $`s`$, the averaged policy may be a poor one.
+
+### Example 21.3: The teacher need not query, but the student must
+
+Return to the hidden obstacle of Chapter 19. One of the two middle cells is blocked, each with probability one half, and the student does not know which. It may go right first or down first and succeed half of the time, or it may query at a cost of 0.1 and then take the open route. Suppose that it always chooses correctly after a query, so querying has expected return $`0.9`$.
+
+During training, tell the teacher which cell is blocked. The teacher naturally takes the open route directly; let its probabilities for the open route, the other route, and the query be $`(0.9,0.05,0.05)`$. The student starts from $`(0.2,0.2,0.6)`$ over right first, down first, and query. Averaging over the two positions of the obstacle gives:
+
+| Policy | Right first | Down first | Query | Expected return |
+|---|---:|---:|---:|---:|
+| Before self-distillation | $`0.200`$ | $`0.200`$ | $`0.600`$ | $`0.740`$ |
+| Optimal student under forward KL | $`0.475`$ | $`0.475`$ | $`0.050`$ | $`0.520`$ |
+| Optimal student under reverse KL | $`0.447`$ | $`0.447`$ | $`0.105`$ | $`0.542`$ |
+
+The teacher takes a good route every time, yet a student that copies it sees its return fall from $`0.74`$ to $`0.52`$. The teacher does not query because it already knows the answer. The student copies the absence of a query without the knowledge that justified it. The coefficient of the query action is $`\log(0.05/0.6)\approx-2.48`$, negative wherever the obstacle is.
+
+A related effect has been observed in training. Yang et al. used Qwen3-VL-8B for multimodal reasoning and found that a self-distilled model refers more and more often to a “reference solution” that it cannot see. Validation accuracy peaked within the first 10–20 steps and then declined [18]. They split the loss into the same two parts as (21.19) and pointed out that the gradient of a single sample also carries noise that varies with $`z`$ and grows with the mutual information.
+
+How can $`z`$ be used without leading the student astray? One option is to let the reward decide the direction and let $`z`$ adjust only the strength. With $`A`$ the group-relative advantage computed from rewards, RLSD sets the coefficient of each token to [18]
+
+```math
+\widetilde A_t=A\left[1-\omega+\omega\,\mathrm{clip}\left(
+\left(\frac{q(a_t\mid s_t,z)}{p_{\mathrm{old}}(a_t\mid s_t)}\right)^{\mathrm{sgn}(A)},
+1-\epsilon_w,\,1+\epsilon_w\right)\right],
+\qquad\text{(21.20)}
+```
+
+where $`0\le\omega\le1`$ and $`0\lt\epsilon_w\lt1`$. The bracket is always positive, so $`\widetilde A_t`$ has the same sign as $`A`$. Every token of a successful response is reinforced, those that agree with $`z`$ more and those that do not less. In Example 21.3, take $`\omega=0.5`$ and $`\epsilon_w=0.2`$, and consider a response that queries and then succeeds, with $`A=1`$. The ratio $`0.05/0.6`$ for the query is clipped to $`0.8`$ and the coefficient is $`0.9`$, so the query is still encouraged. The paper starts $`\omega`$ at 0.5 and lowers it to zero over the first 50 steps. Averaged over five multimodal benchmarks, self-distillation scored 52.49, GRPO 53.86, and RLSD 56.18 [18].
+
+## 21.5 Conventional pretraining and the boundary of RL-derived text objectives
+
+Every post-training operation starts from a pretrained model. Conventional pretraining supplies the initial distribution from which later rollouts are drawn. Its next-token likelihood objective was derived in Section 11.4. SFT changes the examples and the scored positions; filtered SFT changes their distribution according to (21.2). None of these changes introduces a score-function reward update.
 
 Pretraining matters in two ways. Even an excellent verifier cannot reinforce a useful behavior that the initial policy never samples. Conversely, preserving useful language behavior may require an auxiliary likelihood loss during post-training. InstructGPT's PPO-ptx experiments provide a concrete example of mixing pretraining gradients with RL updates [14, Section 3.1].
 
@@ -335,24 +397,24 @@ For a textbook mixture with fixed data and a parameter-independent reward, use t
 -\beta\,\mathbb E_x D_{\mathrm{KL}}(\pi_\theta\Vert\pi_{\mathrm{ref}})
 +\alpha_{\mathrm{ptx}}\,\mathbb E_{(u,v)\sim\mathcal D_{\mathrm{text}}}
 \log\pi_\theta(v\mid u).
-\qquad\text{(20.17)}
+\qquad\text{(21.21)}
 ```
 
 The first term uses model-generated actions; the last uses data-provided targets. Their gradients add, but their sampling distributions and purposes remain distinct. The coefficient, data mixture, and reference are choices, rather than consequences of the phrase “RL fine-tuning.”
 
 RPT, Quiet-STaR, and RLP take another route: they construct rewards directly from prediction of ordinary text [3–5]. [Appendix E](../appendices/rl-pretraining-research.md) explains how they define actions and rewards and where their gradients flow. When reading such experiments, look first at the starting point: improving continued training of an existing model and replacing next-token pretraining from random initialization are two different conclusions.
 
-## 20.6 A disclosed end-to-end case: DeepSeek-R1
+## 21.6 A disclosed end-to-end case: DeepSeek-R1
 
 Why alternate supervised and reinforcement updates if both can improve answers? A disclosed pipeline lets us track which model supplies data and which checkpoint receives each update. The following table organizes these dependencies as reported for DeepSeek-R1 [8, Section 3 and Appendix B.3].
 
 | Stage | Starting point and data source | Update and feedback | Link to the mathematical development |
 |---|---|---|---|
 | Cold start | DeepSeek-V3-Base and curated long-reasoning demonstrations | Supervised token likelihood | 11.4: data targets and action masks |
-| Reasoning RL | Cold-start checkpoint and sampled responses to verifiable tasks | GRPO with rule-based correctness/format feedback and stated auxiliary rewards | 15–17: relative rewards, sampling, and verifier limits |
-| Rejection sampling and SFT | Useful reasoning outputs from the RL checkpoint, combined with non-reasoning data | Curate demonstrations, then train the base model on the combined data | 20.2: acceptance changes response and task distributions |
+| Reasoning RL | Cold-start checkpoint and sampled responses to verifiable tasks | GRPO with rule-based correctness/format feedback and stated auxiliary rewards | 15–18: relative rewards, sampling, verifiers, and exploration |
+| Rejection sampling and SFT | Useful reasoning outputs from the RL checkpoint, combined with non-reasoning data | Curate demonstrations, then train the base model on the combined data | 21.2: acceptance changes response and task distributions |
 | Final RL | The resulting SFT checkpoint and a broader task mixture | Verifiable feedback for reasoning; learned feedback for general helpfulness and safety | 12, 15, 17: different rewards can share a policy-update interface |
-| Distilled smaller models | The same curated reasoning/non-reasoning SFT mixture and the designated Qwen/Llama starting checkpoints | Supervised fine-tuning in the reported distillation experiments | 20.4.1: the teacher underwent RL; the student receives only supervised updates |
+| Distilled smaller models | The same curated reasoning/non-reasoning SFT mixture and the designated Qwen/Llama starting checkpoints | Supervised fine-tuning in the reported distillation experiments | 21.4.1: the teacher underwent RL; the student receives only supervised updates |
 
 The third row deserves the most attention: the RL checkpoint supplies the data, while the base model receives the next supervised update. Continuing to optimize the RL checkpoint and retraining a base checkpoint on its selected outputs are different procedures.
 
@@ -360,7 +422,7 @@ The distilled students in the last row reuse the curated approximately 800k-exam
 
 ### A grid calculation of the phase transition
 
-Let us follow these stages in the grid example. Suppose a reasoning expert generates the three routes with probabilities $`(0.5,0.25,0.25)`$ and binary correctness $`(1,1,0)`$. Rejection sampling yields $`(2/3,1/3,0)`$, as in Example 20.1. A different checkpoint trained on these outputs can acquire that preference between observed routes without executing a reward-gradient update.
+Let us follow these stages in the grid example. Suppose a reasoning expert generates the three routes with probabilities $`(0.5,0.25,0.25)`$ and binary correctness $`(1,1,0)`$. Rejection sampling yields $`(2/3,1/3,0)`$, as in Example 21.1. A different checkpoint trained on these outputs can acquire that preference between observed routes without executing a reward-gradient update.
 
 If the final RL stage gives successful routes scores $`(1,0.8)`$ because the second has an extra cost, the on-policy gradient at probabilities $`(2/3,1/3)`$ is
 
@@ -368,7 +430,7 @@ If the final RL stage gives successful routes scores $`(1,0.8)`$ because the sec
 g=\left(\frac23\left(1-\frac{14}{15}\right),
 \frac13\left(\frac45-\frac{14}{15}\right)\right)
 =\left(\frac{2}{45},-\frac{2}{45}\right).
-\qquad\text{(20.18)}
+\qquad\text{(21.22)}
 ```
 
 This calculation uses a two-route policy after ideal filtering and ignores KL to isolate the reward effect. Success-only imitation preserves the sampled $`2:1`$ ratio; subsequent cost-sensitive RL can change it. This is one reason to alternate the two kinds of update.
@@ -377,11 +439,11 @@ This calculation uses a two-route policy after ideal filtering and ignores KL to
 
 A model report establishes which stages its authors used. Identifying how much each stage contributed also requires a controlled comparison: fix the initial checkpoint, task pool, generation budget, verifier, and final evaluation, and then compare filtered SFT, direct RL, and their combination. If task difficulty is re-filtered separately for each starting model, the intervention changes both initialization and data. If a stronger teacher supplies new demonstrations, their generation cost belongs to the pipeline budget.
 
-Other models use different dependencies. Qwen3 documents long-CoT cold start, reasoning RL, thinking-mode fusion, and general RL, with separate teacher-transfer paths for smaller models [15, Sections 4–5]. DeepSeek-V4 replaces its predecessor's final mixed-RL consolidation with multi-teacher OPD after specialist training; Kimi K3 and MiniMax M4 also disclose specialist-to-generalist OPD [11–13]. Section 20.4 explains the distribution-matching principle behind that change.
+Other models use different dependencies. Qwen3 documents long-CoT cold start, reasoning RL, thinking-mode fusion, and general RL, with separate teacher-transfer paths for smaller models [15, Sections 4–5]. DeepSeek-V4 replaces its predecessor's final mixed-RL consolidation with multi-teacher OPD after specialist training; Kimi K3 and MiniMax M4 also disclose specialist-to-generalist OPD [11–13]. Section 21.4 explains the distribution-matching principle behind that change.
 
 Post-training is thus a set of composable operations. Stating the data source, feedback, and update objective of each step is enough to understand a particular pipeline; the order can be arranged to suit the model and its tasks.
 
-## 20.7 Connecting training computation and inference computation
+## 21.7 Connecting training computation and inference computation
 
 Best-of-N, tree search, and repeated verification can improve the selected answer without changing model weights; Chapter 17 develops these methods. To affect future single-sample behavior, their results must enter training. Successful search outputs can become demonstrations, comparisons can produce preference pairs, or rewards can train the generating policy.
 
@@ -393,12 +455,12 @@ A common cycle is
 \longrightarrow\text{training-signal construction}
 \longrightarrow\text{model update}
 \longrightarrow\text{evaluation}.
-\qquad\text{(20.19)}
+\qquad\text{(21.23)}
 ```
 
 Each step can discard useful information. Keeping only a best answer loses failure patterns. A binary success label loses cost information. Teacher data can transfer teacher blind spots. Using one verifier for both selection and evaluation can conceal verifier overfitting.
 
-### Algorithm 20.2: An explicit training cycle
+### Algorithm 21.2: An explicit training cycle
 
 ```text
 Input: base model, training tasks, separate validation and final test sets,
@@ -419,7 +481,7 @@ Input: base model, training tasks, separate validation and final test sets,
 
 This cycle describes how to organize the experiments. Actual projects also involve data cleaning, optimizers, parallel systems, and architecture choices that require separate study.
 
-## 20.8 Questions and answers
+## 21.8 Questions and answers
 
 **Q: Does training on self-generated data always count as reinforcement learning?**
 
@@ -441,37 +503,47 @@ No. Its purpose can be to combine domain or effort specialists in one general mo
 
 That depends on transfer to no-thought inputs, any additional distillation, and the inference protocol. This is an empirical question, so evaluate thought-enabled and no-thought settings separately.
 
-## 20.9 Exercises and solutions
+**Q: Self-distillation uses reference solutions. How does it differ from SFT on those solutions?**
 
-### Exercise 20.1: Acceptance rate and accepted distribution
+Both the prefixes and the form of supervision differ. SFT asks the model to predict the next token of the reference solution at that solution's own prefixes. In self-distillation, a model that has seen the solution supplies a full distribution at prefixes written by the student, so a student that takes another correct route is not penalized word by word. Both depend on the reference: if it is wrong, or uses information that the problem does not contain, the effect passes to the student.
+
+## 21.9 Exercises and solutions
+
+### Exercise 21.1: Acceptance rate and accepted distribution
 
 Apply acceptance probabilities $`(1,0.5,0)`$ to response probabilities $`(0.5,0.25,0.25)`$. Find the acceptance rate and accepted distribution.
 
 **Solution.** $`Z=0.5+0.125=0.625`$, and the accepted distribution is $`(0.8,0.2,0)`$. Filtering changes the ratio between the two successful routes.
 
-### Exercise 20.2: Task proportions in pooled data
+### Exercise 21.2: Task proportions in pooled data
 
 Tasks A and B are initially equally common, with acceptance rates $`0.8`$ and $`0.2`$. Each receives the same number of generation attempts. What are their proportions in pooled accepted data?
 
 **Solution.** The unnormalized masses are $`(0.4,0.1)`$, hence proportions $`(0.8,0.2)`$. Filtering changes the task marginal too.
 
-### Exercise 20.3: Two teachers that disagree
+### Exercise 21.3: Two teachers that disagree
 
 At one fixed prefix, two equally weighted teachers have distributions $`(0.8,0.2)`$ and $`(0.2,0.8)`$. Find the student minimizing their average reverse KL. Does this justify querying every domain expert for every task?
 
 **Solution.** The unnormalized geometric combination is $`(0.4,0.4)`$, hence the optimum is $`(0.5,0.5)`$. The teachers disagree, and consolidation at this prefix cancels both preferences, so the answer is no. Domain routing is a separate objective that uses only the expert appropriate to the task.
 
-### Exercise 20.4: Clipping the distillation coefficients
+### Exercise 21.4: Clipping the distillation coefficients
 
-In Example 20.2, clip each distillation coefficient to $`[-0.5,0.5]`$. Does the expected binary-logit update still equal the negative local reverse-KL gradient?
+In Example 21.2, clip each distillation coefficient to $`[-0.5,0.5]`$. Does the expected binary-logit update still equal the negative local reverse-KL gradient?
 
 **Solution.** The coefficients become approximately $`(0.4700,-0.5)`$, giving $`0.25(0.4700+0.5)=0.2425`$, rather than $`0.3466`$. Clipping preserves the direction in this example but changes the size of the gradient; in general, the clipped estimate is biased.
 
-### Exercise 20.5: Full gradient or local KL?
+### Exercise 21.5: Full gradient or local KL?
 
 Someone calls on-policy distillation “full gradient descent on KL averaged over the visited-state distribution.” What must be checked?
 
 **Solution.** Determine whether the update differentiates the visited-state distribution or only a local KL on fixed generated prefixes. Also check the sampling snapshot, whether the teacher is frozen, divergence direction, length weighting, and temperature.
+
+### Exercise 21.6: The averaged teacher under two KL directions
+
+At a prefix $`s`$, $`z`$ takes one of two values with equal probability, and the teacher's distributions over two actions are $`(0.8,0.2)`$ and $`(0.4,0.6)`$. Find the optimal student under forward KL and under reverse KL. How low can the forward-KL loss go?
+
+**Solution.** Under forward KL it is the arithmetic mean $`(0.6,0.4)`$. Under reverse KL the unnormalized geometric mean is $`(\sqrt{0.32},\sqrt{0.12})\approx(0.5657,0.3464)`$, which normalizes to about $`(0.620,0.380)`$. The smallest loss is the second term of (21.19), the entropy of $`\bar q`$ minus the average entropy of the two teachers: $`0.6730-(0.5004+0.6730)/2\approx0.0863`$. The loss does not reach zero even when the student has learned all it can.
 
 ## References
 
@@ -492,7 +564,10 @@ The conditional-acceptance derivations, task-weighting counterexample, local dis
 13. MiniMax. **Forge V2.0: Cluster-Scale Agentic RL Systems and Algorithms Behind MiniMax M4.** Official engineering article, 4 December 2026. “RL and MOPD,” “Expert RL,” and “MOPD Consolidation” distinguish expert training from student consolidation and give the sampled-token feedback. [Article](https://www.minimax.io/blog/forge-v2).
 14. Long Ouyang et al. **Training Language Models to Follow Instructions with Human Feedback.** NeurIPS 2022. Section 3.1 describes PPO and the auxiliary pretraining-gradient PPO-ptx variant. [Proceedings](https://proceedings.neurips.cc/paper_files/paper/2022/hash/b1efde53be364a73914f58805a001731-Abstract.html).
 15. Qwen Team. **Qwen3 Technical Report.** arXiv:2505.09388v1. Sections 4–5 distinguish the four-stage flagship recipe from strong-to-weak distillation. [Report](https://arxiv.org/html/2505.09388v1).
+16. Siyan Zhao et al. **Self-Distilled Reasoner: On-Policy Self-Distillation for Large Language Models.** arXiv:2601.18734v2, 5 March 2026. Section 3 defines the self-teacher conditioned on a reference solution; Section 4 and Table 2 compare SFT, GRPO, and OPSD. [Paper](https://arxiv.org/html/2601.18734v2).
+17. Jonas Hübotter et al. **Reinforcement Learning via Self-Distillation.** ICML 2026, PMLR 306; checked version: arXiv:2601.20802v2, 16 February 2026. Section 2 gives the feedback-conditioned self-teacher and its reverse-KL loss; Sections 3–4 report experiments. [Proceedings](https://proceedings.mlr.press/v306/hubotter26a.html); [paper](https://arxiv.org/html/2601.20802v2).
+18. Chenxu Yang et al. **Self-Distilled RLVR.** arXiv:2604.03128v2, 8 April 2026. Section 3 analyzes the degradation caused by privileged information, Section 4 gives RLSD's token weights, and Section 5.2 with Table 2 reports results. [Paper](https://arxiv.org/html/2604.03128v2).
 
 ---
 
-[Previous: Behavior Policies, Asynchronous Sampling, and Training Systems](19-offpolicy-and-systems.md) · [Contents](../README.md) · [Next: Checking Formulas with Finite Examples](21-finite-experiments.md)
+[Previous: Behavior Policies, Asynchronous Sampling, and Training Systems](20-offpolicy-and-systems.md) · [Contents](../README.md) · [Next: Checking Formulas with Finite Examples](22-finite-experiments.md)

@@ -407,7 +407,7 @@ Furthermore, $`\pi^*(D\mid R)\approx0.936621`$. Therefore,
 
 which agrees with the response-level solution (12.7).
 
-The two calculations agree because the transitions of this tree are deterministic: choosing the actions chooses the whole response. An agent interacting with a stochastic environment cannot choose the environment's transition probabilities, so complete environment trajectories cannot be treated as freely selectable responses to which (12.7) applies. Chapter 18 develops the appropriate interaction model.
+The two calculations agree because the transitions of this tree are deterministic: choosing the actions chooses the whole response. An agent interacting with a stochastic environment cannot choose the environment's transition probabilities, so complete environment trajectories cannot be treated as freely selectable responses to which (12.7) applies. Chapter 19 develops the appropriate interaction model.
 
 ## 12.7 What changes when feedback comes from AI?
 
@@ -455,9 +455,9 @@ Such a score can be used in two ways. One is to freeze the evaluator and use $`R
 
 ### 12.7.3 Conditions and limits
 
-As the example shows, a judge can rely only on the evidence supplied to it. A coherent assessment cannot establish a hidden fact, run an omitted test, or prove every intermediate reasoning step. AI judgments can also depend on presentation order and verbosity [5,9]. Useful controls include reversing pair order, checking current-policy outputs with independent humans or program tests, and tracking judge errors separately from policy reward. Chapter 22 develops the evaluation loop.
+As the example shows, a judge can rely only on the evidence supplied to it. A coherent assessment cannot establish a hidden fact, run an omitted test, or prove every intermediate reasoning step. AI judgments can also depend on presentation order and verbosity [5,9]. Useful controls include reversing pair order, checking current-policy outputs with independent humans or program tests, and tracking judge errors separately from policy reward. Chapter 23 develops the evaluation loop.
 
-The Gemma 3 report gives an example of combining several kinds of feedback. Its RL is based on improved versions of BOND, WARM, and WARP, with human, code-execution, and mathematics feedback [13]. Two further kinds of averaging appear here: WARM averages reward-model weights, and WARP averages the weights of reward-optimized policies, whereas (12.13) averages an evaluator's verdicts. Chapter 20 explains the selection and distillation principles that such methods share.
+The Gemma 3 report gives an example of combining several kinds of feedback. Its RL is based on improved versions of BOND, WARM, and WARP, with human, code-execution, and mathematics feedback [13]. Two further kinds of averaging appear here: WARM averages reward-model weights, and WARP averages the weights of reward-optimized policies, whereas (12.13) averages an evaluator's verdicts. Chapter 21 explains the selection and distillation principles that such methods share.
 
 ## 12.8 Algorithm: Constructing rewards from comparisons
 

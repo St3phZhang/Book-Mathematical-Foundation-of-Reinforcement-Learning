@@ -1,12 +1,12 @@
 # 大模型训练中的强化学习：数学原理与算法
 
-《Mathematical Foundations of Reinforcement Learning》独立中文补充教材，第 11—22 章。
+《Mathematical Foundations of Reinforcement Learning》独立中文补充教材，第 11—23 章。
 
 **适合谁。** 学过原书前十章，或者已经熟悉 MDP、Bellman 方程、时序差分学习、策略梯度、基线、actor–critic 和重要性采样的读者。不需要训练过大模型。
 
 **学什么。** 语言模型逐个生成 token，每一步都在按概率做选择，所以可以看成一个策略。那么奖励从哪里来？优势怎么估计？数据来自旧策略时怎样更新？多轮调用工具时，功劳又该算给哪一步？本教材沿着这些问题，推导 PPO、DPO、RLOO、GRPO 及其后续变体，再讲可验证奖励、工具智能体、异步训练、蒸馏和评估。每章从一个问题出发，先写清目标和估计器，再给出手算例子、算法、问答和带解答的习题。
 
-**讲到哪里为止。** 本教材讲文本语言模型主流训练流程的核心机制。多模态与扩散语言模型、机器人控制、博弈式的偏好学习、带安全约束的 RL，以及自博弈式的自动出题，没有专门展开。
+**讲到哪里为止。** 本教材讲文本语言模型主流训练流程的核心机制。多模态与扩散语言模型、机器人控制、博弈式的偏好学习和带安全约束的 RL 没有专门展开；无标签奖励和自己出题只作选读介绍。
 
 **从哪里开始。** 直接读[第 11 章](chapters/11-language-model-as-policy.md)即可。想先复习，可以重读原书第 9—10 章。只关心某个方向时，按下面的[阅读路线](#三条阅读路线)选章节。
 
@@ -23,13 +23,14 @@
 | 13 | [从优势估计到 PPO 与 RLHF](chapters/13-ppo-rlhf.md) | 怎样为每个 token 估计优势，又怎样重复使用同一批轨迹而不让策略走得太远？回答很长时价值模型还靠得住吗？ |
 | 14 | [训练流程中的直接偏好优化](chapters/14-direct-preference-optimization.md) | 能否跳过奖励模型，直接用偏好数据更新策略？这样做依赖哪些假设？ |
 | 15 | [从 REINFORCE 到 RLOO 与 GRPO](chapters/15-reinforce-rloo-grpo.md) | 独立基线、组中心化、标准化和裁剪分别怎样改变梯度估计？ |
-| 16 | [长回答的目标与稳定性](chapters/16-stable-reasoning-optimization.md) | 回答长短不一时，加权、筛选、裁剪和概率比的定义怎样影响更新？策略的熵为什么会一路下降？ |
-| 17 | [可验证奖励、过程监督与探索](chapters/17-verifiable-rewards-and-exploration.md) | 验证器、过程标签、奖励塑形和搜索各能带来什么信息？训练中怎样发现并限制奖励投机？ |
-| 18 | [多轮工具智能体的强化学习](chapters/18-multiturn-agent-rl.md) | 历史、工具返回的观测、成本和跨轮的信用分配怎样进入策略梯度？ |
-| 19 | [行为策略、异步采样与训练系统](chapters/19-offpolicy-and-systems.md) | 数据来自哪个策略？重要性采样和 V-trace 能修正哪些差异？MoE 的路由变了怎么办？ |
-| 20 | [预训练、自训练、强化学习与蒸馏](chapters/20-pretraining-distillation.md) | 在真实的训练流程里，筛选、强化学习和教师蒸馏怎样前后衔接？ |
-| 21 | [用有限算例核对公式](chapters/21-finite-experiments.md) | 公式和梯度估计能不能用小例子独立验证？两种方法终点相同，路径也相同吗？ |
-| 22 | [评估真实的语言模型](chapters/22-evaluation.md) | 成功率、偏好胜率和奖励模型分别该怎样评估？怎样在给定预算下公平地比较两种方法，又怎样预测更大预算下的结果？ |
+| 16 | [长回答的目标与稳定性](chapters/16-stable-reasoning-optimization.md) | 回答长短不一时，加权、筛选、裁剪和概率比的定义怎样影响更新？ |
+| 17 | [可验证奖励、过程监督与搜索](chapters/17-verifiable-rewards-and-search.md) | 验证器、过程标签、奖励塑形和搜索各能带来什么信息？ |
+| 18 | [让训练持续有效：探索、熵与奖励投机](chapters/18-exploration-entropy-and-reward-hacking.md) | 采不到成功的回答怎么办？策略的熵为什么会一路下降？训练中怎样发现并限制奖励投机？ |
+| 19 | [多轮工具智能体的强化学习](chapters/19-multiturn-agent-rl.md) | 历史、工具返回的观测、成本和跨轮的信用分配怎样进入策略梯度？ |
+| 20 | [行为策略、异步采样与训练系统](chapters/20-offpolicy-and-systems.md) | 数据来自哪个策略？重要性采样和 V-trace 能修正哪些差异？MoE 的路由变了怎么办？ |
+| 21 | [预训练、自训练、强化学习与蒸馏](chapters/21-pretraining-distillation.md) | 在真实的训练流程里，筛选、强化学习和教师蒸馏怎样前后衔接？没有更强的教师时，模型能教自己吗？ |
+| 22 | [用有限算例核对公式](chapters/22-finite-experiments.md) | 公式和梯度估计能不能用小例子独立验证？两种方法终点相同，路径也相同吗？ |
+| 23 | [评估真实的语言模型](chapters/23-evaluation.md) | 成功率、偏好胜率和奖励模型分别该怎样评估？怎样在给定预算下公平地比较两种方法，又怎样预测更大预算下的结果？ |
 
 ### 附录
 
@@ -42,11 +43,11 @@
 
 ## 三条阅读路线
 
-1. **完整学习：** 学完原书第 1—10 章，再依次读第 11—22 章。
-2. **偏好学习与 RLHF：** 复习原书第 9—10 章，然后读第 11—14、19、22 章。想进一步比较各种偏好损失，再读附录 F。
-3. **推理与工具智能体：** 读第 11—13、15—22 章，遇到直接偏好损失时回头看第 14 章。
+1. **完整学习：** 学完原书第 1—10 章，再依次读第 11—23 章。
+2. **偏好学习与 RLHF：** 复习原书第 9—10 章，然后读第 11—14、20、23 章。想进一步比较各种偏好损失，再读附录 F。
+3. **推理与工具智能体：** 读第 11—13、15—23 章，遇到直接偏好损失时回头看第 14 章。
 
-正文中标有“选读”的段落和附录 E、F 可以先跳过，基本不影响后面的章节。第 21.5.2 节会用到第 19 章选读的 V-trace，读到时再回看即可。
+正文中标有“选读”的段落和附录 E、F 可以先跳过，基本不影响后面的章节。第 22.5.2 节会用到第 20 章选读的 V-trace，读到时再回看即可。
 
 ## 贯穿算例：网格命令、回答与工具动作
 
@@ -69,7 +70,7 @@ python3 LLM-RL-Supplement/examples/toy_text_grid.py --check --plot --output /tmp
 
 程序只依赖 NumPy，画图时另需 Matplotlib；不需要 GPU，也不下载模型。它用精确枚举和有限差分核对正文公式，并在三个候选回答上比较 KL 正则策略优化与 DPO。
 
-仓库里存有一份运行结果：[数值报告](../examples/results/report.json)、[训练数据](../examples/results/training.csv)和[收敛图](../examples/results/convergence.svg)。怎样解读见[第 21 章](chapters/21-finite-experiments.md)，检查项目见[附录 D](appendices/validation-and-reproducibility.md)。
+仓库里存有一份运行结果：[数值报告](../examples/results/report.json)、[训练数据](../examples/results/training.csv)和[收敛图](../examples/results/convergence.svg)。怎样解读见[第 22 章](chapters/22-finite-experiments.md)，检查项目见[附录 D](appendices/validation-and-reproducibility.md)。
 
 ## 生成连续阅读版
 

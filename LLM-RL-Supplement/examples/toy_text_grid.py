@@ -213,13 +213,13 @@ def check_assertions() -> dict:
     checked("ppo_positive_advantage", surrogate(1.5, 2), 2.4)
     checked("ppo_negative_advantage", surrogate(0.5, -2), -1.6)
 
-    # Ch20: group centering cancels a shared no-think log-score.
+    # Ch21: group centering cancels a shared no-think log-score.
     scores = np.array([-1.0, -2.0, -3.0])
     for baseline in (-1.5, -2.5):
         gain = scores - baseline
         checked(f"shared_reward_baseline_cancels_{baseline}", gain - gain.mean(), [1, 0, -1])
 
-    # Ch18's hidden-obstacle interaction, differentiated independently.
+    # Ch19's hidden-obstacle interaction, differentiated independently.
     alpha, eta = math.log(0.4 / 0.6), math.log(0.8 / 0.2)
     def agent_return(v):
         p, q = sigmoid(float(v[0])), sigmoid(float(v[1]))
@@ -245,7 +245,7 @@ def check_assertions() -> dict:
     checked("constant_length_expected_gradient", np.mean(batch_sums / 6.0, axis=0), [1 / 6, 1 / 2])
     checked("random_length_expected_gradient", np.mean(batch_sums / lengths[:, None], axis=0), [1 / 2, 1 / 2])
 
-    # Ch19: correcting only the last action leaves the prefix distribution old.
+    # Ch20: correcting only the last action leaves the prefix distribution old.
     behavior_prefix = np.array([0.9, 0.1])
     target_prefix = np.array([0.1, 0.9])
     branch_reward = np.array([0.0, 1.0])
@@ -253,12 +253,12 @@ def check_assertions() -> dict:
     checked("trajectory_ratio_corrects_prefix_distribution",
             behavior_prefix @ ((target_prefix / behavior_prefix) * branch_reward), 0.9)
 
-    # Ch20: log of per-task acceptance and mean success are distinct objectives.
+    # Ch21: log of per-task acceptance and mean success are distinct objectives.
     before, after = np.array([0.9, 0.1]), np.array([0.5, 0.25])
     checked("mean_log_acceptance_improves", float(np.log(after).mean() > np.log(before).mean()), 1.0)
     checked("mean_success_can_decrease", [before.mean(), after.mean()], [0.5, 0.375])
 
-    # Ch21: enumerate binomial counts to check the combinatorial estimator's
+    # Ch23: enumerate binomial counts to check the combinatorial estimator's
     # expectation, instead of substituting an empirical success rate.
     n, k, success = 5, 2, 0.3
     expected_pass = 0.0
