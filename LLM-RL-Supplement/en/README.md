@@ -1,6 +1,6 @@
 # Reinforcement Learning for Language Models: Mathematical Principles and Algorithms
 
-An independent English supplement to *Mathematical Foundations of Reinforcement Learning*, Chapters 11–21.
+An independent English supplement to *Mathematical Foundations of Reinforcement Learning*, Chapters 11–22.
 
 **Who it is for.** Readers who have studied the original book's ten chapters, or who already know MDPs, Bellman equations, temporal-difference learning, policy gradients, baselines, actor-critic methods, and importance sampling. No experience in training large models is needed.
 
@@ -26,7 +26,8 @@ The supplement was written independently with AI assistance; it is not written o
 | 18 | [Reinforcement learning for multi-turn tool-using agents](chapters/18-multiturn-agent-rl.md) | How do histories, tool observations, costs, and credit across turns enter the policy gradient? |
 | 19 | [Behavior policies, asynchronous sampling, and training systems](chapters/19-offpolicy-and-systems.md) | Which policy generated the data, and which differences can importance sampling and V-trace correct? |
 | 20 | [Pretraining, self-training, reinforcement learning, and distillation](chapters/20-pretraining-distillation.md) | How do filtering, reinforcement learning, and teacher distillation fit together in real training pipelines? |
-| 21 | [From hand calculations to credible experimental conclusions](chapters/21-experiments-and-evaluation.md) | How can we check the formulas and compare two methods fairly under a stated budget? |
+| 21 | [Checking formulas with finite examples](chapters/21-finite-experiments.md) | Can formulas and gradient estimates be verified independently on a small example? If two methods share an end point, do they share a path? |
+| 22 | [Evaluating actual language models](chapters/22-evaluation.md) | How should success rates, preference win rates, and reward models each be evaluated? How can two methods be compared fairly under a stated budget? |
 
 ### Appendices
 
@@ -39,9 +40,9 @@ The supplement was written independently with AI assistance; it is not written o
 
 ## Three reading routes
 
-1. **Complete course:** study Chapters 1–10 of the original book, then read Chapters 11–21 in order.
-2. **Preference learning and RLHF:** review original Chapters 9–10, then read Chapters 11–14, 19, and 21. Continue with Appendix F to compare further preference losses.
-3. **Reasoning and tool agents:** read Chapters 11–13 and 15–21, returning to Chapter 14 when direct preference losses come up.
+1. **Complete course:** study Chapters 1–10 of the original book, then read Chapters 11–22 in order.
+2. **Preference learning and RLHF:** review original Chapters 9–10, then read Chapters 11–14, 19, and 22. Continue with Appendix F to compare further preference losses.
+3. **Reasoning and tool agents:** read Chapters 11–13 and 15–22, returning to Chapter 14 when direct preference losses come up.
 
 Passages marked "Optional" and Appendices E and F can be skipped at first with little effect on later chapters. Section 21.5.2 refers back to the optional V-trace material in Chapter 19, which you can read at that point.
 
@@ -66,7 +67,7 @@ python3 LLM-RL-Supplement/examples/toy_text_grid.py --check --plot --output /tmp
 
 The program depends only on NumPy, plus Matplotlib for plotting. It needs no GPU and downloads no model. It checks formulas from the text by exact enumeration and finite differences, and compares KL-regularized policy optimization with DPO on three candidate responses.
 
-The repository includes one set of results: the [numerical report](../examples/results/report.json), [training values](../examples/results/training.csv), and [convergence plot](../examples/results/convergence.svg). [Chapter 21](chapters/21-experiments-and-evaluation.md) explains how to read them, and [Appendix D](appendices/validation-and-reproducibility.md) lists the checks.
+The repository includes one set of results: the [numerical report](../examples/results/report.json), [training values](../examples/results/training.csv), and [convergence plot](../examples/results/convergence.svg). [Chapter 21](chapters/21-finite-experiments.md) explains how to read them, and [Appendix D](appendices/validation-and-reproducibility.md) lists the checks.
 
 ## Building the continuous edition
 

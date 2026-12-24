@@ -64,7 +64,7 @@ Many details lie between a formula in a paper and its code. Checking the followi
 4. Write the return or advantage estimator, including every stop-gradient operation.
 5. Expand ratios, clipping, KL terms, and denominators. State whether each statistic is per response, per task group, per microbatch, per worker, or global.
 6. Separate the one-update mathematical objective from the data-refresh loop and the approximations introduced by distributed execution.
-7. Evaluate on independent tasks under an explicit compute budget, as described in Chapter 21.
+7. Evaluate on independent tasks under an explicit compute budget, as described in Chapter 22.
 
 For example, two implementations can use the same clipped token objective while one divides by the token count of each response and the other by that of the whole batch. Both are called GRPO, but their parameters may follow different average update directions. Chapter 16 gives a finite example of this effect; Chapter 19 explains how worker-level reductions can introduce it.
 

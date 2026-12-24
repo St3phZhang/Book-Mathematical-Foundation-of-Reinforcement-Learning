@@ -1,6 +1,6 @@
 # 大模型训练中的强化学习：数学原理与算法
 
-《Mathematical Foundations of Reinforcement Learning》独立中文补充教材，第 11—21 章。
+《Mathematical Foundations of Reinforcement Learning》独立中文补充教材，第 11—22 章。
 
 **适合谁。** 学过原书前十章，或者已经熟悉 MDP、Bellman 方程、时序差分学习、策略梯度、基线、actor–critic 和重要性采样的读者。不需要训练过大模型。
 
@@ -26,7 +26,8 @@
 | 18 | [多轮工具智能体的强化学习](chapters/18-multiturn-agent-rl.md) | 历史、工具返回的观测、成本和跨轮的信用分配怎样进入策略梯度？ |
 | 19 | [行为策略、异步采样与训练系统](chapters/19-offpolicy-and-systems.md) | 数据来自哪个策略？重要性采样和 V-trace 能修正哪些差异？ |
 | 20 | [预训练、自训练、强化学习与蒸馏](chapters/20-pretraining-distillation.md) | 在真实的训练流程里，筛选、强化学习和教师蒸馏怎样前后衔接？ |
-| 21 | [从手算到可信的实验结论](chapters/21-experiments-and-evaluation.md) | 怎样核对公式？怎样在给定预算下公平地比较两种方法？ |
+| 21 | [用有限算例核对公式](chapters/21-finite-experiments.md) | 公式和梯度估计能不能用小例子独立验证？两种方法终点相同，路径也相同吗？ |
+| 22 | [评估真实的语言模型](chapters/22-evaluation.md) | 成功率、偏好胜率和奖励模型分别该怎样评估？怎样在给定预算下公平地比较两种方法？ |
 
 ### 附录
 
@@ -39,9 +40,9 @@
 
 ## 三条阅读路线
 
-1. **完整学习：** 学完原书第 1—10 章，再依次读第 11—21 章。
-2. **偏好学习与 RLHF：** 复习原书第 9—10 章，然后读第 11—14、19、21 章。想进一步比较各种偏好损失，再读附录 F。
-3. **推理与工具智能体：** 读第 11—13、15—21 章，遇到直接偏好损失时回头看第 14 章。
+1. **完整学习：** 学完原书第 1—10 章，再依次读第 11—22 章。
+2. **偏好学习与 RLHF：** 复习原书第 9—10 章，然后读第 11—14、19、22 章。想进一步比较各种偏好损失，再读附录 F。
+3. **推理与工具智能体：** 读第 11—13、15—22 章，遇到直接偏好损失时回头看第 14 章。
 
 正文中标有“选读”的段落和附录 E、F 可以先跳过，基本不影响后面的章节。第 21.5.2 节会用到第 19 章选读的 V-trace，读到时再回看即可。
 
@@ -66,7 +67,7 @@ python3 LLM-RL-Supplement/examples/toy_text_grid.py --check --plot --output /tmp
 
 程序只依赖 NumPy，画图时另需 Matplotlib；不需要 GPU，也不下载模型。它用精确枚举和有限差分核对正文公式，并在三个候选回答上比较 KL 正则策略优化与 DPO。
 
-仓库里存有一份运行结果：[数值报告](../examples/results/report.json)、[训练数据](../examples/results/training.csv)和[收敛图](../examples/results/convergence.svg)。怎样解读见[第 21 章](chapters/21-experiments-and-evaluation.md)，检查项目见[附录 D](appendices/validation-and-reproducibility.md)。
+仓库里存有一份运行结果：[数值报告](../examples/results/report.json)、[训练数据](../examples/results/training.csv)和[收敛图](../examples/results/convergence.svg)。怎样解读见[第 21 章](chapters/21-finite-experiments.md)，检查项目见[附录 D](appendices/validation-and-reproducibility.md)。
 
 ## 生成连续阅读版
 

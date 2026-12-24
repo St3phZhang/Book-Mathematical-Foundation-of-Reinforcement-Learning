@@ -37,7 +37,7 @@ Starting from the same reference policy, the program also runs 3,000 steps of ex
 \pi^*=(0.7989726093,\;0.1469627985,\;0.0540645922).
 ```
 
-Why do the two methods reach the same answer? The conditions here are ideal: the preference probabilities equal the population probabilities of the Bradley–Terry model, every pair of responses is compared, and the policy can represent any distribution over the three responses with all entries positive. With finite preference data or a less expressive policy, the two will generally separate. Even in this example they take different paths to the end point, as the [training record](../../examples/results/training.csv) and [convergence plot](../../examples/results/convergence.svg) show. [Chapter 21](../chapters/21-experiments-and-evaluation.md) gives the derivation and discussion.
+Why do the two methods reach the same answer? The conditions here are ideal: the preference probabilities equal the population probabilities of the Bradley–Terry model, every pair of responses is compared, and the policy can represent any distribution over the three responses with all entries positive. With finite preference data or a less expressive policy, the two will generally separate. Even in this example they take different paths to the end point, as the [training record](../../examples/results/training.csv) and [convergence plot](../../examples/results/convergence.svg) show. [Chapter 21](../chapters/21-finite-experiments.md) gives the derivation and discussion.
 
 ## D.3 Checking the text
 
@@ -93,7 +93,7 @@ Use `--language cn` for the Chinese edition. `--revision` sets the version that 
 
 ## D.5 What has not been reproduced
 
-This supplement runs only the small calculations above; it trains no real language model. The model performance figures quoted in the text come from the original papers or official reports and were not reproduced on the same hardware and data. The course projects in Chapter 21 are exercises for the reader and have no ready-made results.
+This supplement runs only the small calculations above; it trains no real language model. The model performance figures quoted in the text come from the original papers or official reports and were not reproduced on the same hardware and data. The course projects in Chapter 22 are exercises for the reader and have no ready-made results.
 
 Records of the writing and checking process are kept in [a fixed version of the repository](https://github.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/tree/1fe13736df0d3858ccce77b954c44172607cdf63/LLM-RL-Supplement).
 

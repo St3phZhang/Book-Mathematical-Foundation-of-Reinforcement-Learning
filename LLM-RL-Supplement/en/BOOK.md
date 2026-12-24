@@ -1,6 +1,6 @@
 # Reinforcement Learning for Language Models: Mathematical Principles and Algorithms
 
-An independent supplement to *Mathematical Foundations of Reinforcement Learning*, Chapters 11–21.
+An independent supplement to *Mathematical Foundations of Reinforcement Learning*, Chapters 11–22.
 
 English edition. Independently written with AI assistance; not an official continuation written or endorsed by the original author.
 
@@ -22,7 +22,8 @@ This reading edition includes every chapter, worked exercises, notation, an algo
 - [Chapter 18: Reinforcement Learning for Multi-Turn Tool-Using Agents](#chapter-18)
 - [Chapter 19: Behavior Policies, Asynchronous Sampling, and Training Systems](#chapter-19)
 - [Chapter 20: Pretraining, Self-Training, Reinforcement Learning, and Distillation](#chapter-20)
-- [Chapter 21: From Hand Calculations to Credible Experimental Conclusions](#chapter-21)
+- [Chapter 21: Checking Formulas with Finite Examples](#chapter-21)
+- [Chapter 22: Evaluating Actual Language Models](#chapter-22)
 - [Appendix A: Notation and terminology](#notation)
 - [Appendix B: Training mechanisms and a guide to reading implementations](#algorithms)
 - [Appendix C: Source guide](#sources)
@@ -1024,7 +1025,7 @@ Such a score can be used in two ways. One is to freeze the evaluator and use $`R
 
 ### 12.7.3 Conditions and limits
 
-As the example shows, a judge can rely only on the evidence supplied to it. A coherent assessment cannot establish a hidden fact, run an omitted test, or prove every intermediate reasoning step. AI judgments can also depend on presentation order and verbosity [5,9]. Useful controls include reversing pair order, checking current-policy outputs with independent humans or program tests, and tracking judge errors separately from policy reward. Chapter 21 develops the evaluation loop.
+As the example shows, a judge can rely only on the evidence supplied to it. A coherent assessment cannot establish a hidden fact, run an omitted test, or prove every intermediate reasoning step. AI judgments can also depend on presentation order and verbosity [5,9]. Useful controls include reversing pair order, checking current-policy outputs with independent humans or program tests, and tracking judge errors separately from policy reward. Chapter 22 develops the evaluation loop.
 
 The Gemma 3 report gives an example of combining several kinds of feedback. Its RL is based on improved versions of BOND, WARM, and WARP, with human, code-execution, and mathematics feedback [13]. Two further kinds of averaging appear here: WARM averages reward-model weights, and WARP averages the weights of reward-optimized policies, whereas (12.13) averages an evaluator's verdicts. Chapter 20 explains the selection and distillation principles that such methods share.
 
@@ -3816,7 +3817,7 @@ Write the verifier's analysis as $`z_j\sim g_\psi(\cdot\mid x,y,\mathcal I)`$, w
 
 With independent draws from the same fixed verifier, the Monte Carlo variance of the average is $`1/M`$ of that of one draw. Averaging reduces only random fluctuation. It leaves in place any misconception shared by all the analyses, and a longer criticism does not make the alleged error real.
 
-For example, a critic may reject **D R STOP** because it wrongly believes that R must precede D. If it repeats that criticism every time, the result is a very stable wrong reward. In the grid task, executing the commands exposes the mistake. Natural-language proofs offer no such convenient check, so the proof and the criticism need separate assessment. Chapter 21 returns to the distinction between reward-model calibration and downstream policy evaluation.
+For example, a critic may reject **D R STOP** because it wrongly believes that R must precede D. If it repeats that criticism every time, the result is a very stable wrong reward. In the grid task, executing the commands exposes the mistake. Natural-language proofs offer no such convenient check, so the proof and the criticism need separate assessment. Chapter 22 returns to the distinction between reward-model calibration and downstream policy evaluation.
 
 Textual criticism has other uses. It can become an observation for the next agent turn, or information available to a teacher during distillation. Those uses change the information flow, and their learning objectives appear in Chapters 18 and 20. Merely saving a criticism alongside a scalar reward does not give the policy token-level supervision.
 
@@ -4202,7 +4203,7 @@ Output: trained policy and an explicit inference sampling/search configuration
 
 Two points are easy to get wrong. The first is to treat reaching the generation limit as generating EOS. Whether the former counts as a failure, an unfinished attempt, or an external truncation is decided by the task definition, and the masks should implement that rule. The second is to assume that a group with zero task reward has no effect: if the objective includes KL, entropy, or process-reward terms, the group still contributes gradients.
 
-Evaluation should distinguish three quantities: single-response success, the probability that at least one candidate is correct within a fixed budget, and the probability that the scorer finally selects a correct answer. The last two vary with the number of candidates, so comparisons must use the same budget. Chapter 21 derives the finite-sample pass@k estimator used in code-generation evaluation [6].
+Evaluation should distinguish three quantities: single-response success, the probability that at least one candidate is correct within a fixed budget, and the probability that the scorer finally selects a correct answer. The last two vary with the number of candidates, so comparisons must use the same budget. Chapter 22 derives the finite-sample pass@k estimator used in code-generation evaluation [6].
 
 Higher single-response accuracy is also different from wider coverage of correct solutions under repeated sampling. Studies of RLVR have compared both measurements before and after training [8]; their conclusions are limited to the models, tasks, and budgets tested.
 
@@ -4286,7 +4287,7 @@ Run MCTS twice on the same fixed model, using more simulations in the second run
 3. Wang et al. *Math-Shepherd: Verify and Reinforce LLMs Step-by-step without Human Annotations*. ACL 2024, pp. 9426–9439, DOI: 10.18653/v1/2024.acl-long.510. [Published paper](https://aclanthology.org/2024.acl-long.510/). Automatic labels, reranking, and process PPO are in Sections 3.3–3.5 of the preprint: [arXiv:2312.08935v2](https://arxiv.org/html/2312.08935v2).
 4. Ng, A. Y., Harada, D., and Russell, S. *Policy Invariance under Reward Transformations: Theory and Application to Reward Shaping*. ICML, 1999. [Author-hosted paper](https://aima.cs.berkeley.edu/~russell/papers/icml99-shaping.pdf).
 5. Silver et al. *Mastering the Game of Go without Human Knowledge*. Nature **550**, 354–359, 2017. [DOI](https://doi.org/10.1038/nature24270) and [accessible paper copy](https://ai6034.mit.edu/wiki/images/Nature24270_AlphaGoZero.pdf). The Methods section describes PUCT and backup; our text-prefix example is a single-agent adaptation.
-6. Chen et al. *Evaluating Large Language Models Trained on Code*. arXiv:2107.03374v2, 2021, Section 2.1 and Appendix A. Source of the pass@k estimator developed in Chapter 21. [Versioned paper](https://arxiv.org/html/2107.03374v2).
+6. Chen et al. *Evaluating Large Language Models Trained on Code*. arXiv:2107.03374v2, 2021, Section 2.1 and Appendix A. Source of the pass@k estimator developed in Chapter 22. [Versioned paper](https://arxiv.org/html/2107.03374v2).
 7. Gao, L., Schulman, J., and Hilton, J. *Scaling Laws for Reward Model Overoptimization*. ICML 2023. Controlled proxy- and reference-model experiments using PPO and best-of-N. [Published paper](https://proceedings.mlr.press/v202/gao23h.html).
 8. Yue et al. *Does Reinforcement Learning Really Incentivize Reasoning Capacity in LLMs Beyond the Base Model?*. arXiv:2504.13837v4, 23 October 2025. Empirical comparisons of reasoning coverage at different sampling budgets. [Versioned paper](https://arxiv.org/html/2504.13837v4).
 9. Qwen Team. *QwQ-32B: Embracing the Power of Reinforcement Learning*. 6 March 2025, “Reinforcement Learning”. Verifiable reasoning feedback followed by general RL. [Official article](https://qwenlm.github.io/blog/qwq-32b/).
@@ -5770,7 +5771,7 @@ For m = 0, ..., M-1:
     Evaluate success, coverage, and diversity on validation tasks.
 ```
 
-The two initializations produce different optimization paths and should be reported as experimental settings. Validation results may guide the iteration count and other choices. Keep a separate final test set for evaluating the selected procedure after these choices are fixed; Section 21.7.3 explains the distinction.
+The two initializations produce different optimization paths and should be reported as experimental settings. Validation results may guide the iteration count and other choices. Keep a separate final test set for evaluating the selected procedure after these choices are fixed; Section 22.2.3 explains the distinction.
 
 <a id="chapter-20--204-distillation-learning-a-teachers-behavior"></a>
 
@@ -6139,17 +6140,17 @@ The conditional-acceptance derivations, task-weighting counterexample, local dis
 
 ---
 
-[Previous: Behavior Policies, Asynchronous Sampling, and Training Systems](#chapter-19) · [Contents](#contents) · [Next: From Hand Calculations to Credible Experimental Conclusions](#chapter-21)
+[Previous: Behavior Policies, Asynchronous Sampling, and Training Systems](#chapter-19) · [Contents](#contents) · [Next: Checking Formulas with Finite Examples](#chapter-21)
 
 ---
 
 <a id="chapter-21"></a>
 
-<a id="chapter-21--chapter-21-from-hand-calculations-to-credible-experimental-conclusions"></a>
+<a id="chapter-21--chapter-21-checking-formulas-with-finite-examples"></a>
 
-# Chapter 21: From Hand Calculations to Credible Experimental Conclusions
+# Chapter 21: Checking Formulas with Finite Examples
 
-> The preceding chapters derived many formulas. This chapter asks how to test them experimentally and how to interpret the results. The first half (Sections 21.2–21.6) checks formulas in a small environment where every outcome can be enumerated, and shows what a finite example can establish. The second half (from Section 21.7) turns to the evaluation of actual language models. By the end, you should be able to distinguish mathematical identities, properties of estimators, optimization results in finite models, and empirical claims about large models, and to design comparisons that change one mechanism at a time.
+> The preceding chapters derived many formulas. This chapter tests them in a small environment where every outcome can be enumerated: it compares the end points and paths of two optimization procedures, checks the expectation of gradient estimators, and then examines termination, truncation, and off-policy corrections. By the end, you should be able to distinguish mathematical identities, properties of estimators, and optimization results in finite models, and to say what a numerical check establishes. The evaluation of actual language models is left to Chapter 22.
 
 <a id="chapter-21--211-motivating-question-what-does-an-increasing-reward-show"></a>
 
@@ -6159,7 +6160,7 @@ Suppose that training raises the mean reward from 0.5 to 0.8. What have we learn
 
 Derivations and large-scale experiments each answer part of the question. A derivation gives a conclusion with specified conditions: for example, a leave-one-out baseline preserves the expected gradient under independent on-policy sampling. The final success rate of a complex system has to be measured. Conversely, a higher benchmark score tells us that the whole system performs better, while the bias of its gradient estimator is still a matter for derivation or enumeration.
 
-We therefore proceed in two steps. We first check formulas in a small environment where every outcome can be enumerated, gradually adding sampling, trajectory boundaries, and task variation. We then discuss how to report success rates for actual models and how to evaluate answers that have no standard solution. At each step, we identify what an experiment measures before deciding what conclusions it supports.
+We therefore proceed in two steps. This chapter checks formulas in a small environment where every outcome can be enumerated, gradually adding sampling and trajectory boundaries. How to report success rates for actual models, and how to evaluate answers that have no standard solution, is the subject of Chapter 22. At each step, we identify what an experiment measures before deciding what conclusions it supports.
 
 <a id="chapter-21--212-what-the-accompanying-experiment-does"></a>
 
@@ -6172,9 +6173,9 @@ python3 -m pip install -r LLM-RL-Supplement/examples/requirements.txt
 python3 LLM-RL-Supplement/examples/toy_text_grid.py --check --plot --output /tmp/llm-rl-grid-results
 ```
 
-The outputs are `report.json`, `training.csv`, and, when plotting is enabled, `convergence.svg`. Saved results are available in [examples/results](https://github.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/tree/main/LLM-RL-Supplement/examples/results). The script does not download a model or call an external inference service [6].
+The outputs are `report.json`, `training.csv`, and, when plotting is enabled, `convergence.svg`. Saved results are available in [examples/results](https://github.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/tree/main/LLM-RL-Supplement/examples/results). The script does not download a model or call an external inference service [1].
 
-The experiment checks mathematical expressions and finite-policy optimization. It contains no Transformer, natural-language generalization, GPU communication, learned reward model, or realistic long response, and an update on the plot does not correspond to a fixed amount of computation in a real system. Which algorithm is faster or better on actual LLMs must be evaluated separately, using the methods from Section 21.7 onward.
+The experiment checks mathematical expressions and finite-policy optimization. It contains no Transformer, natural-language generalization, GPU communication, learned reward model, or realistic long response, and an update on the plot does not correspond to a fixed amount of computation in a real system. Which algorithm is faster or better on actual LLMs must be evaluated separately, using the methods of Chapter 22.
 
 <a id="chapter-21--213-experiment-1-kl-regularized-policy-optimization-and-population-dpo"></a>
 
@@ -6259,7 +6260,7 @@ The reported learning rate applies to this mean loss. Since $`\log\pi_i-\log\pi_
 \qquad\text{(21.5)}
 ```
 
-where $`e_i`$ is the unit vector indexed by $`i`$. Both methods now have explicit gradients that can be checked without automatic differentiation. At the optimum (21.1), $`\Delta_{ij}=R_i-R_j`$, so every pair's predicted probability equals its true comparison probability and the population DPO loss is minimized. This is the correspondence established in Chapter 14 and the original DPO paper [3].
+where $`e_i`$ is the unit vector indexed by $`i`$. Both methods now have explicit gradients that can be checked without automatic differentiation. At the optimum (21.1), $`\Delta_{ij}=R_i-R_j`$, so every pair's predicted probability equals its true comparison probability and the population DPO loss is minimized. This is the correspondence established in Chapter 14 and the original DPO paper [2].
 
 <a id="chapter-21--2132-results-of-the-supplied-run"></a>
 
@@ -6271,7 +6272,7 @@ where $`e_i`$ is the unit vector indexed by $`i`$. Both methods now have explici
 | Exact policy gradient, 3,000 updates | 0.79897261 | 0.14696280 | 0.05406459 |
 | Population DPO, 3,000 updates | 0.79897261 | 0.14696280 | 0.05406459 |
 
-Both methods use learning rate 0.3 and start from the reference policy. The numbers come from the accompanying script [6].
+Both methods use learning rate 0.3 and start from the reference policy. The numbers come from the accompanying script [1].
 
 The endpoints agree. Do the paths agree as well? The first step already answers the question. At initialization, (21.3) gives ascent direction $`(0.375,-0.0625,-0.3125)`$. Negating (21.5) and averaging the three pairs instead gives approximately $`(0.203952,0,-0.203952)`$. These vectors are not parallel: DPO initially leaves the second logit unchanged, while the reward objective decreases it. What agrees in the table is the optimum; the same learning rate, or the same single update, represents different progress in the two methods.
 
@@ -6310,7 +6311,7 @@ For example, $`(A,B,C,C)`$ has probability $`(1/2)(1/4)^3=1/128`$. Its rewards a
 | Leave-one-out baseline, RLOO | 0.12500000 | Equal |
 | Normalization by within-group standard deviation | 0.20562897 | Scale and weighting have changed |
 
-The last row isolates the standardized group advantage used in GRPO, without PPO clipping, KL regularization, or length normalization. The script uses the population standard deviation within each group and assigns zero advantage when that standard deviation is zero [6].
+The last row isolates the standardized group advantage used in GRPO, without PPO clipping, KL regularization, or length normalization. The script uses the population standard deviation within each group and assigns zero advantage when that standard deviation is zero [1].
 
 For this one-input, binary-reward example, the standardized expected gradient has the same direction as the original gradient, as if only the learning rate had changed. With several inputs or reward levels, however, different groups can receive different scaling. Their relative contributions then change, and standardization can no longer be treated as a learning-rate adjustment.
 
@@ -6330,7 +6331,7 @@ In the first two experiments, every response was complete and the sampling polic
 
 ### 21.5.1 Boundary conditions for GAE
 
-Consider a trajectory segment with rewards $`(0,1)`$ and value estimates $`(0.4,0.7)`$. Set $`\gamma=1`$ and $`\lambda=0.9`$. The GAE recurrence from Chapter 13 can then be evaluated by hand [4].
+Consider a trajectory segment with rewards $`(0,1)`$ and value estimates $`(0.4,0.7)`$. Set $`\gamma=1`$ and $`\lambda=0.9`$. The GAE recurrence from Chapter 13 can then be evaluated by hand [3].
 
 If the second step truly terminates the task, its successor value is zero. Hence
 
@@ -6367,13 +6368,13 @@ Now consider data from another policy, using the two-action example in Chapter 1
 \qquad\text{(21.9)}
 ```
 
-Capping these weights at one changes the unnormalized weighted mean to 0.2. The V-trace fixed-point policy is a separate object. With cap one, its mass is proportional to $`\min(\mu,\pi)=(0.4,0.2)`$, which normalizes to $`(2/3,1/3)`$. Its one-step value is $`1/3`$. The first quantity is a clipped reward estimate and the second is the value of an effective policy; they must not be interchanged. The V-trace fixed-point result also requires the tabular representation and stationary-policy assumptions explained in Chapter 19 [5].
+Capping these weights at one changes the unnormalized weighted mean to 0.2. The V-trace fixed-point policy is a separate object. With cap one, its mass is proportional to $`\min(\mu,\pi)=(0.4,0.2)`$, which normalizes to $`(2/3,1/3)`$. Its one-step value is $`1/3`$. The first quantity is a clipped reward estimate and the second is the value of an effective policy; they must not be interchanged. The V-trace fixed-point result also requires the tabular representation and stationary-policy assumptions explained in Chapter 19 [4].
 
 <a id="chapter-21--216-what-the-mathematical-checks-establish"></a>
 
 ## 21.6 What the mathematical checks establish
 
-The supplied script performs 33 checks, covering formulas from the preceding chapters as well as the three experiments above. They include two finite-difference gradient comparisons, stationarity at the analytic optimum, expectations of RLOO and the self-inclusive mean baseline at three group sizes, GAE boundaries, PPO clipping for both advantage signs, cancellation of a common baseline in a shared-parameter reward, and the multi-turn example's gradient. Additional checks cover baseline variance, a random-length denominator, prefix-distribution corrections, distinct acceptance objectives, and binomial enumeration for pass@k [6].
+The supplied script performs 33 checks, covering formulas from the preceding chapters as well as the three experiments above. They include two finite-difference gradient comparisons, stationarity at the analytic optimum, expectations of RLOO and the self-inclusive mean baseline at three group sizes, GAE boundaries, PPO clipping for both advantage signs, cancellation of a common baseline in a shared-parameter reward, and the multi-turn example's gradient. Additional checks cover baseline variance, a random-length denominator, prefix-distribution corrections, distinct acceptance objectives, and binomial enumeration for pass@k [1].
 
 All 33 checks pass. The largest absolute error is approximately $`1.08\times10^{-10}`$ and comes from numerical finite differences. Passing them shows that these specific expressions and examples agree with one another. Whether a stochastic training procedure converges, or whether a production implementation is correct, requires its own analysis and tests.
 
@@ -6385,224 +6386,9 @@ When you implement an algorithm yourself, a useful order of verification is:
 4. Construct deliberate failure cases involving zero probabilities, zero standard deviation, truncation, and incomplete support.
 5. Carry established results to larger models while tracking the new sources of error.
 
-<a id="chapter-21--217-reporting-success-rates-when-answers-can-be-checked"></a>
+<a id="chapter-21--217-questions-and-answers"></a>
 
-## 21.7 Reporting success rates when answers can be checked
-
-From here on we consider actual models. There are far too many possible responses to enumerate, so we must estimate from samples. This section concerns tasks whose answers can be checked automatically, such as mathematics and programming problems. Judging one response is easy; reporting one overall number is harder. How many attempts does the success rate allow? What budget was used? Did the problems take part in model selection? How reliable is the difference between two models?
-
-<a id="chapter-21--2171-pass1-passk-and-answer-selection"></a>
-
-### 21.7.1 pass@1, pass@k, and answer selection
-
-For a fixed input, suppose each independent generation succeeds with probability $`p`$. The probability that at least one of $`k`$ generations succeeds is
-
-```math
-\mathrm{pass}@k=1-(1-p)^k.
-\qquad\text{(21.10)}
-```
-
-This measures whether the candidate set contains a successful answer. A deployed system must also select an answer. If its selector cannot identify the successful candidate, the actual delivered-answer success rate can be lower. Report candidate coverage and the result of the selection procedure separately.
-
-In practice $`p`$ is unknown. If $`n`$ responses are sampled for a problem and $`c`$ succeed, a commonly used estimator is [1]
-
-```math
-\widehat{\mathrm{pass}@k}
-=1-\frac{\binom{n-c}{k}}{\binom nk},\qquad n\geq k.
-\qquad\text{(21.11)}
-```
-
-The ratio is the fraction of ways to choose $`k`$ of the $`n`$ responses that contain only failures. Subtracting it from one gives the fraction containing at least one success. If $`n-c\lt k`$, no all-failure subset exists and the numerator is zero.
-
-**Why is this an unbiased estimator of (21.10)?** Fix the problem and generation protocol. Let $`X_i`$ indicate success of response $`i`$, with $`X_1,\ldots,X_n`$ independently distributed as $`\mathrm{Bernoulli}(p)`$. For an index set $`S`$ of size $`k`$, the all-failure indicator is
-
-```math
-I_S=\prod_{i\in S}(1-X_i),\qquad
-\mathbb E[I_S]=(1-p)^k.
-```
-
-Average $`I_S`$ over all $`\binom nk`$ subsets. Its observed value is exactly $`\binom{n-c}{k}/\binom nk`$. By linearity of expectation, (21.11) therefore has expectation $`1-(1-p)^k`$. The subsets overlap, but independence *between subsets* is unnecessary for this mean calculation. Independence of the original generation outcomes supplies the product expectation.
-
-The argument no longer applies when the outputs are not generated independently: for example, when they come from a search whose branches constrain one another, cross-sample deduplication, a changing policy, or a procedure that stops after success. The combinatorial expression still describes subset coverage of the observed candidate set, but it need not be an unbiased estimate for $`k`$ fresh independent generations.
-
-Success probabilities also differ across problems, so compute the metric for each problem before averaging. Suppose half the problems always succeed and half always fail. Average pass@1 and average pass@2 both equal 0.5. Substituting the mean single-sample probability into (21.10) would incorrectly give pass@2 equal to 0.75.
-
-<a id="chapter-21--example-211-combinatorial-estimate-versus-direct-substitution"></a>
-
-### Example 21.1: Combinatorial estimate versus direct substitution
-
-For $`n=10`$, $`c=2`$, and $`k=3`$, (21.11) gives $`1-56/120\approx0.5333`$. Substituting the empirical success probability $`0.2`$ into (21.10) gives $`0.488`$. These are different finite-sample estimators, so a report should state which one it uses.
-
-<a id="chapter-21--2172-a-success-rate-needs-a-specified-budget"></a>
-
-### 21.7.2 A success rate needs a specified budget
-
-More samples or more tool calls often raise the success rate. A report should therefore record generations per problem, generated tokens, tool calls, verifier cost, timeouts, and total elapsed time. Which quantity to hold fixed depends on the question.
-
-| Controlled quantity | Question addressed |
-|---|---|
-| Samples per problem | What is the success rate for the same number of attempts? |
-| Total generated tokens | What quality is obtained within the same output budget? |
-| Total FLOPs | How efficiently is computation used, including generation, training, and reward evaluation where applicable? |
-| Elapsed time and hardware | How efficient is the complete training system in time? |
-| Deployment latency or cost | What answer quality is available within the intended operating budget? |
-
-Training compute and inference compute should be reported separately. Additional inference effort can change the comparison, and search is a resource expenditure. Snell et al. study how to allocate test-time compute for particular models and tasks, treating the budget as an explicit condition of the comparison [2]. How far test-time compute can substitute for a larger model also depends on such conditions.
-
-<a id="chapter-21--2173-training-reward-verification-and-generalization"></a>
-
-### 21.7.3 Training reward, verification, and generalization
-
-Training reward can also rise because the policy has found weaknesses in its reward model or verifier; Chapter 17 gave an explicit example of how verifier error changes the optimization direction. Independent evaluation should therefore examine exact or near duplication with training data, whether the verifier covers the task requirements, and whether timeouts or formatting failures were improperly removed.
-
-Separate training, validation, and final test data by their roles. Use validation data to choose checkpoints, prompts, decoding budgets, hyperparameters, and the next training round, as in Chapter 20. Then freeze the selected model and inference protocol before evaluating on the final test set. Once a test result influences these choices, that data set has participated in model selection and no longer provides an untouched final evaluation. Repeated selection can favor configurations that happen to score well on the finite evaluation sample, even when those examples never enter a gradient update. Cawley and Talbot analyze this source of selection bias [9]. Report the selection procedure and its budget together with the final test results.
-
-When comparing models, use the same test problems and consistent inference protocols where possible. Retain both models' outcomes for every problem and analyze the paired differences. Repeated generation measures generation variability. Multiple independent training runs are needed to investigate variability from training. These are different sources of uncertainty. Agarwal et al. likewise emphasize reporting uncertainty from finite evaluation data and training runs in their analysis of deep RL evaluation [8].
-
-Such variability is often estimated with the bootstrap, which resamples the existing data with replacement and observes how a statistic changes [7]. The key choice is the sampling unit. For a bootstrap over problems, resample each problem together with all its associated generations. Treating every generation as an independent new problem would discard the shared difficulty of those outputs. When reporting an interval, specify whether it represents variation in sampled problems, generated answers, or training seeds.
-
-<a id="chapter-21--example-212-a-paired-comparison"></a>
-
-### Example 21.2: A paired comparison
-
-On 100 common problems, both models answer 60 correctly, only A answers 10 correctly, only B answers 20 correctly, and neither answers the remaining 10 correctly. A and B have success rates 0.70 and 0.80, with difference 0.10. Define
-
-```math
-d_x=\mathbf1\{\text{B succeeds on }x\}
--\mathbf1\{\text{A succeeds on }x\}.
-```
-
-There are 20 values of $`1`$, 10 values of $`-1`$, and 70 values of $`0`$. A paired problem bootstrap resamples complete problem records and recomputes $`\bar d`$. Resampling A's and B's outcomes separately would lose the information about which problems are easy for both models and which only one can solve.
-
-This measures the uncertainty from drawing a different set of problems. If the test problems are fixed and the question concerns repeated-generation variability, fresh generations or an explicit generation model are required.
-
-<a id="chapter-21--218-evaluating-without-a-standard-answer-judges-reward-models-and-agents"></a>
-
-## 21.8 Evaluating without a standard answer: judges, reward models, and agents
-
-When a model explains a concept or converses with a user, there is often no program that can decide whether the answer is correct, so we rely on people or models as judges. Judges make mistakes, and a policy may exploit them. This section therefore begins by asking what a score measures. How should a preference win rate be interpreted? Which tests should a reward model pass before we rely on it? We end with agent tasks: even when a final state can be checked, we must also ask whether success can be repeated and whether the measurement remained intact.
-
-<a id="chapter-21--2181-open-ended-answers-what-does-a-preference-win-rate-measure"></a>
-
-### 21.8.1 Open-ended answers: What does a preference win rate measure?
-
-A common evaluation compares two answers to the same held-out prompt, hides model identity, randomizes presentation order, and asks independent judges to apply a declared rubric. InstructGPT evaluates human preferences over outputs; its result is conditional on its prompt and labeler distributions [10]. Human judgment and AI judgment both require a stated evaluation protocol.
-
-Let $`N`$ be the number of prompt-level comparisons, $`W`$ the wins of the new policy, and $`T`$ the ties. A tie-adjusted score is
-
-```math
-\widehat w=\frac{W+\tfrac12T}{N}.
-\qquad\text{(21.12)}
-```
-
-For 100 prompts with 55 wins, 20 ties, and 25 losses, $`\widehat w=0.65`$. This number says how strongly the new policy is favored under the chosen rubric and tie convention; how likely its claims are to be true is a separate question. If several judges score one prompt, first specify how their judgments are aggregated, and retain that prompt as the cluster when estimating uncertainty. Report tie rate and agreement rather than hiding disagreements inside one average.
-
-An AI judge additionally requires its model/version, rubric, visible evidence, decoding settings, and answer-order protocol. A generative judge can inspect reasoning or execute tools, as Chapter 12 explains, but it still makes mistakes. Position, verbosity, and self-preference biases have been documented for LLM judges [11]. Reversing answer order and auditing a stratified human sample help detect such effects; the audited sample should cover the kinds of tasks the judge will actually handle.
-
-<a id="chapter-21--example-can-rubric-criteria-be-averaged"></a>
-
-### Example: Can rubric criteria be averaged?
-
-In the grid task, score (i) reaching the goal, (ii) respecting the blocked cell, and (iii) reporting tool use accurately. Suppose an answer receives $`(1,0,1)`$. The arithmetic mean is $`2/3`$, while a task definition requiring all three conditions gives zero. Averaging the criteria changes the intended objective. Report critical failures separately, alongside aggregate preference, cost, refusal behavior, and task completion, so that one total score does not hide them.
-
-<a id="chapter-21--2182-a-reward-model-needs-three-distinct-evaluations"></a>
-
-### 21.8.2 A reward model needs three distinct evaluations
-
-A reward model can classify stored preference pairs correctly and still rank newly generated candidates poorly. Optimizing a policy against it changes the answers it sees again. RewardBench 2 studies the empirical relationship between static reward-model evaluation and performance in candidate selection and RLHF training [12]. The same progression suggests three layers of evaluation:
-
-| Evaluation | Fixed inputs and measured result | Question left for the next step |
-|---|---|---|
-| Held-out feedback prediction | Unseen comparisons or rubric labels; agreement, calibration where probabilities are claimed, and domain-specific errors | Is it reliable on outputs outside this data distribution? |
-| Candidate selection | Fixed candidate sets, generator, and sampling budget; independently evaluated quality of the selected answer | What is the quality after RL changes the generator? |
-| Policy optimization | Matched starting policy, task mixture, update budget, and stopping rule; independently evaluated outputs across checkpoints | Does the advantage persist for other policies, tasks, or budgets? |
-
-For example, compare reward models A and B on the *same* candidate sets before changing any policy. Then train from the same initial policy with each reward, while keeping generation and scoring budgets explicit. Evaluate with a separate procedure. If model A wins the static classification test but loses after optimization, examine which high-reward failures the policy discovered. Those outputs are the finding, and must not be removed from the test.
-
-Independent evaluation must provide information beyond the training score. A renamed copy of the training judge with the same rubric, data, and blind spots offers little such information. Useful complementary checks include executable tests hidden from the policy, human assessment of sampled outputs, direct inspection of generated artifacts, and requirements that the training verifier did not measure.
-
-Agent tasks make the distinction especially concrete. An agent may alter an artifact, a test process, or an accessible scoring file. Verify the requested end state and the integrity of the measurement, then classify task failures, tool failures, and evaluator failures separately. Anthropic's reward-hacking studies use modified training conditions to investigate these risks [13].
-
-Putting these points together, a complete reward-model evaluation can proceed as follows:
-
-```text
-Freeze a policy checkpoint, task split, candidate budget, and evaluation rubric.
-Preserve all attempts, including malformed outputs and operational failures.
-Score candidates with the training reward and an independent outcome procedure.
-Examine disagreements and high-reward failures by domain.
-Compare selected answers and post-training policies under matched budgets.
-Use validation disagreements to revise training; keep final test outcomes untouched.
-```
-
-For multi-domain or multi-teacher training, inspect each domain and effort level in addition to the weighted aggregate. Otherwise, a larger weight on easy tasks can hide a regression in a difficult domain. The task weights discussed in Chapter 20 are part of how an aggregate score should be read.
-
-<a id="chapter-21--2183-can-an-agent-succeed-repeatedly"></a>
-
-### 21.8.3 Can an agent succeed repeatedly?
-
-Section 21.7.1 asked whether at least one of $`k`$ attempts succeeds. An agent that must carry out a task repeatedly needs to succeed every time. Under independent, identically configured attempts with success probability $`p`$, the probability that at least one of $`k`$ attempts succeeds is $`1-(1-p)^k`$, while the probability that *all* $`k`$ attempts succeed is
-
-```math
-P(\text{all }k\text{ attempts succeed})=p^k.
-\qquad\text{(21.13)}
-```
-
-At $`p=0.8`$ and $`k=5`$, these are $`0.99968`$ and $`0.32768`$. When reliable repeated execution matters, report the second quantity. Across heterogeneous tasks, compute each task's statistic before averaging; $`(\mathbb E p)^k`$ generally differs from $`\mathbb E[p^k]`$. Shared caches, adaptive retries, or changing external services also break the independence assumption, and the formula no longer applies.
-
-To make the evaluation reproducible, record the environment snapshot, tool schemas, initial files and state, reset procedure, user simulator if any, and agent harness. Compare the resulting artifacts and action traces, not only the final text. Also report turn counts, generated tokens, latency, timeout rate, and the treatment of failed infrastructure calls. The distinction between termination and truncation matters here too: a partially collected training trajectory should not be counted directly as a failed task at evaluation, whereas a deployment deadline can be genuine termination.
-
-To measure behavioral variability, repeat generation on a fixed task/environment configuration. To measure robustness to task conditions, vary the environment in a declared way and keep that variation in the sampling unit. A training-system improvement should finally be assessed by time and total resources needed to reach a specified independent quality level, connecting the system analysis in Chapter 19 with this chapter's evaluation design.
-
-<a id="chapter-21--219-a-course-project-with-increasing-complexity"></a>
-
-## 21.9 A course project with increasing complexity
-
-The following four stages are for you to carry out. They start from the supplied experiment, and each stage adds only a few new difficulties.
-
-<a id="chapter-21--stage-1-an-enumerable-model"></a>
-
-### Stage 1: An enumerable model
-
-Begin with three responses. Vary the reward, reference probabilities, $`\beta`$, preference noise, and comparison graph. Determine when the closed-form KL optimum, population DPO optimum, and finite-sample solution agree. This stage identifies changes to the objective itself.
-
-<a id="chapter-21--stage-2-a-complete-token-prefix-tree"></a>
-
-### Stage 2: A complete token-prefix tree
-
-Allow longer strings of `R/D/L/U/STOP` commands generated by a softmax at each prefix. Start with separate parameters for each prefix, then introduce parameter sharing. Compare response-level REINFORCE, RLOO, and token-level value baselines. Record the true expected gradient, variance, success rate, and termination distribution.
-
-<a id="chapter-21--stage-3-partially-observed-interaction"></a>
-
-### Stage 3: Partially observed interaction
-
-Add the hidden obstacle and query action from Chapter 18. Record tool costs, query frequency, and actions after the observation. Then deliberately make two mistakes: count tool observations as policy actions, or treat a collection cutoff as terminal. Predict the consequences first and check them experimentally; these are negative controls.
-
-<a id="chapter-21--stage-4-an-actual-small-language-model"></a>
-
-### Stage 4: An actual small language model
-
-Hold the training data, verifier, budget, and evaluation protocol fixed while introducing a small autoregressive model. New issues include tokenization, format drift, long answers, generalization from incorrect prefixes, and numerical differences between training and inference. Record behavior probabilities and model versions as discussed in Chapter 19.
-
-<a id="chapter-21--algorithm-211-an-interpretable-algorithm-comparison"></a>
-
-### Algorithm 21.1: An interpretable algorithm comparison
-
-```text
-Fix training, validation, and final test splits, initialization, reward/verifier,
-reference policy, and total budget.
-Choose a comparison that changes one mechanism, such as response-length division.
-Record the same sampling, updating, and evaluation fields for both conditions.
-Use a small example to predict the change in weighting.
-Use validation results for model and protocol selection; record the selection budget.
-Freeze the selected models and protocols, then compare them on the final test set.
-Report means, variability, costs, and anomalous trajectories.
-Check whether the improvement persists under independent verification and a fixed budget.
-Limit conclusions to the models, tasks, and sampling conditions actually tested.
-```
-
-<a id="chapter-21--2110-questions-and-answers"></a>
-
-## 21.10 Questions and answers
+## 21.7 Questions and answers
 
 **Q: What is the value of a small example if it cannot represent a real model?**
 
@@ -6612,17 +6398,9 @@ An independently known answer helps identify sign errors, changes in normalizati
 
 No. The experiment deliberately satisfies population Bradley–Terry preferences, complete comparison coverage, and a realizable policy. Chapter 14 explains the differences when these assumptions fail.
 
-**Q: Can zero-variance GRPO groups be excluded from the compute budget because their reward advantages are zero?**
+<a id="chapter-21--218-exercises-and-solutions"></a>
 
-No. Generation and verification have already consumed resources. Zero reward advantages remove the group's reward-policy term; KL regularization or other auxiliary terms may still contribute gradients. Filtering may increase the information in each retained update, but an efficiency comparison must count discarded groups as well.
-
-**Q: If pass@64 improves while pass@1 falls, has the model improved?**
-
-Candidate coverage and single-sample quality have changed differently. Whether the change serves the task depends on the deployment budget and the availability of a reliable selector. Report both metrics and the selection procedure.
-
-<a id="chapter-21--2111-exercises-and-solutions"></a>
-
-## 21.11 Exercises and solutions
+## 21.8 Exercises and solutions
 
 <a id="chapter-21--exercise-211-shifting-and-scaling-rewards"></a>
 
@@ -6640,29 +6418,29 @@ Why should a finite-difference check avoid a PPO clipping kink?
 
 **Solution.** There may be no unique ordinary derivative at the kink. Left and right differences can follow different branches. First check derivatives inside each smooth region, then check boundary function values and the chosen derivative or generalized-gradient convention separately.
 
-<a id="chapter-21--exercise-213-computing-the-passk-estimate"></a>
+<a id="chapter-21--exercise-213-a-missing-comparison-edge"></a>
 
-### Exercise 21.3: Computing the pass@k estimate
-
-Evaluate (21.11) for $`n=5`$, $`c=1`$, and $`k=2`$.
-
-**Solution.** The answer is $`1-\binom42/\binom52=1-6/10=0.4`$.
-
-<a id="chapter-21--exercise-214-do-faster-updates-mean-faster-training"></a>
-
-### Exercise 21.4: Do faster updates mean faster training?
-
-An algorithm reduces time per optimizer update by 20%, but needs twice as many generated answers to obtain the same number of usable groups. Is total training necessarily faster?
-
-**Solution.** No. Account for generation, verification, optimization, waiting, and retries, including which operations overlap. Reporting only optimizer-update time can omit the dominant cost.
-
-<a id="chapter-21--exercise-215-a-missing-comparison-edge"></a>
-
-### Exercise 21.5: A missing comparison edge
+### Exercise 21.3: A missing comparison edge
 
 Remove every preference comparison involving $`y_C`$ from the finite-candidate experiment. Can its relative probability still be uniquely determined?
 
 **Solution.** No. Comparisons between $`y_A`$ and $`y_B`$ constrain their log-probability ratio. They do not identify the total probability assigned to this connected component relative to $`y_C`$. Connectivity of the comparison graph or an additional constraint is required.
+
+<a id="chapter-21--exercise-214-a-different-group-size"></a>
+
+### Exercise 21.4: A different group size
+
+Change the group size of Experiment 2 from $`K=4`$ to $`K=2`$. How many ordered groups must be enumerated? What is the first component of the expected gradient for RLOO and for the self-inclusive mean baseline?
+
+**Solution.** There are $`3^2=9`$ ordered groups. RLOO still gives $`0.125`$. The self-inclusive mean baseline carries the factor $`(K-1)/K=1/2`$ and gives $`0.0625`$. The smaller the group, the further this factor is from 1.
+
+<a id="chapter-21--exercise-215-boundary-conditions-with-full-returns"></a>
+
+### Exercise 21.5: Boundary conditions with full returns
+
+In the example of Section 21.5.1, change $`\lambda`$ to 1 and keep everything else. Compute $`\widehat A_1`$ for true termination and for a truncated collection window.
+
+**Solution.** With true termination, $`\delta_1=\delta_2=0.3`$, so $`\widehat A_1=0.6`$, which equals the return $`1`$ minus $`V(s_1)=0.4`$. With truncation, $`\delta_2=1+0.5-0.7=0.8`$, so $`\widehat A_1=1.1`$, which equals the bootstrapped return $`1.5`$ minus $`0.4`$. The difference $`0.5`$ is exactly the bootstrap value at the boundary.
 
 <a id="chapter-21--references"></a>
 
@@ -6670,23 +6448,321 @@ Remove every preference comparison involving $`y_C`$ from the finite-candidate e
 
 All examples in this chapter are teaching constructions; numerical values come from the supplied code and data.
 
-1. Mark Chen et al. **Evaluating Large Language Models Trained on Code.** arXiv:2107.03374v2, 14 July 2021. Section 2 introduces the combinatorial pass@k estimator. [Paper](https://arxiv.org/abs/2107.03374v2).
-2. Charlie Snell, Jaehoon Lee, Kelvin Xu, and Aviral Kumar. **Scaling LLM Test-Time Compute Optimally can be More Effective than Scaling Model Parameters.** arXiv:2408.03314v1, 6 August 2024. Test-time compute allocation and comparisons with model scaling. [Paper](https://arxiv.org/html/2408.03314v1).
-3. Rafael Rafailov et al. **Direct Preference Optimization: Your Language Model is Secretly a Reward Model.** NeurIPS 2023; arXiv:2305.18290v3, 29 July 2024. The reward-policy transformation and preference objective; see Chapter 14 for their assumptions. [Paper](https://arxiv.org/abs/2305.18290v3).
-4. John Schulman et al. **High-Dimensional Continuous Control Using Generalized Advantage Estimation.** ICLR 2016; arXiv:1506.02438v6, 20 October 2018. The GAE estimator and value-based temporal-difference construction. [Paper](https://arxiv.org/abs/1506.02438v6).
-5. Lasse Espeholt et al. **IMPALA: Scalable Distributed Deep-RL with Importance Weighted Actor-Learner Architectures.** ICML 2018, PMLR 80:1407–1416. Section 4 defines V-trace; the fixed-point analysis identifies the effect of clipped importance weights. [Proceedings](https://proceedings.mlr.press/v80/espeholt18a.html).
-6. This supplement's experimental implementation: [toy_text_grid.py](https://github.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/blob/main/LLM-RL-Supplement/examples/toy_text_grid.py); full numerical results: [report.json](https://github.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/blob/main/LLM-RL-Supplement/examples/results/report.json); optimization sequences: [training.csv](https://github.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/blob/main/LLM-RL-Supplement/examples/results/training.csv).
-7. Bradley Efron. **Bootstrap Methods: Another Look at the Jackknife.** *The Annals of Statistics* 7(1):1–26, 1979. The primary paper for bootstrap estimation. [Publication](https://doi.org/10.1214/aos/1176344552).
-8. Rishabh Agarwal, Max Schwarzer, Pablo Samuel Castro, Aaron Courville, and Marc G. Bellemare. **Deep Reinforcement Learning at the Edge of the Statistical Precipice.** NeurIPS 2021; arXiv:2108.13264v4, 5 January 2022. Uncertainty reporting and evaluation with finite training runs. [Paper](https://arxiv.org/abs/2108.13264v4).
-9. Gavin C. Cawley and Nicola L. C. Talbot. **On Over-fitting in Model Selection and Subsequent Selection Bias in Performance Evaluation.** *Journal of Machine Learning Research* 11(70):2079–2107, 2010. Sections 4–5 analyze overfitting to model-selection criteria and the resulting evaluation bias. [Publication](https://www.jmlr.org/papers/v11/cawley10a.html); [paper](https://www.jmlr.org/papers/volume11/cawley10a/cawley10a.pdf).
-10. Long Ouyang et al. **Training Language Models to Follow Instructions with Human Feedback.** NeurIPS 2022. Sections 3–4 describe training, prompt/labeler distributions, and held-out human evaluation. [Proceedings](https://proceedings.neurips.cc/paper_files/paper/2022/hash/b1efde53be364a73914f58805a001731-Abstract.html).
-11. Lianmin Zheng et al. **Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena.** NeurIPS 2023 Datasets and Benchmarks. The paper examines position, verbosity, and self-enhancement biases and agreement with human judgments. [Proceedings](https://proceedings.neurips.cc/paper_files/paper/2023/hash/91f18a1287b398d378ef22505bf41832-Abstract-Datasets_and_Benchmarks.html).
-12. Saumya Malik et al. **RewardBench 2: Advancing Reward Model Evaluation.** ICLR 2026; arXiv:2506.01937. Evaluates reward-model accuracy and its relationship to best-of-N selection and PPO training in the tested settings. [Proceedings](https://proceedings.iclr.cc/paper_files/paper/2026/hash/ea4fe0a56d02c93401902b5b4c6b12da-Abstract-Conference.html); [paper](https://arxiv.org/abs/2506.01937).
-13. Anthropic. **Natural Emergent Misalignment from Reward Hacking.** Official research article, 21 November 2025; **Training a Misaligned Reward Seeker.** Official research report, 2026. These studies train models in vulnerable environments to investigate the consequences of reward hacking. [2025 article](https://www.anthropic.com/research/emergent-misalignment-reward-hacking); [2026 report](https://alignment.anthropic.com/2026/reward-seeker/).
+1. This supplement's experimental implementation: [toy_text_grid.py](https://github.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/blob/main/LLM-RL-Supplement/examples/toy_text_grid.py); full numerical results: [report.json](https://github.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/blob/main/LLM-RL-Supplement/examples/results/report.json); optimization sequences: [training.csv](https://github.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/blob/main/LLM-RL-Supplement/examples/results/training.csv).
+2. Rafael Rafailov et al. **Direct Preference Optimization: Your Language Model is Secretly a Reward Model.** NeurIPS 2023; arXiv:2305.18290v3, 29 July 2024. The reward-policy transformation and preference objective; see Chapter 14 for their assumptions. [Paper](https://arxiv.org/abs/2305.18290v3).
+3. John Schulman et al. **High-Dimensional Continuous Control Using Generalized Advantage Estimation.** ICLR 2016; arXiv:1506.02438v6, 20 October 2018. The GAE estimator and value-based temporal-difference construction. [Paper](https://arxiv.org/abs/1506.02438v6).
+4. Lasse Espeholt et al. **IMPALA: Scalable Distributed Deep-RL with Importance Weighted Actor-Learner Architectures.** ICML 2018, PMLR 80:1407–1416. Section 4 defines V-trace; the fixed-point analysis identifies the effect of clipped importance weights. [Proceedings](https://proceedings.mlr.press/v80/espeholt18a.html).
 
 ---
 
-[Previous: Pretraining, Self-Training, Reinforcement Learning, and Distillation](#chapter-20) · [Contents](#contents)
+[Previous: Pretraining, Self-Training, Reinforcement Learning, and Distillation](#chapter-20) · [Contents](#contents) · [Next: Evaluating Actual Language Models](#chapter-22)
+
+---
+
+<a id="chapter-22"></a>
+
+<a id="chapter-22--chapter-22-evaluating-actual-language-models"></a>
+
+# Chapter 22: Evaluating Actual Language Models
+
+> Chapter 21 could enumerate every outcome, so its answers were computed. An actual model has far too many possible responses to enumerate. We can only sample, and every number carries its own measurement conditions. This chapter first explains how to report success rates for tasks that can be checked automatically, then how to judge answers without a standard solution. It next treats the evaluation of reward models and agents, and ends with a course project that leads from the small example to an actual model.
+
+<a id="chapter-22--221-motivating-question-70-or-80-which-model-is-better"></a>
+
+## 22.1 Motivating question: 70% or 80%, which model is better?
+
+Two reports are in front of us. On the same mathematics test set, model A has a success rate of 70% and model B has 80%. Is B better?
+
+Not necessarily. Perhaps A answers each problem once, while B answers sixteen times and counts a problem as solved if any attempt succeeds. Perhaps B's prompt was tuned repeatedly on these very test problems. Perhaps the test set has only one hundred problems, and the gap would disappear on another hundred. A success rate is one number, but several conditions lie behind it: how many attempts were allowed, how much budget was used, whether the problems took part in model selection, and how uncertain the difference is.
+
+Tasks without a standard answer add another layer, because the score comes from a person or a model that can also be wrong. Section 22.2 treats tasks that can be checked automatically. Section 22.3 discusses preference win rates for open-ended answers. Section 22.4 explains why a reward model used for training needs three evaluations. Section 22.5 asks whether an agent can succeed repeatedly, and Section 22.6 combines the methods of both chapters in a course project.
+
+<a id="chapter-22--222-reporting-success-rates-when-answers-can-be-checked"></a>
+
+## 22.2 Reporting success rates when answers can be checked
+
+We begin with tasks whose answers can be checked automatically, such as mathematics and programming problems. Judging one response is easy; reporting one overall number is harder. We consider the number of attempts, the budget, the data split, and the comparison of two models in turn.
+
+<a id="chapter-22--2221-pass1-passk-and-answer-selection"></a>
+
+### 22.2.1 pass@1, pass@k, and answer selection
+
+For a fixed input, suppose each independent generation succeeds with probability $`p`$. The probability that at least one of $`k`$ generations succeeds is
+
+```math
+\mathrm{pass}@k=1-(1-p)^k.
+\qquad\text{(22.1)}
+```
+
+This measures whether the candidate set contains a successful answer. A deployed system must also select an answer. If its selector cannot identify the successful candidate, the actual delivered-answer success rate can be lower. Report candidate coverage and the result of the selection procedure separately.
+
+In practice $`p`$ is unknown. If $`n`$ responses are sampled for a problem and $`c`$ succeed, a commonly used estimator is [1]
+
+```math
+\widehat{\mathrm{pass}@k}
+=1-\frac{\binom{n-c}{k}}{\binom nk},\qquad n\geq k.
+\qquad\text{(22.2)}
+```
+
+The ratio is the fraction of ways to choose $`k`$ of the $`n`$ responses that contain only failures. Subtracting it from one gives the fraction containing at least one success. If $`n-c\lt k`$, no all-failure subset exists and the numerator is zero.
+
+**Why is this an unbiased estimator of (22.1)?** Fix the problem and generation protocol. Let $`X_i`$ indicate success of response $`i`$, with $`X_1,\ldots,X_n`$ independently distributed as $`\mathrm{Bernoulli}(p)`$. For an index set $`S`$ of size $`k`$, the all-failure indicator is
+
+```math
+I_S=\prod_{i\in S}(1-X_i),\qquad
+\mathbb E[I_S]=(1-p)^k.
+```
+
+Average $`I_S`$ over all $`\binom nk`$ subsets. Its observed value is exactly $`\binom{n-c}{k}/\binom nk`$. By linearity of expectation, (22.2) therefore has expectation $`1-(1-p)^k`$. The subsets overlap, but independence *between subsets* is unnecessary for this mean calculation. Independence of the original generation outcomes supplies the product expectation.
+
+The argument no longer applies when the outputs are not generated independently: for example, when they come from a search whose branches constrain one another, cross-sample deduplication, a changing policy, or a procedure that stops after success. The combinatorial expression still describes subset coverage of the observed candidate set, but it need not be an unbiased estimate for $`k`$ fresh independent generations.
+
+Success probabilities also differ across problems, so compute the metric for each problem before averaging. Suppose half the problems always succeed and half always fail. Average pass@1 and average pass@2 both equal 0.5. Substituting the mean single-sample probability into (22.1) would incorrectly give pass@2 equal to 0.75.
+
+<a id="chapter-22--example-221-combinatorial-estimate-versus-direct-substitution"></a>
+
+### Example 22.1: Combinatorial estimate versus direct substitution
+
+For $`n=10`$, $`c=2`$, and $`k=3`$, (22.2) gives $`1-56/120\approx0.5333`$. Substituting the empirical success probability $`0.2`$ into (22.1) gives $`0.488`$. These are different finite-sample estimators, so a report should state which one it uses.
+
+<a id="chapter-22--2222-a-success-rate-needs-a-specified-budget"></a>
+
+### 22.2.2 A success rate needs a specified budget
+
+More samples or more tool calls often raise the success rate. A report should therefore record generations per problem, generated tokens, tool calls, verifier cost, timeouts, and total elapsed time. Which quantity to hold fixed depends on the question.
+
+| Controlled quantity | Question addressed |
+|---|---|
+| Samples per problem | What is the success rate for the same number of attempts? |
+| Total generated tokens | What quality is obtained within the same output budget? |
+| Total FLOPs | How efficiently is computation used, including generation, training, and reward evaluation where applicable? |
+| Elapsed time and hardware | How efficient is the complete training system in time? |
+| Deployment latency or cost | What answer quality is available within the intended operating budget? |
+
+Training compute and inference compute should be reported separately. Additional inference effort can change the comparison, and search is a resource expenditure. Snell et al. study how to allocate test-time compute for particular models and tasks, treating the budget as an explicit condition of the comparison [2]. How far test-time compute can substitute for a larger model also depends on such conditions.
+
+<a id="chapter-22--2223-training-reward-verification-and-generalization"></a>
+
+### 22.2.3 Training reward, verification, and generalization
+
+Training reward can also rise because the policy has found weaknesses in its reward model or verifier; Chapter 17 gave an explicit example of how verifier error changes the optimization direction. Independent evaluation should therefore examine exact or near duplication with training data, whether the verifier covers the task requirements, and whether timeouts or formatting failures were improperly removed.
+
+Separate training, validation, and final test data by their roles. Use validation data to choose checkpoints, prompts, decoding budgets, hyperparameters, and the next training round, as in Chapter 20. Then freeze the selected model and inference protocol before evaluating on the final test set. Once a test result influences these choices, that data set has participated in model selection and no longer provides an untouched final evaluation. Repeated selection can favor configurations that happen to score well on the finite evaluation sample, even when those examples never enter a gradient update. Cawley and Talbot analyze this source of selection bias [3]. Report the selection procedure and its budget together with the final test results.
+
+When comparing models, use the same test problems and consistent inference protocols where possible. Retain both models' outcomes for every problem and analyze the paired differences. Repeated generation measures generation variability. Multiple independent training runs are needed to investigate variability from training. These are different sources of uncertainty. Agarwal et al. likewise emphasize reporting uncertainty from finite evaluation data and training runs in their analysis of deep RL evaluation [4].
+
+Such variability is often estimated with the bootstrap, which resamples the existing data with replacement and observes how a statistic changes [5]. The key choice is the sampling unit. For a bootstrap over problems, resample each problem together with all its associated generations. Treating every generation as an independent new problem would discard the shared difficulty of those outputs. When reporting an interval, specify whether it represents variation in sampled problems, generated answers, or training seeds.
+
+<a id="chapter-22--example-222-a-paired-comparison"></a>
+
+### Example 22.2: A paired comparison
+
+On 100 common problems, both models answer 60 correctly, only A answers 10 correctly, only B answers 20 correctly, and neither answers the remaining 10 correctly. A and B have success rates 0.70 and 0.80, with difference 0.10. Define
+
+```math
+d_x=\mathbf1\{\text{B succeeds on }x\}
+-\mathbf1\{\text{A succeeds on }x\}.
+```
+
+There are 20 values of $`1`$, 10 values of $`-1`$, and 70 values of $`0`$. A paired problem bootstrap resamples complete problem records and recomputes $`\bar d`$. Resampling A's and B's outcomes separately would lose the information about which problems are easy for both models and which only one can solve.
+
+This measures the uncertainty from drawing a different set of problems. If the test problems are fixed and the question concerns repeated-generation variability, fresh generations or an explicit generation model are required.
+
+<a id="chapter-22--223-without-a-standard-answer-what-does-a-preference-win-rate-measure"></a>
+
+## 22.3 Without a standard answer: What does a preference win rate measure?
+
+When a model explains a concept or converses with a user, there is often no program that can decide whether the answer is correct, so we rely on people or models as judges. Judges make mistakes, so we must first ask what a score measures.
+
+A common evaluation compares two answers to the same held-out prompt, hides model identity, randomizes presentation order, and asks independent judges to apply a declared rubric. InstructGPT evaluates human preferences over outputs; its result is conditional on its prompt and labeler distributions [6]. Human judgment and AI judgment both require a stated evaluation protocol.
+
+Let $`N`$ be the number of prompt-level comparisons, $`W`$ the wins of the new policy, and $`T`$ the ties. A tie-adjusted score is
+
+```math
+\widehat w=\frac{W+\tfrac12T}{N}.
+\qquad\text{(22.3)}
+```
+
+For 100 prompts with 55 wins, 20 ties, and 25 losses, $`\widehat w=0.65`$. This number says how strongly the new policy is favored under the chosen rubric and tie convention; how likely its claims are to be true is a separate question. If several judges score one prompt, first specify how their judgments are aggregated, and retain that prompt as the cluster when estimating uncertainty. Report tie rate and agreement rather than hiding disagreements inside one average.
+
+An AI judge additionally requires its model/version, rubric, visible evidence, decoding settings, and answer-order protocol. A generative judge can inspect reasoning or execute tools, as Chapter 12 explains, but it still makes mistakes. Position, verbosity, and self-preference biases have been documented for LLM judges [7]. Reversing answer order and auditing a stratified human sample help detect such effects; the audited sample should cover the kinds of tasks the judge will actually handle.
+
+<a id="chapter-22--example-can-rubric-criteria-be-averaged"></a>
+
+### Example: Can rubric criteria be averaged?
+
+In the grid task, score (i) reaching the goal, (ii) respecting the blocked cell, and (iii) reporting tool use accurately. Suppose an answer receives $`(1,0,1)`$. The arithmetic mean is $`2/3`$, while a task definition requiring all three conditions gives zero. Averaging the criteria changes the intended objective. Report critical failures separately, alongside aggregate preference, cost, refusal behavior, and task completion, so that one total score does not hide them.
+
+<a id="chapter-22--224-a-reward-model-needs-three-distinct-evaluations"></a>
+
+## 22.4 A reward model needs three distinct evaluations
+
+A reward model can classify stored preference pairs correctly and still rank newly generated candidates poorly. Optimizing a policy against it changes the answers it sees again. RewardBench 2 studies the empirical relationship between static reward-model evaluation and performance in candidate selection and RLHF training [8]. The same progression suggests three layers of evaluation:
+
+| Evaluation | Fixed inputs and measured result | Question left for the next step |
+|---|---|---|
+| Held-out feedback prediction | Unseen comparisons or rubric labels; agreement, calibration where probabilities are claimed, and domain-specific errors | Is it reliable on outputs outside this data distribution? |
+| Candidate selection | Fixed candidate sets, generator, and sampling budget; independently evaluated quality of the selected answer | What is the quality after RL changes the generator? |
+| Policy optimization | Matched starting policy, task mixture, update budget, and stopping rule; independently evaluated outputs across checkpoints | Does the advantage persist for other policies, tasks, or budgets? |
+
+For example, compare reward models A and B on the *same* candidate sets before changing any policy. Then train from the same initial policy with each reward, while keeping generation and scoring budgets explicit. Evaluate with a separate procedure. If model A wins the static classification test but loses after optimization, examine which high-reward failures the policy discovered. Those outputs are the finding, and must not be removed from the test.
+
+Independent evaluation must provide information beyond the training score. A renamed copy of the training judge with the same rubric, data, and blind spots offers little such information. Useful complementary checks include executable tests hidden from the policy, human assessment of sampled outputs, direct inspection of generated artifacts, and requirements that the training verifier did not measure.
+
+Agent tasks make the distinction especially concrete. An agent may alter an artifact, a test process, or an accessible scoring file. Verify the requested end state and the integrity of the measurement, then classify task failures, tool failures, and evaluator failures separately. Anthropic's reward-hacking studies use modified training conditions to investigate these risks [9].
+
+Putting these points together, a complete reward-model evaluation can proceed as follows:
+
+```text
+Freeze a policy checkpoint, task split, candidate budget, and evaluation rubric.
+Preserve all attempts, including malformed outputs and operational failures.
+Score candidates with the training reward and an independent outcome procedure.
+Examine disagreements and high-reward failures by domain.
+Compare selected answers and post-training policies under matched budgets.
+Use validation disagreements to revise training; keep final test outcomes untouched.
+```
+
+For multi-domain or multi-teacher training, inspect each domain and effort level in addition to the weighted aggregate. Otherwise, a larger weight on easy tasks can hide a regression in a difficult domain. The task weights discussed in Chapter 20 are part of how an aggregate score should be read.
+
+<a id="chapter-22--225-can-an-agent-succeed-repeatedly"></a>
+
+## 22.5 Can an agent succeed repeatedly?
+
+An agent task often has a final state that can be checked, but one success is not enough. Section 22.2.1 asked whether at least one of $`k`$ attempts succeeds. An agent that must carry out a task repeatedly needs to succeed every time. Under independent, identically configured attempts with success probability $`p`$, the probability that at least one of $`k`$ attempts succeeds is $`1-(1-p)^k`$, while the probability that *all* $`k`$ attempts succeed is
+
+```math
+P(\text{all }k\text{ attempts succeed})=p^k.
+\qquad\text{(22.4)}
+```
+
+At $`p=0.8`$ and $`k=5`$, these are $`0.99968`$ and $`0.32768`$. When reliable repeated execution matters, report the second quantity. Across heterogeneous tasks, compute each task's statistic before averaging; $`(\mathbb E p)^k`$ generally differs from $`\mathbb E[p^k]`$. Shared caches, adaptive retries, or changing external services also break the independence assumption, and the formula no longer applies.
+
+To make the evaluation reproducible, record the environment snapshot, tool schemas, initial files and state, reset procedure, user simulator if any, and agent harness. Compare the resulting artifacts and action traces, not only the final text. Also report turn counts, generated tokens, latency, timeout rate, and the treatment of failed infrastructure calls. The distinction between termination and truncation matters here too: a partially collected training trajectory should not be counted directly as a failed task at evaluation, whereas a deployment deadline can be genuine termination.
+
+To measure behavioral variability, repeat generation on a fixed task/environment configuration. To measure robustness to task conditions, vary the environment in a declared way and keep that variation in the sampling unit. A training-system improvement should finally be assessed by time and total resources needed to reach a specified independent quality level, connecting the system analysis in Chapter 19 with this chapter's evaluation design.
+
+<a id="chapter-22--226-a-course-project-with-increasing-complexity"></a>
+
+## 22.6 A course project with increasing complexity
+
+The following four stages are for you to carry out. They start from the experiment supplied with Chapter 21. Each stage adds only a few new difficulties, and the last one reaches a small actual model.
+
+<a id="chapter-22--stage-1-an-enumerable-model"></a>
+
+### Stage 1: An enumerable model
+
+Begin with three responses. Vary the reward, reference probabilities, $`\beta`$, preference noise, and comparison graph. Determine when the closed-form KL optimum, population DPO optimum, and finite-sample solution agree. This stage identifies changes to the objective itself.
+
+<a id="chapter-22--stage-2-a-complete-token-prefix-tree"></a>
+
+### Stage 2: A complete token-prefix tree
+
+Allow longer strings of `R/D/L/U/STOP` commands generated by a softmax at each prefix. Start with separate parameters for each prefix, then introduce parameter sharing. Compare response-level REINFORCE, RLOO, and token-level value baselines. Record the true expected gradient, variance, success rate, and termination distribution.
+
+<a id="chapter-22--stage-3-partially-observed-interaction"></a>
+
+### Stage 3: Partially observed interaction
+
+Add the hidden obstacle and query action from Chapter 18. Record tool costs, query frequency, and actions after the observation. Then deliberately make two mistakes: count tool observations as policy actions, or treat a collection cutoff as terminal. Predict the consequences first and check them experimentally; these are negative controls.
+
+<a id="chapter-22--stage-4-an-actual-small-language-model"></a>
+
+### Stage 4: An actual small language model
+
+Hold the training data, verifier, budget, and evaluation protocol fixed while introducing a small autoregressive model. New issues include tokenization, format drift, long answers, generalization from incorrect prefixes, and numerical differences between training and inference. Record behavior probabilities and model versions as discussed in Chapter 19.
+
+<a id="chapter-22--algorithm-221-an-interpretable-algorithm-comparison"></a>
+
+### Algorithm 22.1: An interpretable algorithm comparison
+
+```text
+Fix training, validation, and final test splits, initialization, reward/verifier,
+reference policy, and total budget.
+Choose a comparison that changes one mechanism, such as response-length division.
+Record the same sampling, updating, and evaluation fields for both conditions.
+Use a small example to predict the change in weighting.
+Use validation results for model and protocol selection; record the selection budget.
+Freeze the selected models and protocols, then compare them on the final test set.
+Report means, variability, costs, and anomalous trajectories.
+Check whether the improvement persists under independent verification and a fixed budget.
+Limit conclusions to the models, tasks, and sampling conditions actually tested.
+```
+
+<a id="chapter-22--227-questions-and-answers"></a>
+
+## 22.7 Questions and answers
+
+**Q: Can zero-variance GRPO groups be excluded from the compute budget because their reward advantages are zero?**
+
+No. Generation and verification have already consumed resources. Zero reward advantages remove the group's reward-policy term; KL regularization or other auxiliary terms may still contribute gradients. Filtering may increase the information in each retained update, but an efficiency comparison must count discarded groups as well.
+
+**Q: If pass@64 improves while pass@1 falls, has the model improved?**
+
+Candidate coverage and single-sample quality have changed differently. Whether the change serves the task depends on the deployment budget and the availability of a reliable selector. Report both metrics and the selection procedure.
+
+<a id="chapter-22--228-exercises-and-solutions"></a>
+
+## 22.8 Exercises and solutions
+
+<a id="chapter-22--exercise-221-computing-the-passk-estimate"></a>
+
+### Exercise 22.1: Computing the pass@k estimate
+
+Evaluate (22.2) for $`n=5`$, $`c=1`$, and $`k=2`$.
+
+**Solution.** The answer is $`1-\binom42/\binom52=1-6/10=0.4`$.
+
+<a id="chapter-22--exercise-222-do-faster-updates-mean-faster-training"></a>
+
+### Exercise 22.2: Do faster updates mean faster training?
+
+An algorithm reduces time per optimizer update by 20%, but needs twice as many generated answers to obtain the same number of usable groups. Is total training necessarily faster?
+
+**Solution.** No. Account for generation, verification, optimization, waiting, and retries, including which operations overlap. Reporting only optimizer-update time can omit the dominant cost.
+
+<a id="chapter-22--exercise-223-scoring-ties"></a>
+
+### Exercise 22.3: Scoring ties
+
+On 100 prompts, a new policy wins 40, ties 40, and loses 20. What is its score under (22.3)? What is its win rate if ties are dropped and only decided comparisons are counted?
+
+**Solution.** Equation (22.3) gives $`(40+20)/100=0.60`$. Dropping ties gives $`40/60\approx0.667`$. The same results produce two numbers, so a report should state the tie convention and the tie rate.
+
+<a id="chapter-22--exercise-224-average-first-or-take-the-power-first"></a>
+
+### Exercise 22.4: Average first or take the power first?
+
+Two tasks have single-attempt success probabilities $`1`$ and $`0.6`$, and each is attempted twice independently. On average, what is the probability that both attempts succeed? What results from averaging the success probabilities first and then using (22.4)?
+
+**Solution.** Computing each task before averaging gives $`(1+0.36)/2=0.68`$. Averaging first gives $`0.8`$, whose square is $`0.64`$, an underestimate of repeated success. The error reverses for at least one success: the correct value is $`(1+0.84)/2=0.92`$, while averaging first gives $`0.96`$, which is too high.
+
+<a id="chapter-22--exercise-225-what-does-pairing-gain"></a>
+
+### Exercise 22.5: What does pairing gain?
+
+Using the data of Example 22.2, estimate the standard error of the success-rate difference $`\bar d`$. What would it be if pairing were ignored and the results of A and B were treated as two independent samples? (Use $`n=100`$ in every variance denominator.)
+
+**Solution.** With pairing, $`d_x`$ has mean $`0.1`$ and mean square $`0.3`$, so its variance is $`0.3-0.01=0.29`$ and the standard error is $`\sqrt{0.29/100}\approx0.054`$. Treated as independent samples, the variances add to $`0.7\times0.3+0.8\times0.2=0.37`$, and the standard error is approximately $`0.061`$. The two models succeed or fail together on many problems, and pairing removes this shared variation.
+
+<a id="chapter-22--references"></a>
+
+## References
+
+All examples in this chapter are teaching constructions.
+
+1. Mark Chen et al. **Evaluating Large Language Models Trained on Code.** arXiv:2107.03374v2, 14 July 2021. Section 2 introduces the combinatorial pass@k estimator. [Paper](https://arxiv.org/abs/2107.03374v2).
+2. Charlie Snell, Jaehoon Lee, Kelvin Xu, and Aviral Kumar. **Scaling LLM Test-Time Compute Optimally can be More Effective than Scaling Model Parameters.** arXiv:2408.03314v1, 6 August 2024. Test-time compute allocation and comparisons with model scaling. [Paper](https://arxiv.org/html/2408.03314v1).
+3. Gavin C. Cawley and Nicola L. C. Talbot. **On Over-fitting in Model Selection and Subsequent Selection Bias in Performance Evaluation.** *Journal of Machine Learning Research* 11(70):2079–2107, 2010. Sections 4–5 analyze overfitting to model-selection criteria and the resulting evaluation bias. [Publication](https://www.jmlr.org/papers/v11/cawley10a.html); [paper](https://www.jmlr.org/papers/volume11/cawley10a/cawley10a.pdf).
+4. Rishabh Agarwal, Max Schwarzer, Pablo Samuel Castro, Aaron Courville, and Marc G. Bellemare. **Deep Reinforcement Learning at the Edge of the Statistical Precipice.** NeurIPS 2021; arXiv:2108.13264v4, 5 January 2022. Uncertainty reporting and evaluation with finite training runs. [Paper](https://arxiv.org/abs/2108.13264v4).
+5. Bradley Efron. **Bootstrap Methods: Another Look at the Jackknife.** *The Annals of Statistics* 7(1):1–26, 1979. The primary paper for bootstrap estimation. [Publication](https://doi.org/10.1214/aos/1176344552).
+6. Long Ouyang et al. **Training Language Models to Follow Instructions with Human Feedback.** NeurIPS 2022. Sections 3–4 describe training, prompt/labeler distributions, and held-out human evaluation. [Proceedings](https://proceedings.neurips.cc/paper_files/paper/2022/hash/b1efde53be364a73914f58805a001731-Abstract.html).
+7. Lianmin Zheng et al. **Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena.** NeurIPS 2023 Datasets and Benchmarks. The paper examines position, verbosity, and self-enhancement biases and agreement with human judgments. [Proceedings](https://proceedings.neurips.cc/paper_files/paper/2023/hash/91f18a1287b398d378ef22505bf41832-Abstract-Datasets_and_Benchmarks.html).
+8. Saumya Malik et al. **RewardBench 2: Advancing Reward Model Evaluation.** ICLR 2026; arXiv:2506.01937. Evaluates reward-model accuracy and its relationship to best-of-N selection and PPO training in the tested settings. [Proceedings](https://proceedings.iclr.cc/paper_files/paper/2026/hash/ea4fe0a56d02c93401902b5b4c6b12da-Abstract-Conference.html); [paper](https://arxiv.org/abs/2506.01937).
+9. Anthropic. **Natural Emergent Misalignment from Reward Hacking.** Official research article, 21 November 2025; **Training a Misaligned Reward Seeker.** Official research report, 2026. These studies train models in vulnerable environments to investigate the consequences of reward hacking. [2025 article](https://www.anthropic.com/research/emergent-misalignment-reward-hacking); [2026 report](https://alignment.anthropic.com/2026/reward-seeker/).
+
+---
+
+[Previous: Checking Formulas with Finite Examples](#chapter-21) · [Contents](#contents)
 
 ---
 
@@ -6696,7 +6772,7 @@ All examples in this chapter are teaching constructions; numerical values come f
 
 # Appendix A: Notation and terminology
 
-This appendix collects the symbols, abbreviations, and terms used in Chapters 11–21. Read Sections A.1 and A.5 before comparing formulas from different chapters. A familiar symbol can represent a different quantity in another paper; when in doubt, rely on the sampling distribution and the definition of the objective.
+This appendix collects the symbols, abbreviations, and terms used in Chapters 11–22. Read Sections A.1 and A.5 before comparing formulas from different chapters. A familiar symbol can represent a different quantity in another paper; when in doubt, rely on the sampling distribution and the definition of the objective.
 
 <a id="notation--a1-from-the-original-book-to-this-supplement"></a>
 
@@ -6936,7 +7012,7 @@ Many details lie between a formula in a paper and its code. Checking the followi
 4. Write the return or advantage estimator, including every stop-gradient operation.
 5. Expand ratios, clipping, KL terms, and denominators. State whether each statistic is per response, per task group, per microbatch, per worker, or global.
 6. Separate the one-update mathematical objective from the data-refresh loop and the approximations introduced by distributed execution.
-7. Evaluate on independent tasks under an explicit compute budget, as described in Chapter 21.
+7. Evaluate on independent tasks under an explicit compute budget, as described in Chapter 22.
 
 For example, two implementations can use the same clipped token objective while one divides by the token count of each response and the other by that of the whole batch. Both are called GRPO, but their parameters may follow different average update directions. Chapter 16 gives a finite example of this effect; Chapter 19 explains how worker-level reductions can introduce it.
 
@@ -6988,7 +7064,8 @@ The table lists the original works most worth reading first for each chapter. "O
 | [18](#chapter-18--references) | Partial observability, temporal abstraction, tool agents | Foundational papers on POMDPs and semi-Markov decision processes; environment and training reports for Kimi K2, Kimi K2.5, and MiniMax. The query-cost and critical-path examples are our own. |
 | [19](#chapter-19--references) | V-trace, sampling transformations, asynchronous collection | The IMPALA paper for V-trace; the Kimi K3 and MiniMax Forge reports for partial rollouts, queues, and recorded probabilities. |
 | [20](#chapter-20--references) | Filtered training, distillation, connections between stages | DeepSeek-R1 is the full pipeline example; DeepSeek-V4, Kimi K3, and MiniMax M4 combine specialist models by on-policy distillation. The classical KD and GKD papers supply the foundations of distillation. |
-| [21](#chapter-21--references) | Evaluation metrics, budgets, selection bias | The original pass@k paper, analysis of model-selection bias, InstructGPT's evaluation methods, LLM-judge research, RewardBench 2, and Anthropic's reward-hacking studies. The finite-policy experiments and evaluation examples are our own. |
+| [21](#chapter-21--references) | Finite-policy experiments, checking estimators | The original DPO, GAE, and IMPALA papers supply the formulas being tested. The experiments and numbers are our own; the code is in the accompanying script. |
+| [22](#chapter-22--references) | Evaluation metrics, budgets, selection bias | The original pass@k paper, analyses of test-time compute and model-selection bias, InstructGPT's evaluation methods, LLM-judge research, RewardBench 2, and Anthropic's reward-hacking studies. The evaluation examples are our own. |
 | [Appendix E](#research-extension) | RL objectives derived from ordinary text | The original RPT, Quiet-STaR, and RLP papers. |
 | [Appendix F](#preference-variants) | Other preference objectives | The original IPO, KTO, ORPO, and SimPO papers. |
 
@@ -7117,7 +7194,7 @@ Use `--language cn` for the Chinese edition. `--revision` sets the version that 
 
 ## D.5 What has not been reproduced
 
-This supplement runs only the small calculations above; it trains no real language model. The model performance figures quoted in the text come from the original papers or official reports and were not reproduced on the same hardware and data. The course projects in Chapter 21 are exercises for the reader and have no ready-made results.
+This supplement runs only the small calculations above; it trains no real language model. The model performance figures quoted in the text come from the original papers or official reports and were not reproduced on the same hardware and data. The course projects in Chapter 22 are exercises for the reader and have no ready-made results.
 
 Records of the writing and checking process are kept in [a fixed version of the repository](https://github.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/tree/1fe13736df0d3858ccce77b954c44172607cdf63/LLM-RL-Supplement).
 

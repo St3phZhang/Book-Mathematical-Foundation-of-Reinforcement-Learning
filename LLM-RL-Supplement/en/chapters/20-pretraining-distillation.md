@@ -166,7 +166,7 @@ For m = 0, ..., M-1:
     Evaluate success, coverage, and diversity on validation tasks.
 ```
 
-The two initializations produce different optimization paths and should be reported as experimental settings. Validation results may guide the iteration count and other choices. Keep a separate final test set for evaluating the selected procedure after these choices are fixed; Section 21.7.3 explains the distinction.
+The two initializations produce different optimization paths and should be reported as experimental settings. Validation results may guide the iteration count and other choices. Keep a separate final test set for evaluating the selected procedure after these choices are fixed; Section 22.2.3 explains the distinction.
 
 ## 20.4 Distillation: Learning a teacher's behavior
 
@@ -495,4 +495,4 @@ The conditional-acceptance derivations, task-weighting counterexample, local dis
 
 ---
 
-[Previous: Behavior Policies, Asynchronous Sampling, and Training Systems](19-offpolicy-and-systems.md) · [Contents](../README.md) · [Next: From Hand Calculations to Credible Experimental Conclusions](21-experiments-and-evaluation.md)
+[Previous: Behavior Policies, Asynchronous Sampling, and Training Systems](19-offpolicy-and-systems.md) · [Contents](../README.md) · [Next: Checking Formulas with Finite Examples](21-finite-experiments.md)

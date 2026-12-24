@@ -1,6 +1,6 @@
 # Appendix A: Notation and terminology
 
-This appendix collects the symbols, abbreviations, and terms used in Chapters 11–21. Read Sections A.1 and A.5 before comparing formulas from different chapters. A familiar symbol can represent a different quantity in another paper; when in doubt, rely on the sampling distribution and the definition of the objective.
+This appendix collects the symbols, abbreviations, and terms used in Chapters 11–22. Read Sections A.1 and A.5 before comparing formulas from different chapters. A familiar symbol can represent a different quantity in another paper; when in doubt, rely on the sampling distribution and the definition of the objective.
 
 ## A.1 From the original book to this supplement
 

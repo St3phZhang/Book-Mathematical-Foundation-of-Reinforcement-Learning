@@ -32,7 +32,8 @@
 | [18](../chapters/18-multiturn-agent-rl.md#参考文献) | 部分可观测、时间抽象、工具智能体 | POMDP 与半马尔可夫决策过程的基础论文；Kimi K2、Kimi K2.5 和 MiniMax 的环境与训练报告。查询成本和关键路径算例为教材自拟。 |
 | [19](../chapters/19-offpolicy-and-systems.md#参考文献) | V-trace、采样变换、异步采集 | V-trace 见 IMPALA 论文；部分轨迹、队列和概率记录见 Kimi K3 与 MiniMax Forge 报告。 |
 | [20](../chapters/20-pretraining-distillation.md#参考文献) | 筛选训练、蒸馏、各阶段的衔接 | 完整流程以 DeepSeek-R1 为例；用同策略蒸馏整合专家模型见 DeepSeek-V4、Kimi K3 和 MiniMax M4。蒸馏的基础是经典 KD 和 GKD 论文。 |
-| [21](../chapters/21-experiments-and-evaluation.md#参考文献) | 评估指标、预算、选择偏差 | pass@k 原始论文、模型选择偏差的分析、InstructGPT 的评估方法、大模型评判研究、RewardBench 2 和 Anthropic 的奖励投机研究。有限策略实验和评估算例为教材自拟。 |
+| [21](../chapters/21-finite-experiments.md#参考文献) | 有限策略实验、估计器核对 | DPO、GAE 和 IMPALA 的原始论文提供被检验的公式；实验和数值为教材自拟，代码见随附脚本。 |
+| [22](../chapters/22-evaluation.md#参考文献) | 评估指标、预算、选择偏差 | pass@k 原始论文、测试时计算与模型选择偏差的分析、InstructGPT 的评估方法、大模型评判研究、RewardBench 2 和 Anthropic 的奖励投机研究。评估算例为教材自拟。 |
 | [附录 E](rl-pretraining-research.md) | 从普通文本构造 RL 目标 | RPT、Quiet-STaR 和 RLP 的原始论文。 |
 | [附录 F](dpo-variants.md) | DPO 之外的偏好目标 | IPO、KTO、ORPO 和 SimPO 的原始论文。 |
 

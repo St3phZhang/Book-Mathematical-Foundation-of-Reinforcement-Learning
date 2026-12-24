@@ -175,7 +175,7 @@ S_{\mathrm{prod}}=\prod_m p_{\psi,m}.
 
 对同一个固定的验证器独立采样，取平均后的蒙特卡洛方差是单次采样的 $`1/M`$。但平均只能减小随机波动，消除不了每份分析共有的错误，批评写得更长也不说明它指出的错误确实存在。
 
-例如，批评模型可能误以为 R 必须出现在 D 之前，因而拒绝 **D R STOP**。它每次都这样批评，得到的就是一个非常稳定的错误奖励。在网格任务里，执行一遍命令就能发现问题；自然语言证明没有这么方便的检查，所以证明和批评本身要分别评估。第 21 章会继续区分奖励模型校准与下游策略评估。
+例如，批评模型可能误以为 R 必须出现在 D 之前，因而拒绝 **D R STOP**。它每次都这样批评，得到的就是一个非常稳定的错误奖励。在网格任务里，执行一遍命令就能发现问题；自然语言证明没有这么方便的检查，所以证明和批评本身要分别评估。第 22 章会继续区分奖励模型校准与下游策略评估。
 
 批评文字还有别的用处：它可以作为智能体下一轮的观测，也可以在蒸馏时提供给教师模型。这些用法改变了信息流，对应的学习目标见第 18、20 章。如果只是把批评和标量奖励存放在一起，策略并没有因此得到 token 级的监督。
 
@@ -541,7 +541,7 @@ MCTS 可以把计算集中到有希望的前缀上，也可能反复走进被价
 
 有两处容易出错。一是把达到生成上限当成生成了 EOS。前者究竟算失败、算尚未完成，还是算外部截断，要由任务定义决定，掩码再照此实现。二是以为任务奖励全为零的组没有任何作用：目标中如果还有 KL、熵或过程奖励项，这些组仍会贡献梯度。
 
-评估时，要区分三个数：单次回答的成功率，固定预算内至少有一个候选正确的概率，以及评分器最终选中正确答案的概率。后两个数会随候选数量变化，比较时预算必须相同。第 21 章将推导代码生成评估所用的有限样本 pass@k 估计器 [6]。
+评估时，要区分三个数：单次回答的成功率，固定预算内至少有一个候选正确的概率，以及评分器最终选中正确答案的概率。后两个数会随候选数量变化，比较时预算必须相同。第 22 章将推导代码生成评估所用的有限样本 pass@k 估计器 [6]。
 
 单次回答更准，与多次采样时能覆盖更多正确解，也是两回事。已有研究在 RLVR 训练前后同时比较了这两种指标 [8]，其结论限于所测的模型、任务和预算。
 
@@ -609,7 +609,7 @@ MCTS 可以把计算集中到有希望的前缀上，也可能反复走进被价
 3. Wang et al. *Math-Shepherd: Verify and Reinforce LLMs Step-by-step without Human Annotations*. ACL 2024，第 9426–9439 页，DOI：10.18653/v1/2024.acl-long.510。[已发表论文](https://aclanthology.org/2024.acl-long.510/)。自动标签、重排序与过程 PPO 见预印本第 3.3—3.5 节：[arXiv:2312.08935v2](https://arxiv.org/html/2312.08935v2)。
 4. Ng, A. Y., Harada, D., and Russell, S. *Policy Invariance under Reward Transformations: Theory and Application to Reward Shaping*. ICML，1999。[作者公开的论文](https://aima.cs.berkeley.edu/~russell/papers/icml99-shaping.pdf)。
 5. Silver et al. *Mastering the Game of Go without Human Knowledge*. Nature **550**，354–359，2017。[DOI](https://doi.org/10.1038/nature24270) 和 [可访问的论文副本](https://ai6034.mit.edu/wiki/images/Nature24270_AlphaGoZero.pdf)。Methods 部分描述 PUCT 与回传；本章的文本前缀示例是单智能体改写。
-6. Chen et al. *Evaluating Large Language Models Trained on Code*. arXiv:2107.03374v2，2021，第 2.1 节及附录 A。第 21 章推导的 pass@k 估计器来源。[指定版本论文](https://arxiv.org/html/2107.03374v2)。
+6. Chen et al. *Evaluating Large Language Models Trained on Code*. arXiv:2107.03374v2，2021，第 2.1 节及附录 A。第 22 章推导的 pass@k 估计器来源。[指定版本论文](https://arxiv.org/html/2107.03374v2)。
 7. Gao, L., Schulman, J., and Hilton, J. *Scaling Laws for Reward Model Overoptimization*. ICML 2023。使用 PPO 与 best-of-N 的受控代理模型、参考模型实验。[已发表论文](https://proceedings.mlr.press/v202/gao23h.html)。
 8. Yue et al. *Does Reinforcement Learning Really Incentivize Reasoning Capacity in LLMs Beyond the Base Model?*. arXiv:2504.13837v4，2025 年 10 月 23 日。不同采样预算下推理覆盖的实证比较。[指定版本论文](https://arxiv.org/html/2504.13837v4)。
 9. Qwen Team. *QwQ-32B: Embracing the Power of Reinforcement Learning*. 2025 年 3 月 6 日，“Reinforcement Learning”部分。先使用可验证推理反馈，再进行通用 RL。[官方文章](https://qwenlm.github.io/blog/qwq-32b/)。

@@ -90,7 +90,7 @@ def main() -> None:
         )
     if inventories["cn"] != inventories["en"]:
         errors.append({"kind": "file_inventory", "en": inventories["en"], "cn": inventories["cn"]})
-    expected_chapters = [str(i) for i in range(11, 22)]
+    expected_chapters = [str(i) for i in range(11, 23)]
     chapter_ids = [Path(p).name[:2] for p in inventories["cn"] if p.startswith("chapters/")]
     if chapter_ids != expected_chapters:
         errors.append({"kind": "chapter_inventory", "actual": chapter_ids})
@@ -155,7 +155,7 @@ def main() -> None:
                 if unquote(fragment) not in set(headings) | explicit:
                     errors.append({"file": str(path.relative_to(SUPPLEMENT)), "kind": "missing_anchor", "target": target})
 
-    report = {"scope": "Chinese Chapters 11–21 and Appendices A–F against the English files",
+    report = {"scope": "Chinese Chapters 11–22 and Appendices A–F against the English files",
               "limitations": "Structural agreement does not establish prose fidelity; inline/citation warnings need editorial review.",
               "files": files, "file_count": len(files), "chapter_count": len(chapter_ids),
               "display_math_count": sum(f["display_math"] for f in files),

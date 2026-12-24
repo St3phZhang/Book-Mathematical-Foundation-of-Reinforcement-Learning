@@ -37,7 +37,7 @@ python3 LLM-RL-Supplement/examples/toy_text_grid.py --check --plot --output /tmp
 \pi^*=(0.7989726093,\;0.1469627985,\;0.0540645922).
 ```
 
-为什么两种方法会得到同一个答案？因为这里的条件很理想：偏好概率恰好等于 Bradley–Terry 模型的总体概率，每两个回答都有比较，策略也能表示三个回答上任意一个各项为正的分布。偏好数据有限，或者策略的表达能力不足时，两者通常会分开。即使在这个算例里，它们走向终点的路径也不相同，可以对照[训练记录](../../examples/results/training.csv)和[收敛图](../../examples/results/convergence.svg)。推导与讨论见[第 21 章](../chapters/21-experiments-and-evaluation.md)。
+为什么两种方法会得到同一个答案？因为这里的条件很理想：偏好概率恰好等于 Bradley–Terry 模型的总体概率，每两个回答都有比较，策略也能表示三个回答上任意一个各项为正的分布。偏好数据有限，或者策略的表达能力不足时，两者通常会分开。即使在这个算例里，它们走向终点的路径也不相同，可以对照[训练记录](../../examples/results/training.csv)和[收敛图](../../examples/results/convergence.svg)。推导与讨论见[第 21 章](../chapters/21-finite-experiments.md)。
 
 ## D.3 检查正文
 
@@ -93,7 +93,7 @@ python3 LLM-RL-Supplement/scripts/build_reading_edition.py \
 
 ## D.5 没有复现的内容
 
-本教材只运行了上述小规模计算，没有训练真实的语言模型。正文引用的模型性能都是原论文或官方报告给出的数字，没有在相同的硬件和数据上重做；第 21 章的课程项目是留给读者的练习，也没有现成结果。
+本教材只运行了上述小规模计算，没有训练真实的语言模型。正文引用的模型性能都是原论文或官方报告给出的数字，没有在相同的硬件和数据上重做；第 22 章的课程项目是留给读者的练习，也没有现成结果。
 
 编写与核对过程的记录保存在[仓库的一个固定版本](https://github.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/tree/1fe13736df0d3858ccce77b954c44172607cdf63/LLM-RL-Supplement)中。
 

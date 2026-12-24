@@ -62,8 +62,8 @@ def main() -> None:
 
     edition = SUPPLEMENT / args.language
     chapters = sorted((edition / "chapters").glob("[0-9][0-9]-*.md"))
-    if [int(p.name[:2]) for p in chapters] != list(range(11, 22)):
-        raise ValueError(f"Expected all Chapters 11–21 in {edition / 'chapters'}")
+    if [int(p.name[:2]) for p in chapters] != list(range(11, 23)):
+        raise ValueError(f"Expected all Chapters 11–22 in {edition / 'chapters'}")
     sections = [(p, "chapter-" + p.name[:2]) for p in chapters]
     sections += [
         (edition / "appendices/notation-and-glossary.md", "notation"),
@@ -87,16 +87,16 @@ def main() -> None:
     if args.language == "cn":
         output = [
         "# 大模型训练中的强化学习：数学原理与算法\n",
-        "《Mathematical Foundations of Reinforcement Learning》独立中文补充教材，第 11—21 章。\n",
+        "《Mathematical Foundations of Reinforcement Learning》独立中文补充教材，第 11—22 章。\n",
         "正文、算例与习题独立编写，经 AI 协助调研与交叉核查，不属于原作者撰写或审定的正式章节。\n",
         f"[分章阅读与代码]({github}/tree/{args.revision}/LLM-RL-Supplement/cn) · 仓库版本 `{args.revision}`。\n",
-        "本文件包含第 11—21 章、全部习题与解答，以及附录 A—F：统一符号、算法定位、来源指南、验证说明和两份选读。参考文献编号在每章重新开始。随附实验验证有限策略的数学性质；没有运行真实大模型训练。\n",
+        "本文件包含第 11—22 章、全部习题与解答，以及附录 A—F：统一符号、算法定位、来源指南、验证说明和两份选读。参考文献编号在每章重新开始。随附实验验证有限策略的数学性质；没有运行真实大模型训练。\n",
         '<a id="contents"></a>\n\n## 目录\n',
         ]
     else:
         output = [
             "# Reinforcement Learning for Language Models: Mathematical Principles and Algorithms\n",
-            "An independent supplement to *Mathematical Foundations of Reinforcement Learning*, Chapters 11–21.\n",
+            "An independent supplement to *Mathematical Foundations of Reinforcement Learning*, Chapters 11–22.\n",
             "English edition. Independently written with AI assistance; not an official continuation written or endorsed by the original author.\n",
             f"[Chapter files and shared code]({github}/tree/{args.revision}/LLM-RL-Supplement/en) · Repository revision `{args.revision}`.\n",
             "This reading edition includes every chapter, worked exercises, notation, an algorithm map, a source guide, reproducibility notes, and two optional appendices. Chapter-local reference numbers restart in each chapter.\n",

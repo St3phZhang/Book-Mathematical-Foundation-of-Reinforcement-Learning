@@ -49,8 +49,8 @@ def main() -> None:
     chapters = []
     en = SUPPLEMENT / "en"
     paths = sorted((en / "chapters").glob("[0-9][0-9]-*.md"))
-    if [int(p.name[:2]) for p in paths] != list(range(11, 22)):
-        errors.append("The English edition must contain exactly Chapters 11–21.")
+    if [int(p.name[:2]) for p in paths] != list(range(11, 23)):
+        errors.append("The English edition must contain exactly Chapters 11–22.")
     for path in paths:
         text = path.read_text(encoding="utf-8")
         source = (SUPPLEMENT / "cn/chapters" / path.name).read_text(encoding="utf-8")
