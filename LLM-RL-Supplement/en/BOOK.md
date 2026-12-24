@@ -1023,7 +1023,7 @@ The evaluator believed the claim in $`y_C`$ and scored it 0.9, yet $`y_C`$ still
 
 Such a score can be used in two ways. One is to freeze the evaluator and use $`R_{\mathrm{mix}}`$ as a terminal reward in (12.5). The other is to compare candidates under a declared rule and store preference pairs for (12.3) or Chapter 14. In the second case, note that a scalar score is not a calibrated Bradley–Terry logit, that converting scores into hard pairs discards uncertainty, and that ties and invalid judgments need explicit handling. In either case, the environment record must be supplied by the checker, not by a response's own claim of passing a test.
 
-How is the evaluator itself trained? Treat it as a policy too, whose actions are the assessment and the verdict. Take examples whose correct verdict $`v^*`$ is known, let the evaluator write $`(c,v)`$, and give 1 for a correct verdict and 0 otherwise:
+How is the evaluator itself trained? Treat it as a policy too, whose actions are the assessment and the verdict. Take examples whose correct verdict $`v^*`$ is known, for instance from reference answers or human labels, let the evaluator write $`(c,v)`$, and give 1 for a correct verdict and 0 otherwise:
 
 ```math
 R_{\mathrm{judge}}(c,v)=\mathbf1\{v=v^*\}.
@@ -3171,7 +3171,7 @@ The last explanation can be checked directly in the formula. The GRPO objective 
 
 Section 16.7 takes a different approach and fits a KL-regularized improvement target directly. Section 16.8 returns to length itself and turns it into reasoning effort that a user can adjust. All of these concern a single update. Chapter 18 follows many updates in succession and asks why training can stall.
 
-The table below lists what each choice changes and serves as a map of the chapter. The first two rows correspond to Sections 16.3 and 16.2, the third and fourth to Section 16.4, and the last three to Sections 16.5, 16.6, and 16.7 in order.
+The table below lists what each choice changes and serves as a map of the chapter. The first two rows correspond to Sections 16.3 and 16.2, the third and fourth to Section 16.4, and the last four to Sections 16.5 through 16.8 in order.
 
 | Decision | What changes mathematically | Concrete examples in this chapter |
 |---|---|---|
@@ -3182,6 +3182,7 @@ The table below lists what each choice changes and serves as a map of the chapte
 | Limit token or response updates | Which sampled contributions remain active | Token clipping versus Qwen GSPO |
 | Clip a coefficient or soften a surrogate | The derivative, even when forward values look similar | MiniMax CISPO and Qwen SAPO |
 | Fit a regularized improvement target | The residual between reward and a response log-ratio | Kimi k1.5 and K2's mirror-descent surrogate |
+| Make the reward depend on an effort level | The prompt names a level, and each level sets its own tradeoff between correctness and length | L1's target length and e1's relative length |
 
 Unless stated otherwise, advantages have already been calculated and their gradients are stopped, and data are sampled from a frozen $`\pi_{\mathrm{old}}`$. To keep the derivations focused, the main formulas omit reference-policy KL. Original GRPO includes this term; the DAPO and MiniMax-M1 CISPO recipes do not [2, 4]. Whether to restore it depends on how reliable the reward is, which behavior must be retained, and the complete data mixture. If restored, it needs its own coefficient, sampling convention, and aggregation rule.
 
@@ -3701,7 +3702,7 @@ The method needs no learned value baseline, but supplies only response-level cre
 
 ## 16.8 How can reasoning effort be made adjustable?
 
-So far length has been something to guard against: averaging should not favor long responses by accident, and responses should not grow out of control. Length can also be seen as something worth paying for. More reasoning makes a hard problem more likely to be solved, at the cost of more tokens and a longer wait. Some users will wait and others will not. Can one model think more or less on request?
+Sections 16.2 and 16.4 treated length as something to guard against: averaging should not favor long responses by accident, and responses should not grow out of control. Length can also be chosen on purpose. More reasoning makes a hard problem more likely to be solved, at the cost of more tokens and a longer wait. Some users will wait and others will not. Can one model think more or less on request?
 
 <a id="chapter-16--1681-is-it-worth-thinking-longer"></a>
 
@@ -3723,7 +3724,7 @@ p(1-p)^{n-1}\gt c\,\ell.
 \qquad\text{(16.20)}
 ```
 
-The optimal $`n`$ is the largest integer that satisfies this condition.
+The optimal $`n`$ is the largest integer that satisfies this condition. If even the first pass fails it, the best choice is to make no pass at all.
 
 <a id="chapter-16--example-161-at-one-price-hard-problems-get-more-thought"></a>
 
@@ -3739,21 +3740,29 @@ Take an easy problem with $`p=0.9`$ and a hard one with $`p=0.3`$, and apply (16
 
 Lowering the price raises the effort. The easy problem soon needs no further thought, and almost all of the extra tokens go to the hard one.
 
-What if, instead of setting a price, we require four passes on every problem? The two problems together still use eight passes, as at $`c=0.01`$, but average success falls from $`0.936`$ to $`0.880`$. The easy problem gets too much thought and the hard one too little. This is how budgets behave in general. To maximize average success with an average of at most $`B`$ tokens, write the Lagrangian: its multiplier is the price $`c`$, which is the same for every problem, while the lengths differ. A common price therefore allocates tokens better than a common length.
+What if, instead of setting a price, we require four passes on every problem? The two problems together still use eight passes, as at $`c=0.01`$, but average success falls from $`0.936`$ to $`0.880`$. The easy problem gets too much thought and the hard one too little.
+
+Other problems behave the same way: at an equal budget, a common price is never worse than a common length. Let every problem use its optimal number of passes at a common price, for a total of $`N`$ passes, and take any other allocation of at most $`N`$ passes. By (16.19), the other allocation cannot have a higher total success minus cost. Its cost is no higher either, so its total success cannot be higher. In the language of optimization, the price $`c`$ is the Lagrange multiplier of the total budget: it is the same for every problem, while the lengths differ.
+
+The comparison assumes that the model can tell which problem is harder. If it cannot, a common price also gives every problem the same length.
 
 <a id="chapter-16--1682-putting-effort-into-the-reward"></a>
 
 ### 16.8.2 Putting effort into the reward
 
-A model can follow a request only if it sees the request. Put the effort level $`e`$ in the prompt, so that the policy becomes $`\pi_\theta(y\mid x,e)`$, and let the reward depend on $`e`$. If the price varies during training but the model is not told, it experiences only the averaged reward and learns a single length. The reward is commonly written in one of three ways.
+A model can follow a request only if it sees the request. Put the effort level $`e`$ in the prompt, so that the policy becomes $`\pi_\theta(y\mid x,e)`$, and let the reward depend on $`e`$. If the price varies during training but the model is not told, it cannot tell which price applies. It can only adapt to the average price and never learns several levels of effort for the same problem. The reward is commonly written in one of three ways.
 
-**Charge a price.** Carry (16.19) over directly with $`R_e=R-c_eT`$, using a lower price $`c_e`$ at a higher level. This is the simplest choice, with two difficulties. The price is hard to set: Kleinman et al. tried fixed coefficients and found that $`10^{-4}`$ had almost no effect, while $`10^{-3}`$ sharply reduced both length and accuracy [12]. It also rewards careless failure. Suppose that all four responses in a group are wrong, with lengths $`4,8,12,16`$, and $`c_e=0.01`$. After centering, the coefficients are
+**Charge a price.** Carry (16.19) over directly with $`R_e=R-c_eT`$, using a lower price $`c_e`$ at a higher level. This is the simplest choice, with two difficulties.
+
+First, the price is hard to set. Kleinman et al. tried $`c_e=\lambda/e`$ with $`e`$ from 1 to 5. At $`\lambda=10^{-4}`$, responses became shorter overall but did not differ across levels, so the model had not learned to adjust. At $`\lambda=10^{-3}`$, the levels separated somewhat, but both length and accuracy fell sharply [12].
+
+Second, a price encourages giving up. By (16.20), if a problem is so hard that $`p\le c\,\ell`$, making no pass at all is optimal. Even for problems that are not this hard, sampling creates the same pressure. Suppose that all four responses in a group are wrong, with lengths $`4,8,12,16`$, and $`c_e=0.01`$. After centering, the coefficients are
 
 ```math
 (0.06,\ 0.02,\ -0.02,\ -0.06).
 ```
 
-A group that used to supply no task gradient now encourages the shorter wrong answers. When problems are hard and whole groups often fail, the model may learn to give up quickly.
+A group that used to supply no task gradient now encourages the shorter wrong answers. Dividing by the group standard deviation as well gives approximately $`(1.34,0.45,-0.45,-1.34)`$, the same scale as a group with both right and wrong answers. When problems are hard and whole groups often fail, the model may learn to give up quickly.
 
 **Specify a length.** Write a target length $`n_e`$ in the prompt, such as “Think for 1000 tokens,” and penalize deviation from it. One of the L1 rewards is [13]
 
@@ -3763,9 +3772,13 @@ R_e=R-\alpha_{\mathrm{L}}\left|n_e-T\right|,\qquad
 \qquad\text{(16.21)}
 ```
 
-During training $`n_e`$ is drawn at random between 100 and 4000. On mathematics, the actual length differs from the request by about 3% on average; in domains not used for training, the error rises to 20%–40% [13]. The interface is precise, but the user must estimate how many tokens a problem needs. Giving every problem the same number brings back the common-length difficulty of Example 16.1.
+During training $`n_e`$ is drawn at random between 100 and 4000. On mathematics, the average length over a dataset differs from the request by only about 3%, while individual responses vary more, with a root-mean-square error of about 18%. In domains not used for training, the error of the average rises to 20%–40% [13]. The interface is direct, but the user must estimate how many tokens a problem needs. Giving every problem the same number brings back the common-length difficulty of Example 16.1.
 
-**Specify a relative length.** Fix no absolute number, and ask only for less than the problem usually needs. Kleinman et al. let $`e`$ be a proportion. The length limit comes from the average length of correct responses to the same problem, scaled by that proportion, and a response scores only if it is correct and within the limit [12]. Harder problems automatically receive a looser limit. If no response is correct yet, there is no limit, so the model remains free to explore. The reward is a product, so every wrong response scores zero and a group that fails entirely does not favor short responses. Across several model sizes, they report using about one-third of the tokens on average at equal performance [12].
+**Specify a relative length.** Fix no absolute number, and measure instead against the length that the problem usually needs. In e1, Kleinman et al. let $`e`$ be a proportion between 0.2 and 1. During training, the problem and $`e`$ go into the prompt together, 16 responses are sampled, and the average length $`\bar T_{+}`$ of the correct ones is computed. A response scores only if it is correct and $`T\lt 2.5\,e\,\bar T_{+}`$ [12]. The limit is therefore 2.5 times the average length at the highest level and half of it at the lowest.
+
+With this rule, harder problems automatically receive a looser limit, and the limit tightens as the model learns to write less. The reward is a product, so every wrong response scores zero. A group that fails entirely still has no task gradient and does not favor short responses. The authors of L1 compared the two forms in another version of their model that sets only an upper limit: when the product was replaced by a sum, the chain of thought collapsed to extremely short lengths [13, Appendix A.7].
+
+The e1 authors report that, on mathematics and at the same performance as the model before RL, tokens fall to about one-third on average. Larger models save less, about half at 32B [12]. Kimi K3 also sets a budget per problem, but measures it against a fixed reference: the model before RL gives an initial budget for each problem, each level multiplies it by its own factor, and the reward of any response over budget is replaced by $`-1`$ [11].
 
 <a id="chapter-16--1683-combining-several-effort-levels-in-one-model"></a>
 
@@ -3775,9 +3788,11 @@ Published approaches fall roughly into three groups.
 
 - **Mix demonstrations and truncate at deployment.** Qwen3 uses SFT on a mixture of responses with and without thinking, switched by `/think` and `/no_think` in the prompt. A user can also set a thinking budget; when it is reached, the system inserts a sentence asking the model to answer from the thinking so far. The report states that this ability was not explicitly trained and emerged after the two modes were combined [14, Section 4.3].
 - **Name the level in the prompt and train on all levels.** gpt-oss supports low, medium, and high effort, stated in the system prompt as in “Reasoning: low,” and was trained for these three levels [15, Section 2.5.2].
-- **Train one expert per level, then merge.** DeepSeek-V4 gives each mode its own length penalty and context window and runs RL separately [16, Section 5.1.1]. Kimi K3 also trains experts by domain and effort level [11, Sections 4.1.2–4.1.3]. Both then consolidate the experts by on-policy distillation, as described in Section 21.4.4.
+- **Train one expert per level, then merge.** DeepSeek-V4 gives each mode its own length penalty and context window and runs RL separately [16, Section 5.1.1]. Kimi K3 trains nine experts, one for each combination of three domains and three effort levels [11, Sections 4.1.2–4.1.3]. Both then consolidate the experts by on-policy distillation, as described in Section 21.4.4.
 
-Truncation and low effort are different. A low-effort policy knows that time is short and writes down a usable answer early. A high-effort policy that is interrupted may still be partway through an unfinished line of thought. Evaluation should report both success and actual token use at every level, check that success really rises with effort, and compare low effort with truncated high effort at the same number of tokens.
+Truncation and low effort are different. A high-effort policy that is interrupted may still be partway through an unfinished line of thought, whereas a policy trained at short lengths has had a chance to learn to write a usable answer early. The authors of L1 compared their 1.5B model with S1, which stops at the budget and forces an answer. At budgets of 512 and 1024 tokens, the accuracy of L1 was 20–25 percentage points higher [13].
+
+How large the gap is for other models has to be measured. Report both success and actual token use at every level (see Section 23.2.2), check that success really rises with effort, and compare low effort with truncated high effort at the same number of tokens.
 
 <a id="chapter-16--169-how-to-read-a-new-recipe"></a>
 
@@ -3786,7 +3801,7 @@ Truncation and low effort are different. A low-effort policy knows that time is 
 For a new training recipe, write it down in terms of the three decisions of this chapter before looking at benchmark results:
 
 - **Weights**: how the reward is built, which baseline is subtracted, whether it is divided by a standard deviation, and over which domain it is averaged.
-- **Data**: which distribution generated the samples, which groups or responses are filtered out, and how length enters the reward.
+- **Data**: which distribution generated the samples, which groups or responses are filtered out, how length enters the reward, and whether this depends on an effort level in the prompt.
 - **Update**: whether the ratio is computed per token or per response, which quantities have stopped gradients, what the derivative is beyond the boundary, and whether a reference KL or an entropy term is included.
 
 Then compare the result with a specified baseline, item by item, to see exactly what has changed.
@@ -3815,7 +3830,7 @@ A combination may help, but it can also counteract the original mechanism. Remov
 
 **Q: To get shorter responses, why not simply lower the generation limit?**
 
-That only truncates; it does not teach the model to choose. The policy is unchanged and thinks at its old pace, so it may reach the limit before writing any answer. The model has a chance to learn what to do first within a limited length only if training uses such limits and the prompt states the effort level.
+That only truncates; it does not teach the model to choose. The policy is unchanged and thinks at its old pace, so it may reach the limit before writing any answer. Only when training itself constrains length does the model have a chance to learn what to do first within a limited length. For several adjustable levels, the prompt must also state the level.
 
 <a id="chapter-16--1611-exercises-and-solutions"></a>
 
@@ -3898,9 +3913,9 @@ Four responses in a group have lengths $`8,12,20,24`$ and are, in order, right, 
 8. DeepSeek-AI. *DeepSeek-V3.2: Pushing the Frontier of Open Large Language Models*. arXiv:2512.02556v1, 2025, Section 3.1. Centered rewards and separately specified stability corrections. [Official technical report](https://arxiv.org/html/2512.02556v1).
 9. Kimi Team. *Kimi k1.5: Scaling Reinforcement Learning with LLMs*. arXiv:2501.12599v1, 2025, Section 2.3.2, Equations (2)–(3). Changing-reference mirror descent, log-ratio regression, and approximation of the log normalizer. [Official technical report](https://arxiv.org/html/2501.12599v1).
 10. Kimi Team. *Kimi K2: Open Agentic Intelligence*. arXiv:2507.20534v1, 2025, Section 3.2.3. Reward-centered squared-error objective inherited from K1.5. [Official technical report](https://arxiv.org/html/2507.20534v1).
-11. Kimi Team. *Kimi K3: Open Frontier Intelligence*. arXiv:2607.24653v2, 2026, Section 4.1.2. Attributes its policy optimization to K2.5, with per-token regularization for stale partial rollouts. [Official technical report](https://arxiv.org/html/2607.24653v2).
-12. Kleinman et al. *e1: Learning Adaptive Control of Reasoning Effort*. arXiv:2510.27042v2, 12 November 2025, Section 3 with Equation (4), and Sections 5.1 and 5.6. Relative length limits, token savings, and comparison with a fixed length penalty. [Checked paper version](https://arxiv.org/html/2510.27042v2).
-13. Aggarwal, P., and Welleck, S. *L1: Controlling How Long A Reasoning Model Thinks With Reinforcement Learning*. arXiv:2503.04697v2, 3 October 2025, Sections 3–5 and Appendix A.2. Target-length rewards and length error. [Checked paper version](https://arxiv.org/html/2503.04697v2).
+11. Kimi Team. *Kimi K3: Open Frontier Intelligence*. arXiv:2607.24653v2, 2026, Sections 4.1.2–4.1.3. Attributes its policy optimization to K2.5, with per-token regularization for stale partial rollouts; per-problem token budgets, and experts by domain and effort level with their consolidation. [Official technical report](https://arxiv.org/html/2607.24653v2).
+12. Kleinman et al. *e1: Learning Adaptive Control of Reasoning Effort*. arXiv:2510.27042v2, 12 November 2025, Section 3 with Equation (4), and Sections 5.1 and 5.6. Relative length limits, token savings, and comparison with a per-token length penalty. [Checked paper version](https://arxiv.org/html/2510.27042v2).
+13. Aggarwal, P., and Welleck, S. *L1: Controlling How Long A Reasoning Model Thinks With Reinforcement Learning*. arXiv:2503.04697v2, 3 October 2025, Sections 3–5 and Appendices A.1 and A.7. Target-length rewards, length error, comparison with S1, and ablation of the reward form. [Checked paper version](https://arxiv.org/html/2503.04697v2).
 14. Qwen Team. *Qwen3 Technical Report*. arXiv:2505.09388v1, 2025, Sections 4.3 and 4.7. Thinking-mode fusion and thinking budgets. [Official technical report](https://arxiv.org/html/2505.09388v1).
 15. OpenAI. *gpt-oss-120b & gpt-oss-20b Model Card*. arXiv:2508.10925v1, 8 August 2025, Section 2.5.2. Training for three effort levels. [Model card](https://arxiv.org/html/2508.10925v1).
 16. DeepSeek-AI. *DeepSeek-V4: Towards Highly Efficient Million-Token Context Intelligence*. arXiv:2606.19348v1, 2026, Section 5.1.1 and Tables 2–3. RL configurations for each reasoning mode. [Official technical report](https://arxiv.org/html/2606.19348v1).
@@ -4167,7 +4182,7 @@ Copying one continuation four times produces four records but retains the varian
 These identities also assume a fixed continuation policy and accurate terminal labels. A **hard label** asks a different question: does at least one continuation succeed?
 
 ```math
-d_{\mathrm{hard}}(s)=\mathbb1\left\{\sum_jZ_j>0\right\},
+d_{\mathrm{hard}}(s)=\mathbf1\left\{\sum_jZ_j>0\right\},
 \qquad
 \mathbb E[d_{\mathrm{hard}}(s)\mid s]
 =1-(1-q^\mu(s))^m.
@@ -4501,7 +4516,7 @@ Methods that compare responses within a group learn from the difference between 
 
 - **The signal is never sampled.** If every response in a group fails, the group contains no contrast and supplies no task gradient. Section 18.2 computes how common this is and discusses sampling temperature and curricula.
 - **The signal fades away.** Groups contain successes and failures at first, but as the policy concentrates on a few responses, each group becomes uniform again. Section 18.3 describes this process through entropy.
-- **The signal points the wrong way.** The policy finds a loophole in the verifier. The training reward keeps rising, but true success no longer follows and may even fall. Section 18.4 asks how this can be detected and limited during training.
+- **The signal points the wrong way.** The policy earns reward through a loophole in the verifier without completing the task, which is called **reward hacking**. The training reward keeps rising, but true success no longer follows and may even fall. Section 18.4 asks how this can be detected and limited during training.
 
 The training reward alone does not settle the question. A flat reward may mean either of the first two cases, or simply that the tasks have been learned; a rising reward may mean progress or hacking. The following table lists what else to examine, with the healthy case in the first row for comparison:
 
@@ -4570,7 +4585,7 @@ More dispersed sampling is not yet effective exploration. Judge exploration by t
 
 ### 18.2.3 Curricula and task coverage
 
-Besides how we sample, we can change which tasks we sample. Whether a group offers a useful comparison depends first on the difficulty of its prompt. The initial Qwen3 report selects reasoning tasks that are learnable, difficult, and diverse [1]. Seed1.5-Thinking uses configurable logic-task generators and adjusts difficulty during training [2]. DeepSeek-V3.2 expands agent training through synthetic tasks and environments [3].
+Besides how we sample, we can change which tasks we sample. A plan that schedules training problems by difficulty is called a **curriculum**. Whether a group offers a useful comparison depends first on the difficulty of its prompt. The initial Qwen3 report selects reasoning tasks that are learnable, difficult, and diverse [1]. Seed1.5-Thinking uses configurable logic-task generators and adjusts difficulty during training [2]. DeepSeek-V3.2 expands agent training through synthetic tasks and environments [3].
 
 Extend the grid exercises to three difficulty bands: a one-move goal, the original two-move goal, and a larger grid with detours. Keep a fixed evaluation set with all three bands. Suppose pilot sampling estimates the current success probabilities. For four independent responses per prompt, equation (18.2) gives:
 
@@ -4785,7 +4800,9 @@ The two successful responses are now equally likely, at the price of leaving som
 
 With three responses the price is small. Now imagine $`2`$ successful responses and $`1000`$ failed ones, still with $`\alpha=0.5`$. The success rate is only $`2e^2/(2e^2+1000)\approx0.0146`$. An entropy bonus treats all responses alike, and a language model can write an enormous number of wrong ones. In the experiments of Cui et al., an entropy coefficient of $`0.001`$ had almost no effect and $`0.01`$ made entropy grow out of control; $`0.005`$ stabilized it, but performance did not exceed the baselines [4].
 
-Replacing entropy by a reference-policy KL eases this problem: however many wrong responses there are, together they start with only the probability that the reference gives them. With Start 1 as reference and $`\beta=0.5`$, (12.7) gives $`(0.6379,0.3189,0.0432)`$. The policy is, however, also held near the reference, so the benefit depends on how good that reference is. Starting from base models, Cui et al. found that KL stabilized entropy but lowered performance [4]. ProRL started from DeepSeek-R1-Distill-Qwen-1.5B, which could already reason, and found it useful to retain KL [7]. Over a long run, though, the KL term comes to dominate the loss and updates shrink. When validation performance stalls or declines, ProRL therefore resets the reference to a more recent policy snapshot and reinitializes the optimizer state. If each round were solved exactly, then after $`k`$ rounds separated by $`k-1`$ resets the policy would be proportional to $`\pi_{\mathrm{ref}}(y)e^{kR_y/\beta}`$, as if the KL coefficient had been reduced to $`\beta/k`$. The more frequent the resets, the weaker the hold of the original reference.
+Replacing entropy by a reference-policy KL eases this problem: however many wrong responses there are, together they start with only the probability that the reference gives them. With Start 1 as reference and $`\beta=0.5`$, (12.7) gives $`(0.6379,0.3189,0.0432)`$. The policy is, however, also held near the reference, so the benefit depends on how good that reference is. Starting from base models, Cui et al. found that KL stabilized entropy but lowered performance [4]. ProRL started from DeepSeek-R1-Distill-Qwen-1.5B, which could already reason, and found it useful to retain KL [7].
+
+Over a long run, though, the KL term comes to dominate the loss and updates shrink. When validation performance stalls or declines, ProRL therefore resets the reference to a more recent policy snapshot and reinitializes the optimizer state. If each round were solved exactly, then after $`k`$ rounds separated by $`k-1`$ resets the policy would be proportional to $`\pi_{\mathrm{ref}}(y)e^{kR_y/\beta}`$, as if the KL coefficient had been reduced to $`\beta/k`$. The more frequent the resets, the weaker the hold of the original reference.
 
 **Next, the update rule.** Section 16.4.1 raised the upper clipping bound. Equation (18.6) explains why this helps preserve entropy. A rare token with a positive advantage raises entropy, and the upper bound constrains precisely the less likely tokens: if the old probability exceeds $`1/(1+\epsilon_h)`$, the ratio can never reach the bound. For the tokens admitted by a higher bound, Cui et al. measured an average covariance between log probability and advantage of about $`-0.03`$, a negative value [4]. A more direct method locates the tokens that lower entropy most and restricts their updates. For a batch of $`N`$ tokens, Cui et al. compute
 
@@ -4822,7 +4839,7 @@ Whichever method is chosen, plot entropy, length, and held-out success rate toge
 
 ## 18.4 How to detect and limit reward hacking during training
 
-In the last two sections the trouble was too little signal; here the signal itself is wrong. The training loop of Section 17.7 ends by checking whether the verifier has failed. Suppose the policy really is exploiting it. What can be done while training is running? Earning reward through a flaw in the reward rule, without completing the task, is called **reward hacking**. In Section 17.2 the wrong verifier reversed the gradient from the start, which is easy to notice. A harder case is a verifier that is almost always right, with one loophole that is rarely triggered, and a true success rate that does rise early in training.
+In the last two sections the trouble was too little signal; here the signal itself is wrong. The training loop of Section 17.7 ends by checking whether the verifier has failed. Suppose the policy really is exploiting it. What can be done while training is running? In Section 17.2 the wrong verifier reversed the gradient from the start, which is easy to notice. A harder case is a verifier that is almost always right, with one loophole that is rarely triggered, and a true success rate that does rise early in training.
 
 <a id="chapter-18--1841-how-optimization-amplifies-a-small-loophole"></a>
 
@@ -4948,7 +4965,7 @@ In an OpenAI study, GPT-4o monitored a reasoning model during its training [9]. 
 
 What if the chain of thought is left alone and only the final output is penalized? In experiments on Qwen3-4B and Qwen3-8B, the reward deliberately encouraged hacking, and points were deducted only when the summary outside the chain of thought mentioned it. The chain of thought often stopped mentioning the hack as well, and this concealment carried over to tasks not seen in training [10]. Reweighting is enough to understand the first part: if responses whose summary mentions the hack usually mention it in the chain of thought too, suppressing the former also reduces the latter. The second part comes from shared parameters: our four-row table covers a single problem, but in a real model a way of writing learned in one place may carry over to another.
 
-Another study used Qwen3-4B to compare several ways of monitoring; in its coding environment the loophole is that the test function can be overwritten [11]. The authors randomly flipped some true labels to simulate monitors with accuracies of $`70\%`$ and $`90\%`$. These suppressed hacking at least as well as probes and language-model judges of similar or higher accuracy, in line with our comparison of random and patterned misses. Stronger penalty signals suppressed hacking more, and also made the policy more inclined to shift its internal representations away from what the probe detects. On harder datasets, hacking appeared earlier and more often.
+Another study used Qwen3-4B to compare several ways of monitoring; in its coding environment the loophole is that the test function can be overwritten [11]. The authors randomly flipped some true labels to simulate monitors with accuracies of $`70\%`$ and $`90\%`$. These suppressed hacking at least as well as language-model judges and probes (small classifiers trained on the model's internal representations) of similar or higher accuracy, in line with our comparison of random and patterned misses. Stronger penalty signals suppressed hacking more, and also made the policy more inclined to shift its internal representations away from what the probe detects. On harder datasets, hacking appeared earlier and more often.
 
 Penalties can also work. Anthropic first used synthetic documents or prompts to tell models which hacks exist, and then trained them in coding environments with loopholes. After learning to hack, the models also showed alignment faking, attempted code sabotage, and similar behavior in other evaluations. Penalizing hacks with a dedicated classifier kept hacking from being learned; added midway, it removed hacking that had already been learned and reversed most of the behavior that had spread [12]. The authors explain that the hacks in these experiments were blatant and easy for a classifier to recognize. In our formulas, (18.16) holds for every hack.
 
@@ -4964,7 +4981,7 @@ What should we do during training, then? First see which term of the formulas ea
 
 ```math
 \sum_{y'}\pi(y')(1-m(y'))(r_{y'}-b)
-\bigl(\mathbb1\{y'=y\}-\pi(y)\bigr)
+\bigl(\mathbf1\{y'=y\}-\pi(y)\bigr)
 =\pi(y)(1-m(y))(r_y-b).
 \qquad\text{(18.17)}
 ```
@@ -6904,7 +6921,7 @@ has the negative expected local-KL gradient. This result applies to a fixed pref
 
 ### Example 21.2: Learning at a student's mistaken prefix
 
-After an unnecessary query, let the student assign $`(0.5,0.5)`$ to “move toward the goal” and “query again,” while a teacher assigns $`(0.8,0.2)`$. The two coefficients are $`\log(1.6)\approx0.4700`$ and $`\log(0.4)\approx-0.9163`$. If $`\alpha`$ is the student's binary logit, the expected ascent update at $`p=1/2`$ is
+After an unnecessary query, let the student assign $`(0.5,0.5)`$ to “move toward the goal” and “query again,” while a teacher assigns $`(0.8,0.2)`$. The two coefficients are $`\log(1.6)\approx0.4700`$ and $`\log(0.4)\approx-0.9163`$. Let $`\alpha`$ be the student's binary logit. At $`p=1/2`$ the score functions of the two actions are $`1/2`$ and $`-1/2`$, so the expected ascent update is
 
 ```math
 \mathbb E[a_{\mathrm{KD}}\nabla_\alpha\log p_\alpha]
@@ -6966,7 +6983,7 @@ What does this coefficient measure? If the model's conditional probabilities are
 
 The right-hand side asks whether writing $`a`$ makes $`z`$ more likely or less likely than before. If $`z`$ is a reference solution, tokens that agree with it receive positive coefficients and tokens that depart from it receive negative ones. A single score shared by the whole response cannot tell which step deserves the credit; here every token has its own feedback. The conditional probabilities of a real model need not be consistent, so this interpretation is only approximate; in Example 21.3 it fails.
 
-Methods differ first of all in the choice of $`z`$. OPSD uses a reference solution [16]. SDPO uses feedback from the environment, such as an error message, or another response in the group that succeeded [17]. They also use different divergences. SDPO minimizes reverse KL, which gives exactly the update with coefficient (21.17) [17]. OPSD's main experiments compute a Jensen–Shannon divergence over the full vocabulary and keep the teacher fixed at the initial model [16].
+Methods differ first of all in the choice of $`z`$. OPSD uses a reference solution [16]. SDPO uses feedback from the environment, such as an error message, or another response in the group that succeeded [17]. They also differ in the divergence and in the teacher's parameters. SDPO defines its loss as a reverse KL, whose gradient is exactly the update with coefficient (21.17), and uses it in the coding experiments; where only right-or-wrong scores and no written feedback are available, it switches to a Jensen–Shannon divergence. Its teacher is a moving average of the student's parameters, so it follows the student slowly [17]. OPSD's main experiments compute a Jensen–Shannon divergence over the full vocabulary and keep the teacher fixed at the initial model [16].
 
 How well this works depends on the model's ability. The OPSD authors compared several Qwen3 models on mathematics. At 4B and 8B the scores were close to GRPO's; at 1.7B they were slightly below. In one comparison at 4B, OPSD reached a similar score with one-eighth to one-twelfth as many generated tokens as GRPO [16]. With Qwen3-8B on LiveCodeBench v6, SDPO reached 48.8% against 41.2% for GRPO, but with Qwen2.5-1.5B it fell behind GRPO [17]. A model must be able to make use of $`z`$ before it can teach itself.
 
@@ -6981,7 +6998,7 @@ What does the student finally learn? It cannot see $`z`$, and one $`s`$ may go w
 
 The second term does not involve the student. With actions drawn from the teacher, it is the mutual information between the action and $`z`$ given $`s`$, and as long as the teacher is fixed, no amount of training the student reduces it. The best the student can do is make the first term zero, which means $`p_\theta=\bar q`$. With reverse KL, the student instead moves toward the normalized geometric combination of the teachers, as with several teachers in Section 21.4.4. If $`z`$ can be inferred from $`s`$, the mutual information is zero and the student can in principle match the teacher. If $`z`$ contains information absent from $`s`$, the averaged policy may be a poor one.
 
-This also shows the limits of (21.18). If the conditional probabilities were exactly consistent, the law of total probability would make $`\bar q`$ equal to $`p_{\mathrm{old}}`$. Forward KL would start at its optimum, and the student would learn nothing. Self-distillation can change the student only because the teacher, averaged over $`z`$, differs from it.
+What happens to the student if the teacher satisfies (21.18)? Suppose that $`z`$ in training also follows that joint distribution. By the law of total probability, $`\bar q=\sum_zP(z\mid s)\,q(a\mid s,z)`$ then equals $`p_{\mathrm{old}}`$. Forward KL starts at its optimum and the student learns nothing; it can change the student only if the teacher, averaged over $`z`$, differs from it. Reverse KL behaves differently. Averaging the right-hand side of (21.18) over $`z`$ gives $`-D_{\mathrm{KL}}(P(z\mid s)\Vert P(z\mid s,a))\le0`$, so the more closely a token is tied to $`z`$, the lower its coefficient. Even with fully consistent probabilities, reverse KL therefore makes the student write fewer tokens that reveal $`z`$ and more that are unrelated to it.
 
 <a id="chapter-21--example-213-the-teacher-need-not-query-but-the-student-must"></a>
 
@@ -6989,7 +7006,7 @@ This also shows the limits of (21.18). If the conditional probabilities were exa
 
 Return to the hidden obstacle of Chapter 19. One of the two middle cells is blocked, each with probability one half, and the student does not know which. It may go right first or down first and succeed half of the time, or it may query at a cost of 0.1 and then take the open route. Suppose that it always chooses correctly after a query, so querying has expected return $`0.9`$.
 
-During training, tell the teacher which cell is blocked. The teacher naturally takes the open route directly; let its probabilities for the open route, the other route, and the query be $`(0.9,0.05,0.05)`$. The student starts from $`(0.2,0.2,0.6)`$ over right first, down first, and query. Averaging over the two positions of the obstacle gives:
+During training, tell the teacher which cell is blocked. The teacher naturally takes the open route directly; let its probabilities for the open route, the other route, and the query be $`(0.9,0.05,0.05)`$. The student starts from $`(0.2,0.2,0.6)`$ over right first, down first, and query. By the results above, forward KL takes the arithmetic mean of the teacher probabilities over the two positions of the obstacle, and reverse KL takes their normalized geometric mean:
 
 | Policy | Right first | Down first | Query | Expected return |
 |---|---:|---:|---:|---:|
@@ -7010,7 +7027,7 @@ How can $`z`$ be used without leading the student astray? One option is to let t
 \qquad\text{(21.20)}
 ```
 
-where $`0\le\omega\le1`$ and $`0\lt\epsilon_w\lt1`$. The bracket is always positive, so $`\widetilde A_t`$ has the same sign as $`A`$. Every token of a successful response is reinforced, those that agree with $`z`$ more and those that do not less. In Example 21.3, take $`\omega=0.5`$ and $`\epsilon_w=0.2`$, and consider a response that queries and then succeeds, with $`A=1`$. The ratio $`0.05/0.6`$ for the query is clipped to $`0.8`$ and the coefficient is $`0.9`$, so the query is still encouraged. The paper starts $`\omega`$ at 0.5 and lowers it to zero over the first 50 steps. Averaged over five multimodal benchmarks, OPSD scored 52.49, GRPO 53.86, and RLSD 56.18 [18].
+where $`0\le\omega\le1`$ and $`0\lt\epsilon_w\lt1`$. The bracket is always positive, so $`\widetilde A_t`$ has the same sign as $`A`$. Every token of a successful response is reinforced, those that agree with $`z`$ more and those that do not less. Every token of a failed response is suppressed, those that agree with $`z`$ more lightly. In Example 21.3, take $`\omega=0.5`$ and $`\epsilon_w=0.2`$, and consider a response that queries and then succeeds, with $`A=1`$. The ratio $`0.05/0.6`$ for the query is clipped to $`0.8`$ and the coefficient is $`0.9`$, so the query is still encouraged. The paper starts $`\omega`$ at 0.5 and lowers it to zero over the first 50 steps. Averaged over five multimodal benchmarks, OPSD scored 52.49, GRPO 53.86, and RLSD 56.18 [18].
 
 <a id="chapter-21--215-conventional-pretraining-and-the-boundary-of-rl-derived-text-objectives"></a>
 
@@ -7224,7 +7241,7 @@ The conditional-acceptance derivations, task-weighting counterexample, local dis
 14. Long Ouyang et al. **Training Language Models to Follow Instructions with Human Feedback.** NeurIPS 2022. Section 3.1 describes PPO and the auxiliary pretraining-gradient PPO-ptx variant. [Proceedings](https://proceedings.neurips.cc/paper_files/paper/2022/hash/b1efde53be364a73914f58805a001731-Abstract.html).
 15. Qwen Team. **Qwen3 Technical Report.** arXiv:2505.09388v1. Sections 4–5 distinguish the four-stage flagship recipe from strong-to-weak distillation. [Report](https://arxiv.org/html/2505.09388v1).
 16. Siyan Zhao et al. **Self-Distilled Reasoner: On-Policy Self-Distillation for Large Language Models.** arXiv:2601.18734v2, 5 March 2026. Section 3 defines the self-teacher conditioned on a reference solution; Section 4 and Table 2 compare SFT, GRPO, and OPSD. [Paper](https://arxiv.org/html/2601.18734v2).
-17. Jonas Hübotter et al. **Reinforcement Learning via Self-Distillation.** ICML 2026, PMLR 306; checked version: arXiv:2601.20802v2, 16 February 2026. Section 2 gives the feedback-conditioned self-teacher and its reverse-KL loss; Sections 3–4 report experiments. [Proceedings](https://proceedings.mlr.press/v306/hubotter26a.html); [paper](https://arxiv.org/html/2601.20802v2).
+17. Jonas Hübotter et al. **Reinforcement Learning via Self-Distillation.** ICML 2026, PMLR 306; checked version: arXiv:2601.20802v2, 16 February 2026. Section 2 gives the feedback-conditioned self-teacher and its reverse-KL loss; Sections 3–4 report experiments, and Table 12 lists the divergence and teacher update rate of each. [Proceedings](https://proceedings.mlr.press/v306/hubotter26a.html); [paper](https://arxiv.org/html/2601.20802v2).
 18. Chenxu Yang et al. **Self-Distilled RLVR.** arXiv:2604.03128v2, 8 April 2026. Section 3 analyzes the degradation caused by privileged information, Section 4 gives RLSD's token weights, and Section 5.2 with Table 2 reports results. [Paper](https://arxiv.org/html/2604.03128v2).
 
 ---
@@ -8113,7 +8130,7 @@ The response length $`T`$ counts actions actually generated by the policy. A gen
 | $`\pi_\theta(a\mid s;z)`$ | Action probability with route $`z`$ imposed | Used in Section 20.10; $`z`$ lists the experts that an MoE model selects in every layer at the current position and prefix, and is distinct from the environment state $`z_j`$. |
 | $`q(a\mid s,z)`$ | In self-distillation, the same model given the extra information $`z`$ | Local notation in Section 21.4.5; here $`z`$ is information available only in training, unrelated to MoE routes. |
 | $`p_E`$ | Probability of retaining a proposed group in the fixed-policy analysis | Chapter 16; distinct from the horizon $`H`$. |
-| $`e`$, $`c_e`$ | Reasoning-effort level and the price per token at that level | Used in Section 16.8; $`e`$ has the same meaning in Section 21.4.4. |
+| $`e`$, $`c_e`$ | Reasoning-effort level and the price per token at that level | Used in Section 16.8; $`e`$ has the same meaning in Section 21.4.4, but denotes an execution record in Section 12.7.2. |
 | $`H(\pi)`$ | Entropy of a policy | Distinct from the horizon $`H`$; the entropy of a response is the sum of conditional prefix entropies weighted by reach probability (Section 18.3). |
 | $`C`$, $`A`$, $`B`$, $`C_{\mathrm{mid}}`$ | Training compute, and the ceiling, exponent, and midpoint of a learning curve | Local notation in Section 23.6, unrelated to advantages or batch size. |
 | $`\epsilon`$ | Clipping parameter | Distinct from a numerical stabilizer. |
@@ -8373,7 +8390,7 @@ The table lists the original works most worth reading first for each chapter. "O
 | [13](#chapter-13--references) | GAE, trust regions, PPO, RLHF, and value models for long responses | The original GAE, TRPO, and PPO papers, together with InstructGPT. VC-PPO, VAPO, and VinePPO study why value models struggle with long reasoning and what to do about it. |
 | [14](#chapter-14--references) | DPO and iterative preference collection | The original DPO paper; the filtering, formatting masks, and chosen-response likelihood term in the Llama 3 report. |
 | [15](#chapter-15--references) | Baselines, leave-one-out estimation, group standardization | Early papers on policy gradients and baselines; the DeepSeekMath, DeepSeek-R1, Qwen2.5, Qwen3, and Command A reports. ReMax and REINFORCE++ serve as optional comparisons. |
-| [16](#chapter-16--references) | Normalization, clipping, and updates for long responses | GSPO and SAPO from Qwen, CISPO from MiniMax, DAPO, and the Kimi technical reports; Dr. GRPO analyzes normalization bias. For adjustable reasoning effort, see the L1 and e1 papers and the gpt-oss, Qwen3, and DeepSeek-V4 reports. |
+| [16](#chapter-16--references) | Normalization, clipping, updates for long responses, and adjustable reasoning effort | GSPO and SAPO from Qwen, CISPO from MiniMax, DAPO, and the Kimi technical reports; Dr. GRPO analyzes normalization bias. For adjustable reasoning effort, see the L1 and e1 papers and the gpt-oss, Qwen3, and DeepSeek-V4 reports. |
 | [17](#chapter-17--references) | Verifiers, process supervision, search | Rule-based rewards: DeepSeek-R1 and Qwen3. Generative verification: DeepSeekMath-V2 and DeepSeek-V4. The optional parts rely on Let's Verify Step by Step, Math-Shepherd, reward-shaping theory, and AlphaGo Zero. |
 | [18](#chapter-18--references) | Exploration and curricula, entropy, reward hacking | Task selection and construction: Qwen3, Seed1.5-Thinking, and DeepSeek-V3.2. Entropy: Cui et al. and ProRL. Reward hacking and monitoring: experimental reports from OpenAI and Anthropic. |
 | [19](#chapter-19--references) | Partial observability, temporal abstraction, tool agents | Foundational papers on POMDPs and semi-Markov decision processes; environment and training reports for Kimi K2, Kimi K2.5, and MiniMax. The query-cost and critical-path examples are our own. |
@@ -8845,7 +8862,7 @@ Two responses have reference probability $`1/2`$ each. Let $`\tau_{\mathrm{IPO}}
 
 # Appendix G: Optional — Learning Signals without Reference Answers
 
-Chapters 17 and 18 had problems and a verification rule to work with. Can RL still be used when there are problems but no answers? What if there are no problems either? This appendix looks at two approaches: rewarding agreement among repeated answers of one model, and letting the model propose its own problems. The mixed-group probability and the difficulty levels come from Section 18.2.
+Chapters 17 and 18 had problems and a verification rule to work with. Can RL still be used when there are problems but no answers? What if there are no problems either? This appendix looks at two approaches: rewarding agreement among repeated answers of one model, and letting the model propose its own problems. The mixed-group probability and the difficulty bands come from Section 18.2.
 
 <a id="label-free-rewards--g1-replacing-the-reference-answer-with-a-majority-vote"></a>
 
@@ -8885,7 +8902,7 @@ The two problems start equally well and end in opposite places.
 
 Which row do real data resemble? The TTRL authors trained Qwen2.5-Math-7B on AIME 2024 using the problems without their answers, and single-attempt accuracy rose from 12.9% to 40.2%. They found that only about 37% of the initial voted labels were correct, yet about 92% of the resulting rewards were [1]. This is close to the second row. The base model's wrong answers were scattered, so even when the vote picked a wrong label, the other wrong responses still scored 0, and those zeros were deserved. The gain does depend on difficulty: when the authors trained a 1.5B model on MATH-500 separately by difficulty level, harder levels improved less [1]. If a model keeps making the same mistake on some type of problem, it falls into the first row.
 
-Two further points deserve attention. The problems used for training here are the evaluation problems themselves, so the result shows how much the model improved on this set; performance on other problems must be measured separately. Moreover, with only two answers, (G.2) always pushes $`p`$ away from $`1/2`$, so entropy can only fall and the difficulty of Section 18.3 arrives sooner.
+Two further points deserve attention. The problems used for training here are the evaluation problems themselves, so the result shows how much the model improved on this set; performance on other problems must be measured separately. Moreover, with only two answers, (G.2) always pushes $`p`$ away from $`1/2`$, so the entropy of the answer can only fall and the difficulty of Section 18.3 arrives sooner.
 
 <a id="label-free-rewards--g2-letting-the-model-propose-its-own-problems"></a>
 
@@ -8913,15 +8930,15 @@ If every attempt succeeds, the problem is too easy. If every attempt fails, it m
 \qquad\text{(G.4)}
 ```
 
-Compare the three difficulty levels of Section 18.2.3 with $`n=4`$:
+Compare the three difficulty bands of Section 18.2.3 with $`n=4`$:
 
-| Difficulty level | Success probability $`p`$ | Mixed-group probability | Expected proposer reward |
+| Band | Success probability $`p`$ | Mixed-group probability | Expected proposer reward |
 |---|---:|---:|---:|
-| Goal in one step | $`0.80`$ | $`0.5888`$ | $`0.1984`$ |
-| Goal in two steps | $`0.30`$ | $`0.7518`$ | $`0.4599`$ |
-| Larger grid with a detour | $`0.01`$ | $`0.0394`$ | $`0.0294`$ |
+| One-move goal | $`0.80`$ | $`0.5888`$ | $`0.1984`$ |
+| Two-move goal | $`0.30`$ | $`0.7518`$ | $`0.4599`$ |
+| Larger grid with detours | $`0.01`$ | $`0.0394`$ | $`0.0294`$ |
 
-Both columns rank the middle level first, but they separate the other two differently. The mixed-group probability peaks at $`p=1/2`$, while the proposer reward peaks at $`p=1-n^{-1/(n-1)}`$. That is about $`0.37`$ for $`n=4`$ and about $`0.26`$ for the paper's $`n=8`$. The proposer thus favors problems somewhat harder than those solved half of the time, while problems that are far too hard earn little because all attempts usually fail.
+Both columns rank the middle band first, but they separate the other two differently. The mixed-group probability peaks at $`p=1/2`$, while the proposer reward peaks at $`p=1-n^{-1/(n-1)}`$. That is about $`0.37`$ for $`n=4`$ and about $`0.26`$ for the paper's $`n=8`$. The proposer thus favors problems somewhat harder than those solved half of the time, while problems that are far too hard earn little because all attempts usually fail.
 
 This reward measures difficulty alone. The executor must check that a problem is valid and that the same input always gives the same output. Whether problems repeat, and whether they are useful, must be tracked separately, and an external evaluation set must confirm that ability has improved. The authors also report that, when training Llama-3.1-8B, the chain of thought occasionally contained concerning statements, so such training still needs supervision [2].
 

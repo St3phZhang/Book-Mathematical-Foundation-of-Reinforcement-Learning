@@ -37,7 +37,12 @@ def main():
     out["same_budget"] = [shared, fixed]
     failed = centered([0 - 0.01 * t for t in (4, 8, 12, 16)])
     assert all(abs(a - b) < 1e-12 for a, b in zip(failed, (0.06, 0.02, -0.02, -0.06)))
-    out["failed_group"] = failed
+    spread = (sum(a * a for a in failed) / len(failed)) ** 0.5
+    standardized = [a / spread for a in failed]
+    assert all(abs(a - b) < 5e-3 for a, b in zip(standardized, (1.34, 0.45, -0.45, -1.34)))
+    out["failed_group"] = [failed, standardized]
+    # Once a pass costs more than p, making no pass is optimal.
+    assert best_passes(0.3, 0.08) == 0 and best_passes(0.9, 0.08) == 1
     assert best_passes(0.5, 0.02) == 3 and success(0.5, 3) == 0.875
     assert best_passes(0.5, 0.05) == 2 and success(0.5, 2) == 0.75
     lengths, right = (8, 12, 20, 24), (1, 0, 1, 0)

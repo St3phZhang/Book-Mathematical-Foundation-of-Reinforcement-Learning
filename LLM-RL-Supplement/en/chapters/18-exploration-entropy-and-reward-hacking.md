@@ -10,7 +10,7 @@ Methods that compare responses within a group learn from the difference between 
 
 - **The signal is never sampled.** If every response in a group fails, the group contains no contrast and supplies no task gradient. Section 18.2 computes how common this is and discusses sampling temperature and curricula.
 - **The signal fades away.** Groups contain successes and failures at first, but as the policy concentrates on a few responses, each group becomes uniform again. Section 18.3 describes this process through entropy.
-- **The signal points the wrong way.** The policy finds a loophole in the verifier. The training reward keeps rising, but true success no longer follows and may even fall. Section 18.4 asks how this can be detected and limited during training.
+- **The signal points the wrong way.** The policy earns reward through a loophole in the verifier without completing the task, which is called **reward hacking**. The training reward keeps rising, but true success no longer follows and may even fall. Section 18.4 asks how this can be detected and limited during training.
 
 The training reward alone does not settle the question. A flat reward may mean either of the first two cases, or simply that the tasks have been learned; a rising reward may mean progress or hacking. The following table lists what else to examine, with the healthy case in the first row for comparison:
 
@@ -71,7 +71,7 @@ More dispersed sampling is not yet effective exploration. Judge exploration by t
 
 ### 18.2.3 Curricula and task coverage
 
-Besides how we sample, we can change which tasks we sample. Whether a group offers a useful comparison depends first on the difficulty of its prompt. The initial Qwen3 report selects reasoning tasks that are learnable, difficult, and diverse [1]. Seed1.5-Thinking uses configurable logic-task generators and adjusts difficulty during training [2]. DeepSeek-V3.2 expands agent training through synthetic tasks and environments [3].
+Besides how we sample, we can change which tasks we sample. A plan that schedules training problems by difficulty is called a **curriculum**. Whether a group offers a useful comparison depends first on the difficulty of its prompt. The initial Qwen3 report selects reasoning tasks that are learnable, difficult, and diverse [1]. Seed1.5-Thinking uses configurable logic-task generators and adjusts difficulty during training [2]. DeepSeek-V3.2 expands agent training through synthetic tasks and environments [3].
 
 Extend the grid exercises to three difficulty bands: a one-move goal, the original two-move goal, and a larger grid with detours. Keep a fixed evaluation set with all three bands. Suppose pilot sampling estimates the current success probabilities. For four independent responses per prompt, equation (18.2) gives:
 
@@ -270,7 +270,9 @@ The two successful responses are now equally likely, at the price of leaving som
 
 With three responses the price is small. Now imagine $`2`$ successful responses and $`1000`$ failed ones, still with $`\alpha=0.5`$. The success rate is only $`2e^2/(2e^2+1000)\approx0.0146`$. An entropy bonus treats all responses alike, and a language model can write an enormous number of wrong ones. In the experiments of Cui et al., an entropy coefficient of $`0.001`$ had almost no effect and $`0.01`$ made entropy grow out of control; $`0.005`$ stabilized it, but performance did not exceed the baselines [4].
 
-Replacing entropy by a reference-policy KL eases this problem: however many wrong responses there are, together they start with only the probability that the reference gives them. With Start 1 as reference and $`\beta=0.5`$, (12.7) gives $`(0.6379,0.3189,0.0432)`$. The policy is, however, also held near the reference, so the benefit depends on how good that reference is. Starting from base models, Cui et al. found that KL stabilized entropy but lowered performance [4]. ProRL started from DeepSeek-R1-Distill-Qwen-1.5B, which could already reason, and found it useful to retain KL [7]. Over a long run, though, the KL term comes to dominate the loss and updates shrink. When validation performance stalls or declines, ProRL therefore resets the reference to a more recent policy snapshot and reinitializes the optimizer state. If each round were solved exactly, then after $`k`$ rounds separated by $`k-1`$ resets the policy would be proportional to $`\pi_{\mathrm{ref}}(y)e^{kR_y/\beta}`$, as if the KL coefficient had been reduced to $`\beta/k`$. The more frequent the resets, the weaker the hold of the original reference.
+Replacing entropy by a reference-policy KL eases this problem: however many wrong responses there are, together they start with only the probability that the reference gives them. With Start 1 as reference and $`\beta=0.5`$, (12.7) gives $`(0.6379,0.3189,0.0432)`$. The policy is, however, also held near the reference, so the benefit depends on how good that reference is. Starting from base models, Cui et al. found that KL stabilized entropy but lowered performance [4]. ProRL started from DeepSeek-R1-Distill-Qwen-1.5B, which could already reason, and found it useful to retain KL [7].
+
+Over a long run, though, the KL term comes to dominate the loss and updates shrink. When validation performance stalls or declines, ProRL therefore resets the reference to a more recent policy snapshot and reinitializes the optimizer state. If each round were solved exactly, then after $`k`$ rounds separated by $`k-1`$ resets the policy would be proportional to $`\pi_{\mathrm{ref}}(y)e^{kR_y/\beta}`$, as if the KL coefficient had been reduced to $`\beta/k`$. The more frequent the resets, the weaker the hold of the original reference.
 
 **Next, the update rule.** Section 16.4.1 raised the upper clipping bound. Equation (18.6) explains why this helps preserve entropy. A rare token with a positive advantage raises entropy, and the upper bound constrains precisely the less likely tokens: if the old probability exceeds $`1/(1+\epsilon_h)`$, the ratio can never reach the bound. For the tokens admitted by a higher bound, Cui et al. measured an average covariance between log probability and advantage of about $`-0.03`$, a negative value [4]. A more direct method locates the tokens that lower entropy most and restricts their updates. For a batch of $`N`$ tokens, Cui et al. compute
 
@@ -305,7 +307,7 @@ Whichever method is chosen, plot entropy, length, and held-out success rate toge
 
 ## 18.4 How to detect and limit reward hacking during training
 
-In the last two sections the trouble was too little signal; here the signal itself is wrong. The training loop of Section 17.7 ends by checking whether the verifier has failed. Suppose the policy really is exploiting it. What can be done while training is running? Earning reward through a flaw in the reward rule, without completing the task, is called **reward hacking**. In Section 17.2 the wrong verifier reversed the gradient from the start, which is easy to notice. A harder case is a verifier that is almost always right, with one loophole that is rarely triggered, and a true success rate that does rise early in training.
+In the last two sections the trouble was too little signal; here the signal itself is wrong. The training loop of Section 17.7 ends by checking whether the verifier has failed. Suppose the policy really is exploiting it. What can be done while training is running? In Section 17.2 the wrong verifier reversed the gradient from the start, which is easy to notice. A harder case is a verifier that is almost always right, with one loophole that is rarely triggered, and a true success rate that does rise early in training.
 
 ### 18.4.1 How optimization amplifies a small loophole
 
@@ -421,7 +423,7 @@ In an OpenAI study, GPT-4o monitored a reasoning model during its training [9]. 
 
 What if the chain of thought is left alone and only the final output is penalized? In experiments on Qwen3-4B and Qwen3-8B, the reward deliberately encouraged hacking, and points were deducted only when the summary outside the chain of thought mentioned it. The chain of thought often stopped mentioning the hack as well, and this concealment carried over to tasks not seen in training [10]. Reweighting is enough to understand the first part: if responses whose summary mentions the hack usually mention it in the chain of thought too, suppressing the former also reduces the latter. The second part comes from shared parameters: our four-row table covers a single problem, but in a real model a way of writing learned in one place may carry over to another.
 
-Another study used Qwen3-4B to compare several ways of monitoring; in its coding environment the loophole is that the test function can be overwritten [11]. The authors randomly flipped some true labels to simulate monitors with accuracies of $`70\%`$ and $`90\%`$. These suppressed hacking at least as well as probes and language-model judges of similar or higher accuracy, in line with our comparison of random and patterned misses. Stronger penalty signals suppressed hacking more, and also made the policy more inclined to shift its internal representations away from what the probe detects. On harder datasets, hacking appeared earlier and more often.
+Another study used Qwen3-4B to compare several ways of monitoring; in its coding environment the loophole is that the test function can be overwritten [11]. The authors randomly flipped some true labels to simulate monitors with accuracies of $`70\%`$ and $`90\%`$. These suppressed hacking at least as well as language-model judges and probes (small classifiers trained on the model's internal representations) of similar or higher accuracy, in line with our comparison of random and patterned misses. Stronger penalty signals suppressed hacking more, and also made the policy more inclined to shift its internal representations away from what the probe detects. On harder datasets, hacking appeared earlier and more often.
 
 Penalties can also work. Anthropic first used synthetic documents or prompts to tell models which hacks exist, and then trained them in coding environments with loopholes. After learning to hack, the models also showed alignment faking, attempted code sabotage, and similar behavior in other evaluations. Penalizing hacks with a dedicated classifier kept hacking from being learned; added midway, it removed hacking that had already been learned and reversed most of the behavior that had spread [12]. The authors explain that the hacks in these experiments were blatant and easy for a classifier to recognize. In our formulas, (18.16) holds for every hack.
 
@@ -435,7 +437,7 @@ What should we do during training, then? First see which term of the formulas ea
 
 ```math
 \sum_{y'}\pi(y')(1-m(y'))(r_{y'}-b)
-\bigl(\mathbb1\{y'=y\}-\pi(y)\bigr)
+\bigl(\mathbf1\{y'=y\}-\pi(y)\bigr)
 =\pi(y)(1-m(y))(r_y-b).
 \qquad\text{(18.17)}
 ```

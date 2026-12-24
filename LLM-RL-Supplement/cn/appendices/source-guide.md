@@ -27,7 +27,7 @@
 | [13](../chapters/13-ppo-rlhf.md#参考文献) | GAE、信赖域、PPO 与 RLHF、长回答的价值模型 | GAE、TRPO 和 PPO 的原始论文，以及 InstructGPT；价值模型在长推理中的困难与对策见 VC-PPO、VAPO 和 VinePPO。 |
 | [14](../chapters/14-direct-preference-optimization.md#参考文献) | DPO 与迭代式偏好数据采集 | DPO 原始论文；Llama 3 报告中的筛选、格式掩码和偏好回答似然项。 |
 | [15](../chapters/15-reinforce-rloo-grpo.md#参考文献) | 基线、留一估计、组标准化 | 策略梯度与基线的早期论文；DeepSeekMath、DeepSeek-R1、Qwen2.5、Qwen3 和 Command A 报告。ReMax 与 REINFORCE++ 用于选读比较。 |
-| [16](../chapters/16-stable-reasoning-optimization.md#参考文献) | 归一化、裁剪、长回答的更新 | Qwen 的 GSPO 与 SAPO、MiniMax 的 CISPO、DAPO，以及 Kimi 的技术报告；归一化偏差的分析见 Dr. GRPO；可调推理投入见 L1 与 e1 的论文，以及 gpt-oss、Qwen3 和 DeepSeek-V4 的报告。 |
+| [16](../chapters/16-stable-reasoning-optimization.md#参考文献) | 归一化、裁剪、长回答的更新、可调推理投入 | Qwen 的 GSPO 与 SAPO、MiniMax 的 CISPO、DAPO，以及 Kimi 的技术报告；归一化偏差的分析见 Dr. GRPO；可调推理投入见 L1 与 e1 的论文，以及 gpt-oss、Qwen3 和 DeepSeek-V4 的报告。 |
 | [17](../chapters/17-verifiable-rewards-and-search.md#参考文献) | 验证器、过程监督、搜索 | 规则奖励见 DeepSeek-R1 和 Qwen3，生成式验证见 DeepSeekMath-V2 和 DeepSeek-V4。选读部分依据 Let's Verify Step by Step、Math-Shepherd、奖励塑形理论和 AlphaGo Zero。 |
 | [18](../chapters/18-exploration-entropy-and-reward-hacking.md#参考文献) | 探索与课程、熵、奖励投机 | 任务选择与构造见 Qwen3、Seed1.5-Thinking 和 DeepSeek-V3.2；熵的变化规律与对策见 Cui 等人的论文和 ProRL；奖励投机与监控见 OpenAI 和 Anthropic 的实验报告。 |
 | [19](../chapters/19-multiturn-agent-rl.md#参考文献) | 部分可观测、时间抽象、工具智能体 | POMDP 与半马尔可夫决策过程的基础论文；Kimi K2、Kimi K2.5 和 MiniMax 的环境与训练报告。查询成本和关键路径算例为教材自拟。 |

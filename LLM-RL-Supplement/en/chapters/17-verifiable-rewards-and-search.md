@@ -232,7 +232,7 @@ Copying one continuation four times produces four records but retains the varian
 These identities also assume a fixed continuation policy and accurate terminal labels. A **hard label** asks a different question: does at least one continuation succeed?
 
 ```math
-d_{\mathrm{hard}}(s)=\mathbb1\left\{\sum_jZ_j>0\right\},
+d_{\mathrm{hard}}(s)=\mathbf1\left\{\sum_jZ_j>0\right\},
 \qquad
 \mathbb E[d_{\mathrm{hard}}(s)\mid s]
 =1-(1-q^\mu(s))^m.

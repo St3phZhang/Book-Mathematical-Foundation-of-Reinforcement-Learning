@@ -232,7 +232,7 @@ q^\mu(s)=\Pr_\mu(R_\star=1\mid s).
 这些等式还要求续写策略固定，且终局标签准确。**硬标签**换了一种问法：至少有一条续写成功吗？
 
 ```math
-d_{\mathrm{hard}}(s)=\mathbb1\left\{\sum_jZ_j>0\right\},
+d_{\mathrm{hard}}(s)=\mathbf1\left\{\sum_jZ_j>0\right\},
 \qquad
 \mathbb E[d_{\mathrm{hard}}(s)\mid s]
 =1-(1-q^\mu(s))^m.

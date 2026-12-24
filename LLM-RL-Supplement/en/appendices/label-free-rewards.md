@@ -1,6 +1,6 @@
 # Appendix G: Optional — Learning Signals without Reference Answers
 
-Chapters 17 and 18 had problems and a verification rule to work with. Can RL still be used when there are problems but no answers? What if there are no problems either? This appendix looks at two approaches: rewarding agreement among repeated answers of one model, and letting the model propose its own problems. The mixed-group probability and the difficulty levels come from Section 18.2.
+Chapters 17 and 18 had problems and a verification rule to work with. Can RL still be used when there are problems but no answers? What if there are no problems either? This appendix looks at two approaches: rewarding agreement among repeated answers of one model, and letting the model propose its own problems. The mixed-group probability and the difficulty bands come from Section 18.2.
 
 ## G.1 Replacing the reference answer with a majority vote
 
@@ -36,7 +36,7 @@ The two problems start equally well and end in opposite places.
 
 Which row do real data resemble? The TTRL authors trained Qwen2.5-Math-7B on AIME 2024 using the problems without their answers, and single-attempt accuracy rose from 12.9% to 40.2%. They found that only about 37% of the initial voted labels were correct, yet about 92% of the resulting rewards were [1]. This is close to the second row. The base model's wrong answers were scattered, so even when the vote picked a wrong label, the other wrong responses still scored 0, and those zeros were deserved. The gain does depend on difficulty: when the authors trained a 1.5B model on MATH-500 separately by difficulty level, harder levels improved less [1]. If a model keeps making the same mistake on some type of problem, it falls into the first row.
 
-Two further points deserve attention. The problems used for training here are the evaluation problems themselves, so the result shows how much the model improved on this set; performance on other problems must be measured separately. Moreover, with only two answers, (G.2) always pushes $`p`$ away from $`1/2`$, so entropy can only fall and the difficulty of Section 18.3 arrives sooner.
+Two further points deserve attention. The problems used for training here are the evaluation problems themselves, so the result shows how much the model improved on this set; performance on other problems must be measured separately. Moreover, with only two answers, (G.2) always pushes $`p`$ away from $`1/2`$, so the entropy of the answer can only fall and the difficulty of Section 18.3 arrives sooner.
 
 ## G.2 Letting the model propose its own problems
 
@@ -62,15 +62,15 @@ If every attempt succeeds, the problem is too easy. If every attempt fails, it m
 \qquad\text{(G.4)}
 ```
 
-Compare the three difficulty levels of Section 18.2.3 with $`n=4`$:
+Compare the three difficulty bands of Section 18.2.3 with $`n=4`$:
 
-| Difficulty level | Success probability $`p`$ | Mixed-group probability | Expected proposer reward |
+| Band | Success probability $`p`$ | Mixed-group probability | Expected proposer reward |
 |---|---:|---:|---:|
-| Goal in one step | $`0.80`$ | $`0.5888`$ | $`0.1984`$ |
-| Goal in two steps | $`0.30`$ | $`0.7518`$ | $`0.4599`$ |
-| Larger grid with a detour | $`0.01`$ | $`0.0394`$ | $`0.0294`$ |
+| One-move goal | $`0.80`$ | $`0.5888`$ | $`0.1984`$ |
+| Two-move goal | $`0.30`$ | $`0.7518`$ | $`0.4599`$ |
+| Larger grid with detours | $`0.01`$ | $`0.0394`$ | $`0.0294`$ |
 
-Both columns rank the middle level first, but they separate the other two differently. The mixed-group probability peaks at $`p=1/2`$, while the proposer reward peaks at $`p=1-n^{-1/(n-1)}`$. That is about $`0.37`$ for $`n=4`$ and about $`0.26`$ for the paper's $`n=8`$. The proposer thus favors problems somewhat harder than those solved half of the time, while problems that are far too hard earn little because all attempts usually fail.
+Both columns rank the middle band first, but they separate the other two differently. The mixed-group probability peaks at $`p=1/2`$, while the proposer reward peaks at $`p=1-n^{-1/(n-1)}`$. That is about $`0.37`$ for $`n=4`$ and about $`0.26`$ for the paper's $`n=8`$. The proposer thus favors problems somewhat harder than those solved half of the time, while problems that are far too hard earn little because all attempts usually fail.
 
 This reward measures difficulty alone. The executor must check that a problem is valid and that the same input always gives the same output. Whether problems repeat, and whether they are useful, must be tracked separately, and an external evaluation set must confirm that ability has improved. The authors also report that, when training Llama-3.1-8B, the chain of thought occasionally contained concerning statements, so such training still needs supervision [2].
 
