@@ -1,4 +1,4 @@
-# Chapter 19 Behavior Policies, Asynchronous Sampling, and Training Systems
+# Chapter 19: Behavior Policies, Asynchronous Sampling, and Training Systems
 
 > This chapter extends Section 10.3 of the original book and Chapters 13, 16, and 18 of this supplement. Starting from importance sampling, we examine how model versions, decoding rules, long sequences, and asynchronous execution change the training distribution. We connect these questions to partial rollouts and agent-training systems used by Kimi and MiniMax. A classical V-trace derivation is optional. The reader should learn to distinguish exact probability identities from stability-motivated approximations, and to identify the information a training system must retain.
 

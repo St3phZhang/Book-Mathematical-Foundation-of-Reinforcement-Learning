@@ -1,4 +1,4 @@
-# Chapter 13 From Advantage Estimation to PPO and RLHF
+# Chapter 13: From Advantage Estimation to PPO and RLHF
 
 > This chapter builds on policy gradients in Chapter 9 of the original book, actor–critic methods in Chapter 10, and KL-regularized rewards in Chapter 12 of this supplement. We will derive generalized advantage estimation, distinguish exact importance sampling from a local surrogate, explain trust-region and clipped updates, and assemble these components into a complete round of language model RLHF.
 
@@ -360,7 +360,7 @@ For a two-action prefix, write the first-action probability as $`p=\sigma(\theta
 F=p(1-p)^2+(1-p)p^2=p(1-p).
 ```
 
-At $`p=1/2`$, if only the first action receives reward 1, then $`g=p(1-p)=1/4`$. With $`\eta_{\mathrm{KL}}=0.005`$, (13.14) gives $`\Delta^*=0.2`$ and a new probability of approximately $`0.5498`$. You can compute the KL between these two Bernoulli distributions directly and see how close it is to the budget 0.005.
+At $`p=1/2`$, if only the first action receives reward 1, then $`g=p(1-p)=1/4`$. With $`\eta_{\mathrm{KL}}=0.005`$, (13.14) gives $`\Delta^*=0.2`$ and a new probability of approximately $`0.5498`$. Computed directly, the KL between these two Bernoulli distributions is approximately $`0.00499`$, almost equal to the budget $`0.005`$, so the second-order approximation is accurate for this step.
 
 If $`g=0`$, the local linear model supplies no improvement direction; choose $`\Delta=0`$ rather than evaluate (13.14) with a zero denominator. Neural-network parameter redundancy can also make $`F`$ singular, and it is too large to invert explicitly. Practical algorithms use Fisher-vector products, approximate linear solves such as conjugate gradients, damping, and line searches.
 
@@ -420,7 +420,7 @@ Reducing a bad action's probability improves the term until the lower threshold 
 
 ![Figure 13.2: the clipped objective as a function of the probability ratio for positive and negative advantages](../../examples/figures/ppo-clip-en.svg)
 
-**Figure 13.2** The clipped objective for $`\epsilon=0.2`$, with $`A>0`$ on one side and $`A\lt0`$ on the other. The curve becomes flat only in the favorable direction: for $`\rho>1.2`$ with a good action and for $`\rho\lt0.8`$ with a bad one.
+**Figure 13.2** The clipped objective for $`\epsilon=0.2`$, with $`A=2`$ on the left and $`A=-2`$ on the right. The curve becomes flat only in the favorable direction: for $`\rho>1.2`$ with a good action and for $`\rho\lt0.8`$ with a bad one.
 
 In Figure 13.2, each case is flat on one side only. Some numerical values:
 

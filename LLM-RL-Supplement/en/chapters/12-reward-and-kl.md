@@ -1,4 +1,4 @@
-# Chapter 12 From Preferences to Rewards and KL Regularization
+# Chapter 12: From Preferences to Rewards and KL Regularization
 
 > This chapter builds on the policy representation in Chapter 11 and the value functions and Bellman equations in Chapters 2–3 of the original book. We will turn response comparisons into a trainable reward model, explain the role of a reference policy, derive the optimal KL-regularized response distribution, and connect that result to token-by-token decisions.
 

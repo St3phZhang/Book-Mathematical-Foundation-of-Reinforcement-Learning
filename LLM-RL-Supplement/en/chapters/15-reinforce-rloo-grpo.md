@@ -1,4 +1,4 @@
-# Chapter 15. From REINFORCE to RLOO and GRPO
+# Chapter 15: From REINFORCE to RLOO and GRPO
 
 > This chapter builds on Chapters 9 and 10 of the original book and Chapter 13 of this supplement. We will use one policy-gradient identity to understand methods that do not train a value network: how to construct a baseline, how leave-one-out estimation differs from subtracting a group mean, and how normalization and clipping change the resulting update.
 
@@ -501,7 +501,7 @@ For $`p=0.1`$ and $`K=4`$, this probability is $`0.3438`$. Increasing $`K`$ to $
 
 An all-success group can still contain differences in length or tool cost; the chosen reward has merely mapped them to the same value. A new reward component introduced to separate them should correspond to a stated task requirement.
 
-## 15.7 Optional: Batch-level normalization
+## 15.7 Batch-level normalization
 
 ---
 

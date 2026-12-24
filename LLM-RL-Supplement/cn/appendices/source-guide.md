@@ -25,7 +25,7 @@
 | [11](../chapters/11-language-model-as-policy.md#参考文献) | 训练阶段、REINFORCE | Llama 3、InstructGPT 和 DeepSeek-R1 的训练流程；Williams 的 REINFORCE 原始论文。概率树和最大似然反例为教材自拟。 |
 | [12](../chapters/12-reward-and-kl.md#参考文献) | 成对偏好、KL 正则、AI 反馈与评分准则、奖励可靠性 | Bradley–Terry 模型和正则化 MDP 理论是数学基础。反馈的实际来源见 InstructGPT、Constitutional AI、deliberative alignment、Gemini 2.5 和 Gemma 3；另有奖励过度优化和评判偏差的研究。 |
 | [13](../chapters/13-ppo-rlhf.md#参考文献) | GAE、信赖域、PPO 与 RLHF | GAE、TRPO 和 PPO 的原始论文，以及 InstructGPT。 |
-| [14](../chapters/14-direct-preference-optimization.md#参考文献) | DPO 与迭代式偏好数据采集 | DPO 原始论文；Llama 3 报告中的筛选、格式掩码和选中回答似然项。 |
+| [14](../chapters/14-direct-preference-optimization.md#参考文献) | DPO 与迭代式偏好数据采集 | DPO 原始论文；Llama 3 报告中的筛选、格式掩码和偏好回答似然项。 |
 | [15](../chapters/15-reinforce-rloo-grpo.md#参考文献) | 基线、留一估计、组标准化 | 策略梯度与基线的早期论文；DeepSeekMath、DeepSeek-R1、Qwen2.5、Qwen3 和 Command A 报告。ReMax 与 REINFORCE++ 用于选读比较。 |
 | [16](../chapters/16-stable-reasoning-optimization.md#参考文献) | 归一化、裁剪与长回答的更新 | Qwen 的 GSPO 与 SAPO、MiniMax 的 CISPO、DAPO，以及 Kimi 的技术报告；归一化偏差的分析见 Dr. GRPO。 |
 | [17](../chapters/17-verifiable-rewards-and-exploration.md#参考文献) | 验证器、任务选择、过程监督、搜索 | 任务选择与构造见 Qwen3、Seed1.5-Thinking 和 DeepSeek-V3.2，生成式验证见 DeepSeekMath-V2 和 DeepSeek-V4。选读部分依据 Let's Verify Step by Step、Math-Shepherd、奖励塑形理论和 AlphaGo Zero。 |

@@ -1,4 +1,4 @@
-# Chapter 21 From Hand Calculations to Credible Experimental Conclusions
+# Chapter 21: From Hand Calculations to Credible Experimental Conclusions
 
 > The preceding chapters derived many formulas. This chapter asks how to test them experimentally and how to interpret the results. The first half (Sections 21.2–21.6) checks formulas in a small environment where every outcome can be enumerated, and shows what a finite example can establish. The second half (from Section 21.7) turns to the evaluation of actual language models. By the end, you should be able to distinguish mathematical identities, properties of estimators, optimization results in finite models, and empirical claims about large models, and to design comparisons that change one mechanism at a time.
 

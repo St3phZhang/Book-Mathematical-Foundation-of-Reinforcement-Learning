@@ -1,4 +1,4 @@
-# Chapter 20 Pretraining, Self-Training, Reinforcement Learning, and Distillation
+# Chapter 20: Pretraining, Self-Training, Reinforcement Learning, and Distillation
 
 > This chapter builds on the likelihood and policy-gradient objectives in Chapter 11, the KL analysis in Chapter 12, and the group baselines in Chapter 15. We examine the complete training process by writing down the objective at each stage: when a model imitates data, when it optimizes its sampled behavior, when a student learns from a teacher, and how RL-trained specialists are consolidated into one model. Research that constructs RL rewards from ordinary text is optional reading in Appendix E.
 

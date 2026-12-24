@@ -1,4 +1,4 @@
-# Chapter 18 Reinforcement Learning for Multi-Turn Tool-Using Agents
+# Chapter 18: Reinforcement Learning for Multi-Turn Tool-Using Agents
 
 > This chapter builds on Chapters 11, 13, 15, and 17, together with the original book's policy-gradient and actor-critic foundations [5]. We extend a single response to a sequence of model calls and environment interactions and ask three questions: how to define states and actions, how a final reward can train an earlier decision, and how to treat text returned by a tool. By the end of the chapter, the reader should be able to derive a multi-turn policy gradient from the trajectory probability and formulate a tool-use task whose objective can be checked by hand.
 

@@ -12,17 +12,17 @@ This reading edition includes every chapter, worked exercises, notation, an algo
 
 ## Contents
 
-- [Chapter 11 From Language Modeling to Sequential Decision-Making](#chapter-11)
-- [Chapter 12 From Preferences to Rewards and KL Regularization](#chapter-12)
-- [Chapter 13 From Advantage Estimation to PPO and RLHF](#chapter-13)
-- [Chapter 14 Direct Preference Optimization in Training Pipelines](#chapter-14)
-- [Chapter 15. From REINFORCE to RLOO and GRPO](#chapter-15)
-- [Chapter 16. Objectives and Stability for Long Responses](#chapter-16)
-- [Chapter 17. Verifiable Rewards, Process Supervision, and Exploration](#chapter-17)
-- [Chapter 18 Reinforcement Learning for Multi-Turn Tool-Using Agents](#chapter-18)
-- [Chapter 19 Behavior Policies, Asynchronous Sampling, and Training Systems](#chapter-19)
-- [Chapter 20 Pretraining, Self-Training, Reinforcement Learning, and Distillation](#chapter-20)
-- [Chapter 21 From Hand Calculations to Credible Experimental Conclusions](#chapter-21)
+- [Chapter 11: From Language Modeling to Sequential Decision-Making](#chapter-11)
+- [Chapter 12: From Preferences to Rewards and KL Regularization](#chapter-12)
+- [Chapter 13: From Advantage Estimation to PPO and RLHF](#chapter-13)
+- [Chapter 14: Direct Preference Optimization in Training Pipelines](#chapter-14)
+- [Chapter 15: From REINFORCE to RLOO and GRPO](#chapter-15)
+- [Chapter 16: Objectives and Stability for Long Responses](#chapter-16)
+- [Chapter 17: Verifiable Rewards, Process Supervision, and Exploration](#chapter-17)
+- [Chapter 18: Reinforcement Learning for Multi-Turn Tool-Using Agents](#chapter-18)
+- [Chapter 19: Behavior Policies, Asynchronous Sampling, and Training Systems](#chapter-19)
+- [Chapter 20: Pretraining, Self-Training, Reinforcement Learning, and Distillation](#chapter-20)
+- [Chapter 21: From Hand Calculations to Credible Experimental Conclusions](#chapter-21)
 - [Appendix A: Notation and terminology](#notation)
 - [Appendix B: Training mechanisms and a guide to reading implementations](#algorithms)
 - [Appendix C: Source guide](#sources)
@@ -36,7 +36,7 @@ This reading edition includes every chapter, worked exercises, notation, an algo
 
 <a id="chapter-11--chapter-11-from-language-modeling-to-sequential-decision-making"></a>
 
-# Chapter 11 From Language Modeling to Sequential Decision-Making
+# Chapter 11: From Language Modeling to Sequential Decision-Making
 
 > This chapter builds on the states, actions, and trajectories introduced in Chapter 1 of the original book and the policy gradient methods in Chapter 9. We will learn how to describe language generation as a decision problem, distinguish a target token supplied by a dataset from an action sampled by a policy, and identify the objectives used in pretraining, supervised fine-tuning, preference learning, and reinforcement learning.
 
@@ -533,7 +533,7 @@ The grid, probability tables, and numerical derivations in this chapter are teac
 
 <a id="chapter-12--chapter-12-from-preferences-to-rewards-and-kl-regularization"></a>
 
-# Chapter 12 From Preferences to Rewards and KL Regularization
+# Chapter 12: From Preferences to Rewards and KL Regularization
 
 > This chapter builds on the policy representation in Chapter 11 and the value functions and Bellman equations in Chapters 2–3 of the original book. We will turn response comparisons into a trainable reward model, explain the role of a reference policy, derive the optimal KL-regularized response distribution, and connect that result to token-by-token decisions.
 
@@ -1158,7 +1158,7 @@ All grid values and worked numerical calculations in this chapter are teaching c
 
 <a id="chapter-13--chapter-13-from-advantage-estimation-to-ppo-and-rlhf"></a>
 
-# Chapter 13 From Advantage Estimation to PPO and RLHF
+# Chapter 13: From Advantage Estimation to PPO and RLHF
 
 > This chapter builds on policy gradients in Chapter 9 of the original book, actor–critic methods in Chapter 10, and KL-regularized rewards in Chapter 12 of this supplement. We will derive generalized advantage estimation, distinguish exact importance sampling from a local surrogate, explain trust-region and clipped updates, and assemble these components into a complete round of language model RLHF.
 
@@ -1536,7 +1536,7 @@ For a two-action prefix, write the first-action probability as $`p=\sigma(\theta
 F=p(1-p)^2+(1-p)p^2=p(1-p).
 ```
 
-At $`p=1/2`$, if only the first action receives reward 1, then $`g=p(1-p)=1/4`$. With $`\eta_{\mathrm{KL}}=0.005`$, (13.14) gives $`\Delta^*=0.2`$ and a new probability of approximately $`0.5498`$. You can compute the KL between these two Bernoulli distributions directly and see how close it is to the budget 0.005.
+At $`p=1/2`$, if only the first action receives reward 1, then $`g=p(1-p)=1/4`$. With $`\eta_{\mathrm{KL}}=0.005`$, (13.14) gives $`\Delta^*=0.2`$ and a new probability of approximately $`0.5498`$. Computed directly, the KL between these two Bernoulli distributions is approximately $`0.00499`$, almost equal to the budget $`0.005`$, so the second-order approximation is accurate for this step.
 
 If $`g=0`$, the local linear model supplies no improvement direction; choose $`\Delta=0`$ rather than evaluate (13.14) with a zero denominator. Neural-network parameter redundancy can also make $`F`$ singular, and it is too large to invert explicitly. Practical algorithms use Fisher-vector products, approximate linear solves such as conjugate gradients, damping, and line searches.
 
@@ -1600,7 +1600,7 @@ Reducing a bad action's probability improves the term until the lower threshold 
 
 ![Figure 13.2: the clipped objective as a function of the probability ratio for positive and negative advantages](https://raw.githubusercontent.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/main/LLM-RL-Supplement/examples/figures/ppo-clip-en.svg)
 
-**Figure 13.2** The clipped objective for $`\epsilon=0.2`$, with $`A>0`$ on one side and $`A\lt0`$ on the other. The curve becomes flat only in the favorable direction: for $`\rho>1.2`$ with a good action and for $`\rho\lt0.8`$ with a bad one.
+**Figure 13.2** The clipped objective for $`\epsilon=0.2`$, with $`A=2`$ on the left and $`A=-2`$ on the right. The curve becomes flat only in the favorable direction: for $`\rho>1.2`$ with a good action and for $`\rho\lt0.8`$ with a bad one.
 
 In Figure 13.2, each case is flat on one side only. Some numerical values:
 
@@ -1826,7 +1826,7 @@ The numerical values in this chapter's examples are teaching constructions.
 
 <a id="chapter-14--chapter-14-direct-preference-optimization-in-training-pipelines"></a>
 
-# Chapter 14 Direct Preference Optimization in Training Pipelines
+# Chapter 14: Direct Preference Optimization in Training Pipelines
 
 > This chapter builds on preference rewards and KL regularization in Chapter 12 and the RLHF procedure in Chapter 13. We first derive DPO from a specified optimization problem, then examine what its gradient changes and what an implementation must get right. Next we see how an actual training recipe adds a supervised anchor and refreshes its data. The chapter ends with online and iterative variants and the choice of an objective.
 
@@ -2309,7 +2309,7 @@ The numerical values in this chapter's examples are teaching constructions.
 
 <a id="chapter-15--chapter-15-from-reinforce-to-rloo-and-grpo"></a>
 
-# Chapter 15. From REINFORCE to RLOO and GRPO
+# Chapter 15: From REINFORCE to RLOO and GRPO
 
 > This chapter builds on Chapters 9 and 10 of the original book and Chapter 13 of this supplement. We will use one policy-gradient identity to understand methods that do not train a value network: how to construct a baseline, how leave-one-out estimation differs from subtracting a group mean, and how normalization and clipping change the resulting update.
 
@@ -2842,9 +2842,9 @@ For $`p=0.1`$ and $`K=4`$, this probability is $`0.3438`$. Increasing $`K`$ to $
 
 An all-success group can still contain differences in length or tool cost; the chosen reward has merely mapped them to the same value. A new reward component introduced to separate them should correspond to a stated task requirement.
 
-<a id="chapter-15--157-optional-batch-level-normalization"></a>
+<a id="chapter-15--157-batch-level-normalization"></a>
 
-## 15.7 Optional: Batch-level normalization
+## 15.7 Batch-level normalization
 
 ---
 
@@ -2968,7 +2968,7 @@ The worked examples, exercises, and KL differentiation in this chapter are pedag
 
 <a id="chapter-16--chapter-16-objectives-and-stability-for-long-responses"></a>
 
-# Chapter 16. Objectives and Stability for Long Responses
+# Chapter 16: Objectives and Stability for Long Responses
 
 > Chapters 13 and 15 introduced clipped policy updates and group-relative coefficients. Updating a policy once from a response involves three decisions: how much each token counts, which data to keep, and how far to push once the policy has moved away from the old one. This chapter follows these three decisions to see what length, normalization, importance ratios, and clipping each change.
 
@@ -3625,7 +3625,7 @@ The grid examples, random-denominator counterexample, finite-group scaling calcu
 
 <a id="chapter-17--chapter-17-verifiable-rewards-process-supervision-and-exploration"></a>
 
-# Chapter 17. Verifiable Rewards, Process Supervision, and Exploration
+# Chapter 17: Verifiable Rewards, Process Supervision, and Exploration
 
 > Chapters 15 and 16 explained how to update a policy once we have a group of responses and their rewards. This chapter turns to the rewards themselves. Where do they come from? What happens when they are wrong? Should we look only at the final result or also at the intermediate process? When does dense feedback leave the original objective unchanged? What can be done when successful responses are rare? We end by separating inference-time search from parameter training and by writing out a complete training procedure.
 
@@ -4308,7 +4308,7 @@ The numerical examples, the curriculum, and the generative-verifier example in t
 
 <a id="chapter-18--chapter-18-reinforcement-learning-for-multi-turn-tool-using-agents"></a>
 
-# Chapter 18 Reinforcement Learning for Multi-Turn Tool-Using Agents
+# Chapter 18: Reinforcement Learning for Multi-Turn Tool-Using Agents
 
 > This chapter builds on Chapters 11, 13, 15, and 17, together with the original book's policy-gradient and actor-critic foundations [5]. We extend a single response to a sequence of model calls and environment interactions and ask three questions: how to define states and actions, how a final reward can train an earlier decision, and how to treat text returned by a tool. By the end of the chapter, the reader should be able to derive a multi-turn policy gradient from the trajectory probability and formulate a tool-use task whose objective can be checked by hand.
 
@@ -4965,7 +4965,7 @@ The navigation task, numerical examples, and exercises are teaching construction
 
 <a id="chapter-19--chapter-19-behavior-policies-asynchronous-sampling-and-training-systems"></a>
 
-# Chapter 19 Behavior Policies, Asynchronous Sampling, and Training Systems
+# Chapter 19: Behavior Policies, Asynchronous Sampling, and Training Systems
 
 > This chapter extends Section 10.3 of the original book and Chapters 13, 16, and 18 of this supplement. Starting from importance sampling, we examine how model versions, decoding rules, long sequences, and asynchronous execution change the training distribution. We connect these questions to partial rollouts and agent-training systems used by Kimi and MiniMax. A classical V-trace derivation is optional. The reader should learn to distinguish exact probability identities from stability-motivated approximations, and to identify the information a training system must retain.
 
@@ -5588,7 +5588,7 @@ The numerical examples, selection-bias derivation, and exercises are teaching co
 
 <a id="chapter-20--chapter-20-pretraining-self-training-reinforcement-learning-and-distillation"></a>
 
-# Chapter 20 Pretraining, Self-Training, Reinforcement Learning, and Distillation
+# Chapter 20: Pretraining, Self-Training, Reinforcement Learning, and Distillation
 
 > This chapter builds on the likelihood and policy-gradient objectives in Chapter 11, the KL analysis in Chapter 12, and the group baselines in Chapter 15. We examine the complete training process by writing down the objective at each stage: when a model imitates data, when it optimizes its sampled behavior, when a student learns from a teacher, and how RL-trained specialists are consolidated into one model. Research that constructs RL rewards from ordinary text is optional reading in Appendix E.
 
@@ -6147,7 +6147,7 @@ The conditional-acceptance derivations, task-weighting counterexample, local dis
 
 <a id="chapter-21--chapter-21-from-hand-calculations-to-credible-experimental-conclusions"></a>
 
-# Chapter 21 From Hand Calculations to Credible Experimental Conclusions
+# Chapter 21: From Hand Calculations to Credible Experimental Conclusions
 
 > The preceding chapters derived many formulas. This chapter asks how to test them experimentally and how to interpret the results. The first half (Sections 21.2–21.6) checks formulas in a small environment where every outcome can be enumerated, and shows what a finite example can establish. The second half (from Section 21.7) turns to the evaluation of actual language models. By the end, you should be able to distinguish mathematical identities, properties of estimators, optimization results in finite models, and empirical claims about large models, and to design comparisons that change one mechanism at a time.
 

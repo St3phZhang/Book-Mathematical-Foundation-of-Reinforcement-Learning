@@ -1520,7 +1520,7 @@ g-\kappa F\Delta=0,\qquad
 F=p(1-p)^2+(1-p)p^2=p(1-p).
 ```
 
-取 $`p=1/2`$，且只有第一个动作有奖励 1，则 $`g=p(1-p)=1/4`$。再取 $`\eta_{\mathrm{KL}}=0.005`$，式 (13.14) 给出 $`\Delta^*=0.2`$，新概率约为 $`0.5498`$。读者可以直接算出这两个伯努利分布之间的 KL，看看它与预算 0.005 差多少。
+取 $`p=1/2`$，且只有第一个动作有奖励 1，则 $`g=p(1-p)=1/4`$。再取 $`\eta_{\mathrm{KL}}=0.005`$，式 (13.14) 给出 $`\Delta^*=0.2`$，新概率约为 $`0.5498`$。直接计算这两个伯努利分布之间的 KL，约为 $`0.00499`$，与预算 $`0.005`$ 几乎相同，说明这一步的二阶近似相当准确。
 
 推导中还假设了 $`g\ne0`$ 和 $`F`$ 可逆。若 $`g=0`$，局部线性模型没有给出改进方向，直接取 $`\Delta=0`$，不要代入分母为零的式 (13.14)。神经网络参数有冗余，$`F`$ 很可能奇异，而且大到无法显式求逆。所以实际算法只计算 Fisher 矩阵与向量的乘积，用共轭梯度等方法近似求解，再加上阻尼和线搜索。
 
@@ -1586,7 +1586,7 @@ L^{\mathrm{clip}}(\theta)
 
 ![图 13.2：优势为正与为负时，裁剪目标随概率比的变化](https://raw.githubusercontent.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/main/LLM-RL-Supplement/examples/figures/ppo-clip-cn.svg)
 
-**图 13.2** $`\epsilon=0.2`$ 时的裁剪目标，左右两幅分别对应 $`A>0`$ 和 $`A\lt0`$。曲线只在有利方向上变平：好动作在 $`\rho>1.2`$ 之后，差动作在 $`\rho\lt0.8`$ 之后。
+**图 13.2** $`\epsilon=0.2`$ 时的裁剪目标，左图取 $`A=2`$，右图取 $`A=-2`$。曲线只在有利方向上变平：好动作在 $`\rho>1.2`$ 之后，差动作在 $`\rho\lt0.8`$ 之后。
 
 见图 13.2，两种情形都只在一侧变平。取几个具体数值核对：
 
@@ -2134,9 +2134,9 @@ Llama 3 公开的 NLL 系数为 0.2 [6]。复现时，同一个系数的效果�
 
 比较器可以是人、另一个语言模型、奖励模型，也可以是包含程序验证的过程。换一个比较器，变的是标签的来源，DPO 损失还是原来的形式。反馈是否可靠、探索是否充分，也要另外检查。
 
-<a id="chapter-14--1461-在线采样不能决定梯度"></a>
+<a id="chapter-14--1461-在线采样不等于策略梯度"></a>
 
-### 14.6.1 在线采样不能决定梯度
+### 14.6.1 在线采样不等于策略梯度
 
 回答既然来自当前策略，这算不算策略梯度？设 $`\ell_\theta`$ 为偏好损失。如果把目标定义为
 
@@ -2821,9 +2821,9 @@ P_{\mathrm{informative}}
 
 全部成功的组里，回答的长度或工具成本仍可能有差别，只是当前奖励把它们映射成了同一个数值。如果要加入新的奖励成分来区分它们，这个成分应对应明确的任务要求。
 
-<a id="chapter-15--157-选读批次层面的归一化"></a>
+<a id="chapter-15--157-批次层面的归一化"></a>
 
-## 15.7 选读：批次层面的归一化
+## 15.7 批次层面的归一化
 
 ---
 
@@ -3644,7 +3644,7 @@ J_C(\theta)=\mathbb E_{x\sim\mathcal D,\,y\sim\pi_\theta}[C(x,y)].
 
 实际训练往往按任务组合这些来源。DeepSeek-R1 先用可检查的推理奖励，再加入覆盖面更广的对齐反馈 [1]；QwQ-32B 也从数学与代码验证过渡到通用 RL 阶段 [9]。Qwen3 的通用 RL 则把规则检查与基于模型的反馈结合起来，后者有的使用参考答案，有的不使用 [10]。
 
-表中前四种反馈由规则给出，最后一种由模型预测，但接下来的问题都是相同的。第 17.2 节先看奖励写错时训练会走向哪里；第 17.3、17.4 节比较只看结果与看过程两种监督；第 17.5 节讨论怎样加入中间奖励而不改变原目标；第 17.6 节处理成功太少、奖励几乎全为零的情形；第 17.7 节区分推理时的搜索与参数训练。我们从网格任务开始，因为它的规则可以完全执行，奖励写错的后果能够精确算出来。
+表中前四种反馈由规则给出，最后一种由模型预测，但无论用哪一种，都要面对下面几个问题。第 17.2 节先看奖励写错时训练会走向哪里；第 17.3、17.4 节比较只看结果与看过程两种监督；第 17.5 节讨论怎样加入中间奖励而不改变原目标；第 17.6 节处理成功太少、奖励几乎全为零的情形；第 17.7 节区分推理时的搜索与参数训练。我们从网格任务开始，因为它的规则可以完全执行，奖励写错的后果能够精确算出来。
 
 <a id="chapter-17--172-验证器错误可以反转梯度"></a>
 
@@ -4829,9 +4829,9 @@ J_k(\theta)=\mathbb E_{x\sim D_k,\,\tau\sim p_\theta(\cdot\mid x)}[R_x(\tau)].
 
 ### 18.9.2 学习并行委派
 
-第 18.8.4 节提到，Kimi K2.5 的 PARL 冻结工作智能体，只训练编排器。训练早期，它对委派任务和完成子任务给予辅助奖励，之后逐步撤去，最终以任务结果为主 [8]。
+第 18.8.4 节提到，Kimi K2.5 的 PARL 冻结子智能体，只训练编排器。训练早期，它对委派任务和完成子任务给予辅助奖励，之后逐步撤去，最终以任务结果为主 [8]。
 
-这样设置之后，梯度会变成什么样？把导航任务扩展一下：作答之前，编排器可以请求两次独立的地图检查。令 $`u_j`$ 为编排动作，$`v_j`$ 为从固定的工作智能体策略 $`q`$ 采样的回答：
+这样设置之后，梯度会变成什么样？把导航任务扩展一下：作答之前，编排器可以请求两次独立的地图检查。令 $`u_j`$ 为编排动作，$`v_j`$ 为从固定的子智能体策略 $`q`$ 采样的回答：
 
 ```math
 p_\theta(\tau)
@@ -4839,9 +4839,9 @@ p_\theta(\tau)
 q(v_j\mid h_j,u_j)\,P(o_{j+1}\mid h_j,u_j,v_j).
 ```
 
-求导后，只有 $`\pi_\theta`$ 贡献得分函数项。工作智能体的回答会影响后续决策，但不产生工作智能体策略的梯度。如果工作智能体也一起训练，它们的概率因子同样依赖可训练参数，梯度就要加上相应的项。
+求导后，只有 $`\pi_\theta`$ 贡献得分函数项。子智能体的回答会影响后续决策，但不产生子智能体策略的梯度。如果子智能体也一起训练，它们的概率因子同样依赖可训练参数，梯度就要加上相应的项。
 
-并行有什么好处？假设两次检查分别耗时四和六个时间单位，编排耗时一个时间单位。顺序执行需要 $`1+4+6=11`$；如果资源允许两次检查同时进行，并行执行只需要 $`1+\max(4,6)=7`$。但并行并非越多越好：启动十个不必要的工作智能体会增加总工作量，完成时间和答案却没有改善。因此，目标中应区分任务成功、实际耗时和总资源使用量：
+并行有什么好处？假设两次检查分别耗时四和六个时间单位，编排耗时一个时间单位。顺序执行需要 $`1+4+6=11`$；如果资源允许两次检查同时进行，并行执行只需要 $`1+\max(4,6)=7`$。但并行并非越多越好：启动十个不必要的子智能体会增加总工作量，完成时间和答案却没有改善。因此，目标中应区分任务成功、实际耗时和总资源使用量：
 
 ```math
 R=R_{\mathrm{task}}-\lambda_{\mathrm{time}}C_{\mathrm{elapsed}}
@@ -4929,7 +4929,7 @@ R=R_{\mathrm{task}}-\lambda_{\mathrm{time}}C_{\mathrm{elapsed}}
 5. Shiyu Zhao。**Mathematical Foundations of Reinforcement Learning.** Springer，2025 年。第 1、9、10 章提供 MDP、策略梯度、基线与 actor-critic 基础。[原书仓库](https://github.com/MathFoundationRL/Book-Mathematical-Foundation-of-Reinforcement-Learning)。
 6. Leslie Pack Kaelbling、Michael L. Littman、Anthony R. Cassandra。**Planning and Acting in Partially Observable Stochastic Domains.** *Artificial Intelligence* 101(1–2):99–134，1998 年。讨论状态与观测的区别，以及信念状态的构造。[作者托管的已发表论文](https://people.csail.mit.edu/lpk/papers/aij98-pomdp.pdf)。
 7. Richard S. Sutton、Doina Precup、Satinder Singh。**Between MDPs and Semi-MDPs: A Framework for Temporal Abstraction in Reinforcement Learning.** *Artificial Intelligence* 112(1–2):181–211，1999 年。讨论时间抽象与依赖持续时间的后续折扣。[论文](https://ics.uci.edu/~dechter/courses/ics-295/winter-2018/papers/Sutton-Precup-Singh-AIJ99.pdf)。
-8. Kimi Team。**Kimi K2.5: Visual Agentic Intelligence.** arXiv:2602.02276v1，2026 年 2 月 2 日。第 3 节明确可训练编排器、冻结工作智能体、分阶段奖励和关键步骤预算；第 4.4.2 节描述策略优化。[官方技术报告](https://arxiv.org/html/2602.02276v1)。
+8. Kimi Team。**Kimi K2.5: Visual Agentic Intelligence.** arXiv:2602.02276v1，2026 年 2 月 2 日。第 3 节明确可训练编排器、冻结子智能体、分阶段奖励和关键步骤预算；第 4.4.2 节描述策略优化。[官方技术报告](https://arxiv.org/html/2602.02276v1)。
 9. MiniMax。**Forge: Scalable Agent RL Framework and Algorithm.** 官方工程文章，2026 年 2 月 13 日。第 2.2、4 节讨论 RL 循环中的上下文管理与奖励设计。[文章](https://www.minimax.io/news/forge-scalable-agent-rl-framework-and-algorithm)。
 10. MiniMax。**MiniMax M2.1: Post-Training Experience and Insights for Agent Models.** 官方工程文章，2026 年 1 月 22 日。Agentic Data Synthesis 部分描述可执行任务及基于智能体的验证。[文章](https://www.minimax.io/news/post-training-experience-and-insights-for-agent-models)。
 11. MiniMax。**Forge V2.0: Cluster-Scale Agentic RL Systems and Algorithms Behind MiniMax M4.** 官方工程文章，2026 年 12 月 4 日。AFlow / Inference Gateway Integration 部分区分可训练策略轮次与辅助调用。[文章](https://www.minimax.io/blog/forge-v2)。
@@ -6283,7 +6283,7 @@ g=(0.125,0.0625,-0.1875).
  P(\mathsf g)\widehat g(\mathsf g).
 ```
 
-以 $`(A,B,C,C)`$ 为例。它的概率是 $`(1/2)(1/4)^3=1/128`$，奖励为 $`(1,1,0,0)`$，均值和总体标准差分别为 $`1/2`$ 和 $`1/2`$。标准化后的优势是 $`(1,1,-1,-1)`$，这一组给出的梯度估计为 $`(1/4,1/4,-1/2)`$，对总和的贡献为 $`(1/512,1/512,-1/256)`$。对 81 个组都这样算一遍，就得到精确的期望，不必做大量随机模拟。
+以 $`(A,B,C,C)`$ 为例。它的概率是 $`(1/2)(1/4)^3=1/128`$，奖励为 $`(1,1,0,0)`$，均值和总体标准差都是 $`1/2`$。标准化后的优势是 $`(1,1,-1,-1)`$，这一组给出的梯度估计为 $`(1/4,1/4,-1/2)`$，对总和的贡献为 $`(1/512,1/512,-1/256)`$。对 81 个组都这样算一遍，就得到精确的期望，不必做大量随机模拟。
 
 | 优势的构造 | 期望梯度的第一分量 | 与真实梯度的关系 |
 |---|---:|---|
@@ -6355,7 +6355,7 @@ g=(0.125,0.0625,-0.1875).
 
 ## 21.6 数学检查能确立什么
 
-配套脚本一共做了 33 项检查，除上面三个实验外，还覆盖前面各章的公式。其中包括：两组有限差分梯度比较，解析最优解处的驻点条件，三种组大小下 RLOO 与包含自身的均值基线的期望，GAE 边界，正负优势下的 PPO 裁剪，共享参数的奖励中共同基准的抵消，以及多轮例子的梯度。其余检查涉及基线方差、随机长度分母、前缀分布修正、几种不同的接受目标，以及 pass@k 的二项枚举 [6]。
+配套脚本一共做了 33 项检查，除上面三个实验外，还覆盖前面各章的公式。其中包括：两组有限差分梯度比较，解析最优解处的驻点条件，三种组大小下 RLOO 与包含自身的均值基线的期望，GAE 边界，正负优势下的 PPO 裁剪，奖励依赖共享参数时共同基线的抵消，以及多轮例子的梯度。其余检查涉及基线方差、随机长度分母、前缀分布修正、几种不同的接受目标，以及 pass@k 的二项枚举 [6]。
 
 脚本的 33 项检查全部通过，最大绝对误差约为 $`1.08\times10^{-10}`$，来自数值有限差分。通过检查，说明这些具体的表达式和算例彼此一致。随机训练是否收敛、某个算法的生产实现是否正确，则需要各自的分析和测试。
 
@@ -6780,7 +6780,7 @@ P(\text{all }k\text{ attempts succeed})=p^k.
 | IS | Importance sampling，重要性采样 | 改变期望中所用分布的方法 |
 | GRM | Generative reward model，生成式奖励模型 | 先生成评估过程，再给出分数或比较结果 |
 | OPD / MOPD | On-policy / multi-teacher on-policy distillation，同策略／多教师同策略蒸馏 | 在学生生成的前缀上接受教师监督，可用来整合多个专家模型的能力 |
-| PARL | Parallel-agent reinforcement learning，并行智能体强化学习 | 一种冻结执行智能体、训练调度智能体的做法，见第 18 章 |
+| PARL | Parallel-agent reinforcement learning，并行智能体强化学习 | 一种冻结子智能体、训练编排器的做法，见第 18 章 |
 | KD / GKD | Knowledge distillation / generalized knowledge distillation，知识蒸馏／广义知识蒸馏 | 学习教师的输出或分布 |
 | RPT | Reinforcement Pre-Training | 选读的研究方案，见附录 E |
 | RLP | Reinforcement as a Pretraining Objective | 另一个选读的研究方案，见附录 E |
@@ -6883,7 +6883,7 @@ P(\text{all }k\text{ attempts succeed})=p^k.
 | 序列蒸馏 / GKD | 教师回答或分布 | 似然或分布匹配 | 教师／学生前缀，以及采样过程的求导约定 | [20](#chapter-20) |
 | 生成式反馈与评分准则反馈 | 评分准则、已观测的证据和 AI 比较 | 将评判结果转为标量分数或偏好 | 评判者能力、汇总方式与独立验证 | [12](#chapter-12)、[17](#chapter-17) |
 | Kimi 从 KL 推导的更新 | 组中心化奖励与变化的参考策略 | 使对数策略比率回归到相对奖励目标 | 配分函数近似与局部替代目标 | [16.7](#chapter-16) |
-| PARL（代表性案例） | 任务结果与调度反馈 | 冻结执行智能体，更新调度智能体 | 委派激励与关键路径成本 | [18](#chapter-18) |
+| PARL（代表性案例） | 任务结果与编排反馈 | 冻结子智能体，更新编排器 | 委派激励与关键路径成本 | [18](#chapter-18) |
 | 多教师同策略蒸馏 | 指定专家在学生前缀上的分布 | 全词表局部 KL，或采样 token 的对数比率反馈 | 教师分配、状态访问、裁剪与数据新鲜度 | [20](#chapter-20) |
 
 各方法的出处见相应章节的参考文献。反馈相同的方法，优化的目标和计算成本仍可能不同，比较时要看“学习信号”和“主要假设或选择”两列。
@@ -6963,7 +6963,7 @@ P(\text{all }k\text{ attempts succeed})=p^k.
 | [11](#chapter-11--参考文献) | 训练阶段、REINFORCE | Llama 3、InstructGPT 和 DeepSeek-R1 的训练流程；Williams 的 REINFORCE 原始论文。概率树和最大似然反例为教材自拟。 |
 | [12](#chapter-12--参考文献) | 成对偏好、KL 正则、AI 反馈与评分准则、奖励可靠性 | Bradley–Terry 模型和正则化 MDP 理论是数学基础。反馈的实际来源见 InstructGPT、Constitutional AI、deliberative alignment、Gemini 2.5 和 Gemma 3；另有奖励过度优化和评判偏差的研究。 |
 | [13](#chapter-13--参考文献) | GAE、信赖域、PPO 与 RLHF | GAE、TRPO 和 PPO 的原始论文，以及 InstructGPT。 |
-| [14](#chapter-14--参考文献) | DPO 与迭代式偏好数据采集 | DPO 原始论文；Llama 3 报告中的筛选、格式掩码和选中回答似然项。 |
+| [14](#chapter-14--参考文献) | DPO 与迭代式偏好数据采集 | DPO 原始论文；Llama 3 报告中的筛选、格式掩码和偏好回答似然项。 |
 | [15](#chapter-15--参考文献) | 基线、留一估计、组标准化 | 策略梯度与基线的早期论文；DeepSeekMath、DeepSeek-R1、Qwen2.5、Qwen3 和 Command A 报告。ReMax 与 REINFORCE++ 用于选读比较。 |
 | [16](#chapter-16--参考文献) | 归一化、裁剪与长回答的更新 | Qwen 的 GSPO 与 SAPO、MiniMax 的 CISPO、DAPO，以及 Kimi 的技术报告；归一化偏差的分析见 Dr. GRPO。 |
 | [17](#chapter-17--参考文献) | 验证器、任务选择、过程监督、搜索 | 任务选择与构造见 Qwen3、Seed1.5-Thinking 和 DeepSeek-V3.2，生成式验证见 DeepSeekMath-V2 和 DeepSeek-V4。选读部分依据 Let's Verify Step by Step、Math-Shepherd、奖励塑形理论和 AlphaGo Zero。 |

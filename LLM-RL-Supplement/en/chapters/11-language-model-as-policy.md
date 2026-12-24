@@ -1,4 +1,4 @@
-# Chapter 11 From Language Modeling to Sequential Decision-Making
+# Chapter 11: From Language Modeling to Sequential Decision-Making
 
 > This chapter builds on the states, actions, and trajectories introduced in Chapter 1 of the original book and the policy gradient methods in Chapter 9. We will learn how to describe language generation as a decision problem, distinguish a target token supplied by a dataset from an action sampled by a policy, and identify the objectives used in pretraining, supervised fine-tuning, preference learning, and reinforcement learning.
 

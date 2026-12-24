@@ -492,9 +492,9 @@ J_k(\theta)=\mathbb E_{x\sim D_k,\,\tau\sim p_\theta(\cdot\mid x)}[R_x(\tau)].
 
 ### 18.9.2 学习并行委派
 
-第 18.8.4 节提到，Kimi K2.5 的 PARL 冻结工作智能体，只训练编排器。训练早期，它对委派任务和完成子任务给予辅助奖励，之后逐步撤去，最终以任务结果为主 [8]。
+第 18.8.4 节提到，Kimi K2.5 的 PARL 冻结子智能体，只训练编排器。训练早期，它对委派任务和完成子任务给予辅助奖励，之后逐步撤去，最终以任务结果为主 [8]。
 
-这样设置之后，梯度会变成什么样？把导航任务扩展一下：作答之前，编排器可以请求两次独立的地图检查。令 $`u_j`$ 为编排动作，$`v_j`$ 为从固定的工作智能体策略 $`q`$ 采样的回答：
+这样设置之后，梯度会变成什么样？把导航任务扩展一下：作答之前，编排器可以请求两次独立的地图检查。令 $`u_j`$ 为编排动作，$`v_j`$ 为从固定的子智能体策略 $`q`$ 采样的回答：
 
 ```math
 p_\theta(\tau)
@@ -502,9 +502,9 @@ p_\theta(\tau)
 q(v_j\mid h_j,u_j)\,P(o_{j+1}\mid h_j,u_j,v_j).
 ```
 
-求导后，只有 $`\pi_\theta`$ 贡献得分函数项。工作智能体的回答会影响后续决策，但不产生工作智能体策略的梯度。如果工作智能体也一起训练，它们的概率因子同样依赖可训练参数，梯度就要加上相应的项。
+求导后，只有 $`\pi_\theta`$ 贡献得分函数项。子智能体的回答会影响后续决策，但不产生子智能体策略的梯度。如果子智能体也一起训练，它们的概率因子同样依赖可训练参数，梯度就要加上相应的项。
 
-并行有什么好处？假设两次检查分别耗时四和六个时间单位，编排耗时一个时间单位。顺序执行需要 $`1+4+6=11`$；如果资源允许两次检查同时进行，并行执行只需要 $`1+\max(4,6)=7`$。但并行并非越多越好：启动十个不必要的工作智能体会增加总工作量，完成时间和答案却没有改善。因此，目标中应区分任务成功、实际耗时和总资源使用量：
+并行有什么好处？假设两次检查分别耗时四和六个时间单位，编排耗时一个时间单位。顺序执行需要 $`1+4+6=11`$；如果资源允许两次检查同时进行，并行执行只需要 $`1+\max(4,6)=7`$。但并行并非越多越好：启动十个不必要的子智能体会增加总工作量，完成时间和答案却没有改善。因此，目标中应区分任务成功、实际耗时和总资源使用量：
 
 ```math
 R=R_{\mathrm{task}}-\lambda_{\mathrm{time}}C_{\mathrm{elapsed}}
@@ -576,7 +576,7 @@ R=R_{\mathrm{task}}-\lambda_{\mathrm{time}}C_{\mathrm{elapsed}}
 5. Shiyu Zhao。**Mathematical Foundations of Reinforcement Learning.** Springer，2025 年。第 1、9、10 章提供 MDP、策略梯度、基线与 actor-critic 基础。[原书仓库](https://github.com/MathFoundationRL/Book-Mathematical-Foundation-of-Reinforcement-Learning)。
 6. Leslie Pack Kaelbling、Michael L. Littman、Anthony R. Cassandra。**Planning and Acting in Partially Observable Stochastic Domains.** *Artificial Intelligence* 101(1–2):99–134，1998 年。讨论状态与观测的区别，以及信念状态的构造。[作者托管的已发表论文](https://people.csail.mit.edu/lpk/papers/aij98-pomdp.pdf)。
 7. Richard S. Sutton、Doina Precup、Satinder Singh。**Between MDPs and Semi-MDPs: A Framework for Temporal Abstraction in Reinforcement Learning.** *Artificial Intelligence* 112(1–2):181–211，1999 年。讨论时间抽象与依赖持续时间的后续折扣。[论文](https://ics.uci.edu/~dechter/courses/ics-295/winter-2018/papers/Sutton-Precup-Singh-AIJ99.pdf)。
-8. Kimi Team。**Kimi K2.5: Visual Agentic Intelligence.** arXiv:2602.02276v1，2026 年 2 月 2 日。第 3 节明确可训练编排器、冻结工作智能体、分阶段奖励和关键步骤预算；第 4.4.2 节描述策略优化。[官方技术报告](https://arxiv.org/html/2602.02276v1)。
+8. Kimi Team。**Kimi K2.5: Visual Agentic Intelligence.** arXiv:2602.02276v1，2026 年 2 月 2 日。第 3 节明确可训练编排器、冻结子智能体、分阶段奖励和关键步骤预算；第 4.4.2 节描述策略优化。[官方技术报告](https://arxiv.org/html/2602.02276v1)。
 9. MiniMax。**Forge: Scalable Agent RL Framework and Algorithm.** 官方工程文章，2026 年 2 月 13 日。第 2.2、4 节讨论 RL 循环中的上下文管理与奖励设计。[文章](https://www.minimax.io/news/forge-scalable-agent-rl-framework-and-algorithm)。
 10. MiniMax。**MiniMax M2.1: Post-Training Experience and Insights for Agent Models.** 官方工程文章，2026 年 1 月 22 日。Agentic Data Synthesis 部分描述可执行任务及基于智能体的验证。[文章](https://www.minimax.io/news/post-training-experience-and-insights-for-agent-models)。
 11. MiniMax。**Forge V2.0: Cluster-Scale Agentic RL Systems and Algorithms Behind MiniMax M4.** 官方工程文章，2026 年 12 月 4 日。AFlow / Inference Gateway Integration 部分区分可训练策略轮次与辅助调用。[文章](https://www.minimax.io/blog/forge-v2)。

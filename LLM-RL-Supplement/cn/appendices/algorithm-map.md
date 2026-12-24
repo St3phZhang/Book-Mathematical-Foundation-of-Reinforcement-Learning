@@ -33,7 +33,7 @@
 | 序列蒸馏 / GKD | 教师回答或分布 | 似然或分布匹配 | 教师／学生前缀，以及采样过程的求导约定 | [20](../chapters/20-pretraining-distillation.md) |
 | 生成式反馈与评分准则反馈 | 评分准则、已观测的证据和 AI 比较 | 将评判结果转为标量分数或偏好 | 评判者能力、汇总方式与独立验证 | [12](../chapters/12-reward-and-kl.md)、[17](../chapters/17-verifiable-rewards-and-exploration.md) |
 | Kimi 从 KL 推导的更新 | 组中心化奖励与变化的参考策略 | 使对数策略比率回归到相对奖励目标 | 配分函数近似与局部替代目标 | [16.7](../chapters/16-stable-reasoning-optimization.md) |
-| PARL（代表性案例） | 任务结果与调度反馈 | 冻结执行智能体，更新调度智能体 | 委派激励与关键路径成本 | [18](../chapters/18-multiturn-agent-rl.md) |
+| PARL（代表性案例） | 任务结果与编排反馈 | 冻结子智能体，更新编排器 | 委派激励与关键路径成本 | [18](../chapters/18-multiturn-agent-rl.md) |
 | 多教师同策略蒸馏 | 指定专家在学生前缀上的分布 | 全词表局部 KL，或采样 token 的对数比率反馈 | 教师分配、状态访问、裁剪与数据新鲜度 | [20](../chapters/20-pretraining-distillation.md) |
 
 各方法的出处见相应章节的参考文献。反馈相同的方法，优化的目标和计算成本仍可能不同，比较时要看“学习信号”和“主要假设或选择”两列。

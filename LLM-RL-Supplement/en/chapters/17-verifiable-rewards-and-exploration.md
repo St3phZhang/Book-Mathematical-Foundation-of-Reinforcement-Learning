@@ -1,4 +1,4 @@
-# Chapter 17. Verifiable Rewards, Process Supervision, and Exploration
+# Chapter 17: Verifiable Rewards, Process Supervision, and Exploration
 
 > Chapters 15 and 16 explained how to update a policy once we have a group of responses and their rewards. This chapter turns to the rewards themselves. Where do they come from? What happens when they are wrong? Should we look only at the final result or also at the intermediate process? When does dense feedback leave the original objective unchanged? What can be done when successful responses are rare? We end by separating inference-time search from parameter training and by writing out a complete training procedure.
 

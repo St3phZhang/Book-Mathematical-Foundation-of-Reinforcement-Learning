@@ -94,7 +94,7 @@
 | IS | Importance sampling，重要性采样 | 改变期望中所用分布的方法 |
 | GRM | Generative reward model，生成式奖励模型 | 先生成评估过程，再给出分数或比较结果 |
 | OPD / MOPD | On-policy / multi-teacher on-policy distillation，同策略／多教师同策略蒸馏 | 在学生生成的前缀上接受教师监督，可用来整合多个专家模型的能力 |
-| PARL | Parallel-agent reinforcement learning，并行智能体强化学习 | 一种冻结执行智能体、训练调度智能体的做法，见第 18 章 |
+| PARL | Parallel-agent reinforcement learning，并行智能体强化学习 | 一种冻结子智能体、训练编排器的做法，见第 18 章 |
 | KD / GKD | Knowledge distillation / generalized knowledge distillation，知识蒸馏／广义知识蒸馏 | 学习教师的输出或分布 |
 | RPT | Reinforcement Pre-Training | 选读的研究方案，见附录 E |
 | RLP | Reinforcement as a Pretraining Objective | 另一个选读的研究方案，见附录 E |

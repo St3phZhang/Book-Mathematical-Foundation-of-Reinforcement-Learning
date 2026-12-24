@@ -1,4 +1,4 @@
-# Chapter 16. Objectives and Stability for Long Responses
+# Chapter 16: Objectives and Stability for Long Responses
 
 > Chapters 13 and 15 introduced clipped policy updates and group-relative coefficients. Updating a policy once from a response involves three decisions: how much each token counts, which data to keep, and how far to push once the policy has moved away from the old one. This chapter follows these three decisions to see what length, normalization, importance ratios, and clipping each change.
 

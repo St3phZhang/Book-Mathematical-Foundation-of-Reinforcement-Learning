@@ -1,4 +1,4 @@
-# Chapter 14 Direct Preference Optimization in Training Pipelines
+# Chapter 14: Direct Preference Optimization in Training Pipelines
 
 > This chapter builds on preference rewards and KL regularization in Chapter 12 and the RLHF procedure in Chapter 13. We first derive DPO from a specified optimization problem, then examine what its gradient changes and what an implementation must get right. Next we see how an actual training recipe adds a supervised anchor and refreshes its data. The chapter ends with online and iterative variants and the choice of an objective.
 
