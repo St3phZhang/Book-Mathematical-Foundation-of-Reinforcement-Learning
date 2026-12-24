@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the Chinese canonical edition against its reviewed English source.
+"""Check that the Chinese and English editions correspond.
 
 This checks inventory, mathematical transcription and navigation. It does not
 establish translation quality or mathematical correctness; those need review.
@@ -26,11 +26,11 @@ URL = re.compile(r"\]\((https?://[^\s)]+)\)")
 
 
 def sections(text: str) -> list[str]:
-    return re.findall(r"(?m)^#{2,6}\s+((?:\d+|[A-E])\.\d+(?:\.\d+)*)\b", text)
+    return re.findall(r"(?m)^#{2,6}\s+((?:\d+|[A-F])\.\d+(?:\.\d+)*)\b", text)
 
 
 def item_ids(text: str, label: str) -> set[str]:
-    return set(re.findall(label + r"\s*(\d+\.\d+)", text, re.I))
+    return set(re.findall(label + r"\s*((?:\d+|[A-F])\.\d+)", text, re.I))
 
 
 def references(text: str) -> tuple[str, str]:
@@ -113,7 +113,7 @@ def main() -> None:
         if table_shapes(en) != table_shapes(cn):
             errors.append({"file": relative, "kind": "table_inventory", "en": table_shapes(en), "cn": table_shapes(cn)})
         for key, eng, chi in (("exercises", r"Exercise", r"习题"), ("algorithms", r"Algorithm", r"算法"),
-                              ("examples", r"Example", r"(?:算例|例)")):
+                              ("examples", r"Example", r"算例"), ("figures", r"Figure", r"图")):
             a, b = item_ids(en, eng), item_ids(cn, chi)
             entry[key] = sorted(a)
             if a != b:
@@ -155,8 +155,7 @@ def main() -> None:
                 if unquote(fragment) not in set(headings) | explicit:
                     errors.append({"file": str(path.relative_to(SUPPLEMENT)), "kind": "missing_anchor", "target": target})
 
-    report = {"scope": "Chinese Chapters 11–21 and Appendices A–E against current English canonical files",
-              "source_revision": "154724aa57f3412eb52a8c7427232c30ad71bbc6",
+    report = {"scope": "Chinese Chapters 11–21 and Appendices A–F against the English files",
               "limitations": "Structural agreement does not establish prose fidelity; inline/citation warnings need editorial review.",
               "files": files, "file_count": len(files), "chapter_count": len(chapter_ids),
               "display_math_count": sum(f["display_math"] for f in files),

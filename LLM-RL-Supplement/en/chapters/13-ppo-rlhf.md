@@ -6,11 +6,11 @@
 
 A policy gradient must be estimated from samples. For a language model, a response may be long, and generating it may cost more than a training forward pass. Three questions arise.
 
-1. How can one final reward provide an update signal at each token?
+1. The reward arrives once, at the end of the response. Where does the update signal for each token come from?
 2. Can the same batch of responses support several parameter updates?
 3. How can we reduce the risk of a large, harmful update?
 
-We will introduce advantage estimation, a surrogate evaluated on old-policy data, and trust-region or clipping mechanisms in that order. GAE, TRPO, and PPO address different parts of this problem and can be combined with other components.[1–3]
+This chapter takes them in order: advantage estimation distributes the signal, a surrogate evaluated on old-policy data reuses the samples, and a trust region or clipping limits the step. GAE, TRPO, and PPO address different parts of this problem and can be combined with other components [1–3].
 
 Our default setting is a finite horizon with $`\gamma=1`$. A generation state is $`s_t=(x,a_{\lt t})`$. Freeze the reward model $`r_\psi`$ and reference policy $`\pi_{\mathrm{ref}}`$, and construct the regularized reward
 
@@ -56,9 +56,9 @@ For general stepwise rewards, action $`a_t`$ cannot change rewards already recei
 ```
 
 There is no discount in (13.3). If the objective is instead
-$`J=\mathbb E[\sum_t\gamma^{t-1}r_t]`$, the corresponding expansion includes an outer factor $`\gamma^{t-1}`$ multiplying the gradient term at time $`t`$. Some presentations absorb this factor into the state-visitation measure. Adding discount only inside $`G_t`$ does not establish the gradient of the same start-state objective.
+$`J=\mathbb E[\sum_t\gamma^{t-1}r_t]`$, the corresponding expansion includes an outer factor $`\gamma^{t-1}`$ multiplying the gradient term at time $`t`$. Some presentations absorb this factor into the state-visitation measure. Discounting only inside $`G_t`$, without the outer factor, no longer gives the gradient of this objective.
 
-For a fixed state, any action-independent baseline $`b(s)`$ satisfies
+Much of $`G_t`$ has nothing to do with the current action: at a state where scoring is easy, every action has a high return. Can we subtract that part? For a fixed state, any action-independent baseline $`b(s)`$ satisfies
 
 ```math
 \begin{aligned}
@@ -75,9 +75,9 @@ We may therefore replace $`G_t`$ with $`G_t-b(s_t)`$ without changing the expect
 A^\pi(s,a)=Q^\pi(s,a)-V^\pi(s).
 ```
 
-An advantage compares the selected action with the average performance at its state. We need an estimator of this quantity, and its design affects bias, variance, and computational cost.
+An advantage compares the selected action with the average performance at its state. The true advantage is unknown and must be estimated, and the choice of estimator affects bias, variance, and computational cost. That is the subject of the next section.
 
-Chapter 12 checked the total derivative when a KL reward explicitly depends on policy parameters. With a frozen task reward and reference policy, an on-policy score-function estimate can use a detached regularized return at the current policy point. Here we freeze rewards computed from $`\pi_{\mathrm{old}}`$ and perform several updates around that point. This is a local optimization construction.
+One remark on the KL reward first. Chapter 12 checked the total derivative when a KL reward explicitly depends on policy parameters. With a frozen task reward and reference policy, an on-policy score-function estimate can use a detached regularized return at the current policy point. Here we freeze rewards computed from $`\pi_{\mathrm{old}}`$ and perform several updates around that point. This is a local optimization construction.
 
 ## 13.3 Generalized advantage estimation
 
@@ -89,7 +89,7 @@ The rewards $`r_t^{\mathrm{reg}}`$ in this subsection are those already construc
 G_t^\gamma=\sum_{k=t}^{T}\gamma^{k-t}r_k^{\mathrm{reg}}.
 ```
 
-Let $`V_{\phi_{\mathrm{old}}}`$ be the value model saved during sampling, abbreviated as $`V_{\mathrm{old}}`$. It estimates $`\mathbb E_{\pi_{\mathrm{old}}}[G_t^\gamma\mid s_t]`$ for these same rewards and discount. The main examples use $`\gamma=1`$. Its one-step TD residual is
+Let $`V_{\phi_{\mathrm{old}}}`$ be the value model (the critic) saved during sampling, abbreviated as $`V_{\mathrm{old}}`$. It estimates $`\mathbb E_{\pi_{\mathrm{old}}}[G_t^\gamma\mid s_t]`$ for these same rewards and discount. The main examples use $`\gamma=1`$. Its one-step TD residual is
 
 ```math
 \delta_t
@@ -117,7 +117,7 @@ Adding consecutive TD residuals causes the intermediate value terms to cancel:
 \qquad\text{(13.6)}
 ```
 
-Short estimators rely more heavily on the value model. Longer estimators use more observed rewards but are exposed to more future randomness. Generalized advantage estimation, or GAE, combines these estimators using $`\lambda\in[0,1]`$.[1]
+Short estimators rely more heavily on the value model. Longer estimators use more observed rewards but are exposed to more future randomness. Generalized advantage estimation, or GAE, combines these estimators using $`\lambda\in[0,1]`$ [1].
 
 ### 13.3.2 From a mixture of estimators to a backward recursion
 
@@ -148,7 +148,12 @@ The recursion computes all advantages in linear time by traversing the trajector
 
 At the endpoints, $`\lambda=0`$ retains only the one-step TD residual, while $`\lambda=1`$ gives $`G_t^\gamma-V_{\mathrm{old}}(s_t)`$ on a complete terminated trajectory. Intermediate values mix different estimator lengths.
 
-The usual interpretation is a bias–variance tradeoff, but two kinds of bias must be distinguished. With $`\lambda=1`$, an inaccurate baseline means $`G_t^\gamma-V_{\mathrm{old}}(s_t)`$ need not be an unbiased numerical estimate of the true advantage. Nevertheless, the baseline is action-independent at the current state, so it does not bias the on-policy policy-gradient estimate when the time weights described in Section 13.2 are used. When $`\lambda\lt1`$, errors at subsequent states can enter the expected gradient because those states depend on the current action. With an exact value function and matched sampling, every $`\lambda`$ has the correct conditional advantage expectation. No single $`\lambda`$ is best for every task.
+The usual interpretation is a bias–variance tradeoff, but “bias” here can mean two things: bias in the advantage value, and bias in the policy gradient.
+
+- With $`\lambda=1`$, an inaccurate baseline generally makes $`G_t^\gamma-V_{\mathrm{old}}(s_t)`$ a biased numerical estimate of the true advantage. The baseline is nevertheless action-independent at the current state, so the on-policy policy-gradient estimate stays unbiased when the time weights of Section 13.2 are used.
+- With $`\lambda\lt1`$, the estimator uses values at subsequent states. Which states are reached depends on the current action, so value errors there can enter the expected gradient.
+
+With an exact value function and matched sampling, every $`\lambda`$ has the correct conditional advantage expectation. In practice the value function always has some error, and a suitable $`\lambda`$ depends on the task.
 
 ---
 
@@ -173,7 +178,7 @@ This explains why termination semantics and bootstrap accuracy affect bias.
 
 ### 13.3.3 Computing advantages for three tokens
 
-Consider `R D STOP`, with terminal task reward 2. Suppose $`\pi_{\mathrm{old}}=\pi_{\mathrm{ref}}`$ this round, making its sampled KL penalties zero. The stepwise rewards are $`(0,0,2)`$. Choose the illustrative value predictions
+Let us run the recursion on a concrete response. Consider `R D STOP`, with terminal task reward 2. Suppose $`\pi_{\mathrm{old}}=\pi_{\mathrm{ref}}`$ this round, making its sampled KL penalties zero. The stepwise rewards are $`(0,0,2)`$. Choose the illustrative value predictions
 
 ```math
 V_{\mathrm{old}}(s_1)=1.2,\qquad
@@ -196,7 +201,13 @@ For $`\lambda=0.5`$, compute backward:
 \widehat A_1=0.3+0.5\times0.4=0.5.
 ```
 
-A corresponding value-learning target is
+![Figure 13.1: rewards, values, TD residuals, and the backward advantage recursion for the three steps of R D STOP](../../examples/figures/gae-timeline-en.svg)
+
+**Figure 13.1** GAE for the response `R D STOP` with $`\gamma=1`$ and $`\lambda=0.5`$. Each TD residual comes from the reward and two adjacent values. Starting from the last step, each step back adds $`\gamma\lambda`$ times the later advantage to the current residual.
+
+In Figure 13.1, the final reward appears only at the third step, yet the first two advantages are also positive. The value predictions rise along the way, and the recursion carries later residuals backward.
+
+With the advantages in hand, a corresponding value-learning target is
 
 ```math
 \widehat V_t
@@ -204,29 +215,29 @@ A corresponding value-learning target is
 \qquad\text{(13.8)}
 ```
 
-Here $`\mathrm{sg}`$ denotes stop gradient: its numerical value is retained, while the regression target is held fixed when updating the critic. The resulting targets are $`(1.7,1.9,2.0)`$. If $`\lambda=1`$, the advantages are $`(0.8,0.5,0.2)`$, and all three value targets equal the observed return 2. If $`\lambda=0`$, the advantages are simply $`(0.3,0.3,0.2)`$.
+where $`\mathrm{sg}`$ is the stop gradient from Chapter 11, which holds the regression target fixed when updating the critic. The resulting targets are $`(1.7,1.9,2.0)`$. If $`\lambda=1`$, the advantages are $`(0.8,0.5,0.2)`$, and all three value targets equal the observed return 2. If $`\lambda=0`$, the advantages are simply $`(0.3,0.3,0.2)`$.
 
-**How a value error changes the expected update.** Return to the entire grid tree with old response probabilities $`(0.5,0.25,0.25)`$ and rewards $`(2,1,0)`$; keep $`\gamma=1`$ and $`\pi_{\mathrm{old}}=\pi_{\mathrm{ref}}`$. At the root let $`p=\sigma(\alpha)=0.75`$ denote the probability of `R`. The `R` branch contains the responses with probabilities 0.5 and 0.25 and rewards 2 and 0, respectively; the `D` branch contains the response with probability 0.25 and reward 1. Thus the true continuation values are $`V^\pi(R)=(0.5\times2+0.25\times0)/0.75=4/3`$ and $`V^\pi(D)=1`$, so
+**How a value error changes the expected update.** We said that value errors can enter the expected gradient when $`\lambda\lt1`$. The entire grid tree lets us compute this. Take it with old response probabilities $`(0.5,0.25,0.25)`$ and rewards $`(2,1,0)`$; keep $`\gamma=1`$ and $`\pi_{\mathrm{old}}=\pi_{\mathrm{ref}}`$. At the root let $`p=\sigma(\alpha)=0.75`$ denote the probability of `R`. The `R` branch contains the responses with probabilities 0.5 and 0.25 and rewards 2 and 0, respectively; the `D` branch contains the response with probability 0.25 and reward 1. Thus the true continuation values are $`V^\pi(R)=(0.5\times2+0.25\times0)/0.75=4/3`$ and $`V^\pi(D)=1`$, so
 
 ```math
 \frac{\partial J}{\partial\alpha}
 =p(1-p)\left(\tfrac43-1\right)=0.0625.
 ```
 
-Now use a critic with $`V_{\mathrm{old}}(s_1)=1.25`$, $`V_{\mathrm{old}}(R)=2`$, and $`V_{\mathrm{old}}(D)=1`$. The first-step TD residual is $`0.75`$ after `R` and $`-0.25`$ after `D`. Its expected score-weighted update is
+Now use a critic with $`V_{\mathrm{old}}(s_1)=1.25`$, $`V_{\mathrm{old}}(R)=2`$, and $`V_{\mathrm{old}}(D)=1`$; it overestimates the value after `R`. The first-step TD residual is $`0.75`$ after `R` and $`-0.25`$ after `D`. Its expected score-weighted update is
 
 ```math
 0.75(1-0.75)(0.75)
 +0.25(-0.75)(-0.25)=0.1875.
 ```
 
-Thus $`\lambda=0`$ overestimates this gradient even with unlimited rollout samples. With $`\lambda=1`$ and complete trajectories, the subsequent value terms telescope away and the expectation returns to $`0.0625`$. This example isolates bootstrap bias; it does not compare the estimators' variances.
+This is three times the true gradient, and collecting more trajectories does not correct it. With $`\lambda=1`$ and complete trajectories, the subsequent value terms telescope away and the expectation returns to $`0.0625`$. The comparison concerns only bootstrap bias, not variance.
 
-**Termination and truncation.** A genuine terminal EOS leaves no future reward, so the successor value is zero. If a system merely cuts a segment from an environment trajectory that will continue, the boundary generally requires bootstrapping. If the task itself defines reaching the length budget as terminal and assigns a score there, follow that task definition. A single unexplained `done` flag cannot resolve these different cases.
+**Termination and truncation.** These calculations set the value after termination to zero. That is right for a genuine terminal EOS, which leaves no future reward. If a system merely cuts a segment from an environment trajectory that will continue, the boundary generally requires bootstrapping. If the task itself defines reaching the length budget as terminal and assigns a score there, treat it as termination. When code provides only a `done` flag, first find out which case it means.
 
 ## 13.4 Why save an old policy?
 
-Suppose responses were generated by $`\pi_{\mathrm{old}}`$, but the current parameters have changed to $`\theta`$. Define the token probability ratio
+Now the second question: can one batch of responses support several updates? After the first update the parameters have changed to $`\theta`$, while the responses still come from $`\pi_{\mathrm{old}}`$. To compare the two, define the token probability ratio
 
 ```math
 \rho_t(\theta)=
@@ -244,9 +255,9 @@ w(y)=\frac{\pi_\theta(y\mid x)}{\pi_{\mathrm{old}}(y\mid x)}
 
 Under support coverage and integrability,
 $`\mathbb E_{\pi_\theta}f=\mathbb E_{\pi_{\mathrm{old}}}[wf]`$.
-The product of many ratios can have high variance.
+A long response contains many ratios, and their product can have high variance.
 
-PPO uses a different object: a local surrogate,
+PPO therefore avoids this product and uses a local surrogate in which each token is weighted by its own ratio:
 
 ```math
 L^{\mathrm{sur}}(\theta)
@@ -267,9 +278,9 @@ The advantages are fixed during optimization. Differentiating at $`\theta=\theta
 
 The surrogate therefore has the desired advantage-weighted gradient at the sampling point, subject to the accuracy conditions for the advantage estimator.
 
-Why is it only local? Equation (13.10) retains the old-policy distribution of prefixes. A token ratio corrects the action distribution **given that prefix**, not the probability of having reached the prefix.
+What happens away from the sampling point? Equation (13.10) retains the old-policy distribution of prefixes. A token ratio corrects the action distribution **given that prefix**, not the probability of having reached the prefix.
 
-We can see the missing change through an exact identity. For fixed, parameter-independent rewards, exact old-policy advantages, and complete finite-horizon trajectories,
+An exact identity shows what is missing. For fixed, parameter-independent rewards, exact old-policy advantages, and complete finite-horizon trajectories,
 
 ```math
 J(\pi)-J(\pi_{\mathrm{old}})
@@ -288,13 +299,13 @@ To verify it, substitute the old-policy Bellman definition of the advantage and 
 \end{aligned}
 ```
 
-The terminal value is zero, and both policies use the same initial-state distribution. Replacing the **new** visitation distribution in this identity by the old one gives a local surrogate of the form (13.10). The identity is presented here for a fixed reward; the old-policy KL rewards in (13.1) are frozen for the local update and are not the new policy's exact regularized objective.
+The terminal value is zero, and both policies use the same initial-state distribution. Replacing the **new** visitation distribution in this identity by the old one gives a local surrogate of the form (13.10). What is ignored is therefore the change in state visitation. The identity also requires a fixed reward; the old-policy KL rewards in (13.1) are frozen for the local update and are not the new policy's exact regularized objective.
 
-Thus, away from the old policy, (13.10) generally differs from true return and from exact trajectory importance sampling. Larger updates require greater care.
+The further the new policy moves from the old one, the more the visitation distributions usually differ, and the less reliably (13.10) tells us whether true return has improved. This leads to the third question: how do we control the size of an update?
 
 ## 13.5 Trust regions and TRPO
 
-Trust Region Policy Optimization, or TRPO, improves a surrogate while limiting policy change. A practical formulation is
+Trust Region Policy Optimization, or TRPO, follows directly: if the surrogate is reliable only near the old policy, improve it while limiting policy change. A practical formulation is [2]
 
 ```math
 \max_\theta L^{\mathrm{sur}}(\theta),\qquad
@@ -307,7 +318,7 @@ D_{\mathrm{KL}}\big(
 \qquad\text{(13.12)}
 ```
 
-Here $`d_{\mathrm{old}}`$ is a specified old-policy state-visitation distribution, with time included in the finite-horizon state, and $`\eta_{\mathrm{KL}}`$ is the allowed average KL change. The new policy is the denominator of this KL. This is a local update constraint, distinct from Chapter 12's objective penalty relative to a fixed reference policy.[2]
+Here $`d_{\mathrm{old}}`$ is a specified old-policy state-visitation distribution, with time included in the finite-horizon state, and $`\eta_{\mathrm{KL}}`$ is the allowed average KL change. The new policy is the denominator of this KL. This is a local update constraint, distinct from Chapter 12's objective penalty relative to a fixed reference policy.
 
 Near the old parameters, let $`\Delta=\theta-\theta_{\mathrm{old}}`$. A first-order objective approximation and second-order KL approximation give
 
@@ -349,15 +360,15 @@ For a two-action prefix, write the first-action probability as $`p=\sigma(\theta
 F=p(1-p)^2+(1-p)p^2=p(1-p).
 ```
 
-At $`p=1/2`$, if only the first action receives reward 1, then $`g=p(1-p)=1/4`$. With $`\eta_{\mathrm{KL}}=0.005`$, (13.14) gives $`\Delta^*=0.2`$ and a new probability of approximately $`0.5498`$. The KL between these two Bernoulli distributions can be computed directly to check the local approximation.
+At $`p=1/2`$, if only the first action receives reward 1, then $`g=p(1-p)=1/4`$. With $`\eta_{\mathrm{KL}}=0.005`$, (13.14) gives $`\Delta^*=0.2`$ and a new probability of approximately $`0.5498`$. You can compute the KL between these two Bernoulli distributions directly and see how close it is to the budget 0.005.
 
-If $`g=0`$, the local linear model supplies no improvement direction; choose $`\Delta=0`$ rather than evaluate (13.14) with a zero denominator. Neural-network parameter redundancy can also make $`F`$ singular. Practical algorithms use Fisher-vector products, approximate linear solves such as conjugate gradients, damping, and line searches, rather than explicitly forming a large inverse.
+If $`g=0`$, the local linear model supplies no improvement direction; choose $`\Delta=0`$ rather than evaluate (13.14) with a zero denominator. Neural-network parameter redundancy can also make $`F`$ singular, and it is too large to invert explicitly. Practical algorithms use Fisher-vector products, approximate linear solves such as conjugate gradients, damping, and line searches.
 
-TRPO's theoretical improvement analysis motivates constrained updates. The practical use of average constraints, finite samples, and approximate solves differs from the ideal assumptions in that analysis. It does not guarantee that every implemented update improves true return.
+TRPO's theoretical analysis explains why updates should be constrained, but its improvement guarantee belongs to an ideal setting. A practical implementation constrains the average KL and uses finite samples and approximate solves, so the effect of each update still has to be checked against true return.
 
 ## 13.6 The clipped PPO objective
 
-PPO-Clip uses an objective suitable for first-order optimization.[3] For a sample, define
+TRPO solves a constrained problem, which is heavy to implement. Can “do not move too far” be written into the objective itself, so that an ordinary first-order optimizer suffices? PPO-Clip does this [3]. For a sample, define
 
 ```math
 \ell_t^{\mathrm{clip}}(\theta)
@@ -407,7 +418,11 @@ If $`A\lt0`$,
 
 Reducing a bad action's probability improves the term until the lower threshold is reached. However, increasing the bad action's probability remains penalized even when the ratio exceeds the upper threshold.
 
-For $`\epsilon=0.2`$:
+![Figure 13.2: the clipped objective as a function of the probability ratio for positive and negative advantages](../../examples/figures/ppo-clip-en.svg)
+
+**Figure 13.2** The clipped objective for $`\epsilon=0.2`$, with $`A>0`$ on one side and $`A\lt0`$ on the other. The curve becomes flat only in the favorable direction: for $`\rho>1.2`$ with a good action and for $`\rho\lt0.8`$ with a bad one.
+
+In Figure 13.2, each case is flat on one side only. Some numerical values:
 
 | Advantage $`A`$ | Ratio $`\rho`$ | Unclipped term $`\rho A`$ | Clipped objective | Interpretation |
 |---:|---:|---:|---:|---|
@@ -416,17 +431,17 @@ For $`\epsilon=0.2`$:
 | -2 | 0.6 | -1.2 | -1.6 | Further decrease of a bad action receives no extra benefit |
 | -2 | 1.4 | -2.8 | -2.8 | Increasing a bad action remains penalized |
 
-Using only $`\mathrm{clip}(\rho)A`$ would also remove some penalties in unfavorable directions. The minimum preserves those penalties.
+Using only $`\mathrm{clip}(\rho)A`$ would also flatten the penalties in the second and fourth rows. The minimum preserves them.
 
 ### 13.6.2 What clipping does not guarantee
 
-Each clipped sample term is no larger than its corresponding unclipped term. This is a lower bound on that surrogate term, not a global lower bound on true return.
+Each clipped sample term is no larger than its corresponding unclipped term. The clipped objective is therefore a lower bound on the surrogate; it does not bound true return.
 
 PPO also does not project every probability ratio into $`[1-\epsilon,1+\epsilon]`$. Parameters are shared across samples. Even when one sample's own gradient becomes zero, other updates can change its probability. Probabilities of unobserved actions can change as well. Implementations may therefore monitor KL relative to the old policy and stop a round early when the observed change becomes too large.
 
 ## 13.7 A response-level PPO calculation
 
-To inspect the objective directly, temporarily treat each complete response as one contextual-bandit action. Let
+Let us compute the objective in full on numbers. For simplicity, temporarily treat each complete response as one contextual-bandit action and ignore its token structure. Let
 
 ```math
 \pi_{\mathrm{old}}=\pi_{\mathrm{ref}}=(0.5,0.25,0.25),
@@ -455,15 +470,13 @@ L^{\mathrm{clip}}
 
 The unclipped surrogate is $`0.2`$. Their difference comes from $`y_C`$: its probability has already fallen enough that its clipped term does not reward further reduction.
 
-Because this example is enumerable, we can additionally inspect the true regularized objective. With $`\beta=1`$, the new mean reward is $`1.45`$, the KL is approximately $`0.032769`$, and the objective is approximately $`1.417231`$, exceeding the old value $`1.25`$. This verifies the particular candidate change. It is not a guarantee about arbitrary PPO updates.
+The surrogate has improved. What about the true objective? Every response in this example can be enumerated, so we can compute it. With $`\beta=1`$, the new mean reward is $`1.45`$, the KL is approximately $`0.032769`$, and the objective is approximately $`1.417231`$, exceeding the old value $`1.25`$. The candidate is indeed better. In general, a PPO update can raise the surrogate and still lower the true objective, and it cannot be checked response by response like this, so it has to be evaluated with fresh samples.
 
 ## 13.8 Combining the components in RLHF
 
-PPO is included because of both its role in understanding controlled policy updates and its documented use in important models. InstructGPT uses it after demonstration and reward-model training.[4] Llama 2-Chat later combines PPO with rejection-sampling fine-tuning.[5] The latter first selects high-reward responses for supervised updates, then improves the resulting policy with PPO; Chapter 20 explains the selected-data distribution. A complete training recipe therefore contains more than the optimizer in this chapter.
+With advantage estimation and the clipped objective, we can return to the framework of Chapter 12 and assemble a complete RLHF procedure. InstructGPT does this: it uses PPO after demonstration and reward-model training [4]. Llama 2-Chat combines PPO with rejection-sampling fine-tuning, first selecting high-reward responses for supervised updates and then improving the resulting policy with PPO [5]; Chapter 20 explains how selection changes the data distribution. OpenAI's o1 announcement also reports large-scale reinforcement learning for reasoning, without naming the policy optimizer [6].
 
-GAE and the short TRPO derivation supply the estimator and local-update reasoning needed to understand PPO. Their inclusion does not assert that every modern language model trains with a learned critic or a TRPO solver. Conversely, a report that discloses reasoning RL without an update equation does not establish that it uses PPO. OpenAI's o1 announcement is one such high-level disclosure.[6]
-
-The following five roles should be distinguished. They need not correspond to five separate large models resident in memory at the same time.
+In an implementation, the identities of the models are the easiest thing to confuse. The following five roles must be distinguished, although they need not be five large models resident in memory at the same time.
 
 | Role | Updated within this round? | Purpose |
 |---|---|---|
@@ -473,9 +486,9 @@ The following five roles should be distinguished. They need not correspond to fi
 | Reward model $`r_\psi`$ | Usually no | Scores completed responses |
 | Value model $`V_\phi`$ | Yes | Predicts remaining return and supports advantage estimation |
 
-Old-policy log probabilities and old value predictions can be stored as tensors for the sampled data. A frozen old-model copy is not required for every later use of those quantities. Even if the reference and old policies coincide in the first round, they generally separate in later rounds.
+For the old policy, for example, it is enough to store its log probabilities and the old value predictions as tensors after sampling; no model copy has to be kept. The reference and old policies may coincide in the first round, but they generally separate later.
 
-A value loss is
+The value model is trained alongside the policy. A value loss is
 
 ```math
 L_V(\phi)=\frac{1}{2B}\sum_{i,t}
@@ -484,9 +497,9 @@ L_V(\phi)=\frac{1}{2B}\sum_{i,t}
 \qquad\text{(13.19)}
 ```
 
-The policy loss for minimization is $`L_\pi=-L^{\mathrm{clip}}`$. Entropy bonuses, value clipping, reward normalization, and auxiliary supervised losses are additional choices; none is automatically contained in (13.15). If policy and value models share parameters, the value loss also affects the policy through those shared parameters.
+The policy loss for minimization is $`L_\pi=-L^{\mathrm{clip}}`$. Entropy bonuses, value clipping, reward normalization, and auxiliary supervised losses are not contained in (13.15) and must be reported separately when used. If policy and value models share parameters, the value loss also affects the policy through those shared parameters.
 
-InstructGPT also studied PPO-ptx, which mixes pretraining language-model gradients into post-training.[4] In our notation,
+InstructGPT also studied PPO-ptx, which mixes pretraining language-model gradients into post-training [4]. In our notation,
 
 ```math
 J_{\mathrm{total}}(\theta)
@@ -496,7 +509,7 @@ J_{\mathrm{total}}(\theta)
 \qquad\text{(13.20)}
 ```
 
-The second term is still maximum likelihood on pretraining data. Combining it with an RL objective does not change the mathematical nature of that term. We use $`\alpha_{\mathrm{ptx}}`$ to distinguish its weight from the discount factor $`\gamma`$.
+The second term is still maximum likelihood on pretraining data, now added to an RL objective. We use $`\alpha_{\mathrm{ptx}}`$ to distinguish its weight from the discount factor $`\gamma`$.
 
 ### Algorithm 13.1: A teaching implementation of PPO-RLHF
 
@@ -530,49 +543,49 @@ Repeat for several rollout rounds:
 Output: the trained policy and training records.
 ```
 
-Prompt tokens, padding, and tool observations are not response actions for this loss. Generated EOS is a stopping action and should be handled consistently with the task definition. This algorithm fixes particular aggregation, reward, and masking conventions for teaching; it is not a claim about every framework's defaults.
+Prompt tokens, padding, and tool observations are not response actions for this loss. Generated EOS is a stopping action and should be handled consistently with the task definition. Frameworks differ in their default aggregation, reward, and masking conventions; check these first when reproducing a result.
 
 ## 13.9 Questions and answers
 
-**Is PPO the same as RLHF?**
+**Q: Is PPO the same as RLHF?**
 
 PPO is a policy optimization algorithm. RLHF describes learning from objectives constructed using human feedback. RLHF can use other optimizers, and PPO can optimize program-verification rewards or other nonhuman signals.
 
-**Why does PPO use a critic when REINFORCE need not?**
+**Q: Why does PPO use a critic when REINFORCE need not?**
 
 A critic supplies a value baseline and bootstrap estimates, trading extra computation and approximation error for potentially lower variance. The clipping formula itself only needs advantage estimates. They need not come from a separate critic. Chapter 15 discusses alternatives without a trained value model.
 
-**Is reducing $`\epsilon`$ equivalent to increasing $`\beta`$?**
+**Q: Is reducing $`\epsilon`$ equivalent to increasing $`\beta`$?**
 
 No. The clipping parameter controls a local update relative to the old policy, while $`\beta`$ defines the objective relative to a fixed reference. Many small updates can accumulate into a large departure from that reference.
 
-**Why not replace old log probabilities with current ones after every update?**
+**Q: Why not replace old log probabilities with current ones after every update?**
 
 That would change the ratio denominator so that it no longer describes the distribution that generated the batch. Recomputing probabilities with the unchanged old checkpoint is valid, but usually unnecessary when its values have been cached. What must remain fixed is the sampling distribution represented by the denominator.
 
-**Can the reward model and critic start from the same weights?**
+**Q: Can the reward model and critic start from the same weights?**
 
-That is an initialization choice. Their subsequent objectives and roles remain different: one evaluates completed responses, while the other estimates remaining return under the evolving policy.
+Yes; that is only an initialization choice. Their subsequent objectives and roles remain different: one evaluates completed responses, while the other estimates remaining return under the evolving policy.
 
-## 13.10 Exercises and solution outlines
+## 13.10 Exercises and solutions
 
 ### Exercise 13.1: The endpoints of GAE
 
 Using the rewards and values in Section 13.3.3, compute the advantages for $`\lambda=0`$ and $`\lambda=1`$ and explain their difference.
 
-**Solution outline.** At $`\lambda=0`$, the result is $`(0.3,0.3,0.2)`$. At $`\lambda=1`$, it is $`(0.8,0.5,0.2)`$. The latter subtracts the current value from the observed return; the former uses one reward and a next-state value estimate.
+**Solution.** At $`\lambda=0`$, the result is $`(0.3,0.3,0.2)`$. At $`\lambda=1`$, it is $`(0.8,0.5,0.2)`$. The latter subtracts the current value from the observed return; the former uses one reward and a next-state value estimate.
 
 ### Exercise 13.2: Clipping directions
 
 Let $`A=-3`$ and $`\epsilon=0.2`$. Compute the clipped objective at $`\rho=0.5`$ and $`\rho=1.5`$.
 
-**Solution outline.** The first value is $`\min(-1.5,-2.4)=-2.4`$; the second is $`\min(-4.5,-3.6)=-4.5`$. Increasing a bad action remains penalized beyond the upper clipping threshold.
+**Solution.** The first value is $`\min(-1.5,-2.4)=-2.4`$; the second is $`\min(-4.5,-3.6)=-4.5`$. Increasing a bad action remains penalized beyond the upper clipping threshold.
 
 ### Exercise 13.3: Token ratios and response ratios
 
 A three-token response has ratios $`1.1`$, $`0.9`$, and $`1.2`$. Find the exact response importance weight. Can the average ratio replace it?
 
-**Solution outline.** The exact weight is $`1.1\times0.9\times1.2=1.188`$. The average is approximately $`1.0667`$. They are different quantities, and the average does not satisfy the exact importance-sampling identity in general.
+**Solution.** The exact weight is $`1.1\times0.9\times1.2=1.188`$. The average is approximately $`1.0667`$. They are different quantities, and the average does not satisfy the exact importance-sampling identity in general.
 
 ### Exercise 13.4: The surrogate gradient at the old policy
 
@@ -580,25 +593,25 @@ Prove
 $`\nabla_\theta\rho_t(\theta)=\rho_t(\theta)\nabla_\theta\log\pi_\theta(a_t\mid s_t)`$
 and use it to explain (13.11).
 
-**Solution outline.** The denominator is constant during differentiation. At the old parameters, $`\rho_t=1`$, giving the advantage-weighted score function. The advantage must be detached in this calculation.
+**Solution.** The denominator is constant during differentiation. At the old parameters, $`\rho_t=1`$, giving the advantage-weighted score function. The advantage must be detached in this calculation.
 
 ### Exercise 13.5: Two roles for KL
 
 A model changes little relative to the preceding round but has moved far from its initial SFT checkpoint. Does this contradict PPO clipping?
 
-**Solution outline.** No. Local changes can accumulate, and clipping itself is not a hard bound on every round's KL. The fixed-reference regularizer and independent quality metrics must also be monitored.
+**Solution.** No. Local changes can accumulate, and clipping itself is not a hard bound on every round's KL. The fixed-reference regularizer and independent quality metrics must also be monitored.
 
 ## References
 
 1. Schulman et al. *High-Dimensional Continuous Control Using Generalized Advantage Estimation*. First released in 2015; ICLR 2016; checked version: arXiv v6, 20 October 2018. Section 3: multistep estimators, GAE, and its accuracy conditions. [Paper](https://arxiv.org/html/1506.02438v6).
 2. Schulman et al. *Trust Region Policy Optimization*. ICML 2015; checked version: arXiv v5, 20 April 2017. Sections 3–6 and Appendix C: performance bounds, surrogates, practical constraints, and approximate updates. [Paper](https://arxiv.org/html/1502.05477v5).
-3. Schulman et al. *Proximal Policy Optimization Algorithms*. 2017; checked version: arXiv v2, 28 August 2017. Sections 2–5, equations (6)–(9), and Algorithm 1. The PDF is the usable full-text source; this version's experimental HTML does not contain the main paper. [Paper](https://arxiv.org/pdf/1707.06347v2).
+3. Schulman et al. *Proximal Policy Optimization Algorithms*. 2017; checked version: arXiv v2, 28 August 2017. Sections 2–5, equations (6)–(9), and Algorithm 1. [Paper](https://arxiv.org/pdf/1707.06347v2).
 4. Ouyang et al. *Training language models to follow instructions with human feedback*. NeurIPS 2022; checked version: arXiv v1. Section 3.5, equation (2), and Appendix C.4: PPO-based language model training and PPO-ptx. [Paper](https://arxiv.org/html/2203.02155v1).
 5. Touvron et al. *Llama 2: Open Foundation and Fine-Tuned Chat Models*. 2023; checked version: arXiv v2. Section 3.2.3 documents iterative rejection-sampling fine-tuning and its later combination with PPO. [Report](https://arxiv.org/html/2307.09288v2).
-6. OpenAI. *Learning to reason with LLMs*. 12 September 2024. Documents large-scale reasoning RL for o1 without identifying the policy optimizer. [Official article](https://openai.com/index/learning-to-reason-with-llms/).
+6. OpenAI. *Learning to reason with LLMs*. 12 September 2024. Describes large-scale reasoning RL for o1. [Official article](https://openai.com/index/learning-to-reason-with-llms/).
 
-The finite-horizon GAE expansion, value-error decomposition, Bernoulli trust-region calculation, and three-response PPO example are worked derivations for this supplement. Their numerical values are teaching choices, not reported large-model experiments.
+The numerical values in this chapter's examples are teaching constructions.
 
 ---
 
-[Previous: Rewards and KL Regularization](12-reward-and-kl.md) · [Contents](../README.md) · [Next: Direct Preference Optimization](14-direct-preference-optimization.md)
+[Previous: From Preferences to Rewards and KL Regularization](12-reward-and-kl.md) · [Contents](../README.md) · [Next: Direct Preference Optimization in Training Pipelines](14-direct-preference-optimization.md)

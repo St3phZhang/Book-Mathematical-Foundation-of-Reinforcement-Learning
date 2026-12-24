@@ -1,6 +1,6 @@
 # Chapter 18 Reinforcement Learning for Multi-Turn Tool-Using Agents
 
-> This chapter builds on Chapters 11, 13, 15, and 17, together with the original book's policy-gradient and actor-critic foundations. [5] We extend a single response to a sequence of model calls and environment interactions. The main questions are how to define states and actions, how a final reward can train an earlier decision, and how to treat text returned by a tool. By the end of the chapter, the reader should be able to derive a multi-turn policy gradient from the trajectory probability and formulate a tool-use task whose objective can be checked by hand.
+> This chapter builds on Chapters 11, 13, 15, and 17, together with the original book's policy-gradient and actor-critic foundations [5]. We extend a single response to a sequence of model calls and environment interactions and ask three questions: how to define states and actions, how a final reward can train an earlier decision, and how to treat text returned by a tool. By the end of the chapter, the reader should be able to derive a multi-turn policy gradient from the trajectory probability and formulate a tool-use task whose objective can be checked by hand.
 
 ## 18.1 Motivating example: Choosing an action before answering
 
@@ -14,7 +14,7 @@ This example raises three questions:
 2. After querying, can it use the result correctly?
 3. When the final route succeeds, how should the earlier query decision be updated?
 
-The third question connects tool use to policy gradients. A final reward must influence earlier decisions, while a tool result becomes information available to later decisions. A training procedure must preserve this causal order. Kimi K2 and MiniMax-M1 train with executable agent environments; their reports make this a concrete part of large-model post-training. [3, 4] We develop the probability model before examining their environment choices. Search-R1 and Agent Lightning remain useful research implementations of particular interfaces, without being assumed to define a frontier model's training recipe. [1, 2]
+The third question connects tool use to policy gradients. A final reward must influence earlier decisions, while a tool result becomes information available to later decisions, and training must preserve this causal order. Kimi K2 and MiniMax-M1 train with executable agent environments [3, 4]; Search-R1 and Agent Lightning provide public implementations that can be consulted [1, 2]. We develop the probability model first and then return to the design of training environments.
 
 ## 18.2 States, observations, histories, and actions
 
@@ -31,7 +31,7 @@ Let $`j=1,\ldots,M`$ index interaction turns, and reserve $`t`$ for a token posi
 | $`u_j`$ | Complete output of this model call | A query command or a route |
 | $`r_j`$ | Reward after executing this turn's action | Query cost or a score for reaching the goal |
 
-For analysis, $`h_j`$ includes observed rewards. The model input $`c_j`$ need not display them. In the basic derivation, the environment, query tool, and context-construction rule $`C`$ are fixed and independent of the trainable parameters $`\theta`$. We discuss trainable components later.
+For analysis, $`h_j`$ includes observed rewards. The model input $`c_j`$ need not display them. In the basic derivation, the environment, query tool, and context-construction rule $`C`$ are fixed and independent of the trainable parameters $`\theta`$. Section 18.8 discusses cases in which some of them are trained.
 
 The complete environment state can satisfy the Markov property:
 
@@ -41,7 +41,7 @@ P(z_{j+1},o_{j+1},r_j\mid z_{1:j},u_{1:j})
 \qquad\text{(18.1)}
 ```
 
-The model may not observe $`z_j`$. Before a query, the blocked cell is part of the environment state but is absent from the model's information. This is a **partially observable Markov decision process**, or POMDP. The distinction between state and observation is developed in the POMDP literature. [6] A model call can be treated as a complete action regardless of the software framework implementing it.
+The model may not observe $`z_j`$. Before a query, the blocked cell is part of the environment state but is absent from the model's information. This is a **partially observable Markov decision process**, or POMDP. It distinguishes the state from the observation [6]. A model call can be treated as a complete action regardless of the software framework implementing it.
 
 The complete history $`h_j`$ contains the information acquired so far. With a fixed environment model and initial distribution, it determines a conditional distribution over future observations. We can therefore formulate a decision process on histories. A shortened context $`c_j`$ need not preserve this property.
 
@@ -49,7 +49,7 @@ For example, suppose two histories report different blocked cells. If a context 
 
 ---
 
-**Further discussion: A belief state summarizes uncertainty**
+**Optional: A belief state summarizes uncertainty**
 
 When an environment model is known, one way to summarize a history is its conditional distribution over hidden states,
 
@@ -64,7 +64,7 @@ b_{j+1}(z')\propto
 \sum_z b_j(z)P(z',o_{j+1}\mid z,u_j).
 ```
 
-Normalize the right-hand side to sum to one. This belief is a sufficient information state under the specified model. [6] In our navigation task, the initial belief assigns probability $`1/2`$ to each blocked cell. A reliable query makes the belief concentrate on the reported cell. A language model need not explicitly store this two-entry vector, but its context must retain the information required to distinguish those cases. This example explains why a history representation and a short arbitrary summary have different mathematical guarantees.
+Normalize the right-hand side to sum to one. This belief is a sufficient information state under the specified model [6]. In our navigation task, the initial belief assigns probability $`1/2`$ to each blocked cell. A reliable query makes the belief concentrate on the reported cell. A language model need not explicitly store this two-entry vector, but its context must retain the information required to distinguish those cases. This is the difference between a complete history and an arbitrary short summary.
 
 ---
 
@@ -84,7 +84,7 @@ An end-of-turn token belongs to this sequence when it is actually generated. The
 \qquad\text{(18.2)}
 ```
 
-Consequently,
+Taking the logarithm and differentiating gives
 
 ```math
 \nabla_\theta\log\pi_\theta(u_j\mid c_j)
@@ -95,11 +95,11 @@ Consequently,
 
 Equation (18.3) connects two time scales. The environment executes an action after a complete model output, while the model constructs that output one token at a time. The tokens of a tool call jointly specify its name and arguments.
 
-This probability decomposition does not itself introduce a separate high-level policy. Additional hierarchical-control machinery is needed only if a method explicitly defines high-level decisions, skill termination rules, or separate subpolicies.
+We have only factored the probability of one action; no separate high-level policy has been introduced. Hierarchical-control machinery is needed only if a method explicitly defines high-level decisions, skill termination rules, or separate subpolicies.
 
 ## 18.3 Trajectory probabilities and tool-result masks
 
-Why should a tool result be excluded from the policy log probability? The answer follows from the probability of the actual interaction.
+A tool result is stored in the same conversation, so why is it excluded from the policy log probability? Writing the trajectory probability in the order of the actual interaction gives the answer.
 
 Assume finite limits on the number of turns and on the number of generated tokens per turn. An EOS or end-of-turn token that the model generates is an action. An environment termination flag, or a flag indicating that a collection budget was exhausted, need not be a sampled token. These ending rules define a complete sample space, including truncated outcomes. For compact notation, a terminated episode may be padded to $`M`$ turns with absorbing transitions and parameter-independent no-op actions of probability one. Such padding contributes no policy gradient.
 
@@ -126,9 +126,13 @@ Take the logarithm and differentiate. Since $`p_0`$ and $`P`$ are independent of
 
 The probability that the query tool returns “upper cell blocked” belongs to $`P`$. Adding a term $`\log\pi_\theta(\text{tool result})`$ would replace an environment probability with a policy probability and would give a different gradient.
 
-When the interaction is stored as one token sequence, define an action-loss mask $`m_t`$. It is one for tokens sampled by the policy being trained, and zero for external observations, user inputs, and fixed template tokens. The policy objective sums only positions with $`m_t=1`$. Search-R1's retrieved-token mask illustrates this rule. [1] In production agent training, call provenance matters too: MiniMax M4's AFlow gateway separates trainable policy turns from auxiliary calls. [11] An auxiliary summary does not become a trained action merely because it appeared in an agent log.
+In storage, the whole interaction is usually one token sequence, so an action-loss mask $`m_t`$ marks the positions that belong to the policy. It is one for tokens sampled by the policy being trained, and zero for external observations, user inputs, and fixed template tokens. The policy objective sums only positions with $`m_t=1`$. Search-R1's retrieved-token mask follows this rule [1]. Logs may also contain auxiliary calls, so the origin of each call should be recorded: MiniMax M4's AFlow gateway separates trainable policy turns from auxiliary calls [11]. An auxiliary summary does not become a trained action merely because it appeared in an agent log.
 
-**A minimal example.** Each row below may represent several tokens; every position must retain its origin.
+**A loss mask differs from an attention mask.** The model must read the tool result to choose its next action. The loss mask removes only the loss term for “the policy generating the tool result”; the result still takes part in later computation, and losses on later actions still update the parameters that process this input.
+
+### Example: The loss mask of one query trajectory
+
+The table lists one query trajectory by content fragment. Each row may represent several tokens, and every position must retain its origin.
 
 | Order | Content | Origin | Action-loss mask |
 |---|---|---|---:|
@@ -146,8 +150,6 @@ The policy log probability is
 
 Expand the second term using (18.2). The context $`c_2`$ contains the tool result, but the objective contains no policy-probability term for generating that result. The query cost occurs after action 2, and the success reward occurs after action 4. The next section explains how these rewards enter the corresponding returns.
 
-**A loss mask differs from an attention mask.** The model must read the tool result to choose its next action. Excluding a policy-loss term for the result leaves this use of the result intact. Losses on later actions can still update parameters involved in processing the tool-result input.
-
 ## 18.4 Deriving the multi-turn policy gradient
 
 ### 18.4.1 The trajectory objective
@@ -160,7 +162,7 @@ J(\theta)=\mathbb E_{x\sim\mathcal D,\,\tau\sim p_\theta(\cdot\mid x)}[R(\tau)],
 \qquad\text{(18.6)}
 ```
 
-The reward function is fixed. A KL-dependent reward may depend explicitly on the current parameters; Chapters 12 and 13 explain the additional care required in that case.
+The reward function is assumed fixed. A reward containing a KL term that depends on the current parameters requires the treatment in Chapters 12 and 13.
 
 The log-derivative identity and (18.5) give
 
@@ -179,6 +181,8 @@ The log-derivative identity and (18.5) give
 The expectation also includes $`x`$. A positive terminal reward supplies a positive coefficient to the log-probability gradient of each action on that trajectory, including an early tool choice. With shared parameters, gradients at different positions or on different samples may interact, so one joint update need not increase every sampled action's probability. The expression also reveals a variance problem: a lucky success or accidental failure supplies the same outcome signal to many decisions.
 
 ### 18.4.2 Removing rewards that precede the current action
+
+To reduce variance, first look for parts of the total reward that are not needed. The second-turn answer cannot change the query cost already paid in the first turn. Can that cost be dropped from its weight?
 
 Define the return from turn $`j`$ as
 
@@ -219,13 +223,13 @@ We can also subtract a baseline that depends only on information available befor
 \qquad\text{(18.11)}
 ```
 
-For example, $`b`$ can be a value prediction $`V_\phi(h_j)`$ held fixed during the policy update. If only $`c_j`$ is available, $`b(c_j)`$ still preserves this expectation: it is determined before $`u_j`$ is sampled. Using $`V_\phi(c_j)`$ for TD bootstrapping asks for more. The context must contain enough information for the relevant Bellman relationship. A valid action-independent baseline and a sufficient state for value learning are distinct requirements.
+For example, $`b`$ can be a value prediction $`V_\phi(h_j)`$ held fixed during the policy update. If only $`c_j`$ is available, $`b(c_j)`$ still preserves this expectation: it is determined before $`u_j`$ is sampled. Using $`V_\phi(c_j)`$ for TD bootstrapping asks for more. The context must contain enough information for the relevant Bellman relationship to hold. A baseline only has to be independent of the action, whereas a state for value learning has to be informative enough; these are distinct requirements.
 
-The baseline's training data also matter. For the exact cancellation argument, its parameters can be frozen before collecting the episodes, or fitted using independent data. Fitting a baseline to the same sampled return can make its value depend statistically on that action even when its input is only $`h_j`$. At a one-step state, fitting the only observed return exactly would give $`b(h_1)=R`$ and a zero sampled advantage on every run, although the true reward gradient may be nonzero. Applying stop-gradient to this fitted value does not remove that statistical dependence. One valid order is to freeze the baseline before sampling, update the policy, and only then fit the baseline for subsequent data.
+The baseline's training data also matter. For the exact cancellation argument, its parameters can be frozen before collecting the episodes, or fitted using independent data. Fitting a baseline to the same sampled return can make its value depend statistically on that action even when its input is only $`h_j`$. An extreme case is a one-step task with a single sample: a baseline that fits the observed return exactly gives $`b(h_1)=R`$ and a zero sampled advantage on every run, although the true reward gradient may be nonzero. Applying stop-gradient to this fitted value does not remove that statistical dependence. One valid order is to freeze the baseline before sampling, update the policy, and only then fit the baseline for subsequent data.
 
 ---
 
-**Further discussion: Discounting and action duration**
+**Optional: Discounting and action duration**
 
 If the objective is instead $`J=\mathbb E[\sum_j\gamma^{j-1}r_j]`$, its gradient is
 
@@ -236,15 +240,15 @@ If the objective is instead $`J=\mathbb E[\sum_j\gamma^{j-1}r_j]`$, its gradient
 \qquad G_j^\gamma=\sum_{k=j}^{M}\gamma^{k-j}r_k.
 ```
 
-The outer $`\gamma^{j-1}`$ belongs to this starting-state discounted objective and cannot silently be omitted.
+The outer $`\gamma^{j-1}`$ comes from discounting this objective from the initial state; omitting it should be stated explicitly.
 
-Discounting once per model call, once per token, and once per unit of elapsed time defines three different objectives. If a macro-action lasts $`n_j`$ primitive time steps, a semi-Markov formulation discounts the next decision by $`\gamma^{n_j}`$. Rewards accumulated during that action must use the same time scale. [7] For example, primitive rewards $`r_{j,0},\ldots,r_{j,n_j-1}`$ contribute $`\sum_{\ell=0}^{n_j-1}\gamma^\ell r_{j,\ell}`$ before the continuation value is added. Dividing a loss by its token count defines a separate weighting rule and does not implement this temporal discounting automatically.
+Discounting once per model call, once per token, and once per unit of elapsed time defines three different objectives. If a macro-action lasts $`n_j`$ primitive time steps, a semi-Markov formulation discounts the next decision by $`\gamma^{n_j}`$. Rewards accumulated during that action must use the same time scale [7]. For example, primitive rewards $`r_{j,0},\ldots,r_{j,n_j-1}`$ contribute $`\sum_{\ell=0}^{n_j-1}\gamma^\ell r_{j,\ell}`$ before the continuation value is added. Dividing a loss by its token count is a separate weighting rule, different from temporal discounting.
 
 ---
 
 ## 18.5 A complete worked example: When is a query worthwhile?
 
-Return to navigation with one hidden blocked cell. Represent the model by two trainable probabilities:
+We now work through the formulas on the navigation task. To allow hand calculation, reduce the model to two trainable probabilities:
 
 - It queries on the first call with probability $`p=\sigma(\alpha)`$.
 - After querying, it uses the tool result correctly with probability $`q=\sigma(\xi)`$.
@@ -287,7 +291,7 @@ The first derivative trains the query decision; the second trains the use of the
 
 ### 18.5.2 Obtaining the same answer from trajectory gradients
 
-After aggregating over the blocked location and the outcome of a direct guess, there are four trajectory classes.
+Now repeat the calculation with the trajectory form of the policy gradient. After aggregating over the blocked location and the outcome of a direct guess, there are four trajectory classes.
 
 | Trajectory class | Probability | Query cost | Terminal reward | Total reward |
 |---|---:|---:|---:|---:|
@@ -334,13 +338,13 @@ A(h_1,\text{direct})=-0.08.
 
 After the result has arrived, $`V(h_2)=0.8`$. The correct and incorrect answer actions have advantages $`0.2`$ and $`-0.8`$. The two stages need different baselines because both the remaining uncertainty and the available future reward have changed.
 
-Attaching one total score to every generated token still permits a trajectory REINFORCE estimator. It forgoes the opportunity to use this conditional information for variance reduction.
+Attaching one total score to every generated token still gives a trajectory-level REINFORCE estimator, but it does not use this conditional information to reduce variance.
 
 ## 18.6 From trajectory returns to turn-level advantages
 
 The simplest implementation of (18.11) assigns one turn-level advantage to all output tokens in that turn. This correctly expresses the score-function gradient of the complete turn action. We can introduce a value function and use turn-level TD or GAE to obtain more structured estimates.
 
-Let $`d_j=1`$ when turn $`j`$ truly terminates the episode. The following recurrences discount once per turn. For a primitive-time objective, use the duration-dependent discount $`\gamma^{n_j}`$ and the discounted rewards accumulated within the turn, as explained in Section 18.4. The turn-level TD residual is
+Let $`d_j=1`$ when turn $`j`$ truly terminates the episode, and zero otherwise. The following recurrences discount once per turn. For a primitive-time objective, use the duration-dependent discount $`\gamma^{n_j}`$ and the discounted rewards accumulated within the turn, as explained in Section 18.4. The turn-level TD residual is
 
 ```math
 \delta_j=r_j+\gamma(1-d_j)V_\phi(h_{j+1})-V_\phi(h_j).
@@ -371,9 +375,9 @@ Clipping each $`\rho_{j,t}`$ separately and clipping (18.17) give different surr
 
 We first give an algorithm whose gradient is straightforward to check. It uses fresh on-policy samples, finite episodes, and fixed rewards. PPO clipping, KL regularization, and asynchronous sampling can be added after this baseline is understood.
 
-~~~text
-Algorithm 18.1: Multi-turn REINFORCE with turn-level reward-to-go
+### Algorithm 18.1: Multi-turn REINFORCE with turn-level reward-to-go
 
+```text
 Input: policy πθ; optional baseline bφ; task distribution D; task turn budget M.
 Goal: maximize expected task reward minus the specified tool costs.
 Convention: exhausting M turns terminates this finite-budget task;
@@ -396,19 +400,21 @@ Convention: exhausting M turns terminates this finite-budget task;
 4. Take one ascent step: θ ← θ + ηg.
 5. If a baseline is used, update φ toward the stop-gradient return targets Gj.
 6. Collect fresh episodes using the updated policy and repeat.
-~~~
+```
 
-The zero continuation in step 2d follows from this task-ending convention. If $`M`$ is only a collector window and the task continues, first resume the trajectory to obtain its complete return, or explicitly switch to a bootstrapped estimator as in Section 18.6. Substituting zero at that boundary would train a different objective.
+Step 2d sets the future reward after termination to zero because of the ending convention stated above. If $`M`$ is only a collector window and the task continues, first resume the trajectory to obtain its complete return, or explicitly switch to a bootstrapped estimator as in Section 18.6. Substituting zero at that boundary would train a different objective.
 
-After step 4, the old trajectories are no longer exactly on-policy for the current parameters. Reusing them for several optimization steps requires an explicitly defined surrogate or correction, such as PPO. The exact on-policy-gradient claim applies at the sampling snapshot.
+After step 4, the old trajectories are no longer exactly on-policy for the updated parameters; the exact on-policy gradient holds only at the sampling snapshot. Reusing them for several optimization steps requires an explicitly defined surrogate or correction, such as PPO.
 
 The algorithm averages over episodes and sums within an episode. Dividing each episode by its token count changes the contribution of long and short episodes. Chapters 16 and 19 discuss length weighting and distribution shift, respectively.
 
 ## 18.8 Implementation choices that change the learning problem
 
+Some choices look like engineering details but actually change the objective or the scope of the policy. Four common cases follow.
+
 ### 18.8.1 A successful call and a successful task have different rewards
 
-An HTTP success status, valid JSON, or executable code can be an observation or an auxiliary metric. None of these alone guarantees task completion. Rewarding every valid call can encourage repeated calls. Our navigation example evaluates a query through its information value and cost.
+An HTTP success status, valid JSON, or executable code can be an observation or an auxiliary metric. Whether the task is complete must be judged separately. Rewarding every valid call can encourage repeated calls. Our navigation example evaluates a query through its information value and cost.
 
 One possible objective is
 
@@ -418,11 +424,11 @@ R(\tau)=R_{\mathrm{task}}(\tau)
 -\kappa_{\mathrm{time}}C_{\mathrm{time}}.
 ```
 
-The coefficients change the optimal policy. They should reflect actual task requirements. Adding a cost penalty is a substantive objective choice.
+The coefficients change the optimal policy. Adding a cost penalty modifies the objective, so the coefficients should reflect actual task requirements.
 
 ### 18.8.2 Termination, timeouts, and collection boundaries
 
-A genuinely terminal state has zero continuation value. A trajectory fragment may end while the environment could still continue; it needs suitable bootstrapping or a continuation fragment. A maximum number of tool calls can define budget-exhaustion termination if it is part of the task. A sampler's temporary interruption need not mean task failure.
+A genuinely terminal state has zero continuation value. A trajectory fragment may end while the environment could still continue; it needs suitable bootstrapping or a continuation fragment. A maximum number of tool calls can define budget-exhaustion termination if it is part of the task. A sampler's temporary interruption should not be recorded as task failure.
 
 Likewise, a temporarily unavailable service differs from a model choosing invalid arguments. Recording the original error and ending category helps distinguish model decisions from external service availability.
 
@@ -430,32 +436,33 @@ Likewise, a temporarily unavailable service differs from a model choosing invali
 
 If $`C(h_j)`$ is a fixed truncation rule, this chapter treats it as part of the interface. A summary produced by a frozen model can be included in a fixed stochastic environment.
 
-If the same trainable parameters $`\theta`$ generate both summaries and actions, summary probabilities also depend on $`\theta`$. Omitting their score terms optimizes only part of the decision sequence. That can be an intentional modular-training scheme, but it is not the complete joint policy gradient.
+If the same trainable parameters $`\theta`$ generate both summaries and actions, summary probabilities also depend on $`\theta`$. Omitting their score terms optimizes only part of the decision sequence. That can be an intentional modular-training scheme, but the result is no longer the complete joint policy gradient.
 
-This choice appears in deployed training recipes: MiniMax M2.5 includes context management in its RL interaction loop. [9] In the navigation task, a learned `SUMMARIZE` action should preserve which cell is blocked. Its eventual reward can depend on whether the retained information enables a correct route. When the summarizer is frozen instead, its output is an observation from the fixed interface; the action mask must reflect that different training problem.
+Actual training provides an example: MiniMax M2.5 includes context management in its RL interaction loop [9]. In the navigation task, a learned `SUMMARIZE` action should preserve which cell is blocked. Its eventual reward depends on whether the retained information enables a correct route. When the summarizer is frozen instead, its output is an observation from the fixed interface; its action mask is then zero.
 
 ### 18.8.4 Multiple roles and shared parameters
 
 When one model acts as planner, executor, and checker, role identifiers can be included in the contexts, and all its trainable decisions contribute score terms. If only the executor is optimized, the other roles should be held fixed or their changes between collection and updating must be modeled explicitly.
 
-With several simultaneously trained models, each faces other policies that may change. Treating those policies as an unchanged environment misses this nonstationarity. A concrete method needs a joint objective and an update schedule. Kimi K2.5's PARL makes a narrower choice: it trains the orchestrator with frozen subagents. [8] Section 18.9 explains why that choice changes the gradient.
+With several simultaneously trained models, each faces other policies that may change. Treating those policies as an unchanged environment misses this nonstationarity. A concrete method needs a joint objective and an update schedule. Kimi K2.5's PARL uses a simpler setting: it freezes the subagents and trains only the orchestrator [8]. Section 18.9 shows what this does to the gradient.
 
-<details>
-<summary>Further discussion: What should constitute a baseline group?</summary>
+---
+
+**Optional: What should constitute a baseline group?**
 
 If $`K`$ complete trajectories are sampled independently for the same initial task, the other trajectories' returns can form a leave-one-out baseline. Conditional on that task and the frozen policy, these returns are independent of the current trajectory's sampled actions. Chapter 15's RLOO analysis applies.
 
 Different turns within one trajectory are generally dependent. Later rewards can be consequences of earlier actions. Using those rewards directly as a baseline for an earlier action may make the baseline action-dependent, invalidating the zero-expectation argument.
 
-A common task name also does not imply a common decision state. The answer stage after successful retrieval has less uncertainty than the query stage. A task-level baseline is possible, but it discards conditional information. Group normalization should not be interpreted automatically as an exact state-value estimate.
+A common task also does not imply a common decision state. The answer stage after successful retrieval has less uncertainty than the query stage. A task-level baseline is possible, but it discards this conditional information, and group normalization differs from an accurate state-value estimate.
 
-</details>
+---
 
 ## 18.9 From a solvable environment to a trainable agent
 
 ### 18.9.1 Constructing tasks, feedback, and a curriculum
 
-The objective in (18.6) presupposes that we can sample tasks, reset environments, execute actions, and obtain rewards. These requirements often determine whether agent RL is feasible. Kimi K2 describes synthetic tool trajectories alongside real execution environments; MiniMax M2.1 describes executable software tasks and rubric-guided application-development verification. [3, 10] These are different ways to supply training experience. They do not make a simulator or judge infallible.
+The objective in (18.6) presupposes that we can sample tasks, reset environments, execute actions, and obtain rewards. These requirements often determine whether agent RL is feasible. Kimi K2 uses synthetic tool trajectories alongside real execution environments; MiniMax M2.1 uses executable software tasks and rubric-guided application-development verification [3, 10]. These are different ways to supply training experience, and the simulators and judges in them can still make mistakes.
 
 For our navigation environment, specify a task by
 
@@ -463,7 +470,7 @@ For our navigation environment, specify a task by
 x=(\text{grid},\text{obstacle distribution},\text{tool reliability},\text{budget}).
 ```
 
-Suppose early training gives $`q=0.4`$ and query cost $`0.1`$. Equation (18.13) then favors answering immediately: the current policy cannot use the observation well enough to justify its cost. Successful query trajectories can still improve $`q`$ through (18.14), but the coupled update may meanwhile reduce the query probability $`p`$. A curriculum can first supply reliable tool observations and simple maps, or SFT demonstrations that connect an observation to an appropriate action. As that conditional skill improves, the same reward can make querying beneficial. A batch containing only failures supplies no success contrast for a group-centered estimator.
+With tasks and rewards in place, training may still go wrong. Suppose early training gives $`q=0.4`$ and query cost $`0.1`$. Equation (18.13) then favors answering immediately: the current policy cannot use the observation well enough to justify its cost. Successful query trajectories can improve $`q`$ through (18.14), but the same update may reduce the query probability $`p`$. One remedy is a curriculum: first supply reliable tool observations and simple maps, or SFT demonstrations that connect an observation to an appropriate action. As that skill improves, the same reward makes querying beneficial. Note also that a batch containing only failures supplies no success contrast for a group-centered estimator.
 
 Let $`D_k`$ denote the task distribution at training stage $`k`$. The learning objective is now
 
@@ -471,7 +478,7 @@ Let $`D_k`$ denote the task distribution at training stage $`k`$. The learning o
 J_k(\theta)=\mathbb E_{x\sim D_k,\,\tau\sim p_\theta(\cdot\mid x)}[R_x(\tau)].
 ```
 
-Changing $`D_k`$ changes the training objective. Preserve a fixed held-out task distribution when deciding whether the curriculum helped. Diagnose failures before changing difficulty:
+Changing $`D_k`$ changes the training objective, so judge whether the curriculum helped on a held-out task distribution that stays fixed. Diagnose failures before changing difficulty:
 
 | Observed failure | What needs investigation |
 |---|---|
@@ -481,13 +488,13 @@ Changing $`D_k`$ changes the training objective. Preserve a fixed held-out task 
 | Repeated tool calls without progress | Reward loopholes or excessive credit for intermediate actions |
 | Tool unavailable | Environment reliability and treatment of infrastructure errors |
 
-These diagnoses concern the probability model and feedback. They do not require a separate named optimizer for every failure type. Pure internal revision is another possible multi-turn task: the first answer becomes context for a later attempt, even without a tool. Calling a second attempt an environment interaction does not establish that it received new external information or that its self-evaluation is reliable.
+A multi-turn task need not involve a tool: the first answer can become context for a second attempt, which revises it. The model then receives no new external information, and whether the revision helps depends on how reliably it evaluates its own first answer.
 
-### 18.9.2 Representative direction: Learning parallel delegation
+### 18.9.2 Learning parallel delegation
 
-Kimi K2.5's PARL provides an actual model-training example of learning delegation. Its orchestrator is trained while workers remain frozen; auxiliary rewards for delegation and completed subtasks are annealed away, leaving the task outcome central. [8] This is a representative direction with a narrower adoption base than ordinary single-agent outcome RL.
+As Section 18.8.4 mentioned, Kimi K2.5's PARL freezes the workers and trains only the orchestrator. Auxiliary rewards for delegation and completed subtasks are given early in training and then annealed away, leaving the task outcome central [8].
 
-To see the mathematical consequence, extend our task: before answering, an orchestrator may request two independent map checks. Let $`u_j`$ be an orchestration action and $`v_j`$ a worker response drawn from a fixed worker policy $`q`$:
+What does the gradient look like in this setting? Extend our task: before answering, an orchestrator may request two independent map checks. Let $`u_j`$ be an orchestration action and $`v_j`$ a worker response drawn from a fixed worker policy $`q`$:
 
 ```math
 p_\theta(\tau)
@@ -497,60 +504,70 @@ q(v_j\mid h_j,u_j)\,P(o_{j+1}\mid h_j,u_j,v_j).
 
 Differentiation contributes score terms only from $`\pi_\theta`$. Worker replies condition later decisions but supply no worker-policy gradient. If workers are trained jointly, their factors also depend on trainable parameters and the gradient must change accordingly.
 
-Now suppose the two checks take four and six time units and orchestration takes one. Sequential execution takes $`1+4+6=11`$ units; parallel execution takes $`1+\max(4,6)=7`$, under the assumption that resources permit both checks to run together. Starting ten unnecessary workers can increase total work without improving the completion time or answer. A useful objective therefore distinguishes success, elapsed time, and total resource use:
+What does parallelism bring? Suppose the two checks take four and six time units and orchestration takes one. Sequential execution takes $`1+4+6=11`$ units; parallel execution takes $`1+\max(4,6)=7`$ if resources permit both checks to run together. More parallelism is not always better: starting ten unnecessary workers increases total work without improving the completion time or answer. A useful objective therefore distinguishes success, elapsed time, and total resource use:
 
 ```math
 R=R_{\mathrm{task}}-\lambda_{\mathrm{time}}C_{\mathrm{elapsed}}
 -\lambda_{\mathrm{work}}C_{\mathrm{total}}.
 ```
 
-This equation is our teaching objective, not a reconstruction of PARL's full implementation. It explains why a critical-path constraint and a work budget are different. Early auxiliary rewards may help explore delegation; they also create opportunities to reward empty or redundant subtasks. Their usefulness must be tested against independent task success after the auxiliary incentives are reduced.
+This is a teaching objective. It constrains the critical-path time and the total work with two separate terms. Early auxiliary rewards may help explore delegation; they may also reward empty or redundant subtasks. After they are removed, their usefulness should be tested against independent task success.
 
-The production cases establish the importance of environment design, observable context, and credit assignment. Chapter 16 treats update objectives, Chapter 19 treats trajectory collection, and Chapter 20 treats distillation of trained capabilities. None of these interfaces requires assuming that all agent models use the same algorithm.
+These examples show that environment design, observable context, and credit assignment matter as much as the optimizer. Chapter 16 treats update objectives, Chapter 19 treats trajectory collection, and Chapter 20 treats distillation of trained capabilities.
 
 ## 18.10 Questions and answers
 
-**Can a final success reward train an early tool call?**
+**Q: Can a final success reward train an early tool call?**
 
 Yes. Equation (18.7) includes the log-probability gradient of every model call. The main difficulties are return variance, discovering successful trajectories, and long-horizon credit assignment.
 
-**Should tool-result text participate in backpropagation?**
+**Q: Should tool-result text participate in backpropagation?**
 
 There is no action-generation loss for an external tool result. Later actions nevertheless read that text, and their losses train the model's processing of it.
 
-**Does concatenating the history into a long string produce a correct MDP?**
+**Q: Does concatenating the history into a long string produce a correct MDP?**
 
-A complete history can retain all available decision information. Truncation, summarization, and state resets require separate examination. The fact that the representation is a string supplies no Markov guarantee.
+A complete history can retain all available decision information. Whether truncation, summarization, or state resets lose information must be checked case by case. A string is only a storage format and has no bearing on the Markov property.
 
-**Does every model call need a separate value model?**
+**Q: Does every model call need a separate value model?**
 
 No. A shared value model can condition on history, role, and stage. The relevant question is whether its input supports prediction of future return.
 
 ## 18.11 Exercises and solutions
 
-**Exercise 18.1: The query-cost threshold.** In Section 18.5, let $`q=0.75`$. For which query costs does increasing the query probability improve the objective?
+### Exercise 18.1: The query-cost threshold
+
+In Section 18.5, let $`q=0.75`$. For which query costs does increasing the query probability improve the objective?
 
 **Solution.** Querying has value $`0.75-c`$, compared with $`0.5`$ for answering immediately. Increasing the query probability helps when $`c\lt0.25`$; the values agree at $`c=0.25`$. The threshold depends on the current ability $`q`$ to use the result.
 
-**Exercise 18.2: Recompute the gradients.** Let $`p=0.5`$, $`q=0.9`$, and $`c=0.2`$. Compute $`J`$, $`\partial J/\partial\alpha`$, and $`\partial J/\partial\xi`$.
+### Exercise 18.2: Recompute the gradients
+
+Let $`p=0.5`$, $`q=0.9`$, and $`c=0.2`$. Compute $`J`$, $`\partial J/\partial\alpha`$, and $`\partial J/\partial\xi`$.
 
 **Solution.** $`J=0.5(0.9-0.2)+0.5(0.5)=0.6`$, $`\partial J/\partial\alpha=0.5(0.5)(0.9-0.2-0.5)=0.05`$, and $`\partial J/\partial\xi=0.5(0.9)(0.1)=0.045`$.
 
-**Exercise 18.3: An incorrect loss mask.** A query returns 20 tokens, and the model's final answer contains three tokens. If the returned text is included in the policy log probability, is the error caused by length weighting or by the probability decomposition?
+### Exercise 18.3: An incorrect loss mask
 
-**Solution.** The primary error is replacing an environment-probability term with a policy-probability term. The objective is already wrong without length normalization. Length weighting can further amplify the tool result's contribution.
+A query returns 20 tokens, and the model's final answer contains three tokens. If the returned text is included in the policy log probability, is the error caused by length weighting or by the probability decomposition?
 
-**Exercise 18.4: Information lost in a summary.** Two histories report opposite blocked locations but have identical summaries. Can a policy receiving only that summary select the correct route for both histories?
+**Solution.** The primary error lies in the probability decomposition: it is replacing an environment-probability term with a policy-probability term. The objective is already wrong without length normalization. Length weighting can further amplify the tool result's contribution.
 
-**Solution.** Without other distinguishing information, the conditional input is the same in both cases. The policy cannot choose different deterministic routes. It must retain the blocked location, query again, or use another memory mechanism. An optimizer change alone does not restore observability.
+### Exercise 18.4: Information lost in a summary
 
-**Exercise 18.5: Why can past rewards be removed?** Let $`C_j=\sum_{k\lt j}r_k`$. Prove $`\mathbb E[C_j\nabla_\theta\log\pi_\theta(u_j\mid c_j)]=0`$ and explain why $`C_j`$ may be random.
+Two histories report opposite blocked locations but have identical summaries. Can a policy receiving only that summary select the correct route for both histories?
 
-**Solution.** Condition first on the pre-decision history. Given $`h_j`$, $`C_j`$ is fixed, so the inner expectation is $`C_j\nabla_\theta\sum_u\pi_\theta(u\mid c_j)=0`$. Taking the outer expectation proves the result. The proof requires pre-action measurability, not the same numerical cost in every episode.
+**Solution.** No. Without other distinguishing information, the input is the same in both cases, so the policy cannot choose different deterministic routes. It must retain the blocked location, query again, or use another memory mechanism. An optimizer change alone does not restore observability.
+
+### Exercise 18.5: Why can past rewards be removed?
+
+Let $`C_j=\sum_{k\lt j}r_k`$. Prove $`\mathbb E[C_j\nabla_\theta\log\pi_\theta(u_j\mid c_j)]=0`$ and explain why $`C_j`$ may be random.
+
+**Solution.** Condition first on the pre-decision history. Given $`h_j`$, $`C_j`$ is fixed, so the inner expectation is $`C_j\nabla_\theta\sum_u\pi_\theta(u\mid c_j)=0`$. Taking the outer expectation proves the result. The proof requires only that $`C_j`$ be determined by information available before the action; its value may differ between episodes.
 
 ## References
 
-The navigation task, numerical examples, expanded derivations, and exercises are original teaching constructions. Official model reports support the adopted training cases; research implementations are identified separately. Sources and specified versions were checked on 2026-12-14.
+The navigation task, numerical examples, and exercises are teaching constructions of this chapter.
 
 1. Bowen Jin et al. **Search-R1: Training LLMs to Reason and Leverage Search Engines with Reinforcement Learning.** arXiv:2503.09516v4, 21 July 2025. Section 3.1 and Appendix A support multi-turn modeling and retrieved-token masks. [Paper](https://arxiv.org/html/2503.09516v4); [author implementation](https://github.com/PeterGriffinJin/Search-R1).
 2. Xufang Luo et al. **Agent Lightning: Train ANY AI Agents with Reinforcement Learning.** arXiv:2508.03680v1, 5 August 2025. Sections 3.1–3.3 cover execution state, model observation, complete-turn actions, and credit assignment. [Paper](https://arxiv.org/html/2508.03680v1); [official implementation](https://github.com/microsoft/agent-lightning).
@@ -566,4 +583,4 @@ The navigation task, numerical examples, expanded derivations, and exercises are
 
 ---
 
-[Previous: Verifiable Rewards, Process Feedback, and Exploration](17-verifiable-rewards-and-exploration.md) · [Contents](../README.md) · [Next: Behavior Policies, Asynchronous Sampling, and Training Systems](19-offpolicy-and-systems.md)
+[Previous: Verifiable Rewards, Process Supervision, and Exploration](17-verifiable-rewards-and-exploration.md) · [Contents](../README.md) · [Next: Behavior Policies, Asynchronous Sampling, and Training Systems](19-offpolicy-and-systems.md)

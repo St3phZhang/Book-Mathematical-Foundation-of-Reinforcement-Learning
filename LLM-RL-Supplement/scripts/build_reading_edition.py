@@ -73,6 +73,7 @@ def main() -> None:
         (edition / "appendices/source-guide.md", "sources"),
         (edition / "appendices/validation-and-reproducibility.md", "validation"),
         (edition / "appendices/rl-pretraining-research.md", "research-extension"),
+        (edition / "appendices/dpo-variants.md", "preference-variants"),
     ]
     anchors = {p.resolve(): anchor for p, anchor in sections}
     anchors[(edition / "README.md").resolve()] = "contents"
@@ -87,18 +88,18 @@ def main() -> None:
         output = [
         "# 大模型训练中的强化学习：数学原理与算法\n",
         "《Mathematical Foundations of Reinforcement Learning》独立中文补充教材，第 11—21 章。\n",
-        "中文同步版：2026-12-14，以英文提交 154724aa57f3412eb52a8c7427232c30ad71bbc6 为基准。正文、算例与习题独立编写，经 AI 协助调研与交叉核查，不属于原作者撰写或审定的正式章节。\n",
+        "正文、算例与习题独立编写，经 AI 协助调研与交叉核查，不属于原作者撰写或审定的正式章节。\n",
         f"[分章阅读与代码]({github}/tree/{args.revision}/LLM-RL-Supplement/cn) · 仓库版本 `{args.revision}`。\n",
-        "本文件包含第 11—21 章、全部习题与解题要点，以及附录 A—E：统一符号、算法定位、来源指南、验证说明和选读研究。参考文献编号在每章重新开始。随附实验验证有限策略的数学性质；没有运行真实大模型训练。\n",
+        "本文件包含第 11—21 章、全部习题与解答，以及附录 A—F：统一符号、算法定位、来源指南、验证说明和两份选读。参考文献编号在每章重新开始。随附实验验证有限策略的数学性质；没有运行真实大模型训练。\n",
         '<a id="contents"></a>\n\n## 目录\n',
         ]
     else:
         output = [
             "# Reinforcement Learning for Language Models: Mathematical Principles and Algorithms\n",
             "An independent supplement to *Mathematical Foundations of Reinforcement Learning*, Chapters 11–21.\n",
-            "English edition. Independently written with AI assistance; not an official continuation written or endorsed by the original author. Preparation and review dates are recorded in the accompanying review log.\n",
+            "English edition. Independently written with AI assistance; not an official continuation written or endorsed by the original author.\n",
             f"[Chapter files and shared code]({github}/tree/{args.revision}/LLM-RL-Supplement/en) · Repository revision `{args.revision}`.\n",
-            "This reading edition includes every chapter, worked exercises, notation, an algorithm map, a source guide, and reproducibility notes. Chapter-local reference numbers restart in each chapter.\n",
+            "This reading edition includes every chapter, worked exercises, notation, an algorithm map, a source guide, reproducibility notes, and two optional appendices. Chapter-local reference numbers restart in each chapter.\n",
             '<a id="contents"></a>\n\n## Contents\n',
         ]
     for path, anchor in sections:

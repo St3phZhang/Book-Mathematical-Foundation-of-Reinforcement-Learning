@@ -2,7 +2,7 @@
 """Check completeness, local navigation, and citation closure of the English edition.
 
 This is a document integrity check, not a proof of the mathematics or evidence.
-Run the numerical example and read the independent reviews for those checks.
+Run the numerical examples for those checks.
 """
 from __future__ import annotations
 
@@ -53,24 +53,6 @@ def main() -> None:
         errors.append("The English edition must contain exactly Chapters 11–21.")
     for path in paths:
         text = path.read_text(encoding="utf-8")
-        # The adoption-led English revision moves the optional Chapter 20
-        # research derivations to a named appendix. Preserve their inventory
-        # without requiring them to remain compulsory chapter material.
-        migrations = []
-        if path.name.startswith("20-"):
-            migrations = [en / "appendices/rl-pretraining-research.md"]
-        migrated_tags = set()
-        for moved in migrations:
-            migrated_tags.update(equation_tags(moved.read_text(encoding="utf-8")))
-        # Chapter 14 deliberately replaces its long research-variant catalogue
-        # with an adopted DPO recipe. The remaining equations are renumbered;
-        # this explicit retirement is documented in the adoption audit.
-        retired_tags = {f"14.{i}" for i in range(15, 19)} if path.name.startswith("14-") else set()
-        # The bilingual pedagogy revision adds the adopted chosen-NLL teaching
-        # equation to Chinese as 14.19. English already teaches it as 14.13.
-        # The curricula have different optional sections; record this mapping
-        # explicitly instead of duplicating or renumbering a correct equation.
-        renumbered_tags = {"14.19": "14.13"} if path.name.startswith("14-") else {}
         source = (SUPPLEMENT / "cn/chapters" / path.name).read_text(encoding="utf-8")
         expected_exercises = set(re.findall(r"习题\s*(\d+\.\d+)", source))
         exercises = set(re.findall(r"(?i)Exercise\s+(\d+\.\d+)", text))
@@ -78,14 +60,12 @@ def main() -> None:
             errors.append(f"{path.name}: missing exercise IDs {sorted(expected_exercises-exercises)}")
         expected_algorithms = set(re.findall(r"算法\s*(\d+\.\d+)", source))
         algorithms = set(re.findall(r"(?i)Algorithm\s+(\d+\.\d+)", text))
-        retired_algorithms = {"14.4"} if path.name.startswith("14-") else set()
-        if expected_algorithms - algorithms - retired_algorithms:
-            errors.append(f"{path.name}: missing algorithm IDs {sorted(expected_algorithms-algorithms-retired_algorithms)}")
+        if expected_algorithms - algorithms:
+            errors.append(f"{path.name}: missing algorithm IDs {sorted(expected_algorithms-algorithms)}")
         source_tags = set(equation_tags(source))
         tags = equation_tags(text)
-        mapped_source_tags = {old for old, new in renumbered_tags.items() if new in tags}
-        if source_tags - set(tags) - migrated_tags - retired_tags - mapped_source_tags:
-            errors.append(f"{path.name}: missing source equation tags {sorted(source_tags-set(tags)-migrated_tags-retired_tags-mapped_source_tags)}")
+        if source_tags - set(tags):
+            errors.append(f"{path.name}: missing equation tags {sorted(source_tags-set(tags))}")
         if len(tags) != len(set(tags)):
             errors.append(f"{path.name}: repeated equation tags")
         parts = re.split(r"(?mi)^##\s+(?:Chapter\s+)?References\s*$", text, maxsplit=1)
@@ -104,11 +84,7 @@ def main() -> None:
         chapters.append({"chapter": int(path.name[:2]), "file": str(path.relative_to(REPO)),
                          "whitespace_tokens": len(text.split()),
                          "equation_tags": len(tags), "exercises": sorted(exercises),
-                         "migrated_equation_tags": sorted(migrated_tags),
-                         "retired_equation_tags": sorted(retired_tags),
-                         "renumbered_equation_tags": renumbered_tags,
                          "algorithms": sorted(algorithms),
-                         "retired_algorithm_ids": sorted(retired_algorithms),
                          "references": len(bibliography),
                          "uncited_reference_numbers": sorted(bibliography-cited)})
     for path in sorted((en / "appendices").glob("*.md")):

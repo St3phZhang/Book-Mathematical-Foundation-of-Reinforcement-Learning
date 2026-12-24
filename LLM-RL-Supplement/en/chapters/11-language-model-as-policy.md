@@ -2,13 +2,13 @@
 
 > This chapter builds on the states, actions, and trajectories introduced in Chapter 1 of the original book and the policy gradient methods in Chapter 9. We will learn how to describe language generation as a decision problem, distinguish a target token supplied by a dataset from an action sampled by a policy, and identify the objectives used in pretraining, supervised fine-tuning, preference learning, and reinforcement learning.
 
-## 11.1 Motivating example: Why does one model need several training methods?
+## 11.1 Motivation: Why does one model need several training methods?
 
 Consider a task in which a model must describe a route from the upper-left corner of a small grid to the lower-right corner. It may produce either of two successful routes, or it may stop before reaching the goal. We would like the model to understand the task, produce valid commands, and choose a preferred route when several routes are valid.
 
 These requirements lead to different learning signals. Reading route descriptions can teach the relationship between commands and the environment. Following demonstrations can teach an answer format. Comparing two routes can express a preference. Executing a generated route can provide a success or failure reward. All these procedures may update a neural network by gradient descent, but they use different data distributions, objectives, and gradient estimates.
 
-The original book has already explained how to optimize a parameterized policy. We now apply that idea to language generation. The next-token distribution becomes a policy, and a response becomes a sequence of actions. Our first task is to identify the random variables in each training procedure. The Llama 3, InstructGPT, and DeepSeek-R1 reports provide concrete examples of training pipelines; their stages and ordering differ.[1–3] We will use these reports to locate the methods, while deriving the mathematical ideas in a small problem that can be checked by hand.
+The original book has already explained how to optimize a parameterized policy. We now apply that idea to language generation: the next-token distribution becomes a policy, and a response becomes a sequence of actions. The point that needs care is which quantities are random in each training procedure, and who samples them. We first settle this in a small problem that can be worked by hand, and then return to real training pipelines. The Llama 3, InstructGPT, and DeepSeek-R1 reports give concrete examples; their stages and ordering differ [1–3].
 
 ## 11.2 A text-based grid world
 
@@ -27,7 +27,7 @@ The commands `R`, `D`, `L`, and `U` move right, down, left, and up. An attempted
 
 For now, the model generates the entire response before receiving feedback. In [Chapter 18](18-multiturn-agent-rl.md), it will instead take an action, receive an observation, and then decide what to do next.
 
-To keep the calculations small, first restrict the response space to three possibilities.
+To keep the calculations small, first restrict the response space to three possibilities. Figure 11.1 shows the corresponding routes.
 
 | Response | Command sequence | Length $`T`$, including `STOP` | Reward $`R(x,y)`$ |
 |---|---|---:|---:|
@@ -35,7 +35,11 @@ To keep the calculations small, first restrict the response space to three possi
 | $`y_B`$ | `D R STOP` | 3 | 1 |
 | $`y_C`$ | `R STOP` | 2 | 0 |
 
-This restriction defines a finite teaching problem. A real language model has a much larger vocabulary and response space. The three probabilities below are a complete distribution only for the restricted problem.
+![Figure 11.1: The four-cell grid and the routes of the three responses](../../examples/figures/grid-routes-en.svg)
+
+**Figure 11.1** The four-cell grid and the routes of the three responses. $`y_A`$ goes right and then down, and $`y_B`$ goes down and then right; both reach the goal. $`y_C`$ stops after one step to the right and remains in the upper-right cell.
+
+A real language model has a much larger vocabulary and response space. The three probabilities below sum to 1 only because we have restricted the responses to these three.
 
 ### 11.2.2 From response probabilities to token probabilities
 
@@ -48,7 +52,7 @@ Suppose the response probabilities are
 \qquad\text{(11.1)}
 ```
 
-We can recover the token policy by adding the probabilities of leaves that share a prefix and then conditioning. For example,
+A language model outputs one token at a time, so we also need the conditional probability at each position. We can recover it by adding the probabilities of responses that share a prefix and then conditioning. For example,
 
 ```math
 P(R)=P(y_A)+P(y_C)=\tfrac34,\qquad
@@ -64,7 +68,7 @@ Applying the same rule at the remaining prefixes gives the following token polic
 | `D` | $`P(R)=1`$ |
 | `R D` or `D R` | $`P(STOP)=1`$ |
 
-For example, $`P(y_A)=(3/4)(2/3)(1)=1/2`$. A response probability is the product of the conditional probabilities along its path. A probability at a single position is therefore insufficient to determine how likely the complete response is.
+Conversely, multiplying the conditional probabilities along a path gives back the response probability; for example, $`P(y_A)=(3/4)(2/3)(1)=1/2`$. The probability at a single position therefore does not tell us how likely the complete response is.
 
 ```mermaid
 flowchart TD
@@ -75,11 +79,11 @@ flowchart TD
     D -->|"R: 1"| B["D R STOP: reward 1"]
 ```
 
-The leaves include the final `STOP` action, which has probability 1 on the two successful paths. We will continue to include termination tokens explicitly in the formulas.
+The leaves include the final `STOP`. It has probability 1 on the two successful paths, but this is not true in general, so the formulas below always include termination tokens explicitly.
 
 ## 11.3 A language model as a decision process
 
-Let an input be sampled as $`x\sim\mathcal D`$, and let the generated response be $`y=(a_1,\ldots,a_T)`$. At step $`t`$, define
+We have just used prefixes, next-step choices, and path probabilities. We now give them the notation of the original book. Let an input be sampled as $`x\sim\mathcal D`$, and let the generated response be $`y=(a_1,\ldots,a_T)`$. At step $`t`$, define
 
 ```math
 s_t=(x,a_1,\ldots,a_{t-1}),\qquad
@@ -99,7 +103,7 @@ Given an input, the response probability and its logarithm are
 \qquad\text{(11.3)}
 ```
 
-Assume at most $`H`$ actions can be generated. A response that produces EOS ends immediately. A prefix that reaches $`H`$ without EOS is recorded as a separate, truncated outcome. In both cases, (11.3) multiplies only the probabilities of actions that were actually sampled. The truncation flag is determined by the budget rule; we must not invent an additional EOS action and multiply by its probability. EOS-terminated and truncated outcomes together form a finite sample space whose probabilities sum to 1. An unbounded-length model would require additional conditions, such as almost-sure termination.
+A response must end somewhere. Assume at most $`H`$ actions can be generated. A response that produces EOS ends immediately. A prefix that reaches $`H`$ without EOS is recorded as a separate, truncated outcome. In both cases, (11.3) multiplies only the probabilities of actions that were actually sampled. Truncation is decided by the budget rule, not chosen by the model, so we must not add an EOS action and multiply by its probability. EOS-terminated and truncated outcomes together form a finite sample space whose probabilities sum to 1. An unbounded-length model would require additional conditions, such as almost-sure termination.
 
 If the task gives a reward only when the response is complete, write
 
@@ -109,13 +113,13 @@ G_t=\sum_{k=t}^{T}\gamma^{k-t}r_k.
 \qquad\text{(11.4)}
 ```
 
-Throughout this supplement, $`r_t`$ denotes the reward received **after** action $`a_t`$. The original book often writes that reward as $`r_{t+1}`$; this is only an index shift. In our finite-horizon example, the objective is final success, and we take $`\gamma=1`$. Every generated position then has the same return $`R(x,y)`$. Long responses create difficulties in sampling and credit assignment. Introducing $`\gamma\lt1`$ also changes the objective and should be justified separately.
+Throughout this supplement, $`r_t`$ denotes the reward received **after** action $`a_t`$. The original book often writes that reward as $`r_{t+1}`$; this is only an index shift. In our finite-horizon example, the objective is final success, and we take $`\gamma=1`$. Every generated position then has the same return $`R(x,y)`$. Long responses make sampling and credit assignment harder, but introducing $`\gamma\lt1`$ changes the objective and needs its own justification.
 
 **Response-level and token-level descriptions.** We can also treat the entire response $`y`$ as one action in a contextual bandit. This description is useful for DPO, group baselines, and response-level KL divergence. The token-level description retains prefixes, stopping decisions, intermediate values, and process rewards. When both describe the same response distribution and terminal objective, they are consistent. Length normalization, local clipping, and other approximations can make their implemented update rules differ.
 
 ## 11.4 The objectives of conventional pretraining and supervised fine-tuning
 
-Sections 11.4–11.5 answer two questions in sequence: which data distribution likelihood training fits, and how sampled reward defines a policy gradient. Establishing the pretraining/SFT objective first lets us compare both the training signal and the source of the samples.
+Equation (11.3) tells us how much probability the model gives to a response. It does not say which responses should become more probable. The most direct answer is to take existing text and increase its probability, which is what pretraining and supervised fine-tuning both do. We first examine what they fit, so that we can see what changes when the model generates its own responses and is updated by reward.
 
 ### 11.4.1 The dataset supplies the next token
 
@@ -128,9 +132,9 @@ Let a text sequence in the corpus be $`z=(z_1,\ldots,z_N)`$. Conventional autore
 \qquad\text{(11.5)}
 ```
 
-Both the prefix and the target token come from the dataset. Predicting the next token from the recorded prefix is called *teacher forcing*. If the model predicts an incorrect token at one position, that prediction does not automatically replace the dataset token in subsequent training prefixes.
+Both the prefix and the target token come from the dataset. This practice is called *teacher forcing*: even if the model predicts an incorrect token at one position, later prefixes still use the original text in the data.
 
-For a fixed prefix $`s`$, let $`p_{\mathrm{data}}(a\mid s)`$ be the data distribution. Its cross-entropy with the model satisfies
+What does the model learn from such training? For a fixed prefix $`s`$, let $`p_{\mathrm{data}}(a\mid s)`$ be the data distribution. Its cross-entropy with the model satisfies
 
 ```math
 \begin{aligned}
@@ -142,11 +146,11 @@ H(p_{\mathrm{data}},\pi_\theta)
 \qquad\text{(11.6)}
 ```
 
-The entropy of the data distribution does not depend on $`\theta`$. Thus, with a sufficiently expressive model and successful optimization, minimizing cross-entropy fits the data's conditional distribution. In Chapter 12, we will compare this KL direction with the regularizer used in policy optimization.
+The entropy of the data distribution does not depend on $`\theta`$. Thus, with a sufficiently expressive model and successful optimization, minimizing cross-entropy fits the data's conditional distribution. The policy optimization in Chapter 12 also contains a KL regularizer, whose direction is the opposite of the one here.
 
 ### 11.4.2 Supervised fine-tuning changes the data and the scored positions
 
-Supervised fine-tuning, or SFT, uses an input and a demonstrated response $`(x,y^*)`$. A common objective is
+Pretraining teaches the model how its corpus continues, whereas we want it to respond as asked. Supervised fine-tuning, or SFT, therefore uses data consisting of an input and a demonstrated response $`(x,y^*)`$. A common objective is
 
 ```math
 \mathcal L_{\mathrm{SFT}}(\theta)
@@ -157,13 +161,13 @@ Supervised fine-tuning, or SFT, uses an input and a demonstrated response $`(x,y
 
 The mask $`m_t`$ specifies whether a position contributes to the loss. For example, a training procedure may score assistant responses while excluding user inputs, padding, and selected template positions. The mask is part of the training objective and must be specified together with the data format.
 
-Conventional pretraining and SFT both use maximum likelihood. They differ in their data sources, task distributions, formatting, and loss masks. The use of Adam, SGD, or backpropagation does not determine whether a training procedure is reinforcement learning. To make that distinction, we must inspect its objective and sampling process.
+Comparing (11.5) with (11.7) shows that pretraining and SFT both use maximum likelihood. They differ in their data sources, task distributions, formatting, and loss masks. Whether a training procedure is reinforcement learning does not depend on using Adam or SGD; it depends on the objective and on who samples the data.
 
 ### 11.4.3 A counterexample: Matching a sampled label is not maximum likelihood
 
-Suppose that, after one fixed prefix, the dataset contains token $`A`$ with probability $`0.7`$ and token $`B`$ with probability $`0.3`$. Let the model assign probability $`p`$ to $`A`$.
+A natural question arises here. If a correct guess of the next token earns 1 point, is maximum likelihood not already maximizing a reward? A small example answers this.
 
-Maximum likelihood solves
+Suppose that, after one fixed prefix, the dataset contains token $`A`$ with probability $`0.7`$ and token $`B`$ with probability $`0.3`$. Let the model assign probability $`p`$ to $`A`$. Maximum likelihood solves
 
 ```math
 \min_p\ -0.7\log p-0.3\log(1-p).
@@ -177,7 +181,9 @@ For $`0\lt p\lt1`$, the derivative is
 =\frac{p-0.7}{p(1-p)}.
 ```
 
-It is negative below $`0.7`$ and positive above $`0.7`$, so the unique minimum is $`p=0.7`$. Now define a different experiment. The model samples a token, the dataset independently supplies a token, and the model receives reward 1 if the two match. The expected reward is
+It is negative for $`p\lt0.7`$ and positive for $`p>0.7`$, so the unique minimum is $`p=0.7`$.
+
+Now score correct guesses instead. The model samples a token, the dataset independently supplies a token, and the model receives reward 1 if the two match. The expected reward is
 
 ```math
 J_{\mathrm{match}}(p)=0.7p+0.3(1-p)=0.3+0.4p.
@@ -186,7 +192,7 @@ J_{\mathrm{match}}(p)=0.7p+0.3(1-p)=0.3+0.4p.
 
 This objective is maximized at $`p=1`$. It rewards always selecting the more frequent token, whereas cross-entropy fits the entire conditional distribution.
 
-This example shows that the source of the data does not determine the objective. We next derive an update whose expectation is taken over the model’s own sampled responses. The training-stage map in Section 11.6 locates the related pretraining questions.
+Both procedures use the same labels, yet their optima differ, so the source of the data does not determine the objective. What differs is the thing being scored. Cross-entropy looks at the probability the model gives to tokens in the data; the expected reward evaluates tokens sampled by the model itself. The grid task is of the second kind: nobody tells the model what to output at each step, and the verifier judges only the finished route. The distribution under the expectation then depends on $`\theta`$. How do we compute its gradient?
 
 ## 11.5 Deriving a policy gradient from response rewards
 
@@ -213,9 +219,9 @@ Assume first that the reward function does not depend on $`\theta`$, the respons
 \qquad\text{(11.11)}
 ```
 
-The third line uses $`\nabla p=p\nabla\log p`$, and the last line uses (11.3). This is the REINFORCE construction from Chapter 9 of the original book, applied to language generation.[4] The reward need not be differentiable. Successful navigation or passing a program test can supply a discrete reward; the differentiated quantity is the policy probability.
+The third line uses $`\nabla p=p\nabla\log p`$, and the last line uses (11.3). This is the REINFORCE construction from Chapter 9 of the original book, applied to language generation [4]. The differentiated quantity is always the policy probability, so the reward need not be differentiable. A discrete outcome such as successful navigation or a passed program test can serve directly as a reward.
 
-For $`B`$ independent input-response samples, an estimator is
+Equation (11.11) is an expectation and can be estimated from samples. For $`B`$ independent input-response samples, an estimator is
 
 ```math
 \widehat g=\frac1B\sum_{i=1}^{B}
@@ -233,13 +239,13 @@ An automatic differentiation system can obtain this update by minimizing
 ```
 
 where $`\mathrm{sg}`$ means *stop gradient*: retain the numerical value, but do not differentiate through its computation. For the fixed sampled responses,
-$`\nabla_\theta\widehat{\mathcal L}_{\mathrm{PG}}=-\widehat g`$. Gradient descent on this sample loss therefore performs a stochastic ascent step on expected reward. The numerical sample loss is an expression for constructing the update; it is not itself the expected return $`J`$.
+$`\nabla_\theta\widehat{\mathcal L}_{\mathrm{PG}}=-\widehat g`$. Gradient descent on this sample loss therefore performs a stochastic ascent step on expected reward. The loss is written only to produce the correct gradient; its numerical value is not the expected return $`J`$.
 
-A reward can explicitly depend on the policy parameters, as happens when it contains a current-policy log probability in a KL penalty. We must then check the total derivative. We cannot assume that stopping the gradient through every parameter-dependent reward is valid. Chapter 12 will examine the relevant cancellation.
+We assumed above that the reward does not depend on $`\theta`$. This can fail, as when a KL penalty contains the current policy's log probability. We must then recompute the total derivative instead of simply stopping the gradient through the reward. Chapter 12 will show that, for the KL penalty, the extra term has expectation zero as long as the responses are sampled from the current policy.
 
 ### Example 11.1: Update directions for three responses
 
-Assign logits $`\theta_A,\theta_B,\theta_C`$ to the three responses, and use a softmax to obtain (11.1). The derivative of a softmax probability is
+In which direction does (11.11) push the policy? Assign logits $`\theta_A,\theta_B,\theta_C`$ to the three responses, and use a softmax to obtain (11.1). The derivative of a softmax probability is
 
 ```math
 \frac{\partial\pi_j}{\partial\theta_i}
@@ -265,7 +271,7 @@ Here $`J=0.5+0.25=0.75`$, so
 
 The logits of both successful responses increase, while the logit of the failed response decreases. The components sum to zero. This agrees with the fact that adding the same constant to all softmax logits leaves the probabilities unchanged.
 
-Now parameterize the token policy instead. Let $`p`$ be the probability of choosing `R` at the first position and $`q`$ the probability of choosing `D` after prefix `R`. All other actions remain deterministic. The three leaf probabilities are $`\pi(y_A)=pq`$, $`\pi(y_B)=1-p`$, and $`\pi(y_C)=p(1-q)`$. Since only $`y_A`$ and $`y_B`$ receive reward 1,
+A real language model parameterizes the token policy and does not assign one logit to each response, so we repeat the calculation with a different parameterization. Let $`p`$ be the probability of choosing `R` at the first position and $`q`$ the probability of choosing `D` after prefix `R`. All other actions remain deterministic. The three leaf probabilities are $`\pi(y_A)=pq`$, $`\pi(y_B)=1-p`$, and $`\pi(y_C)=p(1-q)`$. Since only $`y_A`$ and $`y_B`$ receive reward 1,
 
 ```math
 J(p,q)=pq+(1-p)=1-p(1-q).
@@ -286,7 +292,7 @@ Under the present policy, choosing `D` first always succeeds. The update therefo
 
 ## 11.6 Locating the stages of a training pipeline
 
-To understand a training pipeline, ask four questions: Where do the data come from? What feedback is available? Which objective is optimized? How are samples generated and parameters updated?
+We now have two basic updates. SFT increases the log probability of responses supplied by a dataset. REINFORCE increases the log probability of responses sampled by the model itself, weighted by reward. Real pipelines combine such updates in different orders and insert reward models and preference learning between them. With many stages, the names are easily confused. For an unfamiliar stage, ask four questions: Where do the data come from? What feedback is available? Which objective is optimized? How are samples generated and parameters updated?
 
 | Stage or method | Typical data or feedback | Main objective | Relationship to RL |
 |---|---|---|---|
@@ -299,7 +305,7 @@ To understand a training pipeline, ask four questions: Where do the data come fr
 | Tool use and multi-turn agent RL | Actions, observations, and trajectory rewards | Expected interaction return | Requires histories and credit assignment across turns |
 | Filtering, self-training, and distillation | Selected responses or teacher distributions | Weighted likelihood or distribution matching | Can alternate with RL; each update has its own objective |
 
-These mechanisms are combined in different orders. A comparison of documented recipes makes the distinction concrete.
+How do actual models combine these stages? Here are four documented examples.
 
 | Documented model | Post-training arrangement relevant here | What the example teaches |
 |---|---|---|
@@ -308,9 +314,9 @@ These mechanisms are combined in different orders. A comparison of documented re
 | Llama 4 | Lightweight SFT → online RL → lightweight DPO [5] | Preference fitting and online reward optimization can serve different stages |
 | DeepSeek-R1 | Cold-start SFT, reasoning RL, selected-data SFT, and a later mixed-task RL stage [3] | Successful RL outputs can become the next stage's supervised data |
 
-The R1-Zero experiment omits the cold-start SFT stage; that does not make it a universal prescription for starting every RL run.[3] Chapter 20 reconstructs the R1 data and checkpoint dependencies in detail. Here we only locate the mathematical interfaces.
+The R1-Zero experiment, in contrast, omits the cold-start SFT stage [3]. Chapter 20 reconstructs the data and checkpoint dependencies between the R1 stages in detail.
 
-Actual adoption and mathematical transparency are different questions. Llama 4's official description establishes that online RL is used, but does not identify its optimizer.[5] The same caution applies when a closed-model report says “reasoning RL.” We will derive methods where the necessary details are public and avoid assigning undisclosed implementations to a familiar algorithm name.
+Public descriptions sometimes name only a class of methods. Llama 4's official description, for example, states that online RL is used but does not identify the optimizer [5]. When a closed-model report says “reasoning RL,” we should likewise not equate it with a familiar algorithm.
 
 ```mermaid
 flowchart TD
@@ -329,15 +335,17 @@ flowchart TD
     I --> C
 ```
 
-An edge indicates one possible data or model dependency. The main path uses conventional pretraining as its starting point. RL objectives for raw-text continued training remain a research boundary introduced briefly in Chapter 20 and developed optionally in Appendix E; they are not a required additional stage in this map.
+The diagram connects these stages; each edge indicates one possible data or model dependency. The main path starts from conventional pretraining. Continued training on raw text with an RL objective remains a research direction; see the brief introduction in Chapter 20 and Appendix E.
 
 ## 11.7 From equations to training tensors
 
+Many later methods start from (11.12). Before turning it into code, we need to settle two questions. Which tokens does the sum include? If we replace the sum with an average, is the objective still the same?
+
 ### 11.7.1 Which tokens are actions?
 
-Prompt tokens condition the policy, but the user or dataset supplies them. They do not automatically belong in the log probability of the model's response actions. Similarly, tool outputs in a multi-turn task are supplied by the environment. A policy gradient sums over actions actually generated by the model. A token's presence in a training tensor does not establish that it was a policy action.
+A policy gradient sums only over actions actually generated by the model. Prompt tokens are supplied by the user or dataset; they condition the policy and are not counted in the response log probability. Tool outputs in a multi-turn task are supplied by the environment and are not counted either. These tokens often share a training tensor with generated tokens, so a mask must separate them.
 
-EOS is also a generated decision. Removing it from a response probability can discard a learning signal about when to stop. Padding aligns tensors and does not represent an action, so it must be excluded.
+EOS is generated by the model and is an action. Removing it from a response probability can discard a learning signal about when to stop. Padding only aligns tensors and does not represent an action, so it must be excluded.
 
 ### 11.7.2 What changes when a sum becomes an average?
 
@@ -372,57 +380,65 @@ Repeat:
     Take one gradient-descent step on θ, then discard these trajectories.
 ```
 
-The generation policy must match the policy at which the gradient is evaluated. Caching trajectories, updating repeatedly on the same responses, or changing the sampling distribution through temperature or top $`p`$ sampling requires further analysis. Chapters 13 and 19 respectively address local policy updates and behavior-policy corrections.
+The generation policy must match the policy at which the gradient is evaluated, so each batch of trajectories is used once and discarded. The condition fails if we cache trajectories, update repeatedly on the same responses, or change the sampling distribution through temperature or top $`p`$ sampling. Chapter 13 discusses how to reuse trajectories locally, and Chapter 19 discusses how to correct for a different behavior policy.
 
 ## 11.8 Questions and answers
 
-**Q1. Pretraining also favors correct tokens. Why is it usually not called RL?**
+**Q: Pretraining also favors correct tokens. Why is it usually not called RL?**
 
-Maximum likelihood can be given various reward or control interpretations, but the actual training rule still matters. Conventional next-token prediction evaluates dataset-provided prefixes and labels and differentiates cross-entropy. In (11.10), the expectation is over responses sampled by the policy. Equations (11.8) and (11.9) demonstrate that the resulting objectives can have different optima.
+Maximum likelihood can be given various reward or control interpretations, but the actual training rule still matters. Conventional next-token prediction evaluates dataset-provided prefixes and labels and differentiates cross-entropy. In (11.10), the expectation is over responses sampled by the policy. Equations (11.8) and (11.9) show that these two kinds of objective can have different optima.
 
-**Q2. Generation is sequential. Does every language model training method therefore optimize an MDP objective?**
+**Q: Generation is sequential. Does every language model training method therefore optimize an MDP objective?**
 
-The generation process can be modeled as sequential decision-making, while training may still use imitation, preference classification, or another criterion. The model's representation and its training objective should be described separately.
+Not necessarily. The generation process can be modeled as sequential decision-making, while training may still use imitation, preference classification, or another criterion. The model's representation and its training objective should be described separately.
 
-**Q3. If only the final answer is scored, do earlier tokens receive no gradient?**
+**Q: If only the final answer is scored, do earlier tokens receive no gradient?**
 
-Equation (11.11) differentiates the log probability of the entire response. Every policy-generated token can receive a learning signal. The difficulty is variance and credit assignment: a single terminal score does not identify each token's contribution.
+They do receive one. Equation (11.11) differentiates the log probability of the entire response. Every policy-generated token can receive a learning signal. The difficulty is variance and credit assignment: a single terminal score does not identify each token's contribution.
 
-**Q4. Is the full text prefix always the complete state of an agent?**
+**Q: Is the full text prefix always the complete state of an agent?**
 
 It is sufficient for the generation problem defined in this chapter. A tool environment may contain hidden state, and a context window may omit part of the history. Chapter 18 distinguishes the environment state from the agent's visible history.
 
-## 11.9 Exercises and solution outlines
+## 11.9 Exercises and solutions
 
-**Exercise 11.1.** Replace the probabilities in (11.1) with $`(0.2,0.5,0.3)`$. Construct consistent prefix probabilities and calculate the success rate.
+### Exercise 11.1: Constructing a token policy from response probabilities
 
-**Solution outline.** At the first position, $`P(R)=0.5`$ and $`P(D)=0.5`$. After `R`, $`P(D)=0.2/0.5=0.4`$ and $`P(STOP)=0.6`$. The remaining actions stay deterministic. The success rate is $`0.2+0.5=0.7`$.
+Replace the probabilities in (11.1) with $`(0.2,0.5,0.3)`$. Construct consistent prefix probabilities and calculate the success rate.
 
-**Exercise 11.2.** Prove (11.14) for softmax probabilities. Explain why the three gradient components sum to zero.
+**Solution.** At the first position, $`P(R)=0.5`$ and $`P(D)=0.5`$. After `R`, $`P(D)=0.2/0.5=0.4`$ and $`P(STOP)=0.6`$. The remaining actions stay deterministic. The success rate is $`0.2+0.5=0.7`$.
 
-**Solution outline.** Substitute
+### Exercise 11.2: The policy gradient under a softmax parameterization
+
+Prove (11.14) for softmax probabilities. Explain why the three gradient components sum to zero.
+
+**Solution.** Substitute
 $`\partial\pi_j/\partial\theta_i=\pi_j(\mathbf1\lbrace i=j\rbrace -\pi_i)`$
 into the derivative of $`J=\sum_j\pi_jR_j`$. This gives $`\pi_i(R_i-J)`$. Summing over $`i`$ yields $`J-J\sum_i\pi_i=0`$.
 
-**Exercise 11.3.** Two responses have reward 1 and lengths 2 and 10. If a position in each has the same score-function gradient, how do the coefficients at those positions compare under per-response length averaging? Does this establish that the shorter response's total probability must increase more?
+### Exercise 11.3: Length averaging and per-position coefficients
 
-**Solution outline.** The coefficients differ by a factor of 5. This does not determine the changes in complete response probabilities. The number of positions, the directions of their score-function gradients, and parameter sharing also affect the update.
+Two responses have reward 1 and lengths 2 and 10. If a position in each has the same score-function gradient, how do the coefficients at those positions compare under per-response length averaging? Can we conclude that the shorter response's total probability must increase more?
 
-**Exercise 11.4.** Replace the data probabilities in (11.9) with $`(q,1-q)`$. Find the optimum $`p`$ for cross-entropy and for the matching reward.
+**Solution.** The coefficients differ by a factor of 5. We cannot conclude from this how the complete response probabilities change. The number of positions, the directions of their score-function gradients, and parameter sharing also affect the update.
 
-**Solution outline.** Cross-entropy is minimized at $`p=q`$. The matching reward is
-$`1-q+p(2q-1)`$, so its optimum is $`p=1`$ if $`q>1/2`$ and $`p=0`$ if $`q\lt1/2`$. Every $`p`$ is optimal when $`q=1/2`$. In particular, the matching reward does not uniquely reward reporting the true distribution: it is not a strictly proper scoring rule.
+### Exercise 11.4: Optima of cross-entropy and the matching reward
+
+Replace the data probabilities in (11.9) with $`(q,1-q)`$. Find the optimum $`p`$ for cross-entropy and for the matching reward.
+
+**Solution.** Cross-entropy is minimized at $`p=q`$. The matching reward is
+$`1-q+p(2q-1)`$, so its optimum is $`p=1`$ if $`q>1/2`$ and $`p=0`$ if $`q\lt1/2`$. Every $`p`$ is optimal when $`q=1/2`$. Thus reporting the true distribution is not the unique optimum of the matching reward, which is not a strictly proper scoring rule.
 
 ## References
 
 1. Grattafiori et al. *The Llama 3 Herd of Models*. 2024; checked version: arXiv v3, 23 November 2024. Sections 3–4 describe pretraining and post-training. [Paper](https://arxiv.org/abs/2407.21783v3).
 2. Ouyang et al. *Training language models to follow instructions with human feedback*. NeurIPS 2022; checked version: arXiv v1, 4 March 2022. Section 3 and Figure 2 describe the demonstration, reward-model, and policy-optimization stages. [Paper](https://arxiv.org/abs/2203.02155v1).
-3. DeepSeek-AI et al. *DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning*. First released in 2025; checked version: arXiv v2, 4 January 2026. Used for the distinction between R1-Zero, cold-start R1, and distillation. [Paper](https://arxiv.org/abs/2501.12948v2).
+3. DeepSeek-AI et al. *DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning*. First released in 2025; checked version: arXiv v2, 4 January 2026. Describes R1-Zero, cold-start R1, and distillation. [Paper](https://arxiv.org/abs/2501.12948v2).
 4. Williams, R. J. *Simple Statistical Gradient-Following Algorithms for Connectionist Reinforcement Learning*. *Machine Learning* 8, 229–256, 1992. The original REINFORCE paper. [Published article](https://doi.org/10.1007/BF00992696).
-5. Meta. *The Llama 4 herd: The beginning of a new era of natively multimodal AI innovation*. 2025. “Post-training our new models” documents the lightweight SFT, online RL, and lightweight DPO sequence; it does not disclose a named RL optimizer. [Official article](https://ai.meta.com/blog/llama-4-multimodal-intelligence/).
+5. Meta. *The Llama 4 herd: The beginning of a new era of natively multimodal AI innovation*. 2025. “Post-training our new models” documents the lightweight SFT, online RL, and lightweight DPO sequence. [Official article](https://ai.meta.com/blog/llama-4-multimodal-intelligence/).
 
-The grid, probability tables, and numerical derivations in this chapter are original teaching constructions for this supplement. They are not reported results of large language model training.
+The grid, probability tables, and numerical derivations in this chapter are teaching constructions.
 
 ---
 
-[Contents](../README.md) · [Next: Reward Modeling and KL Regularization](12-reward-and-kl.md)
+[Contents](../README.md) · [Next: From Preferences to Rewards and KL Regularization](12-reward-and-kl.md)

@@ -11,7 +11,7 @@ Chapter 11 expressed a response probability as
 \qquad s_t=(x,a_{\lt t}).
 ```
 
-In supervised fine-tuning, a target response is supplied and its probability is increased. A task may provide a different kind of information: both responses are valid, but one is preferred. In the four-cell navigation task, both `R D STOP` and `D R STOP` reach the goal. A user may prefer the first because of a route constraint. Such a comparison does not specify a unique correct token at every position.
+In supervised fine-tuning, a target response is supplied and its probability is increased. A task often provides a different kind of information as well: both responses are valid, but one is preferred. For example, both `R D STOP` and `D R STOP` reach the goal, and a user may prefer the first because of a route constraint. Such a comparison says only which response is better. It does not specify a unique correct token at every position.
 
 We retain the three responses but introduce a new reward.
 
@@ -21,22 +21,22 @@ We retain the three responses but introduce a new reward.
 | $`y_B`$ | `D R STOP` | 1 | 1 |
 | $`y_C`$ | `R STOP` | 0 | 0 |
 
-The final column defines the teaching reward $`R=(2,1,0)`$, replacing the success reward $`(1,1,0)`$ from Chapter 11. This change lets us distinguish task completion from a preferred way of completing the task. The numerical results below apply to this finite candidate set.
+The final column defines the teaching reward $`R=(2,1,0)`$, replacing the success reward $`(1,1,0)`$ from Chapter 11. This change lets us distinguish task completion from a preferred way of completing the task. All numerical results below are computed on these three responses.
 
-We will answer two questions.
+The rest of the chapter is organized around two questions.
 
 1. Can response comparisons be used to learn a scalar function $`r_\psi(x,y)`$ that describes preferences?
 2. Once that function is learned, should the policy increase the probabilities of high-scoring responses without restriction?
 
-The first question leads to reward modeling. The second leads to KL regularization. An RLHF pipeline connects both components to policy optimization; InstructGPT provides a documented example.[1]
+The first question leads to reward modeling. The second leads to KL regularization. An RLHF pipeline connects both components to policy optimization; InstructGPT provides a documented example [1].
 
-The separation has an earlier foundation: Christiano et al. learned rewards from comparisons of behavior segments, and Stiennon et al. applied the comparison–reward–policy sequence to language summarization.[3,14] These examples establish the source of the learning signal. They do not identify human preference with an error-free task reward.
+Learning a reward from comparisons and then using it to train a policy has earlier origins: Christiano et al. learned rewards from comparisons of behavior segments, and Stiennon et al. applied the comparison–reward–policy sequence to language summarization [3,14].
 
 ## 12.2 The Bradley–Terry preference model
 
 ### 12.2.1 From a score difference to a comparison probability
 
-Let $`y_1`$ and $`y_2`$ be responses to the same input $`x`$. A common model assumes that the log odds of preferring $`y_1`$ equal the difference between the response scores:
+A comparison tells us only which response is better, whereas we want to learn a score. Let $`y_1`$ and $`y_2`$ be responses to the same input $`x`$. A common model assumes that the log odds of preferring $`y_1`$ equal the difference between the response scores:
 
 ```math
 \log\frac{P(y_1\succ y_2\mid x)}{1-P(y_1\succ y_2\mid x)}
@@ -59,9 +59,9 @@ P_\psi(y_1\succ y_2\mid x)
 \qquad\text{(12.2)}
 ```
 
-This is the Bradley–Terry model applied to response comparisons.[6] In its classical positive-strength parameterization, assigning strength $`w_i=e^{r_i}`$ gives $`P(i\succ j)=w_i/(w_i+w_j)`$, which is the same formula.
+This is the Bradley–Terry model applied to response comparisons [6]. In its classical positive-strength parameterization, assigning strength $`w_i=e^{r_i}`$ gives $`P(i\succ j)=w_i/(w_i+w_j)`$, which is the same formula.
 
-Equation (12.2) is a statistical assumption, not a definition of human preference. It allows different annotators to disagree and repeated comparisons to produce different outcomes. For scores $`(2,1,0)`$,
+Equation (12.2) is a statistical assumption about human preference. It allows different annotators to disagree and repeated comparisons to produce different outcomes. For scores $`(2,1,0)`$,
 
 ```math
 P(y_A\succ y_B)=\sigma(1)\approx0.7311,\qquad
@@ -72,7 +72,7 @@ A higher-scoring response need not win every comparison. A larger score differen
 
 ### 12.2.2 From maximum likelihood to a training loss
 
-Represent a comparison as $`(x,y_w,y_l)`$, where $`y_w`$ is the preferred response and $`y_l`$ is the dispreferred response. Under independent observations, the likelihood is the product of their comparison probabilities. Taking the negative logarithm and dividing by the number of observations gives
+With a comparison probability in hand, we can learn the scores by maximum likelihood. Represent a comparison as $`(x,y_w,y_l)`$, where $`y_w`$ is the preferred response and $`y_l`$ is the dispreferred response. Under independent observations, the likelihood is the product of their comparison probabilities. Taking the negative logarithm and dividing by the number of observations gives
 
 ```math
 L_{\mathrm{RM}}(\psi)
@@ -83,7 +83,7 @@ L_{\mathrm{RM}}(\psi)
 
 This is a supervised learning loss. Training a reward model does not itself require a policy gradient. A differentiable $`r_\psi`$ can be trained using the stochastic gradient methods introduced in Chapter 6 of the original book.
 
-For a single comparison, let $`d=r_\psi(x,y_w)-r_\psi(x,y_l)`$. Then
+How does this loss move the scores? For a single comparison, let $`d=r_\psi(x,y_w)-r_\psi(x,y_l)`$. Then
 
 ```math
 \ell(d)=\log(1+e^{-d}),\qquad
@@ -93,7 +93,11 @@ For a single comparison, let $`d=r_\psi(x,y_w)-r_\psi(x,y_l)`$. Then
 
 If $`d`$ is small or negative, the model has not explained the comparison well, and the update strongly increases the score difference. If $`d`$ is already large, the gradient from the same observation becomes smaller. Implementations can evaluate the loss as `softplus(-d)` to avoid directly exponentiating large numbers.
 
-**Example 12.1: Inferring a score difference from repeated comparisons.** Suppose $`y_A`$ wins 8 of 10 comparisons with $`y_B`$. With $`p=\sigma(d)`$, the empirical negative log-likelihood is
+If the same pair is compared repeatedly, with wins and losses, where does the score difference settle?
+
+### Example 12.1: Inferring a score difference from repeated comparisons
+
+Suppose $`y_A`$ wins 8 of 10 comparisons with $`y_B`$. With $`p=\sigma(d)`$, the empirical negative log-likelihood is
 
 ```math
 \ell(d)=-8\log\sigma(d)-2\log(1-\sigma(d)).
@@ -106,11 +110,13 @@ Its derivative is $`10\sigma(d)-8`$. The optimum therefore satisfies
 d^*=\log\frac{0.8}{0.2}=\log4\approx1.3863.
 ```
 
-If $`y_A`$ wins all 10 comparisons, the unregularized likelihood keeps improving as $`d\to+\infty`$, and no finite optimal difference exists. A unanimous finite dataset does not establish that the underlying score difference is infinite. Finite sampling and overfitting must still be considered.
+The modeled probability of winning thus equals the observed frequency of winning.
+
+If $`y_A`$ wins all 10 comparisons, the situation changes: the unregularized likelihood keeps improving as $`d\to+\infty`$, and no finite optimal difference exists. Ten wins in a row, however, are only a finite sample. The true score difference may still be finite, and letting $`d`$ grow without limit is overfitting.
 
 ### 12.2.3 What can comparison data identify?
 
-For any function $`c(x)`$ of the input alone, replacing the reward with
+The example above determined only a score difference. Can the scores themselves be determined? For any function $`c(x)`$ of the input alone, replacing the reward with
 
 ```math
 \widetilde r_\psi(x,y)=r_\psi(x,y)+c(x)
@@ -118,9 +124,9 @@ For any function $`c(x)`$ of the input alone, replacing the reward with
 
 leaves every within-input score difference unchanged. Preference data therefore do not identify an absolute reward origin. If the graph of compared responses is disconnected, the relative offsets of different connected components are also unidentified.
 
-The reward scale is different. With the sigmoid temperature fixed at 1, multiplying scores by a constant generally changes comparison probabilities. If instead we write $`\sigma((r_1-r_2)/\tau)`$ and learn $`\tau`$ as well, score scale and temperature become confounded.
+The reward scale is different. With the sigmoid temperature fixed at 1, multiplying scores by a constant generally changes comparison probabilities, so the scale can be learned from data. If instead we write $`\sigma((r_1-r_2)/\tau)`$ and learn $`\tau`$ as well, score scale and temperature become confounded.
 
-A scalar score also cannot represent all possible preferences. Suppose the true pairwise probabilities satisfy
+Some preferences cannot be represented by any scalar score. Suppose the true pairwise probabilities satisfy
 
 ```math
 P(A\succ B)>\tfrac12,\qquad
@@ -132,7 +138,7 @@ Equation (12.2) would require $`r_A>r_B`$, $`r_B>r_C`$, and $`r_C>r_A`$, a contr
 
 ## 12.3 Reward models and value models
 
-A critic also outputs a number, but it answers a different question from a reward model.
+A value model, also called a critic, outputs a number too, but it answers a different question from a reward model.
 
 | Object | Input and output | Question it answers | Typical training signal |
 |---|---|---|---|
@@ -140,15 +146,15 @@ A critic also outputs a number, but it answers a different question from a rewar
 | Value model $`V_\phi(s_t)`$ | Current prefix $`\to`$ expected remaining return | How much return is expected if the policy continues from this prefix? | Rollout returns or TD targets |
 | Policy $`\pi_\theta(a_t\mid s_t)`$ | Current prefix $`\to`$ token distribution | Which action should be taken next? | Policy optimization objective |
 
-A reward model may remain frozen during a round of policy training. A value model generally has to follow changes in the policy: the expected return from the same prefix can improve as the policy improves. A model that ranks completed responses accurately is not automatically an accurate value estimator for incomplete prefixes.
+A reward model may remain frozen during a round of policy training. The return predicted by a value model depends on how the policy will continue, so the value model generally has to be updated along with the policy: the expected return from the same prefix can improve as the policy improves. A model that ranks completed responses accurately therefore cannot be used directly to estimate the value of prefixes.
 
 We consistently use $`\theta`$ for policy parameters, $`\psi`$ for reward-model parameters, and $`\phi`$ for value-model parameters.
 
 ## 12.4 Why add a KL penalty?
 
-If we maximize only $`\mathbb E_{y\sim\pi}[r_\psi(x,y)]`$, an optimal distribution over a finite response set places all its probability on highest-scoring responses. For real language tasks, a learned reward is only an approximation on limited data. Optimization can concentrate probability on its errors. Empirical reward-overoptimization studies illustrate this failure mode; their particular scaling laws depend on the experimental setting.[8]
+We turn to the second question: once we have a reward, can we simply maximize it? If we maximize only $`\mathbb E_{y\sim\pi}[r_\psi(x,y)]`$, an optimal distribution over a finite response set places all its probability on highest-scoring responses. For real language tasks, a learned reward is only an approximation on limited data. Optimization can concentrate probability on its errors. Empirical studies of reward overoptimization illustrate this failure mode; their particular scaling laws depend on the experimental setting [8].
 
-One approach is to fix a reference policy $`\pi_{\mathrm{ref}}`$ and optimize
+One approach is to choose a reference policy $`\pi_{\mathrm{ref}}`$ and make deviation from it costly:
 
 ```math
 J_\beta(\pi)
@@ -159,9 +165,7 @@ J_\beta(\pi)
 \qquad\text{(12.5)}
 ```
 
-The reward $`R`$ may be a frozen reward model or a verifier. The direction of KL is specified by the formula: the expectation is under the current policy, and the denominator is the reference policy.
-
-For a fixed input,
+The reward $`R`$ may be a frozen reward model or a verifier. Note the direction of KL: the expectation is under the current policy, and the denominator is the reference policy. For a fixed input,
 
 ```math
 D_{\mathrm{KL}}(\pi\|\pi_{\mathrm{ref}})
@@ -170,11 +174,11 @@ D_{\mathrm{KL}}(\pi\|\pi_{\mathrm{ref}})
 
 A response with zero reference probability and positive current probability gives infinite KL. We must therefore specify the support. For the derivation below, assume a finite response set, strictly positive reference probabilities, and finite rewards. In an infinite response space, additional conditions, including a finite partition function, are needed.
 
-Equation (12.5) can also be obtained as a Lagrangian for maximizing reward subject to a KL constraint. Choosing a fixed $`\beta`$, however, does not by itself solve the dual problem for a prescribed constraint threshold.
+Equation (12.5) can also be obtained as a Lagrangian for maximizing reward subject to a KL constraint. That problem, however, prescribes a threshold, and the matching $`\beta`$ must be found by solving the dual problem; it cannot be chosen arbitrarily.
 
 ### 12.4.1 Deriving the optimal policy
 
-Suppress $`x`$ temporarily and write $`p_y=\pi(y\mid x)`$ and $`q_y=\pi_{\mathrm{ref}}(y\mid x)`$. We seek
+What does the optimal policy of (12.5) look like? Suppress $`x`$ temporarily and write $`p_y=\pi(y\mid x)`$ and $`q_y=\pi_{\mathrm{ref}}(y\mid x)`$. We seek
 
 ```math
 \max_{p_y\ge0,\ \sum_y p_y=1}
@@ -208,7 +212,7 @@ Z(x)=\sum_y\pi_{\mathrm{ref}}(y\mid x)\exp(R(x,y)/\beta).
 \qquad\text{(12.7)}
 ```
 
-Our assumptions make every probability in (12.7) positive, consistent with the interior calculation. The optional argument below proves global optimality, including comparison with boundary distributions. This result concerns optimization over all response distributions.[2] A restricted neural-network family may not represent $`\pi^*`$ exactly, and gradient optimization need not find the best member of that family.
+The result is intuitive: the optimal policy starts from the reference policy and reweights it by $`\exp(R/\beta)`$. Our assumptions make every probability positive, consistent with the interior calculation. The solution also beats boundary distributions and is therefore globally optimal; the optional argument below proves this. The optimization here is over all response distributions [2]. An actual neural network may not represent $`\pi^*`$ exactly, and gradient optimization need not find the best member of its model family.
 
 ---
 
@@ -231,7 +235,7 @@ KL divergence is nonnegative and, under the stated finite-support assumptions, v
 
 ### 12.4.2 A numerical calculation
 
-Take reference probabilities $`(0.5,0.25,0.25)`$, rewards $`(2,1,0)`$, and $`\beta=1`$. The unnormalized weights are
+We now apply (12.7) to the three responses. Take reference probabilities $`(0.5,0.25,0.25)`$, rewards $`(2,1,0)`$, and $`\beta=1`$. The unnormalized weights are
 
 ```math
 (0.5e^2,\ 0.25e,\ 0.25)
@@ -252,7 +256,7 @@ D_{\mathrm{KL}}(\pi^*\|\pi_{\mathrm{ref}})\approx0.213627,\quad
 J_1(\pi^*)\approx1.531281=\log Z.
 ```
 
-The reference policy's objective is $`0.5\times2+0.25\times1=1.25`$. A policy concentrated entirely on $`y_A`$ obtains reward 2, but its KL is $`\log2`$, so its regularized objective is about $`1.306853`$. This is lower than $`1.531281`$. The optimum balances reward and the cost of changing the distribution.
+How does this compare with the alternatives? At one extreme, changing nothing gives the reference policy's objective, $`0.5\times2+0.25\times1=1.25`$. At the other, a policy concentrated entirely on $`y_A`$ obtains reward 2, but its KL is $`\log2`$, so its regularized objective is about $`1.306853`$. Both are lower than $`1.531281`$. The optimum balances reward and the cost of changing the distribution.
 
 Three properties follow directly from (12.7).
 
@@ -262,7 +266,7 @@ Three properties follow directly from (12.7).
 
 ## 12.5 From response-level KL to token-level penalties
 
-Autoregressive factorization gives
+The KL above is computed for a whole response, while the model generates one token at a time, so we need to split it across positions. Autoregressive factorization gives
 
 ```math
 \log\frac{\pi_\theta(y\mid x)}{\pi_{\mathrm{ref}}(y\mid x)}
@@ -283,9 +287,9 @@ D_{\mathrm{KL}}\big(\pi_\theta(\cdot\mid s)\|\pi_{\mathrm{ref}}(\cdot\mid s)\big
 \qquad\text{(12.9)}
 ```
 
-Here $`d_{\theta,t}(s\mid x)=P_{\pi_\theta}(T\ge t,s_t=s\mid x)`$ is the probability that generation is still active and its prefix is $`s`$. Its sum over $`s`$ is $`P(T\ge t\mid x)`$, which may be smaller than 1. Equation (12.9) uses a finite horizon, includes generated EOS actions, and treats all post-termination terms as zero. Both policies use the same deterministic budget rule for truncation.
+Here $`d_{\theta,t}(s\mid x)=P_{\pi_\theta}(T\ge t,s_t=s\mid x)`$ is the probability that generation is still active and its prefix is $`s`$. Its sum over $`s`$ is $`P(T\ge t\mid x)`$, which may be smaller than 1 because the response may already have ended. Equation (12.9) uses a finite horizon, includes generated EOS actions, and treats all post-termination terms as zero. Both policies use the same deterministic budget rule for truncation.
 
-The prefix weights are induced by the current policy. Averaging uncorrected samples from a different behavior policy generally does not give an unbiased estimate of current-policy response KL.
+Note that the prefix weights are determined by the current policy. Averaging uncorrected samples from a different behavior policy generally does not give an unbiased estimate of current-policy response KL.
 
 **Checking the chain rule on the grid.** Keep the reference distribution $`(0.5,0.25,0.25)`$ and consider a current policy $`(0.6,0.25,0.15)`$. Both choose `R` first with probability $`0.75`$, so the root KL is zero. After `R`, the current probabilities of `D` and `STOP` are $`(0.8,0.2)`$, while the reference probabilities are $`(2/3,1/3)`$. All other decisions are deterministic. Consequently,
 
@@ -300,7 +304,7 @@ The direct response calculation is $`0.6\log(0.6/0.5)+0.25\log1+0.15\log(0.15/0.
 
 **A sample can be negative.** If a sampled token has lower current probability than reference probability, then $`k_t\lt0`$. This does not violate nonnegativity of KL, which is a property of the correctly weighted expectation.
 
-For a terminal task reward, define
+With $`k_t`$ we can write the penalty into the reward at each step. For a terminal task reward, define
 
 ```math
 r_t^{\mathrm{reg}}
@@ -308,7 +312,9 @@ r_t^{\mathrm{reg}}
 \qquad\text{(12.10)}
 ```
 
-With $`\gamma=1`$, the trajectory return is $`R(x,y)-\beta\sum_tk_t`$. Chapter 13 uses these stepwise rewards to estimate advantages. This penalty changes the optimization objective; it does not guarantee that the reward model remains reliable.
+With $`\gamma=1`$, the trajectory return is $`R(x,y)-\beta\sum_tk_t`$. Chapter 13 uses these stepwise rewards to estimate advantages. The penalty only makes departure from the reference costly; errors in the reward model itself remain.
+
+One question raised in Chapter 11 remains: $`k_t`$ contains the parameters of the current policy, so can we still treat the reward as a constant when differentiating? The optional derivation below shows that we can under on-policy sampling.
 
 ---
 
@@ -334,15 +340,15 @@ $`k_\theta(y)=\log(\pi_\theta(y)/\pi_{\mathrm{ref}}(y))`$. Differentiating both 
 
 The last equality uses
 $`\mathbb E_{\pi_\theta}\nabla\log\pi_\theta =\nabla\sum_y\pi_\theta(y)=0`$.
-Consequently, under matched on-policy sampling, a score-function estimator may stop gradients through the sampled regularized return and still estimate this gradient.
+Consequently, as long as the samples come from the current policy, that is, under on-policy sampling, we may stop gradients through the regularized return (use its value without differentiating it), and the score-function estimator still estimates this gradient.
 
-The cancellation relies on a frozen task reward and reference policy, the correct expectation distribution, and valid differentiation. It does not justify stopping gradients through arbitrary parameter-dependent rewards. Repeated optimization on a fixed batch of old responses requires the local surrogate introduced in Chapter 13.
+The cancellation relies on several conditions: a frozen task reward and reference policy, the correct expectation distribution, and a valid exchange of differentiation and summation. If the reward depends on the parameters in another way, the total derivative must be recomputed. Repeated optimization on a fixed batch of old responses requires the local surrogate introduced in Chapter 13.
 
 ---
 
 ## 12.6 KL-regularized Bellman equations
 
-Equation (12.7) is simple, but enumerating all responses is infeasible for a real language model. As in Chapters 2–3 of the original book, we can separate the current action from subsequent value.
+Equation (12.7) is simple, but a real language model cannot enumerate all responses. As in Chapters 2–3 of the original book, we can separate the current action from subsequent value.
 
 Consider a finite horizon, include remaining time in the state, and assign value zero to terminal states. Define
 
@@ -360,7 +366,7 @@ V^*(s)=\max_{p(\cdot)}\left\{
 \right\}.
 ```
 
-This has the same form as (12.6). Replacing responses with actions and rewards with action values gives
+This has the same form as (12.6), with responses replaced by actions and rewards by action values. We therefore obtain directly
 
 ```math
 \boxed{
@@ -371,11 +377,15 @@ V^*(s)=\beta\log\sum_a\pi_{\mathrm{ref}}(a\mid s)e^{Q^*(s,a)/\beta},
 \qquad\text{(12.12)}
 ```
 
-Equations (12.11)–(12.12) are the soft Bellman optimality equations for this setting.[7] The ordinary Bellman optimality equation takes the largest action value. KL regularization replaces that maximum with a reference-weighted log-sum-exp. The finite-horizon, undiscounted derivation here is the supplement's specialization of the regularized dynamic-programming principle.
+Equations (12.11)–(12.12) are the soft Bellman optimality equations for this setting, a finite-horizon, undiscounted form of regularized dynamic programming [7]. The ordinary Bellman optimality equation takes the largest action value. KL regularization replaces that maximum with a reference-weighted log-sum-exp.
 
-**Example 12.2: Recovering the same optimal distribution on the prefix tree.** The response-level reference probabilities are $`(0.5,0.25,0.25)`$. Thus the first-step reference probabilities are $`0.75`$ for `R` and $`0.25`$ for `D`. After `R`, the reference probabilities of `D` and `STOP` are $`2/3`$ and $`1/3`$. All other continuations are deterministic.
+The policy obtained from these stepwise decisions should agree with the optimal distribution that (12.7) gives directly over responses. We check this on the prefix tree.
 
-Let $`\beta=1`$. After prefix `R`, continuing with `D` eventually receives reward 2, while stopping receives 0. Hence
+### Example 12.2: Recovering the same optimal distribution on the prefix tree
+
+The response-level reference probabilities are $`(0.5,0.25,0.25)`$. Thus the first-step reference probabilities are $`0.75`$ for `R` and $`0.25`$ for `D`. After `R`, the reference probabilities of `D` and `STOP` are $`2/3`$ and $`1/3`$. All other continuations are deterministic.
+
+Let $`\beta=1`$ and compute backward. After prefix `R`, continuing with `D` eventually receives reward 2, while stopping receives 0. Hence
 
 ```math
 V^*(R)=\log\left(\tfrac23e^2+\tfrac13e^0\right)\approx1.660011.
@@ -397,23 +407,23 @@ Furthermore, $`\pi^*(D\mid R)\approx0.936621`$. Therefore,
 
 which agrees with the response-level solution (12.7).
 
-This tree has deterministic prefix transitions. An agent interacting with a stochastic environment cannot choose the environment's transition probabilities. It is therefore generally invalid to treat arbitrary complete environment trajectories as freely selectable responses and apply (12.7) to them. Chapter 18 develops the appropriate interaction model.
+The two calculations agree because the transitions of this tree are deterministic: choosing the actions chooses the whole response. An agent interacting with a stochastic environment cannot choose the environment's transition probabilities, so complete environment trajectories cannot be treated as freely selectable responses to which (12.7) applies. Chapter 18 develops the appropriate interaction model.
 
 ## 12.7 What changes when feedback comes from AI?
 
-The H in RLHF identifies human feedback. If another model supplies the comparisons, the same loss (12.3) can train a reward model, and the same objective (12.5) can train the policy. This is one form of reinforcement learning from AI feedback, or RLAIF.
+The H in RLHF identifies human feedback. If another model supplies the comparisons, the same loss (12.3) can train a reward model, and the same objective (12.5) can train the policy. This is one form of reinforcement learning from AI feedback, or RLAIF. The formulas stay the same; what we need to reconsider is how the feedback is obtained and where it can be trusted.
 
 ### 12.7.1 Documented training uses
 
-Constitutional AI first constructs principle-guided revisions for supervised learning, then uses AI comparisons to train a preference model for RL.[4] Anthropic explicitly documents its use in Claude.[12] The original recipe also includes human helpfulness comparisons; replacing harmlessness labels does not eliminate human choices about the constitution or the remaining feedback.
+AI feedback can enter a training pipeline at different points. Constitutional AI uses it twice. The model first revises responses according to a set of principles, and the revisions are used for supervised learning; AI comparisons then train a preference model for RL [4]. Anthropic documents its use in Claude [12]. In the original recipe, AI replaces only the harmlessness labels: helpfulness comparisons still come from humans, and humans also choose the constitution.
 
-OpenAI's deliberative alignment gives another concrete use: synthetic examples teach specification-aware reasoning through SFT, and a specification-informed reward model then guides RL for the o-series.[11] The supervised update increases likelihood of supplied reasoning-and-answer examples; the RL update evaluates the policy's own samples. A specification influences both data and reward, while these remain different learning rules.
+OpenAI's deliberative alignment likewise has a supervised step and an RL step, both built around the same specification. Synthetic examples first teach specification-aware reasoning through SFT, and a specification-informed reward model then guides RL for the o-series [11]. The specification influences both data and reward, but the two steps follow different learning rules: SFT increases the likelihood of supplied reasoning-and-answer examples, whereas RL evaluates the policy's own samples.
 
-Gemini 2.5 documents human-preference reward models together with a prompted Critic that grades against rubrics, and also uses verifiable and generative model rewards.[10] Here *Critic* denotes an evaluator of responses, not necessarily the value function in Section 12.3. Such a generative evaluator can produce a verdict directly or supply comparisons for a learned reward model or DPO.[5] Its use does not identify the policy optimizer.
+Gemini 2.5 combines several kinds of feedback. Besides reward models trained on human preferences, it uses a prompted Critic that grades against rubrics, as well as verifiable and generative model rewards [10]. This *Critic* evaluates completed responses and should not be confused with the value model in Section 12.3. Such a generative evaluator can produce a verdict directly or supply comparisons for training a reward model or for DPO [5].
 
 ### 12.7.2 From a generated judgment to a reward
 
-Consider a new teaching objective for the grid: reach the goal and explain the route clearly. Let $`e`$ be an execution record produced by the grid simulator, and let $`u`$ state the explanation rubric. An evaluator sees $`(x,y,e,u)`$ and may generate an assessment $`c`$ followed by a binary verdict $`v`$. A bounded score is
+A generative evaluator outputs text. How does that become a reward for training? Consider a new teaching objective for the grid: reach the goal and explain the route clearly. Let $`e`$ be an execution record produced by the grid simulator, and let $`u`$ state the explanation rubric. An evaluator reads $`(x,y,e,u)`$, writes an assessment $`c`$, and then gives a binary verdict $`v`$. This defines a bounded score:
 
 ```math
 p_\psi(x,y,e,u)
@@ -422,16 +432,16 @@ q_\psi(v=\mathrm{yes}\mid x,y,e,u,c).
 \qquad\text{(12.13)}
 ```
 
-This is the evaluator's probability of a positive verdict, marginalizing its generated assessment. It is not automatically the probability that the answer is truly good. Sampling several assessments and averaging their conditional verdict probabilities estimates this quantity; averaging sampled binary verdicts is another estimator. Both add evaluation cost, and correlated systematic errors survive averaging.
+This is the evaluator's probability of a positive verdict, marginalizing its generated assessment. It is not the same as the probability that the answer is truly good. In practice, we can sample several assessments and average their conditional verdict probabilities, or average sampled binary verdicts directly. Both add evaluation cost, and the evaluator's systematic errors survive averaging.
 
-For this example only, choose
+Next, combine this score with the execution result into one reward. For this example, choose
 
 ```math
 R_{\mathrm{mix}}(x,y)=R_{\mathrm{exec}}(x,y)+0.25p_\psi(x,y,e,u).
 \qquad\text{(12.14)}
 ```
 
-This formula and its coefficients are our teaching design, not Gemini's undisclosed mixing rule.
+The coefficients are chosen for teaching.
 
 | Response action | Independent execution reward | Evaluator's explanation score | Mixed reward |
 |---|---:|---:|---:|
@@ -439,23 +449,23 @@ This formula and its coefficients are our teaching design, not Gemini's undisclo
 | $`y_B`$: `D R STOP`, with a less clear explanation | 1 | 0.6 | 1.15 |
 | $`y_C`$: `R STOP`, with a persuasive but false success claim | 0 | 0.9 | 0.225 |
 
-The erroneous judgment on $`y_C`$ demonstrates why evaluator output and execution evidence remain separate. Under the stated score ranges, the explanation term cannot outweigh one unit of execution success. This protection depends on a correct execution check and on the chosen weighting. It does not prove general reward reliability.
+The evaluator believed the claim in $`y_C`$ and scored it 0.9, yet $`y_C`$ still has the lowest mixed reward. The reason is that execution is checked separately, and the explanation term, however high, cannot outweigh one unit of execution success. As long as the execution check is correct and the weighting is suitable, this separation blocks such misjudgments.
 
-There are two different training interfaces. Freeze the evaluator and use $`R_{\mathrm{mix}}`$ as a terminal reward in (12.5), or compare candidates under a declared rule and store a preference pair for (12.3) or Chapter 14. A scalar score is not automatically a calibrated Bradley–Terry logit, and converting scores into hard pairs discards uncertainty. Ties and invalid judgments need explicit handling. The environment record must be supplied by the checker; a response's own claim of passing a test is not equivalent evidence.
+Such a score can be used in two ways. One is to freeze the evaluator and use $`R_{\mathrm{mix}}`$ as a terminal reward in (12.5). The other is to compare candidates under a declared rule and store preference pairs for (12.3) or Chapter 14. In the second case, note that a scalar score is not a calibrated Bradley–Terry logit, that converting scores into hard pairs discards uncertainty, and that ties and invalid judgments need explicit handling. In either case, the environment record must be supplied by the checker, not by a response's own claim of passing a test.
 
 ### 12.7.3 Conditions and limits
 
-The judge sees only the evidence supplied to it. A coherent assessment cannot establish a hidden fact, run an omitted test, or prove every intermediate reasoning step. AI judgments can also depend on presentation order and verbosity.[5,9] Useful controls include reversing pair order, checking current-policy outputs with independent humans or program tests, and tracking judge errors separately from policy reward. Chapter 21 develops the evaluation loop.
+As the example shows, a judge can rely only on the evidence supplied to it. A coherent assessment cannot establish a hidden fact, run an omitted test, or prove every intermediate reasoning step. AI judgments can also depend on presentation order and verbosity [5,9]. Useful controls include reversing pair order, checking current-policy outputs with independent humans or program tests, and tracking judge errors separately from policy reward. Chapter 21 develops the evaluation loop.
 
-A documented implementation need not deserve its own method chapter. Gemma 3 reports RL based on improved BOND, WARM, and WARP, with human, code-execution, and mathematics feedback.[13] WARM concerns averaging reward-model weights, whereas WARP concerns rewarded policy weights; these are different objects from averaging verdicts in (12.13). The report establishes their role in that recipe without disclosing all modifications. We retain this as a representative use of feedback and training composition. Chapter 20 explains the shared selection and distillation principles without reproducing three additional algorithms.
+The Gemma 3 report gives an example of combining several kinds of feedback. Its RL is based on improved versions of BOND, WARM, and WARP, with human, code-execution, and mathematics feedback [13]. Two further kinds of averaging appear here: WARM averages reward-model weights, and WARP averages the weights of reward-optimized policies, whereas (12.13) averages an evaluator's verdicts. Chapter 20 explains the selection and distillation principles that such methods share.
 
 ## 12.8 Algorithm: Constructing rewards from comparisons
 
-The following algorithm covers reward-model training and regularized rollout rewards. Policy optimization is deferred to the next chapter.
+The following algorithm combines the two parts of this chapter: it first trains a reward model and then computes regularized rewards for sampled trajectories. How to update the policy with these rewards is left to the next chapter.
+
+### Algorithm 12.1: Preference data and KL-regularized rewards
 
 ```text
-Algorithm 12.1  Preference data and KL-regularized rewards
-
 Inputs: preference data D_pref, reward parameters ψ,
         reference policy π_ref, coefficient β > 0.
 Goal: obtain a frozen response reward and stepwise rollout rewards.
@@ -478,57 +488,57 @@ Goal: obtain a frozen response reward and stepwise rollout rewards.
    Keep old rewards and old log probabilities detached.
 ```
 
-Step 3 computes this round's rewards using the sampling snapshot $`\pi_{\mathrm{old}}`$. The current policy equals that snapshot at the first update. Subsequent minibatch updates use a local approximation and require control of policy change. The old policy and the reference policy have different roles, even when they happen to be numerically equal initially.
+Step 3 computes this round's rewards using the sampling snapshot $`\pi_{\mathrm{old}}`$. The current policy equals that snapshot at the first update. Subsequent minibatch updates use a local approximation and require control of policy change. The old policy and the reference policy have different roles: the former records who generated the samples, and the latter specifies whom it is costly to deviate from. They may merely happen to be equal at the start of training.
 
 ## 12.9 Questions and answers
 
-**Does 90% reward-model accuracy justify unlimited optimization?**
+**Q: Does 90% reward-model accuracy justify unlimited optimization?**
 
-That accuracy describes a particular comparison distribution. As the policy changes, its outputs can expose different errors, and optimization may concentrate on the remaining mistakes. Evaluate reward reliability on current-policy outputs as well as independent task performance.
+No. That accuracy describes a particular comparison distribution. As the policy changes, its outputs can expose different errors, and optimization may concentrate on the remaining mistakes. Evaluate reward reliability on current-policy outputs as well as independent task performance.
 
-**Why not simply choose the highest-scoring response?**
+**Q: Why not simply choose the highest-scoring response?**
 
-Choosing the best among generated candidates is an inference-time selection procedure. Policy training changes the distribution of future generations. Their sampling costs and learning effects differ. Equation (12.5) also explicitly assigns a cost to distribution change.
+Choosing the best among generated candidates is an inference-time selection procedure that leaves the model unchanged. Policy training changes the distribution of future generations. Their sampling costs and learning effects differ. Equation (12.5) also explicitly assigns a cost to distribution change.
 
-**Must the reference policy be an SFT model?**
+**Q: Must the reference policy be an SFT model?**
 
-The derivation requires a fixed probability distribution satisfying the stated support conditions. An SFT checkpoint is one useful choice, not a mathematical requirement. Changing the reference changes the objective.
+No. The derivation requires only a fixed probability distribution satisfying the stated support conditions. An SFT checkpoint is one useful choice. Changing the reference changes the objective.
 
-**Does a larger $`\beta`$ always prevent capability loss?**
+**Q: Does a larger $`\beta`$ always prevent capability loss?**
 
-No such guarantee follows. A larger $`\beta`$ favors staying closer to the reference and may also limit task improvement. Rewards, prompts, model capacity, and optimization jointly determine the outcome.
+Not necessarily. A larger $`\beta`$ favors staying closer to the reference and may also limit task improvement. Rewards, prompts, model capacity, and optimization jointly determine the outcome.
 
-## 12.10 Exercises and solution outlines
+## 12.10 Exercises and solutions
 
 ### Exercise 12.1: The reward origin
 
 Add 100 to all three rewards for the same input. How do comparison probabilities and (12.7) change? Would the conclusion hold if only $`y_A`$ and $`y_B`$ received the increase?
 
-**Solution outline.** A common shift leaves all score differences and comparison probabilities unchanged. All unnormalized policy weights acquire the same factor $`e^{100/\beta}`$, which normalization cancels. Expected reward and the regularized objective increase by 100. Shifting only $`y_A`$ and $`y_B`$ preserves their mutual comparison but changes their differences from $`y_C`$ and changes the optimal full distribution.
+**Solution.** A common shift leaves all score differences and comparison probabilities unchanged. All unnormalized policy weights acquire the same factor $`e^{100/\beta}`$, which normalization cancels, so the optimal policy is unchanged. Expected reward and the regularized objective increase by 100. Shifting only $`y_A`$ and $`y_B`$ preserves their mutual comparison but changes their differences from $`y_C`$ and changes the optimal full distribution.
 
 ### Exercise 12.2: Tied maximum rewards
 
 Restore rewards $`(1,1,0)`$ and retain reference probabilities $`(0.5,0.25,0.25)`$. Find the limiting optimal distribution as $`\beta\to0^+`$.
 
-**Solution outline.** The highest-reward set is $`\lbrace y_A,y_B\rbrace`$. Their reference probabilities are in ratio $`2:1`$, so the limit is $`(2/3,1/3,0)`$. A tie does not imply a uniform limit.
+**Solution.** The highest-reward set is $`\lbrace y_A,y_B\rbrace`$. Their reference probabilities are in ratio $`2:1`$, so the limit is $`(2/3,1/3,0)`$. Tied rewards need not give a uniform limit.
 
 ### Exercise 12.3: A negative KL sample
 
 A sampled token has current probability $`0.2`$ and reference probability $`0.4`$. Compute $`k_t`$. Does the result show an implementation error?
 
-**Solution outline.** $`k_t=\log0.5\approx-0.6931`$. A sampled log ratio can be negative. To check KL, examine the sampling distribution, the full-vocabulary conditional KL, or an adequate sample estimate under the correct distribution.
+**Solution.** $`k_t=\log0.5\approx-0.6931`$. A single sampled log ratio can be negative, so this does not show an error. To check KL, examine the sampling distribution, the full-vocabulary conditional KL, or an adequate sample estimate under the correct distribution.
 
 ### Exercise 12.4: Reward scaling
 
 Replace $`R`$ by $`3R`$. How should $`\beta`$ change to preserve the optimum in (12.7)?
 
-**Solution outline.** Replace $`\beta`$ by $`3\beta`$, keeping $`R/\beta`$ unchanged. Scaling only the reward changes the effective strength of regularization.
+**Solution.** Replace $`\beta`$ by $`3\beta`$, keeping $`R/\beta`$ unchanged. Scaling only the reward changes the effective strength of regularization.
 
 ### Exercise 12.5: The reference distribution in a soft Bellman equation
 
 A state has two actions with reference probabilities $`1/2`$, action values $`Q^*=(0,\log3)`$, and $`\beta=1`$. Find the optimal action probabilities and state value.
 
-**Solution outline.** The unnormalized weights are $`(1/2,3/2)`$, so the policy is $`(1/4,3/4)`$ and $`V^*=\log2`$. The regularized state value includes the KL cost and is not simply the expected action value.
+**Solution.** The unnormalized weights are $`(1/2,3/2)`$, so the policy is $`(1/4,3/4)`$ and $`V^*=\log2`$. The regularized state value includes the KL cost and is not simply the expected action value.
 
 ## References
 
@@ -539,16 +549,16 @@ A state has two actions with reference probabilities $`1/2`$, action values $`Q^
 5. Lee et al. *RLAIF vs. RLHF: Scaling Reinforcement Learning from Human Feedback with AI Feedback*. First released in 2023; checked version: arXiv v3, 2024. Sections 2.1–2.2 distinguish labeling bias, canonical RLAIF, and direct RLAIF. [Paper](https://arxiv.org/html/2309.00267v3).
 6. Bradley, R. A., and Terry, M. E. *Rank Analysis of Incomplete Block Designs: I. The Method of Paired Comparisons*. *Biometrika* 39(3–4), 324–345, 1952. Original paired-comparison model. [Published article](https://doi.org/10.1093/biomet/39.3-4.324).
 7. Geist, M., Scherrer, B., and Pietquin, O. *A Theory of Regularized Markov Decision Processes*. ICML 2019, PMLR 97, 2160–2169. Foundational treatment of regularized Bellman operators. [Proceedings](https://proceedings.mlr.press/v97/geist19a.html).
-8. Gao, L., Schulman, J., and Hilton, J. *Scaling Laws for Reward Model Overoptimization*. ICML 2023, PMLR 202, 10835–10866. Empirical analysis using a synthetic gold-reward/proxy-reward setup; used here for the failure mode, not a universal quantitative law. [Proceedings](https://proceedings.mlr.press/v202/gao23h.html).
+8. Gao, L., Schulman, J., and Hilton, J. *Scaling Laws for Reward Model Overoptimization*. ICML 2023, PMLR 202, 10835–10866. Empirical analysis of reward overoptimization using a synthetic gold-reward/proxy-reward setup. [Proceedings](https://proceedings.mlr.press/v202/gao23h.html).
 9. Zheng et al. *Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena*. NeurIPS 2023 Datasets and Benchmarks. Primary study of position, verbosity, and other judging biases. [Proceedings](https://proceedings.neurips.cc/paper_files/paper/2023/hash/91f18a1287b398d378ef22505bf41832-Abstract-Datasets_and_Benchmarks.html).
 10. Gemini Team. *Gemini 2.5: Pushing the Frontier with Advanced Reasoning, Multimodality, Long Context, and Next Generation Agentic Capabilities*. 2025; checked version: arXiv v1. Sections 2.4–2.5 and 5.3 document verifiable/generative rewards and human-plus-rubric-Critic feedback. [Official report](https://arxiv.org/html/2507.06261v1).
 11. Guan et al. *Deliberative Alignment: Reasoning Enables Safer Language Models*. 2024; checked version: arXiv v2, January 2025. The method and official explanation explicitly connect synthetic SFT and specification-informed RL to o-series models. [Paper](https://arxiv.org/abs/2412.16339v2) · [Official explanation](https://openai.com/index/deliberative-alignment/).
-12. Anthropic. *Claude's constitution*. 9 May 2023. “What is Constitutional AI?” connects the supervised and AI-feedback RL procedure to deployed Claude. [Official article](https://www.anthropic.com/news/claudes-constitution). The [2026 update](https://www.anthropic.com/news/claude-new-constitution) documents continued use of constitutional synthetic data without specifying a policy optimizer.
+12. Anthropic. *Claude's constitution*. 9 May 2023. “What is Constitutional AI?” connects the supervised and AI-feedback RL procedure to deployed Claude. [Official article](https://www.anthropic.com/news/claudes-constitution). The [2026 update](https://www.anthropic.com/news/claude-new-constitution) documents continued use of constitutional synthetic data.
 13. Gemma Team. *Gemma 3 Technical Report*. 2025; checked version: arXiv v1. Section 3 names improved BOND/WARM/WARP in the deployed training recipe and identifies its reward sources; bibliography gives the original methods. [Official report](https://arxiv.org/html/2503.19786v1).
 14. Stiennon et al. *Learning to summarize from human feedback*. NeurIPS 2020; checked version: arXiv v3, February 2022. Human summary comparisons, reward learning, and policy training. [Paper](https://arxiv.org/abs/2009.01325v3).
 
-All grid values, finite-support proofs, and worked numerical calculations are teaching constructions of this supplement. Published empirical findings are identified separately from these derivations.
+All grid values and worked numerical calculations in this chapter are teaching constructions.
 
 ---
 
-[Previous: Language Models as Policies](11-language-model-as-policy.md) · [Contents](../README.md) · [Next: PPO and RLHF](13-ppo-rlhf.md)
+[Previous: From Language Modeling to Sequential Decision-Making](11-language-model-as-policy.md) · [Contents](../README.md) · [Next: From Advantage Estimation to PPO and RLHF](13-ppo-rlhf.md)
