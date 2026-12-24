@@ -27,7 +27,7 @@ The program depends only on NumPy; `--plot` also needs Matplotlib. It downloads 
 | Does a denominator that varies with response length change the mean update direction? | Normalize each possible batch before taking the expectation | 16 | 2 |
 | Does correcting only the current action's probability ratio correct the prefix distribution? | Compare the local correction with the full-trajectory correction | 19 | 2 |
 | Can mean success fall while mean log acceptance rises? | Calculate directly from the acceptance rates of two tasks | 20 | 2 |
-| Is the pass@k estimator unbiased? | Enumerate the binomial distribution of the success count | 21 | 1 |
+| Is the pass@k estimator unbiased? | Enumerate the binomial distribution of the success count | 22 | 1 |
 
 ## D.2 A complete optimization example
 
@@ -63,14 +63,15 @@ node LLM-RL-Supplement/scripts/check_math.cjs --language en \
 
 Successful compilation shows only that a formula can be displayed; whether it is correct still has to be checked by derivation and example.
 
-**Chapter examples.** Besides the 33 checks in D.1, two scripts that use only the standard library check finite examples found throughout the chapters.
+**Chapter examples.** Besides the 33 checks in D.1, three scripts that use only the standard library check finite examples found throughout the chapters.
 
 ```bash
 python3 LLM-RL-Supplement/scripts/check_pedagogy_examples.py
 python3 LLM-RL-Supplement/scripts/check_recheck_examples.py
+python3 LLM-RL-Supplement/scripts/check_chapter_examples.py
 ```
 
-The first calculates the prefix KL, the bias of value bootstrapping, the derivative of an importance-weighted KL, filtering with finitely many candidates, the gradient on accepted data, the EM lower bound, and the first updates of RL and DPO. The second calculates the performance-difference identity, the effect of $`\beta`$ in DPO, the IPO cross term, the two-sample standardized gradient, reward shaping under truncation, a counterexample in which the baseline is fitted to the same data, V-trace clipping, and distillation after retokenization.
+The first calculates the prefix KL, the bias of value bootstrapping, the derivative of an importance-weighted KL, filtering with finitely many candidates, the gradient on accepted data, the EM lower bound, and the first updates of RL and DPO. The second calculates the performance-difference identity, the effect of $`\beta`$ in DPO, the IPO cross term, the two-sample standardized gradient, reward shaping under truncation, a counterexample in which the baseline is fitted to the same data, V-trace clipping, and distillation after retokenization. The third checks the numbers in Sections 13.9, 16.8, 17.9, 19.10, and 22.6 and in their exercises.
 
 ## D.4 Rebuilding the figures and the continuous edition
 

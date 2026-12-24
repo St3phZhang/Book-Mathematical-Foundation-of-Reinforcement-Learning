@@ -6,6 +6,8 @@
 
 **学什么。** 语言模型逐个生成 token，每一步都在按概率做选择，所以可以看成一个策略。那么奖励从哪里来？优势怎么估计？数据来自旧策略时怎样更新？多轮调用工具时，功劳又该算给哪一步？本教材沿着这些问题，推导 PPO、DPO、RLOO、GRPO 及其后续变体，再讲可验证奖励、工具智能体、异步训练、蒸馏和评估。每章从一个问题出发，先写清目标和估计器，再给出手算例子、算法、问答和带解答的习题。
 
+**讲到哪里为止。** 本教材讲文本语言模型主流训练流程的核心机制。多模态与扩散语言模型、机器人控制、博弈式的偏好学习、带安全约束的 RL，以及自博弈式的自动出题，没有专门展开。
+
 **从哪里开始。** 直接读[第 11 章](chapters/11-language-model-as-policy.md)即可。想先复习，可以重读原书第 9—10 章。只关心某个方向时，按下面的[阅读路线](#三条阅读路线)选章节。
 
 [连续阅读版](BOOK.md) · [English edition](../en/README.md)
@@ -18,16 +20,16 @@
 |---|---|---|
 | 11 | [从语言建模到序列决策](chapters/11-language-model-as-policy.md) | token 概率怎样构成一个策略？最大似然与策略梯度有什么区别？ |
 | 12 | [从偏好到奖励与 KL 正则化](chapters/12-reward-and-kl.md) | 怎样从两两比较中学出奖励？加上对参考分布的 KL 正则后，最优策略是什么？ |
-| 13 | [从优势估计到 PPO 与 RLHF](chapters/13-ppo-rlhf.md) | 怎样为每个 token 分配信用、估计优势，又怎样重复使用同一批轨迹而不让策略走得太远？ |
+| 13 | [从优势估计到 PPO 与 RLHF](chapters/13-ppo-rlhf.md) | 怎样为每个 token 估计优势，又怎样重复使用同一批轨迹而不让策略走得太远？回答很长时价值模型还靠得住吗？ |
 | 14 | [训练流程中的直接偏好优化](chapters/14-direct-preference-optimization.md) | 能否跳过奖励模型，直接用偏好数据更新策略？这样做依赖哪些假设？ |
 | 15 | [从 REINFORCE 到 RLOO 与 GRPO](chapters/15-reinforce-rloo-grpo.md) | 独立基线、组中心化、标准化和裁剪分别怎样改变梯度估计？ |
-| 16 | [长回答的目标与稳定性](chapters/16-stable-reasoning-optimization.md) | 回答长短不一时，加权、筛选、裁剪和概率比的定义怎样影响更新？ |
-| 17 | [可验证奖励、过程监督与探索](chapters/17-verifiable-rewards-and-exploration.md) | 验证器、过程标签、奖励塑形和搜索各能带来什么信息？ |
+| 16 | [长回答的目标与稳定性](chapters/16-stable-reasoning-optimization.md) | 回答长短不一时，加权、筛选、裁剪和概率比的定义怎样影响更新？策略的熵为什么会一路下降？ |
+| 17 | [可验证奖励、过程监督与探索](chapters/17-verifiable-rewards-and-exploration.md) | 验证器、过程标签、奖励塑形和搜索各能带来什么信息？训练中怎样发现并限制奖励投机？ |
 | 18 | [多轮工具智能体的强化学习](chapters/18-multiturn-agent-rl.md) | 历史、工具返回的观测、成本和跨轮的信用分配怎样进入策略梯度？ |
-| 19 | [行为策略、异步采样与训练系统](chapters/19-offpolicy-and-systems.md) | 数据来自哪个策略？重要性采样和 V-trace 能修正哪些差异？ |
+| 19 | [行为策略、异步采样与训练系统](chapters/19-offpolicy-and-systems.md) | 数据来自哪个策略？重要性采样和 V-trace 能修正哪些差异？MoE 的路由变了怎么办？ |
 | 20 | [预训练、自训练、强化学习与蒸馏](chapters/20-pretraining-distillation.md) | 在真实的训练流程里，筛选、强化学习和教师蒸馏怎样前后衔接？ |
 | 21 | [用有限算例核对公式](chapters/21-finite-experiments.md) | 公式和梯度估计能不能用小例子独立验证？两种方法终点相同，路径也相同吗？ |
-| 22 | [评估真实的语言模型](chapters/22-evaluation.md) | 成功率、偏好胜率和奖励模型分别该怎样评估？怎样在给定预算下公平地比较两种方法？ |
+| 22 | [评估真实的语言模型](chapters/22-evaluation.md) | 成功率、偏好胜率和奖励模型分别该怎样评估？怎样在给定预算下公平地比较两种方法，又怎样预测更大预算下的结果？ |
 
 ### 附录
 

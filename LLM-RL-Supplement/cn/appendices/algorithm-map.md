@@ -13,6 +13,7 @@
 | GAE | 奖励与价值预测 | TD 残差的加权和 | 自举误差、$`\lambda`$ 与终止条件 | [13](../chapters/13-ppo-rlhf.md) |
 | TRPO | 优势 | 信赖域内的替代目标优化 | KL 方向与近似约束 | [13](../chapters/13-ppo-rlhf.md) |
 | PPO | 优势 | 按优势符号处理的局部比率裁剪 | 旧状态分布；裁剪不会硬性限制 KL | [13](../chapters/13-ppo-rlhf.md) |
+| VAPO | 末尾奖励与价值预测 | 价值预训练，价值与策略分用不同的 $`\lambda`$，$`\lambda_\pi`$ 随长度变化 | 价值模型是否可信；长度相关的 $`\lambda`$ 会带来新的偏差 | [13.9](../chapters/13-ppo-rlhf.md) |
 | DPO | 偏好／非偏好回答对 | 隐式奖励差的 logistic 损失 | 偏好模型、比较覆盖与参考策略 | [14](../chapters/14-direct-preference-optimization.md) |
 | 迭代／在线偏好优化 | 新生成回答的比较 | 在本次更新固定的数据上计算偏好损失 | 在线采集本身不会产生 REINFORCE 梯度 | [14](../chapters/14-direct-preference-optimization.md) |
 | REINFORCE | 标量回报 | 得分函数乘以回报 | 方差与完整回答概率 | [11](../chapters/11-language-model-as-policy.md)、[15](../chapters/15-reinforce-rloo-grpo.md) |
@@ -23,12 +24,15 @@
 | GSPO | 组内回报 | 回答级几何比率与裁剪 | 几何比率不构成精确的轨迹重要性采样 | [16](../chapters/16-stable-reasoning-optimization.md) |
 | CISPO | 组内回报 | 经裁剪并停止梯度的权重乘以对数概率 | 梯度行为与 PPO 的平坦区间不同 | [16](../chapters/16-stable-reasoning-optimization.md) |
 | Soft Adaptive Policy Optimization | 组内回报 | 依赖概率比率的平滑梯度衰减 | 温度、长度权重与局部近似 | [16](../chapters/16-stable-reasoning-optimization.md) |
+| 熵奖励、Clip-Cov / KL-Cov | 策略自身的概率 | 奖励分散的分布，或限制使熵下降最多的 token | 前者改变目标，后者改变更新规则 | [16.8](../chapters/16-stable-reasoning-optimization.md) |
 | RLVR | 基于规则或执行的验证 | 可验证任务奖励 | 假阳性与可被利用的验证器 | [17](../chapters/17-verifiable-rewards-and-exploration.md) |
+| 监控惩罚与独立审计 | 监控器对投机行为的判断 | 从奖励中扣除惩罚，或只用来发现问题并修复验证器 | 监控器会漏检；把它写进奖励，可能教会策略绕开它 | [17.9](../chapters/17-verifiable-rewards-and-exploration.md) |
 | 过程奖励／奖励塑形 | 步骤反馈或势函数 | 修改逐步回报 | 策略不变性需要条件，包括终止势函数条件 | [17](../chapters/17-verifiable-rewards-and-exploration.md) |
 | Best-of-N / MCTS / PUCT | 候选或过程分数 | 推理时搜索与选择 | 用固定模型搜索不会更新模型参数 | [17](../chapters/17-verifiable-rewards-and-exploration.md)、[20](../chapters/20-pretraining-distillation.md) |
 | 多轮策略训练 | 环境奖励与成本 | 轨迹回报与轮次优势 | 部分可观测、工具掩码和压缩历史 | [18](../chapters/18-multiturn-agent-rl.md) |
 | 轨迹重要性采样 | 行为概率与目标概率 | 轨迹上的精确换测度 | 支持集覆盖，以及可能很大的方差 | [19](../chapters/19-offpolicy-and-systems.md) |
 | V-trace（选读） | 离策略 TD 残差 | 使用截断比率的多步价值目标 | 固定点依赖截断方式；还需覆盖条件 | [19](../chapters/19-offpolicy-and-systems.md) |
+| MoE 路由重放 | 采样时记录的专家选择 | 在给定路由下计算概率比与梯度 | 重放哪个引擎的路由；优化的是给定路由下的代理目标 | [19.10](../chapters/19-offpolicy-and-systems.md) |
 | 筛选后 SFT（STaR / ReST-EM 分析） | 接受或筛选反馈 | 生成、筛选，再拟合似然目标 | 任务接受率、支持集和近似 EM | [20](../chapters/20-pretraining-distillation.md) |
 | 序列蒸馏 / GKD | 教师回答或分布 | 似然或分布匹配 | 教师／学生前缀，以及采样过程的求导约定 | [20](../chapters/20-pretraining-distillation.md) |
 | 生成式反馈与评分准则反馈 | 评分准则、已观测的证据和 AI 比较 | 将评判结果转为标量分数或偏好 | 评判者能力、汇总方式与独立验证 | [12](../chapters/12-reward-and-kl.md)、[17](../chapters/17-verifiable-rewards-and-exploration.md) |

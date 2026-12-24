@@ -27,7 +27,7 @@ python3 LLM-RL-Supplement/examples/toy_text_grid.py --check --plot --output /tmp
 | 分母随回答长度变化时，平均更新方向会变吗？ | 先对每个可能的批次归一化，再取期望 | 16 | 2 |
 | 只修正当前动作的概率比，能否修正前缀分布？ | 比较局部修正与整条轨迹修正 | 19 | 2 |
 | 平均对数接受率上升时，平均成功率会不会下降？ | 用两个任务的接受率直接计算 | 20 | 2 |
-| pass@k 估计器是否无偏？ | 枚举成功次数的二项分布 | 21 | 1 |
+| pass@k 估计器是否无偏？ | 枚举成功次数的二项分布 | 22 | 1 |
 
 ## D.2 一个完整优化算例
 
@@ -63,14 +63,15 @@ node LLM-RL-Supplement/scripts/check_math.cjs --language en \
 
 编译通过只说明公式能够显示，内容是否正确仍要靠推导和算例来核对。
 
-**各章算例。** 除 D.1 的 33 项检查外，还有两个只用标准库的脚本，核对散在各章的有限算例。
+**各章算例。** 除 D.1 的 33 项检查外，还有三个只用标准库的脚本，核对散在各章的有限算例。
 
 ```bash
 python3 LLM-RL-Supplement/scripts/check_pedagogy_examples.py
 python3 LLM-RL-Supplement/scripts/check_recheck_examples.py
+python3 LLM-RL-Supplement/scripts/check_chapter_examples.py
 ```
 
-前者计算前缀 KL、价值自举的偏差、重要性加权 KL 的导数、有限候选筛选、接受数据的梯度、EM 下界，以及 RL 与 DPO 的第一步更新。后者计算性能差异恒等式、DPO 中 $`\beta`$ 的作用、IPO 的交叉项、双样本标准化梯度、截断时的奖励塑形、用同一批数据拟合基线的反例、V-trace 截断和重新分词后的蒸馏。
+第一个计算前缀 KL、价值自举的偏差、重要性加权 KL 的导数、有限候选筛选、接受数据的梯度、EM 下界，以及 RL 与 DPO 的第一步更新。第二个计算性能差异恒等式、DPO 中 $`\beta`$ 的作用、IPO 的交叉项、双样本标准化梯度、截断时的奖励塑形、用同一批数据拟合基线的反例、V-trace 截断和重新分词后的蒸馏。第三个核对第 13.9、16.8、17.9、19.10 和 22.6 节及其习题中的数字。
 
 ## D.4 重建插图与连续阅读版
 

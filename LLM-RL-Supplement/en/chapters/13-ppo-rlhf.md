@@ -1,6 +1,6 @@
 # Chapter 13: From Advantage Estimation to PPO and RLHF
 
-> This chapter builds on policy gradients in Chapter 9 of the original book, actor–critic methods in Chapter 10, and KL-regularized rewards in Chapter 12 of this supplement. We will derive generalized advantage estimation, distinguish exact importance sampling from a local surrogate, explain trust-region and clipped updates, and assemble these components into a complete round of language model RLHF.
+> This chapter builds on policy gradients in Chapter 9 of the original book, actor–critic methods in Chapter 10, and KL-regularized rewards in Chapter 12 of this supplement. We will derive generalized advantage estimation, distinguish exact importance sampling from a local surrogate, explain trust-region and clipped updates, assemble these components into a complete round of language model RLHF, and finally ask how a value model can be made accurate when responses are long.
 
 ## 13.1 Three separate problems
 
@@ -10,7 +10,7 @@ A policy gradient must be estimated from samples. For a language model, a respon
 2. Can the same batch of responses support several parameter updates?
 3. How can we reduce the risk of a large, harmful update?
 
-This chapter takes them in order: advantage estimation distributes the signal, a surrogate evaluated on old-policy data reuses the samples, and a trust region or clipping limits the step. GAE, TRPO, and PPO address different parts of this problem and can be combined with other components [1–3].
+This chapter takes them in order: advantage estimation distributes the signal, a surrogate evaluated on old-policy data reuses the samples, and a trust region or clipping limits the step. GAE, TRPO, and PPO address different parts of this problem and can be combined with other components [1–3]. Once they are assembled, Section 13.9 returns to the first question: advantage estimation relies on a value model, and with responses of several thousand tokens the value model is itself hard to learn accurately.
 
 Our default setting is a finite horizon with $`\gamma=1`$. A generation state is $`s_t=(x,a_{\lt t})`$. Freeze the reward model $`r_\psi`$ and reference policy $`\pi_{\mathrm{ref}}`$, and construct the regularized reward
 
@@ -545,7 +545,142 @@ Output: the trained policy and training records.
 
 Prompt tokens, padding, and tool observations are not response actions for this loss. Generated EOS is a stopping action and should be handled consistently with the task definition. Frameworks differ in their default aggregation, reward, and masking conventions; check these first when reproducing a result.
 
-## 13.9 Questions and answers
+## 13.9 Value models for long responses
+
+The response in Section 13.3.3 had three tokens, and its values were simply given. In mathematical reasoning a response often runs to thousands of tokens, and a verifier scores it once, after the last one. Where is the value model supposed to learn what a half-written prefix is worth? And if it learns badly, where does the policy end up?
+
+We keep the notation of Section 13.3 and set $`\gamma=1`$ and $`\beta=0`$, so the only stepwise reward left is the final one, $`R`$.
+
+### 13.9.1 How far does the final reward reach?
+
+Begin by separating what GAE takes from the actual reward and what it takes from the value model. When the reward arrives only at the end, every earlier TD residual is a difference of two adjacent values, and the last one is $`R-V_{\mathrm{old}}(s_T)`$. Substitute these into (13.7). The value $`V_{\mathrm{old}}(s_{t+l})`$ appears in one residual with coefficient $`\lambda^{l-1}`$ and in the next with $`-\lambda^l`$, for a total of $`(1-\lambda)\lambda^{l-1}`$. Hence
+
+```math
+\widehat A_t^{\mathrm{GAE}}
+=\lambda^{T-t}R
++(1-\lambda)\sum_{l=1}^{T-t}\lambda^{l-1}V_{\mathrm{old}}(s_{t+l})
+-V_{\mathrm{old}}(s_t).
+\qquad\text{(13.21)}
+```
+
+The coefficients in the first two parts sum to exactly 1. GAE therefore estimates the future return by a weighted average of the actual reward and the value predictions along the way, then subtracts the current value. The reward's share of that average is $`\lambda^{T-t}`$, which shrinks with distance from the end.
+
+Take the common choice $`\lambda=0.95`$. At 20 tokens from the end, the reward still holds a share of about $`0.36`$. At 100 tokens the share is $`0.95^{100}\approx0.0059`$, and at 1000 tokens it is about $`5\times10^{-23}`$, effectively nothing. The same $`\lambda`$ thus means different things at different lengths. In a response of a few dozen tokens the reward acts directly on every position; in one of several thousand, the advantage at most positions is determined almost entirely by the value model.
+
+With an accurate value model this does no harm, since the model has already carried the final outcome forward to earlier prefixes. Early in training, however, it is often inaccurate. Consider the extreme case in which it has learned nothing and outputs the same constant $`c`$ for every prefix. Equation (13.21) becomes
+
+```math
+\widehat A_t^{\mathrm{GAE}}=\lambda^{T-t}(R-c).
+```
+
+For $`\lambda\lt1`$, early tokens receive almost no update signal. For $`\lambda=1`$, every token receives $`R-c`$.
+
+Why not simply make the value model accurate as soon as possible? The trouble is that its learning target has the same weakness. If (13.8) is built with the same $`\lambda`$, the target is the sum of the first two parts of (13.21), and at early positions that is almost entirely the model's own old predictions. Write the old model's error as $`e(s)=V_{\mathrm{old}}(s)-V^{\pi_{\mathrm{old}}}(s)`$. With exact values, the weighted average has conditional expectation $`V^{\pi_{\mathrm{old}}}(s_t)`$. Subtracting the two versions cancels the reward and leaves only the errors:
+
+```math
+\mathbb E[\widehat V_t\mid s_t]-V^{\pi_{\mathrm{old}}}(s_t)
+=(1-\lambda)\,\mathbb E\left[
+\sum_{l=1}^{T-t}\lambda^{l-1}e(s_{t+l})\,\middle|\,s_t\right].
+\qquad\text{(13.22)}
+```
+
+Suppose every unfinished prefix is overestimated by $`\varepsilon`$ and the remaining length is fixed at $`T-t`$. The right-hand side is then $`\varepsilon(1-\lambda^{T-t})`$. With $`\lambda=0.95`$ and $`T-t=100`$, fitting this round's target perfectly still leaves 99.4% of the error. Further rounds clear the error gradually from the end toward the front, but the policy is changing meanwhile, and so are the values to be learned. With $`\lambda=1`$ the right-hand side is zero: errors in the old predictions no longer enter the target.
+
+### 13.9.2 Working it out on the grid
+
+How much do value errors change the policy gradient? Section 13.3.3 already computed one endpoint. There the value model overestimated the value after `R`, and at $`\lambda=0`$ the expected gradient at the root was $`0.1875`$, three times the true $`0.0625`$. We now fill in the intermediate values of $`\lambda`$.
+
+Keep the probabilities $`(0.5,0.25,0.25)`$, the rewards $`(2,1,0)`$, and the values $`V_{\mathrm{old}}(s_1)=1.25`$, $`V_{\mathrm{old}}(R)=2`$, and $`V_{\mathrm{old}}(D)=1`$. Give the two longer prefixes their exact values, $`V_{\mathrm{old}}(RD)=2`$ and $`V_{\mathrm{old}}(DR)=1`$. There is then a single error: the true value after `R` is $`4/3`$, and the model overestimates it by $`2/3`$.
+
+For each response, write down the TD residuals and use the recursion to get the first-step advantage:
+
+- `R D STOP`: residuals $`(0.75,0,0)`$, advantage $`0.75`$.
+- `R STOP`: residuals $`(0.75,-2)`$, advantage $`0.75-2\lambda`$.
+- `D R STOP`: residuals $`(-0.25,0,0)`$, advantage $`-0.25`$.
+
+Given `R`, the first two responses have conditional probabilities $`2/3`$ and $`1/3`$, so the expected advantage is $`0.75-\tfrac23\lambda`$. The score functions of `R` and `D` are $`0.25`$ and $`-0.75`$, and the expected gradient is
+
+```math
+0.75\times0.25\left[\left(0.75-\tfrac23\lambda\right)-(-0.25)\right]
+=0.0625+0.125(1-\lambda).
+\qquad\text{(13.23)}
+```
+
+The first term is the true gradient. The second is the bias, which falls linearly as $`\lambda`$ grows. The variance is just as direct. The single-sample gradients of the three responses are $`0.1875`$, $`0.1875-0.5\lambda`$, and $`0.1875`$; only `R STOP`, with probability 0.25, differs from the others. The variance is therefore $`0.25\times0.75\times(0.5\lambda)^2=0.046875\lambda^2`$.
+
+| $`\lambda`$ | Expected advantage after `R` | Expected gradient | Gradient bias | Gradient variance, one response |
+|---:|---:|---:|---:|---:|
+| 0 | 0.7500 | 0.1875 | 0.1250 | 0 |
+| 0.5 | 0.4167 | 0.1250 | 0.0625 | 0.0117 |
+| 1 | 0.0833 | 0.0625 | 0 | 0.0469 |
+
+Bias goes down as variance goes up. If we average $`N`$ independent responses to the same prompt, the mean squared error is the squared bias plus $`1/N`$ of the variance. At $`N=1`$ the three rows give $`0.0156`$, $`0.0156`$, and $`0.0469`$, so $`\lambda=1`$ is worst. At $`N=64`$ they give $`0.0156`$, $`0.0041`$, and $`0.0007`$, and $`\lambda=1`$ is best. More samples reduce only the variance; the bias from the value model stays where it was.
+
+Now look at the choice made at prefix `R` itself. With $`\lambda=0`$, the inaccurate values give `D` and `STOP` advantages of $`0`$ and $`-2`$, while the true advantages are $`2/3`$ and $`-4/3`$. Both are too low by $`2/3`$, their difference is still 2, and the expected gradient of this choice is unchanged. This is the conclusion of Section 13.3.2: a value error at the current state amounts to a different baseline. The damage is done one step earlier, where the policy decides whether to enter `R` at all.
+
+One action is especially exposed: `STOP`. The value after termination is zero by definition and carries no error, whereas any unfinished prefix may carry one. Suppose every unfinished prefix is underestimated by $`c`$. At prefix `R`, the advantage of `STOP` rises by $`c`$ but that of `D` only by $`\lambda c`$, so ending early looks better than it is. Exercise 13.6 completes the calculation. Yuan et al. saw something similar in long reasoning tasks. After they initialized the value model from a reward model, its predictions were lower for earlier prefixes; as soon as PPO training began, responses became markedly shorter and performance fell. Their explanation is that predictions rising along the response give early tokens systematically inflated advantages [7]. The calculation above adds another route: if those predictions lie below the true values, `STOP` gains more than continuing does, and the policy again leans toward stopping early.
+
+### 13.9.3 Learn the value first, then decide how far to trust it
+
+Knowing where the error enters, we can act in three places: the value model before training starts, the value target, and the advantage used by the policy. Of the three measures below, the first two were proposed in VC-PPO [7]; VAPO adopts them and adds the third [8].
+
+**Value pretraining.** A reward model has learned to score finished responses, and a language model has learned to predict the next token. Neither set of weights comes with knowledge of how well the current policy will do from a given prefix. So hold the policy fixed at first, sample responses from it, and regress the value model at every prefix onto the observed return $`G_t`$. Start PPO once the value loss and similar metrics have come down. Why does regression onto a random return recover its expectation? Expand the squared error around $`V^{\pi_{\mathrm{old}}}(s_t)`$; the cross term has conditional expectation zero, leaving
+
+```math
+\mathbb E\left[(V_\phi(s_t)-G_t)^2\mid s_t\right]
+=\left(V_\phi(s_t)-V^{\pi_{\mathrm{old}}}(s_t)\right)^2
++\mathrm{Var}(G_t\mid s_t).
+```
+
+The second term does not depend on $`\phi`$, so the minimizer is the true value. Randomness in the return means that more samples are needed, but it does not move the minimizer.
+
+**Decoupled GAE.** Once PPO starts, the value model must keep learning as the policy changes. Equation (13.22) favors $`\lambda=1`$ for the value target, while the policy gradient is more directly affected by variance and still prefers a smaller $`\lambda`$. Since the two sides want different things, give each its own parameter:
+
+```math
+\widehat A_t=\widehat A_t^{\mathrm{GAE}(\lambda_\pi)},\qquad
+\widehat V_t=\mathrm{sg}\left(
+\widehat A_t^{\mathrm{GAE}(\lambda_V)}+V_{\mathrm{old}}(s_t)\right),
+\qquad \lambda_V=1,\quad \lambda_\pi\lt1.
+\qquad\text{(13.24)}
+```
+
+In Algorithm 13.1 this changes only step 5, which now makes two backward passes, one for the value targets and one for the policy advantages. With only a final reward, the value target at $`\lambda_V=1`$ is simply $`R`$. VC-PPO uses $`\lambda_\pi=0.95`$.
+
+**Length-adaptive $`\lambda`$.** What remains is the problem of Section 13.9.1: one $`\lambda_\pi`$ does not suit both short and long responses. The coefficients of the TD residuals in (13.7) sum to about $`1/(1-\lambda)`$, which can be read roughly as how many tokens ahead the advantage looks. At $`\lambda=0.95`$ that is 20. VAPO makes this range proportional to the length $`T`$ of the whole response, so all positions in one response share the same $`\lambda_\pi`$:
+
+```math
+\frac1{1-\lambda_\pi}=\alpha_{\mathrm{len}}T
+\quad\Longrightarrow\quad
+\lambda_\pi(T)=1-\frac1{\alpha_{\mathrm{len}}T}.
+\qquad\text{(13.25)}
+```
+
+The hyperparameter $`\alpha_{\mathrm{len}}`$ is $`0.05`$ in the paper, so the advantage always looks ahead over 5% of the response. At $`T=400`$, $`\lambda_\pi`$ is exactly $`0.95`$; at $`T=2000`$ it is $`0.99`$; at $`T=8000`$ it is $`0.9975`$. For responses shorter than 20 tokens the formula turns negative, and an implementation must clip it at 0.
+
+Does the reward now reach the beginning directly? Still no. Its share $`\lambda_\pi^{T-t}`$ is now approximately $`\exp[-(T-t)/(\alpha_{\mathrm{len}}T)]`$. At a distance of 5% of the length from the end, about $`0.37`$ remains; at the beginning, only $`e^{-20}\approx2\times10^{-9}`$. After this change to $`\lambda_\pi`$, every response has a final stretch, proportional to its length, that receives the reward directly; earlier tokens still depend on the value model. The first two measures therefore cannot be skipped: tuning $`\lambda_\pi`$ makes sense only once the value model is accurate.
+
+VAPO's ablations agree with this analysis. The authors train from the Qwen2.5-32B base model and evaluate on AIME 2024, reporting the pass rate averaged over 32 samples. The full method scores 60. Without value pretraining the score is 11, without decoupling 33, and without length adaptation 45; plain PPO reaches 5 [8]. VAPO also includes asymmetric clipping, token-level averaging, and other changes, which belong to Chapter 16.
+
+### 13.9.4 Keep the value model or replace it?
+
+Another idea is to train no value model and estimate values directly by sampling. Language generation makes this convenient: hand any prefix back to the policy, and it can continue from there. VinePPO does so. From a prefix $`s`$ it samples $`K`$ independent continuations, giving $`K`$ complete responses $`y^{(1)},\ldots,y^{(K)}`$, and uses their mean reward as the value [9]:
+
+```math
+\widehat V_{\mathrm{MC}}(s)=\frac1K\sum_{k=1}^{K}R(x,y^{(k)}),
+\qquad
+\widehat A_t=r_t+\widehat V_{\mathrm{MC}}(s_{t+1})-\widehat V_{\mathrm{MC}}(s_t).
+\qquad\text{(13.26)}
+```
+
+This estimate has no fitting error. At the grid prefix `R`, a continuation earns 2 with probability $`2/3`$ and 0 with probability $`1/3`$, which averages to $`4/3`$, so the expected gradient at the root is $`0.0625`$ even with $`K=1`$. The price is $`K`$ extra continuations at every position to be valued. The paper therefore values reasoning steps rather than individual tokens, with $`K=9`$ by default.
+
+The VinePPO authors also used sampling to examine PPO's value model. With DeepSeekMath 7B on MATH, they took 256 continuations from each reasoning step as ground truth. The value model's errors grew toward the later part of the reasoning, and when asked to pick the best of five candidate next steps, it did about as well as random choice for most of training. A common metric tells a different story. Explained variance is 1 minus the ratio of the squared prediction errors to the squared deviations of the true values from their mean, so a perfect model scores 1. Across tasks the value model reached $`0.7`$–$`0.9`$, which looks well trained [9]. How can both be true? One likely reason is that problems differ greatly in difficulty. Telling hard ones from easy ones is then enough for a high explained variance, whereas an advantage needs the small differences between adjacent prefixes of one response. When checking a value model, then, look beyond the value loss: sample several continuations from a few prefixes and compare the results with its predictions.
+
+The methods of Chapter 15 go further and do not estimate values at intermediate prefixes at all. Set $`\lambda=1`$ in (13.21) and replace $`V_{\mathrm{old}}(s_t)`$ by the mean reward $`b`$ of several responses to the same prompt; every token then receives $`R-b`$. For `R D STOP` with $`b=1.25`$, the three advantages are $`(0.75,0.75,0.75)`$. An exact value model with $`\lambda=1`$ gives $`(0.75,0.667,0)`$: once `R D` has been written, a reward of 2 is certain, and the last step has no credit to earn.
+
+The choice between the two routes turns on whether such distinctions between positions can be trusted. A group mean saves a model and has no bootstrap bias, but it needs several responses per prompt and cannot tell which step mattered. A value model can tell positions apart, provided it is accurate; otherwise the distinctions are just another source of error. ByteDance's Seed1.5-Thinking report pursues both routes, VAPO with a value model and DAPO without. In its AIME comparison, the two score 60% and 50% on Qwen-32B, and 79% and 73% on a 150B MoE model trained for a limited number of steps [10]. The routes can also be combined: VAPO trains a value model and still samples 16 responses per prompt [8].
+
+## 13.10 Questions and answers
 
 **Q: Is PPO the same as RLHF?**
 
@@ -567,7 +702,15 @@ That would change the ratio denominator so that it no longer describes the distr
 
 Yes; that is only an initialization choice. Their subsequent objectives and roles remain different: one evaluates completed responses, while the other estimates remaining return under the evolving policy.
 
-## 13.10 Exercises and solutions
+**Q: With $`\lambda=1`$ there is no bootstrap bias. Why not use it for the policy too?**
+
+Because of variance. At $`\lambda=1`$, the advantage at every position carries the randomness of everything written afterward. In the table of Section 13.9.2 it has the largest variance and, with few samples, the largest total error. Which side matters more depends on the task and the batch. Yuan et al. fix $`\lambda_V=1`$ and compare $`\lambda_\pi=0.9`$, $`0.95`$, $`0.99`$, and $`1`$ on Qwen2.5-32B; on AIME, $`1`$ is worst and $`0.99`$ is best [7]. The VinePPO authors, tuning PPO with a 1.1B model on MATH and GSM8K, searched from $`0.95`$ to $`1`$ and selected $`1`$ instead [9].
+
+**Q: Once $`\lambda`$ depends on response length, is the expected advantage still correct when the values are exact?**
+
+Not in general. With a fixed $`\lambda`$, later residuals have conditional expectation zero, and a fixed coefficient leaves it at zero. Now the coefficient depends on how long the response eventually becomes, and hence on later actions. Take exact values on the grid and $`\alpha_{\mathrm{len}}=2/3`$, so that $`\lambda_\pi=0.5`$ at $`T=3`$ and $`\lambda_\pi=0.25`$ at $`T=2`$. After `R`, the second residual is $`2/3`$ with probability $`2/3`$ and $`-4/3`$ with probability $`1/3`$. Its weighted expectation is $`\tfrac23\times0.5\times\tfrac23-\tfrac13\times0.25\times\tfrac43=\tfrac19`$, and the expected advantage moves from $`1/12\approx0.083`$ to $`7/36\approx0.194`$. Length adaptation is a useful compromise, but the accuracy result for a fixed $`\lambda`$ does not carry over to it.
+
+## 13.11 Exercises and solutions
 
 ### Exercise 13.1: The endpoints of GAE
 
@@ -601,6 +744,18 @@ A model changes little relative to the preceding round but has moved far from it
 
 **Solution.** No. Local changes can accumulate, and clipping itself is not a hard bound on every round's KL. The fixed-reference regularizer and independent quality metrics must also be monitored.
 
+### Exercise 13.6: Underestimated values and early stopping
+
+Use the grid of Section 13.9.2. Suppose the value model underestimates every unfinished prefix by $`c`$, so $`V_{\mathrm{old}}(s)=V^\pi(s)-c`$, while the value after termination is still zero. Find the advantages of `D` and `STOP` at prefix `R`. At $`\lambda=0`$, how large must $`c`$ be to reverse the direction of the update?
+
+**Solution.** The true values are $`V^\pi(R)=4/3`$ and $`V^\pi(RD)=2`$. `STOP` ends the response at once, so its advantage is $`0-(4/3-c)=-4/3+c`$. After `D`, the two residuals are $`(2-c)-(4/3-c)=2/3`$ and $`2-(2-c)=c`$, giving the advantage $`2/3+\lambda c`$. The difference is $`2-(1-\lambda)c`$, compared with a true value of 2. For $`c=1`$ it is 1 at $`\lambda=0`$, 1.5 at $`\lambda=0.5`$, and 2 again at $`\lambda=1`$. With $`\lambda=0`$ and $`c>2`$ the difference is negative, and the update raises the probability of `STOP` even though only continuing earns a reward.
+
+### Exercise 13.7: A length-dependent $`\lambda`$
+
+Let $`\alpha_{\mathrm{len}}=0.05`$. For responses of length 400, 2000, and 8000, use (13.25) to find $`\lambda_\pi`$, then find the share held by the actual reward at 100 tokens from the end. What happens with a fixed $`\lambda=0.95`$?
+
+**Solution.** The values of $`\lambda_\pi`$ are $`0.95`$, $`0.99`$, and $`0.9975`$. The reward's share is $`\lambda_\pi^{100}`$, approximately $`0.006`$, $`0.366`$, and $`0.779`$. With a fixed $`\lambda=0.95`$ it is $`0.006`$ at all three lengths. The same 100 tokens are a quarter of a response of length 400 but one eightieth of a response of length 8000. Equation (13.25) measures distance as a fraction of the length, so the shares differ.
+
 ## References
 
 1. Schulman et al. *High-Dimensional Continuous Control Using Generalized Advantage Estimation*. First released in 2015; ICLR 2016; checked version: arXiv v6, 20 October 2018. Section 3: multistep estimators, GAE, and its accuracy conditions. [Paper](https://arxiv.org/html/1506.02438v6).
@@ -609,6 +764,10 @@ A model changes little relative to the preceding round but has moved far from it
 4. Ouyang et al. *Training language models to follow instructions with human feedback*. NeurIPS 2022; checked version: arXiv v1. Section 3.5, equation (2), and Appendix C.4: PPO-based language model training and PPO-ptx. [Paper](https://arxiv.org/html/2203.02155v1).
 5. Touvron et al. *Llama 2: Open Foundation and Fine-Tuned Chat Models*. 2023; checked version: arXiv v2. Section 3.2.3 documents iterative rejection-sampling fine-tuning and its later combination with PPO. [Report](https://arxiv.org/html/2307.09288v2).
 6. OpenAI. *Learning to reason with LLMs*. 12 September 2024. Describes large-scale reasoning RL for o1. [Official article](https://openai.com/index/learning-to-reason-with-llms/).
+7. Yuan et al. *What's Behind PPO's Collapse in Long-CoT? Value Optimization Holds the Secret*. arXiv:2503.01491v1, 3 March 2025. Sections 3.1–3.3 and 4.2: length collapse, value pretraining, decoupled GAE, and ablations over $`\lambda`$. [Paper](https://arxiv.org/pdf/2503.01491v1).
+8. Yue et al. *VAPO: Efficient and Reliable Reinforcement Learning for Advanced Reasoning Tasks*. arXiv:2504.05118v3, 11 April 2025. Sections 3–5, equations (4)–(5), and Table 1: length-adaptive GAE, hyperparameters, and ablations. [Paper](https://arxiv.org/html/2504.05118v3).
+9. Kazemnejad et al. *VinePPO: Refining Credit Assignment in RL Training of LLMs*. ICML 2025; checked version: arXiv:2410.01679v2, 3 June 2025. Sections 4–5, 6.1, and 7 and Appendices A and C.6: Monte Carlo value estimation and an examination of PPO's value model. [Paper](https://arxiv.org/html/2410.01679v2).
+10. ByteDance Seed. *Seed1.5-Thinking: Advancing Superb Reasoning Models with Reinforcement Learning*. arXiv:2504.13914v3, 29 April 2025. Sections 1, 4.2, and 6.3 and Table 4: the roles of VAPO and DAPO and their comparison. [Report](https://arxiv.org/html/2504.13914v3).
 
 The numerical values in this chapter's examples are teaching constructions.
 

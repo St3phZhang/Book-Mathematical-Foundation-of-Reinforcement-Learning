@@ -1,6 +1,6 @@
 # Chapter 22: Evaluating Actual Language Models
 
-> Chapter 21 could enumerate every outcome, so its answers were computed. An actual model has far too many possible responses to enumerate. We can only sample, and every number carries its own measurement conditions. This chapter first explains how to report success rates for tasks that can be checked automatically, then how to judge answers without a standard solution. It next treats the evaluation of reward models and agents, and ends with a course project that leads from the small example to an actual model.
+> Chapter 21 could enumerate every outcome, so its answers were computed. An actual model has far too many possible responses to enumerate. We can only sample, and every number carries its own measurement conditions. This chapter first explains how to report success rates for tasks that can be checked automatically, then how to judge answers without a standard solution. It next treats the evaluation of reward models and agents, asks how small experiments can predict performance at larger training budgets, and ends with a course project that leads from the small example to an actual model.
 
 ## 22.1 Motivating question: 70% or 80%, which model is better?
 
@@ -8,7 +8,7 @@ Two reports are in front of us. On the same mathematics test set, model A has a 
 
 Not necessarily. Perhaps A answers each problem once, while B answers sixteen times and counts a problem as solved if any attempt succeeds. Perhaps B's prompt was tuned repeatedly on these very test problems. Perhaps the test set has only one hundred problems, and the gap would disappear on another hundred. A success rate is one number, but several conditions lie behind it: how many attempts were allowed, how much budget was used, whether the problems took part in model selection, and how uncertain the difference is.
 
-Tasks without a standard answer add another layer, because the score comes from a person or a model that can also be wrong. Section 22.2 treats tasks that can be checked automatically. Section 22.3 discusses preference win rates for open-ended answers. Section 22.4 explains why a reward model used for training needs three evaluations. Section 22.5 asks whether an agent can succeed repeatedly, and Section 22.6 combines the methods of both chapters in a course project.
+Tasks without a standard answer add another layer, because the score comes from a person or a model that can also be wrong. Section 22.2 treats tasks that can be checked automatically. Section 22.3 discusses preference win rates for open-ended answers. Section 22.4 explains why a reward model used for training needs three evaluations. Section 22.5 asks whether an agent can succeed repeatedly. Section 22.6 returns to the choice of training method and asks whether a method that leads at a small budget still leads at a large one. Section 22.7 combines the methods of both chapters in a course project.
 
 ## 22.2 Reporting success rates when answers can be checked
 
@@ -64,7 +64,7 @@ More samples or more tool calls often raise the success rate. A report should th
 | Elapsed time and hardware | How efficient is the complete training system in time? |
 | Deployment latency or cost | What answer quality is available within the intended operating budget? |
 
-Training compute and inference compute should be reported separately. Additional inference effort can change the comparison, and search is a resource expenditure. Snell et al. study how to allocate test-time compute for particular models and tasks, treating the budget as an explicit condition of the comparison [2]. How far test-time compute can substitute for a larger model also depends on such conditions.
+Training compute and inference compute should be reported separately. Whether the ranking of methods changes as the training budget grows is the subject of Section 22.6. Additional inference effort can change the comparison, and search is a resource expenditure. Snell et al. study how to allocate test-time compute for particular models and tasks, treating the budget as an explicit condition of the comparison [2]. How far test-time compute can substitute for a larger model also depends on such conditions.
 
 ### 22.2.3 Training reward, verification, and generalization
 
@@ -154,7 +154,174 @@ To make the evaluation reproducible, record the environment snapshot, tool schem
 
 To measure behavioral variability, repeat generation on a fixed task/environment configuration. To measure robustness to task conditions, vary the environment in a declared way and keep that variation in the sampling unit. A training-system improvement should finally be assessed by time and total resources needed to reach a specified independent quality level, connecting the system analysis in Chapter 19 with this chapter's evaluation design.
 
-## 22.6 A course project with increasing complexity
+## 22.6 How does performance change with more training compute?
+
+The previous sections compared models that had already been trained. When we study training methods, the comparison usually comes earlier: we can afford only small experiments, yet we must decide which method will receive the large budget. If one method leads at a small budget, does it still lead when the budget is ten times larger?
+
+Consider two constructed learning curves. Let $`C`$ be the training compute, and let $`J_1,J_2`$ be the success rates of two methods on held-out problems:
+
+```math
+J_1(C)=\frac{0.6\,C}{C+1},\qquad
+J_2(C)=\frac{0.8\,C}{C+3}.
+```
+
+Read one unit of $`C`$ as one thousand GPU-hours. At $`C=1`$, $`J_1=0.30`$ and $`J_2=0.20`$, so method 1 is clearly ahead. At $`C=10`$, $`J_1\approx0.545`$ and $`J_2\approx0.615`$, and the order has reversed. Where do they cross? Set the two expressions equal and cancel $`C`$:
+
+```math
+0.6(C+3)=0.8(C+1)\quad\Longrightarrow\quad C=5,\qquad J_1=J_2=0.5.
+```
+
+Choose method 1 for budgets below 5 and method 2 above it. A comparison made only at $`C=1`$ is correct at that budget, but it does not carry over to $`C=10`$.
+
+The curves differ in two ways. Method 1 rises quickly but can never exceed 0.6; method 2 rises slowly but can reach 0.8. A single point mixes the two effects in one number. To predict which method wins at a large budget, we need to describe the whole curve and separate how fast it rises from how high it can go. So what does a learning curve typically look like?
+
+### 22.6.1 Why progress is slow, then fast, then flat
+
+In the four-cell grid we can derive the curve. Keep the three responses and the reward $`R=(1,1,0)`$, use a response-level softmax policy, and write the success rate as $`J=\pi_A+\pi_B`$. Suppose every update uses the exact gradient with a very small step. The updates then approximate the continuous gradient flow $`d\theta_i/dt=\partial J/\partial\theta_i`$, where the training time $`t`$ is the number of steps times the learning rate. If each step costs the same, $`t`$ is proportional to compute.
+
+The subscripts $`A,B,C`$ still label the three responses of Chapter 11 and have nothing to do with the compute $`C`$. Equation (11.14) gives $`\partial J/\partial\theta_i=\pi_i(R_i-J)`$. Moving along the gradient raises the success rate at a speed equal to the sum of squared gradient components:
+
+```math
+\frac{dJ}{dt}=\sum_i\left(\frac{\partial J}{\partial\theta_i}\right)^2
+=(1-J)^2(\pi_A^2+\pi_B^2)+J^2(1-J)^2.
+\qquad\text{(22.5)}
+```
+
+The second term comes from $`y_C`$, using $`\pi_C=1-J`$. To obtain an equation in $`J`$ alone, let the two successful routes start with equal probability. Their gradients are then equal too, so $`\pi_A=\pi_B=J/2`$ holds throughout, and
+
+```math
+\frac{dJ}{dt}=\frac32J^2(1-J)^2.
+\qquad\text{(22.6)}
+```
+
+When $`J`$ is small, successful responses are rarely sampled, the gradient is small, and progress is slow. When $`J`$ is near 1, failures are rarely sampled, little is left to correct, and progress slows again. In between, both kinds of response are common, and the speed peaks at $`J=1/2`$.
+
+The familiar logistic curve satisfies $`dJ/dt=kJ(1-J)`$. Equation (22.6) carries one more factor of $`J(1-J)`$, so it is slower at both ends. Solving the equation shows by how much. Using
+
+```math
+\frac1{J^2(1-J)^2}=\left(\frac1J+\frac1{1-J}\right)^2
+=\frac1{J^2}+\frac1{(1-J)^2}+\frac2J+\frac2{1-J},
+```
+
+we integrate term by term and obtain
+
+```math
+F(J)=\frac1{1-J}-\frac1J+2\log\frac J{1-J},\qquad
+F(J_t)-F(J_0)=\frac32t.
+\qquad\text{(22.7)}
+```
+
+For large $`t`$, the term $`1/(1-J_t)`$ dominates $`F(J_t)`$; the other terms and the constant $`F(J_0)`$ can be dropped, so $`1-J_t\approx2/(3t)`$. Since $`t`$ is proportional to compute, doubling the compute in this regime only about halves the remaining failure rate. Starting from $`J_0=0.1`$, for example, the failure rate is 0.78% at $`t=100`$ and 0.36% at $`t=200`$. Each doubling buys a smaller improvement than the one before.
+
+This example eventually reaches 1. Actual tasks usually do not. Suppose that for three problems out of ten, the model has zero probability of writing a correct answer, perhaps because the length limit is too short. Those three always receive zero reward and contribute no gradient. Even if the other seven are learned perfectly, the average success rate is only 0.7. The ceiling is thus set jointly by the model, the tasks, the length limit, and the verifier; the fact that a success rate cannot exceed 1 is only the loosest bound.
+
+### Example 22.3: Learning curve of the three-response policy
+
+Start from $`\pi=(0.05,0.05,0.90)`$, a success rate of 0.1. Equation (22.7) gives $`F(0.1)\approx-13.28`$, $`F(0.5)=0`$, $`F(0.9)\approx13.28`$, and $`F(0.99)\approx108.18`$. Multiplying successive differences by $`2/3`$ gives the time spent on each segment:
+
+| Change in success rate | Speed $`dJ/dt`$ at the start | Time needed |
+|---|---:|---:|
+| 0.1 to 0.5 | 0.01215 | 8.86 |
+| 0.5 to 0.9 | 0.09375 | 8.86 |
+| 0.9 to 0.99 | 0.01215 | 63.3 |
+
+The first two segments each gain 0.4 and together take about 17.7. The last gains only 0.09, yet it takes more than three times as long as the first two combined. If training stopped at 0.9, the curve would look almost finished while it was still slowly rising.
+
+### 22.6.2 Describing a curve with three parameters
+
+No such equation is available for an actual model, so we choose a function of similar shape and fit it to data. In the ScaleRL paper, Khatri et al. use [10]
+
+```math
+J(C)=J_0+\frac{A-J_0}{1+(C_{\mathrm{mid}}/C)^B},\qquad
+0\leq A\leq1,\quad B>0.
+\qquad\text{(22.8)}
+```
+
+Here $`J(C)`$ is the average pass rate on held-out problems from the training distribution after compute $`C`$ has been spent, $`J_0`$ is the pass rate before training, and the other three quantities are fitted. The paper writes these two pass rates as $`R_C`$ and $`R_0`$; we keep the $`J`$ of the previous subsection and reserve $`R`$ for rewards. The two curves at the start of this section are the special case $`J_0=0`$, $`B=1`$. Note that $`A`$ is a ceiling here, unrelated to the advantage of Chapter 13, and $`B`$ is an exponent, unrelated to the batch size. Each parameter has its own job:
+
+- **The ceiling $`A`$**: as $`C\to\infty`$, $`J(C)\to A`$.
+- **The midpoint $`C_{\mathrm{mid}}`$**: at $`C=C_{\mathrm{mid}}`$, exactly half of the total gain $`A-J_0`$ has been achieved. Only the ratio $`C_{\mathrm{mid}}/C`$ appears, so halving the midpoint makes every unit of compute count twice.
+- **The exponent $`B`$**: this sets how steep the transition is. If a share $`g`$ of the total gain has been achieved, solving $`g=1/(1+(C_{\mathrm{mid}}/C)^B)`$ for the compute gives
+
+```math
+C=C_{\mathrm{mid}}\left(\frac g{1-g}\right)^{1/B}.
+\qquad\text{(22.9)}
+```
+
+Going from 10% to 90% of the gain therefore multiplies the compute by $`81^{1/B}`$: 81 times for $`B=1`$, but 9 times for $`B=2`$. The paper uses $`B`$ to measure compute efficiency. For a fixed $`C_{\mathrm{mid}}`$, however, a curve with larger $`B`$ is lower before the midpoint and higher only after it, so speed should be judged from $`B`$ and $`C_{\mathrm{mid}}`$ together.
+
+Plotted against $`\log C`$, (22.8) is an ordinary logistic curve, because $`1/(1+(C_{\mathrm{mid}}/C)^B)=\sigma(B\log(C/C_{\mathrm{mid}}))`$. When the compute is far beyond the midpoint,
+
+```math
+A-J(C)\approx(A-J_0)\left(\frac{C_{\mathrm{mid}}}C\right)^B,
+```
+
+so the distance to the ceiling shrinks as a power law. The grid result $`1-J_t\approx2/(3t)`$ corresponds to a tail with $`B=1`$. The two complete curves are still different functions, and data must decide whether (22.8) describes actual training.
+
+With parameters in hand, we can answer the opening question in general. Let two methods share $`J_0`$ and $`B`$, write their total gains as $`G_i=A_i-J_0`$ and their midpoints as $`m_i`$, and let $`G_2>G_1`$. Equating the curves and rearranging gives the crossing point
+
+```math
+C_\times^B=\frac{G_1m_2^B-G_2m_1^B}{G_2-G_1}.
+\qquad\text{(22.10)}
+```
+
+The curves cross only if the numerator is positive, that is, if $`G_1/m_1^B>G_2/m_2^B`$: the method with the lower ceiling leads at small budgets. Substituting $`(G_1,m_1)=(0.6,1)`$ and $`(G_2,m_2)=(0.8,3)`$ recovers $`C_\times=5`$. If the methods have different $`B`$, plot the curves and find the crossing numerically.
+
+Do data support this shape? The ScaleRL experiments used more than 400,000 GPU-hours in total, mainly for RL on mathematics problems with an 8B model. The authors fitted one run on its first 50,000 GPU-hours and extrapolated to 100,000; the prediction agreed with the continued run [10]. They also observed genuine crossings. Raising the generation length from 14k to 32k tokens, or the batch size from 768 to 2048, slowed early progress but raised the fitted ceiling [10].
+
+The functional form remains an empirical choice. Tan et al. train Qwen2.5 models from 0.5B to 72B on mathematics problems with GRPO and write the error rate $`L=1-\text{pass rate}`$ as a power law in compute, so $`\log L`$ is linear in $`\log C`$ with no separate ceiling. Their Appendix D also gives a formula with a floor on the loss, which has the same shape as (22.8) with the amount of data on the horizontal axis and fits the same measurements [11]. Pretraining offers another contrast. Hoffmann et al. fit the final losses of many separate runs with $`E+aN^{-\alpha}+bD^{-\beta}`$, where $`N`$ is the parameter count and $`D`$ the number of tokens, and use the fit to divide a budget between model size and data [12]. The constant $`E`$ is a floor on the loss and plays the role that $`A`$ plays here. Equation (22.8), by contrast, fixes the model and the training data and asks only what happens if the same training continues.
+
+### 22.6.3 How reliable is extrapolation?
+
+Fitting a curve is easy; knowing how far to trust it is harder. The ceiling describes the part of the curve we have not seen, and early measurements barely constrain it.
+
+The first risk is the functional form. The ScaleRL paper reports a direct comparison. On the same 8B run, using data from 1,500 to 50,000 GPU-hours, (22.8) gives a ceiling of 0.645, while the power law $`A-d/C^B`$, with $`d`$ also fitted, gives 1.0. Moving the start of the fit to 5,000 changes the power-law ceiling to 0.74, and (22.8) still gives 0.645. The actual curve flattens near 0.65 [10]. We saw above that (22.8) itself reduces to such a power law when the compute is far beyond the midpoint. The two forms share the same tail and differ only in whether they describe the bend around the midpoint, yet the ceilings they extrapolate to are far apart.
+
+The second risk is that early data cannot pin down the parameters even when the form is right. A small calculation shows this.
+
+### Example 22.4: The same early points, but what at 100,000 GPU-hours?
+
+Suppose the true curve is method 2 from the start of this section, $`(A,B,C_{\mathrm{mid}})=(0.8,1,3)`$ with $`J_0=0`$, again in units of one thousand GPU-hours. By $`C=4`$ we have three measurements. Two parameter sets are proposed to fit them:
+
+| Parameters $`(A,B,C_{\mathrm{mid}})`$ | $`C=1`$ | $`C=2`$ | $`C=4`$ | $`C=100`$ |
+|---|---:|---:|---:|---:|
+| True curve $`(0.8,1,3)`$ | 0.200 | 0.320 | 0.457 | 0.777 |
+| First set $`(0.65,1.2,2)`$ | 0.197 | 0.325 | 0.453 | 0.644 |
+| Second set $`(1,0.9,4.75)`$ | 0.197 | 0.315 | 0.461 | 0.939 |
+
+At the first three points, both sets lie within 0.01 of the true values. Measuring a success rate near 0.3 with 1,000 problems and one answer each already has a standard error of 0.0145, so such measurements cannot tell the sets apart. At $`C=100`$ their predictions differ by almost 0.3.
+
+What if the run is longer? Take the true curve at $`C=1,2,4,\ldots`$, without noise, and ask which parameters keep the error at every point within 0.01. Fix $`J_0=0`$, scan $`A`$ from 0.4 to 1 in steps of 0.005, and scan $`B`$ from 0.4 to 2.4 in steps of 0.02. For each pair $`(A,B)`$, solve (22.9) for the interval of $`C_{\mathrm{mid}}`$ that each point allows; the pair is feasible if these intervals overlap. The two ends of the common interval then give the range of predictions at $`C=100`$:
+
+| Data up to | Feasible ceiling $`A`$ | Prediction at $`C=100`$ |
+|---:|---:|---:|
+| 4 | 0.56–1.00 | 0.56–0.95 |
+| 8 | 0.685–1.00 | 0.68–0.92 |
+| 16 | 0.745–0.885 | 0.73–0.83 |
+| 32 | 0.77–0.84 | 0.76–0.80 |
+
+The 1.00 in the first two rows is the upper limit of the scan: the data cannot yet rule out a ceiling as high as 1. The ceiling is determined only after the data pass the midpoint and the curve visibly begins to flatten. Here the midpoint is 3. By $`C=16`$ the run has achieved 84% of the total gain, and only then does the interval narrow substantially.
+
+### 22.6.4 Designing the experiment
+
+We now have two sources of uncertainty: a run that is too short and a functional form that may be wrong. The remedy is to hold out the later part of the curve and test the prediction on it.
+
+1. Before training, write down the horizontal axis, evaluation metric, functional form, start of the fit, and budget to be predicted. ScaleRL drops roughly the first 1,500 GPU-hours, because early training often deviates from this shape [10].
+2. Fit the first half, freeze the parameters, predict the second half, and continue training to check. ScaleRL's leave-one-out experiments fit the first 8,000 GPU-hours and predict up to 16,000 [10].
+3. Train each method independently with several random seeds, fit each run, and report the range of ceilings and predictions. Neighboring checkpoints of one run are correlated, so evaluating more of them cannot replace another training run.
+4. Compare the prediction intervals of the methods at the target budget. If they overlap, either report that the methods cannot yet be distinguished or train both for longer.
+
+ScaleRL repeated its training three times. The fitted ceilings deviated by at most 0.015, so the authors adopt 0.02 as an error margin. When two ceilings differ by less than that, they refit with the ceiling fixed at the average of the two and compare the exponent $`B`$ [10]. The number belongs to their setting and must be estimated again for another task or number of problems. Extrapolation also cannot foresee instability: the same paper's baseline recipe became unstable after roughly 3,500 GPU-hours [10].
+
+**Which unit belongs on the horizontal axis?** Return to the budget table in Section 22.2.2. GPU-hours include waiting and communication, so they suit comparisons of complete systems, but they depend on the hardware. Generated tokens do not depend on machine speed and suit comparisons of how an algorithm uses samples, but they hide idle time. Update steps are the easiest to record, yet doubling the batch also doubles the cost of each step, so this axis makes large batches look faster; Exercise 22.7 gives an example. Preferably record all three, and compare on the one that matches the question.
+
+**The vertical axis must extrapolate too.** Zheng et al. study scaling laws for A2C in two game environments, Starpilot and Craftax. They fit training runs of up to $`10^{17}`$ FLOPs and predict the best performance at larger budgets. Extrapolating the mean episode return to $`10^{18}`$ clearly overestimates it on Starpilot and underestimates it by a wide margin on Craftax. With Elo scores, the error expressed as a win rate is only about 6 percentage points there, and it grows to about 11 points at $`10^{19}`$ [13]. The Elo scores come from pairwise comparisons: two agents face the same set of environment instances, the higher return wins, and the Bradley–Terry model of Chapter 12 is fitted to the win rates.
+
+**Does a design choice change the speed or the ceiling?** The two cases end differently at large budgets. Halving the midpoint alone is equivalent to doubling the compute: the gap is visible early, and the curves later merge. Raising the ceiling alone produces a gap that keeps growing toward $`A_2-A_1`$. In short runs, both changes can look like faster progress. Telling them apart requires data that reach the flattening part of the curve.
+
+Leave-one-out comparisons follow the same logic. Start from the full recipe, revert one choice at a time to its earlier version, keep everything else fixed, and draw a curve for each variant. Then compare the ceilings and the compute needed to reach a common level separately. The same change can have different effects from different starting points. When ScaleRL was built up from its baseline, computing the output layer in FP32 precision raised the fitted ceiling from 0.52 to 0.61. When single components were removed from the full recipe, most variants had similar ceilings and differed mainly in efficiency [10]. A report on the effect of a change should therefore state which recipe it was added to or removed from.
+
+## 22.7 A course project with increasing complexity
 
 The following four stages are for you to carry out. They start from the experiment supplied with Chapter 21. Each stage adds only a few new difficulties, and the last one reaches a small actual model.
 
@@ -164,7 +331,7 @@ Begin with three responses. Vary the reward, reference probabilities, $`\beta`$,
 
 ### Stage 2: A complete token-prefix tree
 
-Allow longer strings of `R/D/L/U/STOP` commands generated by a softmax at each prefix. Start with separate parameters for each prefix, then introduce parameter sharing. Compare response-level REINFORCE, RLOO, and token-level value baselines. Record the true expected gradient, variance, success rate, and termination distribution.
+Allow longer strings of `R/D/L/U/STOP` commands generated by a softmax at each prefix. Start with separate parameters for each prefix, then introduce parameter sharing. Compare response-level REINFORCE, RLOO, and token-level value baselines. Record the true expected gradient, variance, success rate, and termination distribution. Then plot the learning curve against generated tokens, fit (22.8) to its first half, and see whether the fit predicts the second.
 
 ### Stage 3: Partially observed interaction
 
@@ -172,7 +339,7 @@ Add the hidden obstacle and query action from Chapter 18. Record tool costs, que
 
 ### Stage 4: An actual small language model
 
-Hold the training data, verifier, budget, and evaluation protocol fixed while introducing a small autoregressive model. New issues include tokenization, format drift, long answers, generalization from incorrect prefixes, and numerical differences between training and inference. Record behavior probabilities and model versions as discussed in Chapter 19.
+Hold the training data, verifier, budget, and evaluation protocol fixed while introducing a small autoregressive model. New issues include tokenization, format drift, long answers, generalization from incorrect prefixes, and numerical differences between training and inference. Record behavior probabilities and model versions as discussed in Chapter 19, and follow Section 22.6.4 in plotting a learning curve for each method over several random seeds.
 
 ### Algorithm 22.1: An interpretable algorithm comparison
 
@@ -189,7 +356,7 @@ Check whether the improvement persists under independent verification and a fixe
 Limit conclusions to the models, tasks, and sampling conditions actually tested.
 ```
 
-## 22.7 Questions and answers
+## 22.8 Questions and answers
 
 **Q: Can zero-variance GRPO groups be excluded from the compute budget because their reward advantages are zero?**
 
@@ -199,7 +366,15 @@ No. Generation and verification have already consumed resources. Zero reward adv
 
 Candidate coverage and single-sample quality have changed differently. Whether the change serves the task depends on the deployment budget and the availability of a reliable selector. Report both metrics and the selection procedure.
 
-## 22.8 Exercises and solutions
+**Q: The success-rate curve has flattened. Has the method reached its ceiling?**
+
+Not necessarily; the curve may be waiting for another group of problems to be learned. Suppose the problems fall into two halves that both learn according to (22.6), one starting from 0.1 and the other from 0.01. When the training time grows from 25 to 50, compute doubles but the average success rate rises only from 0.48 to 0.51, as if training had stalled at one half. By 100 it is 0.98, because the second group has finally been learned. A saturating curve fitted only to data up to 50 places the ceiling near 0.5. Plotting curves by difficulty group reveals such cases: look for problems whose success rate is very low but still slowly rising.
+
+**Q: Why not tune each method at small scale and compare their best results?**
+
+Because the outcome of tuning depends on the budget too. Short runs tend to favor a small batch that rises quickly, and Section 22.6.2 noted that in ScaleRL larger batches were slower at first but ended higher [10]. If the target is a large budget, train at least a few candidates until their curves begin to flatten and choose by predicted performance. Use validation problems for this choice, and still use the final test problems only once.
+
+## 22.9 Exercises and solutions
 
 ### Exercise 22.1: Computing the pass@k estimate
 
@@ -231,6 +406,18 @@ Using the data of Example 22.2, estimate the standard error of the success-rate 
 
 **Solution.** With pairing, $`d_x`$ has mean $`0.1`$ and mean square $`0.3`$, so its variance is $`0.3-0.01=0.29`$ and the standard error is $`\sqrt{0.29/100}\approx0.054`$. Treated as independent samples, the variances add to $`0.7\times0.3+0.8\times0.2=0.37`$, and the standard error is approximately $`0.061`$. The two models succeed or fail together on many problems, and pairing removes this shared variation.
 
+### Exercise 22.6: Where do the curves cross?
+
+Two methods satisfy (22.8) with $`J_0=0`$ and $`B=1`$. Method 1 has $`(A,C_{\mathrm{mid}})=(0.5,2)`$ and method 2 has $`(0.7,6)`$. Find the crossing point and the success rate there. Where does it move if the midpoint of method 2 shrinks to 3?
+
+**Solution.** By (22.10), $`C_\times=(0.5\times6-0.7\times2)/0.2=8`$, where both methods have success rate $`0.5\times8/10=0.4`$. With a midpoint of 3, $`C_\times=(1.5-1.4)/0.2=0.5`$ and the success rate is $`0.1`$. The speedup leaves the ceiling of method 2 unchanged but lets it overtake method 1 much earlier.
+
+### Exercise 22.7: Changing the unit of the horizontal axis
+
+Two methods both have ceiling $`0.8`$, $`J_0=0`$, and $`B=1`$. Method P generates 1 million tokens per step and has its midpoint at 100 steps. Method Q generates 2 million per step and has its midpoint at 60 steps. Which has the higher success rate after 100 steps each? After 100 million generated tokens each?
+
+**Solution.** After 100 steps, P has $`0.8\times100/200=0.40`$ and Q has $`0.8\times100/160=0.50`$. Q leads, but it has used twice as many tokens. After 100 million tokens, P has again taken 100 steps while Q has taken only 50, with success rate $`0.8\times50/110\approx0.364`$, so P leads. Measured in tokens, the midpoints are 100 million for P and 120 million for Q, and P is the more sample-efficient method.
+
 ## References
 
 All examples in this chapter are teaching constructions.
@@ -244,6 +431,10 @@ All examples in this chapter are teaching constructions.
 7. Lianmin Zheng et al. **Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena.** NeurIPS 2023 Datasets and Benchmarks. The paper examines position, verbosity, and self-enhancement biases and agreement with human judgments. [Proceedings](https://proceedings.neurips.cc/paper_files/paper/2023/hash/91f18a1287b398d378ef22505bf41832-Abstract-Datasets_and_Benchmarks.html).
 8. Saumya Malik et al. **RewardBench 2: Advancing Reward Model Evaluation.** ICLR 2026; arXiv:2506.01937. Evaluates reward-model accuracy and its relationship to best-of-N selection and PPO training in the tested settings. [Proceedings](https://proceedings.iclr.cc/paper_files/paper/2026/hash/ea4fe0a56d02c93401902b5b4c6b12da-Abstract-Conference.html); [paper](https://arxiv.org/abs/2506.01937).
 9. Anthropic. **Natural Emergent Misalignment from Reward Hacking.** Official research article, 21 November 2025; **Training a Misaligned Reward Seeker.** Official research report, 2026. These studies train models in vulnerable environments to investigate the consequences of reward hacking. [2025 article](https://www.anthropic.com/research/emergent-misalignment-reward-hacking); [2026 report](https://alignment.anthropic.com/2026/reward-seeker/).
+10. Devvrit Khatri, Lovish Madaan, et al. **The Art of Scaling Reinforcement Learning Compute for LLMs.** arXiv:2510.13786v1, 15 October 2025. Equation (1) gives the fitted form, Sections 3–5 report the design comparisons and extrapolation tests, and Appendices A.4–A.8 discuss the curve family, fitting procedure, and error margin. [Paper](https://arxiv.org/abs/2510.13786v1).
+11. Zelin Tan et al. **Scaling Behaviors of LLM Reinforcement Learning Post-Training: An Empirical Study in Mathematical Reasoning.** arXiv:2509.25300v4, 17 April 2026. Section 3 fits power laws relating the error rate to compute and data; Appendix D gives an alternative form with a floor on the loss. [Paper](https://arxiv.org/abs/2509.25300v4).
+12. Jordan Hoffmann et al. **Training Compute-Optimal Large Language Models.** arXiv:2203.15556v1, 29 March 2022. Section 3.3 fits pretraining loss as a function of parameter count and token count. [Paper](https://arxiv.org/abs/2203.15556v1).
+13. Zeyu Zheng, Clare Lyle, Khimya Khetarpal, and Will Dabney. **An Empirical Study of Reinforcement Learning Scaling Laws.** arXiv:2610.33420v1, 24 October 2026. Sections 3.3 and 4.3 compare the extrapolation errors of Elo scores and mean episode return. [Paper](https://arxiv.org/abs/2610.33420v1).
 
 ---
 

@@ -6,6 +6,8 @@ An independent English supplement to *Mathematical Foundations of Reinforcement 
 
 **What you will learn.** A language model generates one token at a time, choosing each by probability, so it can be treated as a policy. Where, then, does the reward come from? How is an advantage estimated? How should we update when the data came from an older policy? When a model calls tools over several turns, which step deserves the credit? Following these questions, the supplement derives PPO, DPO, RLOO, GRPO, and later variants, then turns to verifiable rewards, tool agents, asynchronous training, distillation, and evaluation. Each chapter starts from a problem, states the objective and its estimator, and continues with hand calculations, algorithms, questions and answers, and exercises with solutions.
 
+**Where it stops.** The supplement covers the core mechanisms of mainstream training pipelines for text language models. It does not develop multimodal or diffusion language models, robot control, game-theoretic preference learning, RL with safety constraints, or self-play with automatically generated tasks.
+
 **Where to start.** Go straight to [Chapter 11](chapters/11-language-model-as-policy.md). For a refresher, reread Chapters 9–10 of the original book first. If you have one topic in mind, choose chapters from the [reading routes](#three-reading-routes) below.
 
 [Continuous edition](BOOK.md) · [中文版](../cn/README.md)
@@ -18,16 +20,16 @@ The supplement was written independently with AI assistance; it is not written o
 |---|---|---|
 | 11 | [From language modeling to sequential decision-making](chapters/11-language-model-as-policy.md) | How do token probabilities define a policy, and how do maximum likelihood and policy gradients differ? |
 | 12 | [From preferences to rewards and KL regularization](chapters/12-reward-and-kl.md) | How can a reward be learned from pairwise comparisons, and what policy is optimal under a KL penalty to a reference distribution? |
-| 13 | [From advantage estimation to PPO and RLHF](chapters/13-ppo-rlhf.md) | How do we assign credit to tokens, estimate advantages, and reuse a batch without letting the policy move too far? |
+| 13 | [From advantage estimation to PPO and RLHF](chapters/13-ppo-rlhf.md) | How do we assign credit to tokens, estimate advantages, and reuse a batch without letting the policy move too far? Can a value model still be trusted on very long responses? |
 | 14 | [Direct preference optimization in training pipelines](chapters/14-direct-preference-optimization.md) | Can preference data update the policy directly, without a reward model, and what does this assume? |
 | 15 | [From REINFORCE to RLOO and GRPO](chapters/15-reinforce-rloo-grpo.md) | What do independent baselines, group centering, standardization, and clipping each do to the gradient estimator? |
-| 16 | [Objectives and stability for long responses](chapters/16-stable-reasoning-optimization.md) | When responses differ in length, how do weighting, filtering, clipping, and the definition of the ratio change the update? |
-| 17 | [Verifiable rewards, process supervision, and exploration](chapters/17-verifiable-rewards-and-exploration.md) | What information do verifiers, process labels, reward shaping, and search each contribute? |
+| 16 | [Objectives and stability for long responses](chapters/16-stable-reasoning-optimization.md) | When responses differ in length, how do weighting, filtering, clipping, and the definition of the ratio change the update? Why does the entropy of a policy keep falling? |
+| 17 | [Verifiable rewards, process supervision, and exploration](chapters/17-verifiable-rewards-and-exploration.md) | What information do verifiers, process labels, reward shaping, and search each contribute? How can reward hacking be found and limited during training? |
 | 18 | [Reinforcement learning for multi-turn tool-using agents](chapters/18-multiturn-agent-rl.md) | How do histories, tool observations, costs, and credit across turns enter the policy gradient? |
-| 19 | [Behavior policies, asynchronous sampling, and training systems](chapters/19-offpolicy-and-systems.md) | Which policy generated the data, and which differences can importance sampling and V-trace correct? |
+| 19 | [Behavior policies, asynchronous sampling, and training systems](chapters/19-offpolicy-and-systems.md) | Which policy generated the data, and which differences can importance sampling and V-trace correct? What if the routes of an MoE model change? |
 | 20 | [Pretraining, self-training, reinforcement learning, and distillation](chapters/20-pretraining-distillation.md) | How do filtering, reinforcement learning, and teacher distillation fit together in real training pipelines? |
 | 21 | [Checking formulas with finite examples](chapters/21-finite-experiments.md) | Can formulas and gradient estimates be verified independently on a small example? If two methods share an end point, do they share a path? |
-| 22 | [Evaluating actual language models](chapters/22-evaluation.md) | How should success rates, preference win rates, and reward models each be evaluated? How can two methods be compared fairly under a stated budget? |
+| 22 | [Evaluating actual language models](chapters/22-evaluation.md) | How should success rates, preference win rates, and reward models each be evaluated? How can two methods be compared fairly under a stated budget, and how can results at a larger budget be predicted? |
 
 ### Appendices
 
