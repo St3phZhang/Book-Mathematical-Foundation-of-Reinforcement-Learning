@@ -12181,10 +12181,10 @@ z_{n+1}-z^*=\big(1-2\eta\beta\,p_n(1-p_n)\big)(z_n-z^*).
 | 混杂因素 | confounder | 既与内容的好坏相关、又单独影响分数的因素，例如回答长度，见第 12.10.3 节 |
 | reward hacking（钻奖励的空子） | reward hacking | 任务没有完成，却靠奖励的漏洞得了分，见第 18.4 节。译名不统一，也译作奖励黑客、奖励作弊、奖励操纵 |
 | 监控器；检出率 | monitor; recall | 检出率指作弊的回答中被监控器抓住的比例，机器学习里一般叫召回率，见第 18.4 节 |
-| inoculation prompting（训练时言明允许钻空子）；不对齐 | inoculation prompting; misalignment | 训练时在 prompt 里写明允许钻空子，以免作弊的习惯扩散到别处；伪装对齐、破坏代码这类行为的统称，见第 18.4.5 节。inoculation prompting 有人译作免疫提示、接种提示 |
+| inoculation prompting（训练时言明允许钻空子）；不对齐 | inoculation prompting; misalignment | 训练时在 prompt 里写明允许钻空子，以免作弊的习惯扩散到别处；伪装对齐、破坏代码这类行为的统称，见第 18.4.5 节。inoculation prompting 有人译作免疫提示、接种提示；misalignment 也译作失调、错位 |
 | 课程学习；有对有错的组 | curriculum; mixed group | 由易到难地安排任务；既有成功又有失败的一组回答，见第 18.2 节 |
 | 熵奖励 | entropy bonus | 见第 18.3 节 |
-| 推理强度 | reasoning effort | 见第 16.8 节 |
+| 推理强度 | reasoning effort | 见第 16.8 节。也译作思考强度 |
 | 思维链 | chain of thought | 最终答案之前写出的推理文字，见第 16 章 |
 | 上下文压缩 | context compaction | 上下文快满时把历史写成摘要，再根据摘要接着做，见第 19.8.4 节 |
 | 外部记忆 | external memory | 分段读长材料时用的一段文字，长度固定，每读一段就改写一次，见第 19.8.5 节 |
@@ -12193,7 +12193,7 @@ z_{n+1}-z^*=\big(1-2\eta\beta\,p_n(1-p_n)\big)(z_n-z^*).
 | 并行思考 | parallel thinking | 在一条回答里同时写几条思路，再合并成小结，见第 19.9.3 节 |
 | 提示注入 | prompt injection | 夹带在网页、邮件等工具结果里、写给智能体的指令，见第 19.9.4 节。也译作提示词注入 |
 | 指令层级 | instruction hierarchy | 系统、用户和工具给出的指令冲突时，先听谁的，见第 19.9.4 节 |
-| harness（智能体的脚手架） | harness | 包在模型外面的整套运行程序，包括 prompt 模板、工具的名称和参数格式、上下文规则和停止条件，见第 19.9.2 节。译名不统一，也译作驾驭层、执行框架 |
+| harness（智能体的脚手架） | harness | 包在模型外面的整套运行程序，包括 prompt 模板、工具的名称和参数格式、上下文规则和停止条件，见第 19.9.2 节。译名不统一，也译作驾驭层、运行框架 |
 | 树状采样 | tree-structured sampling | 从同一个前缀分叉，各写各的后续，见第 19.6.1 节 |
 | 推理侧；训练侧 | sampler; learner | 训练系统中生成数据的机器和更新参数的机器，见第 20 章 |
 | 共置；分离部署 | co-located layout; disaggregated layout | 同一批机器轮流采样和更新；采样和更新各用一组机器，见第 20.12 节 |
