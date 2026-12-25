@@ -1,6 +1,7 @@
-"""Independent checks for Lemma 12.1, Section 12.9 and Exercises 12.6-12.7 (standard library only)."""
+"""Independent checks for Lemma 12.1, Sections 12.9-12.11 and Exercises 12.6-12.9 (standard library only)."""
 import json
 import math
+import statistics
 
 REF = (.5, .25, .25)
 HELP = (3.0, 2.0, 0.0)
@@ -51,6 +52,128 @@ def descend(cap, lam=0.0, step=5.0, n=4000):
     for _ in range(n):
         lam = max(0.0, lam + step * (dot(constrained(lam), HARM) - cap))
     return lam
+
+
+def cov(x, y):
+    mx, my = sum(x) / len(x), sum(y) / len(y)
+    return sum((a - mx) * (b - my) for a, b in zip(x, y)) / len(x)
+
+
+def unsure_rewards():
+    """Section 12.10: (12.26)-(12.29), Examples 12.6-12.7 and Exercise 12.8."""
+    out = {}
+    # (12.26): tilt a normal error numerically and average it.
+    sigma, beta = .8, .5
+    grid = [-12 + i * .001 for i in range(24001)]
+    w = [math.exp(-e * e / (2 * sigma ** 2) + e / beta) for e in grid]
+    near(sum(a * e for a, e in zip(w, grid)) / sum(w), sigma ** 2 / beta, "inflation of a normal error", 1e-6)
+
+    truth = (2, 1, 0)
+    models = ((2.0, 1.0, 2.9), (1.8, 1.2, .4), (2.2, .8, .6))
+    cols = list(zip(*models))
+    mean = [statistics.fmean(c) for c in cols]
+    sd = [statistics.pstdev(c) for c in cols]
+    near(sd[2], 1.134, "disagreement on y_C", 5e-4)
+    rows = {"truth": (truth, .009, 1.920), "model1": (models[0], .739, .505), "model2": (models[1], .026, 1.821),
+            "model3": (models[2], .019, 1.932), "mean": (mean, .104, 1.736),
+            "lcb": ([m - s for m, s in zip(mean, sd)], .016, 1.905), "min": ([min(c) for c in cols], .028, 1.883)}
+    for name, (r, pc, value) in rows.items():
+        p = tilt(REF, r, .5)
+        near(p[2], pc, f"Example 12.6, {name}: y_C", 5.1e-4)
+        near(dot(p, truth), value, f"Example 12.6, {name}: true reward", 5.1e-4)
+        out[f"ex12.6_{name}"] = (p[2], dot(p, truth))
+    for got, want in zip(rows["lcb"][0], (1.837, .837, .166)):
+        near(got, want, "lower confidence scores", 5.1e-4)
+    near(dot(REF, truth), 1.25, "true reward of the reference policy")
+
+    # (12.28): averaging parameters versus averaging scores for a smooth nonlinear score.
+    f = lambda a, b: math.tanh(a) * math.exp(b)
+    for h in (.1, .01):
+        pts = [(.3 + h * u, -.2 + h * v) for u, v in ((1, .4), (-.5, 1), (.2, -.9))]
+        gap = f(*(statistics.fmean(c) for c in zip(*pts))) - statistics.fmean(f(*q) for q in pts)
+        assert abs(gap) < 2 * h * h, "difference is second order in the distance"
+
+    # Example 12.7 and (12.29).
+    content, length = (0, 0, 2, 2), (1, 3, 3, 5)
+    score = [u + .5 * n for u, n in zip(content, length)]
+    assert score == [.5, 1.5, 3.5, 4.5]
+    slope = cov(score, length) / cov(length, length)
+    near(slope, 1.0, "naive slope")
+    near(slope, .5 + cov(content, length) / cov(length, length), "(12.29)")
+    left = [r - slope * n for r, n in zip(score, length)]
+    assert left == [-.5, -1.5, .5, -.5] and left[0] == left[3]
+    near(cov(left, length), 0, "naive deduction removes all correlation with length")
+    for i, j in ((0, 1), (2, 3)):
+        near((score[j] - score[i]) / (length[j] - length[i]), .5, "slope with content fixed")
+    assert [r - .5 * n for r, n in zip(score, length)] == [0, 0, 2, 2]
+    out["ex12.7_slope"] = slope
+
+    # Exercise 12.8: bisect for the coefficient at which y_C falls below y_B.
+    lo, hi = 0.0, 1.0
+    for _ in range(60):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if mean[2] - mid * sd[2] > mean[1] - mid * sd[1] else (lo, mid)
+    near(lo, .309, "Exercise 12.8", 5e-4)
+    out["exercise12.8"] = lo
+    return out
+
+
+def tradeoffs():
+    """Section 12.11: (12.30), Example 12.8 and Exercise 12.9."""
+    out = {}
+    odds = (7 / 3) ** 4
+    near(odds / (1 + odds), .967, "pooled preferences", 5e-4)
+    near(tilt((.5, .5), (math.log(7 / 3), 0), .25)[0], .967, "pooled preferences, direct", 5e-4)
+
+    r1, r2 = (3, 2, 0), (0, 2, 3)
+    p1, p2 = tilt(REF, r1), tilt(REF, r2)
+    exact = tilt(REF, [(a + b) / 2 for a, b in zip(r1, r2)])
+
+    def pool(ps, w):
+        q = [math.prod(p[i] ** a for p, a in zip(ps, w)) for i in range(len(ps[0]))]
+        return [v / sum(q) for v in q]
+    geo = pool((p1, p2), (.5, .5))
+    # Token by token: first token (R, D), then (D, STOP) after R.
+    def split(p):
+        root = p[0] + p[2]
+        return (root, 1 - root), (p[0] / root, p[2] / root)
+    (a1, b1), (a2, b2) = split(p1), split(p2)
+    near(a1[0], .848, "user 1 chooses R", 5e-4)
+    near(a2[0], .749, "user 2 chooses R", 5e-4)
+    root, after = pool((a1, a2), (.5, .5)), pool((b1, b2), (.5, .5))
+    token = (root[0] * after[0], root[1], root[0] * after[1])
+    near(root[0], .803, "token-level probability of R", 5e-4)
+    near(exact[0] + exact[2], .645, "exact probability of R", 5e-4)
+    table = ((p1, (.827, .152, .021, 2.786, .366)), (p2, (.068, .251, .681, .705, 2.546)),
+             (geo, (.430, .355, .215, 2.000, 1.355)), (token, (.535, .197, .268, 2.000, 1.197)))
+    for i, (p, want) in enumerate(table):
+        for g, w in zip((*p, dot(p, r1), dot(p, r2)), want):
+            near(g, w, f"Example 12.8, row {i + 1}", 5.1e-4)
+    for g, e in zip(geo, exact):
+        near(g, e, "geometric mean equals the optimum of the mixed reward")
+    near((p1[1] + p2[1]) / 2, .201, "random mixture", 5e-4)
+
+    value = lambda r: math.log(2 / 3 * math.exp(r[0]) + 1 / 3 * math.exp(r[2]))
+    near(value(r1), 2.619, "V_1(R)", 5e-4)
+    near(value(r2), 1.996, "V_2(R)", 5e-4)
+    near(value((1.5, 2, 1.5)), 1.5, "V_w(R)")
+    for w in (.1, .4, .8):  # Hoelder: V_w <= weighted average of the V_m
+        mixed = [w * a + (1 - w) * b for a, b in zip(r1, r2)]
+        assert value(mixed) <= w * value(r1) + (1 - w) * value(r2) + 1e-12
+
+    # Three rewards with unequal weights and another beta.
+    rs, ws = ((1, .2, -1), (0, 2, .5), (.3, -1, 1)), (.2, .5, .3)
+    mixed = [sum(a * r[i] for a, r in zip(ws, rs)) for i in range(3)]
+    for g, e in zip(pool([tilt(REF, r, .7) for r in rs], ws), tilt(REF, mixed, .7)):
+        near(g, e, "(12.30) in general")
+    # Exercise 12.9.
+    p = pool(((.8, .2), (.2, .8)), (.75, .25))
+    near(p[0], 2 / 3, "Exercise 12.9")
+    back = tilt((.5, .5), (.75 * math.log(4), .25 * math.log(4)))
+    near(back[0], p[0], "Exercise 12.9 from the rewards")
+    near(.75 * .8 + .25 * .2, .65, "Exercise 12.9 mixture")
+    out["ex12.8_exact"], out["ex12.8_token"], out["exercise12.9"] = exact, token, p[0]
+    return out
 
 
 def main() -> dict:
@@ -152,6 +275,8 @@ def main() -> dict:
     near(tilt((.1, .9), (gap, 0), b)[0], .5, "Exercise 12.7 half")
     near(gap, .847, "Exercise 12.7 penalty", 5e-4)
     out["ex12.7_beta"] = b
+    out.update(unsure_rewards())
+    out.update(tradeoffs())
     return out
 
 

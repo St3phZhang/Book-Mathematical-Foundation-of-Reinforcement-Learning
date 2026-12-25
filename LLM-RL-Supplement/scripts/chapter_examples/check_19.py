@@ -1,4 +1,4 @@
-"""Checks for Sections 19.3, 19.6.1, 19.8.5, 19.9.3, 19.9.4 and Exercises 19.6-19.7 (standard library only)."""
+"""Checks for Sections 19.3, 19.6.1, 19.8.4-19.8.6, 19.9.2-19.9.4 and Exercises 19.6-19.9 (standard library only)."""
 import json
 import math
 
@@ -47,6 +47,59 @@ def gae(r, v, lam, ends=()):
     return out
 
 
+def sigmoid(z):
+    return 1 / (1 + math.exp(-z))
+
+
+def game_gradient(p, q, payoff):
+    """Score-function gradient of each role; payoff[a][b] is the walker's score, a = y_A, b = block (0,1)."""
+    g_walker = g_blocker = total = 0.0
+    for a, pa in ((1, p), (0, 1 - p)):
+        for b, qb in ((1, q), (0, 1 - q)):
+            r = payoff[a][b]
+            total += pa * qb * r
+            g_walker += pa * qb * r * (a - p)
+            g_blocker += pa * qb * -r * (b - q)
+    return total, g_walker, g_blocker
+
+
+def respond(beta, history, rounds, start=(0.6, 0.8)):
+    """Repeated KL-regularized best responses to the latest opponent or to the average of all past ones."""
+    policies = [start]
+    sums = list(start)
+    for _ in range(rounds):
+        n = len(policies)
+        p, q = (sums[0] / n, sums[1] / n) if history else policies[-1]
+        # Best responses from the exponential reweighting of the two action scores.
+        up, down = math.exp((1 - 2 * q) / beta), math.exp((2 * q - 1) / beta)
+        left, right = math.exp((2 * p - 1) / beta), math.exp((1 - 2 * p) / beta)
+        policies.append((up / (up + down), left / (left + right)))
+        sums = [sums[0] + policies[-1][0], sums[1] + policies[-1][1]]
+    return policies
+
+
+def ascend(steps, eta, history=False):
+    """Simultaneous small gradient steps; returns 1/(p(1-p)) + 1/(q(1-q)) at the end."""
+    a, b = math.log(0.6 / 0.4), math.log(0.8 / 0.2)
+    sp = sq = 0.0
+    for n in range(1, steps + 1):
+        p, q = sigmoid(a), sigmoid(b)
+        sp, sq = sp + p, sq + q
+        po, qo = (sp / n, sq / n) if history else (p, q)
+        a, b = a - 2 * eta * p * (1 - p) * (2 * qo - 1), b + 2 * eta * q * (1 - q) * (2 * po - 1)
+    p, q = sigmoid(a), sigmoid(b)
+    return 1 / (p * (1 - p)) + 1 / (q * (1 - q))
+
+
+def memory(p, rho, chunks):
+    """Enumerate write/omit, survival at each rewrite, and the final guess; return J and dJ/d(alpha)."""
+    alive, lost = p, 0.0
+    for _ in range(chunks - 1):
+        alive, lost = alive * rho, lost + alive * (1 - rho)
+    recorded, omitted = alive + lost / 2, (1 - p) / 2
+    return recorded + omitted, recorded * (1 - p) - omitted * p
+
+
 def main():
     out = {}
     # Section 19.3: a fair two-way result cannot be predicted with loss below log 2.
@@ -72,6 +125,31 @@ def main():
     assert weight(0.95, 0.8, -1) < 1 < weight(0.1, 0.4, -1)
     out["teacher"] = [weight(0.1, 0.4, 0.2), weight(0.95, 0.8, 0.2)]
 
+    # Section 19.8.4: self-play between a walker and a blocker.
+    pennies = {1: {1: -1, 0: 1}, 0: {1: 1, 0: -1}}
+    u, g_a, g_x = game_gradient(0.6, 0.8, pennies)
+    close([u, g_a, g_x], [-0.12, -0.288, 0.064])
+    potential = lambda p, q: 1 / (p * (1 - p)) + 1 / (q * (1 - q))
+    close([potential(0.5, 0.5)], [8])
+    close([potential(0.6, 0.8)], [10.42], 5e-3)
+    p, q, h = 0.6, 0.8, 1e-6  # derivative of the potential along the gradient flow
+    dp, dq = p * (1 - p) * g_a, q * (1 - q) * g_x
+    close([(potential(p + h * dp, q + h * dq) - potential(p - h * dp, q - h * dq)) / (2 * h)], [0], 1e-6)
+    grown = ascend(400, 1)
+    assert 76.5 < grown < 78 and ascend(400, 1, history=True) > grown
+    last, mean = respond(0.5, False, 1000), respond(0.5, True, 1000)
+    shown = {
+        1: (0.083, 0.690, 0.083, 0.690), 2: (0.179, 0.034, 0.123, 0.220), 3: (0.976, 0.071, 0.364, 0.136),
+        4: (0.969, 0.978, 0.577, 0.160), 5: (0.021, 0.977, 0.688, 0.231),
+        100: (0.979, 0.979, 0.507, 0.475), 101: (0.021, 0.979, 0.507, 0.475),
+        1000: (0.979, 0.979, 0.497, 0.500),
+    }
+    for k, row in shown.items():
+        close(last[k] + mean[k], row, 5.1e-4)
+    amplitude = 2 * last[-1][0] - 1
+    close([amplitude, math.tanh(amplitude / 0.5)], [0.958, amplitude], 6e-4)
+    out["self_play"] = {"gradient": [g_a, g_x], "mean_1000": mean[1000]}
+
     # Section 19.8.5: counting segments instead of trajectories.
     segments = [1, 1, 1, 0]
     close([s - sum(segments) / 4 for s in segments], [0.25, 0.25, 0.25, -0.75])
@@ -94,6 +172,21 @@ def main():
     slope_full = gae([-COST, 0, 2], v, lam)[0] - full[0]
     slope_approx = lam * (gae([-COST, 2, 2], v, lam, ends=(1,))[0] - copied[0])
     close([slope_full, slope_approx], [0.25, 0.25])
+
+    # Section 19.8.6: writing a memory after the first of two chunks.
+    value, slope = memory(0.4, 0.9, 2)
+    close([value, slope, 0.4 * 0.95 * 0.6 - 0.3 * 0.4], [0.68, 0.108, 0.108])
+    close([(memory(0.4, 0.9 + 1e-6, 2)[0] - memory(0.4, 0.9 - 1e-6, 2)[0]) / 2e-6 * 0.09], [0.018], 1e-8)
+    close([0.9 + 0.1 / 2, 0.1 / 2, 0.95 - value, 0.5 - value], [0.95, 0.05, 0.27, -0.18])
+    close([0.99 ** 99], [0.37], 5e-3)
+    close([0.9 ** 99 / 1e-5], [3], 0.06)
+    out["memory"] = [value, slope]
+
+    # Section 19.9.2: how many parallel lines of thought to open.
+    reward = {n: 1 - 0.5 ** n - 0.0002 * (200 + 400 * n) for n in range(1, 9)}
+    assert max(reward, key=reward.get) == 3
+    close([0.5 ** n for n in (1, 2, 3, 4)] + [0.0002 * 400], [0.5, 0.25, 0.125, 0.0625, 0.08])
+    out["parallel"] = reward[3]
 
     # Section 19.9.3: a shortcut that fits one harness against a general method.
     close([(1 + 0) / 2, (0.8 + 0.8) / 2], [0.5, 0.8])
@@ -121,6 +214,15 @@ def main():
     close(gae([-COST, 0, 0], bad, 0), [0, -0.2, -0.5])
     assert abs(gae([-COST, 0, 0], bad, lam, ends=(1,))[1] - table["cut"][0][1]) < 1e-12
     out["ex7"] = gae([-COST, 0, 0], bad, lam)
+
+    # Exercise 19.8: a shortcut worth two points.
+    shortcut = {1: {1: -1, 0: 2}, 0: {1: 1, 0: -1}}
+    close(game_gradient(0.5, 0.5, shortcut), [0.25, 0.125, 0.125])
+    close(game_gradient(0.4, 0.6, shortcut), [0.2, 0, 0])
+
+    # Exercise 19.9.
+    close([0.9 ** 10, *memory(0.4, 0.9, 11), 0.99 ** 10, *memory(0.4, 0.99, 11)],
+          [0.349, 0.570, 0.042, 0.904, 0.681, 0.109], 5.1e-4)
     return out
 
 

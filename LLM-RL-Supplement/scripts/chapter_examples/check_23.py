@@ -1,4 +1,4 @@
-"""Checks for Section 23.6 (training-compute curves) and Exercise 23.8. Standard library only."""
+"""Checks for Section 23.6 (training-compute curves, convergence) and Exercises 23.6-23.10. Standard library only."""
 import itertools
 import json
 import math
@@ -112,6 +112,132 @@ def feasible(last, truth=(0.8, 1.0, 3.0), tol=0.01, na=200, nb=50):
     return min(ceilings), max(ceilings), min(preds), max(preds)
 
 
+# ---- Sections 23.6.5-23.6.6: discrete updates on independent logits ----
+def ascend(theta, rewards, eta, steps, ref=None, beta=0.0):
+    """Yield the policy before each exact update; the gradient is summed over responses."""
+    theta = list(theta)
+    for _ in range(steps + 1):
+        p = softmax(theta)
+        yield p
+        f = [r - (beta * math.log(a / b) if ref else 0.0) for r, a, b in zip(rewards, p, ref or p)]
+        g = [sum(p[y] * f[y] * ((1.0 if y == i else 0.0) - p[i]) for y in range(len(p))) for i in range(len(p))]
+        theta = [x + eta * v for x, v in zip(theta, g)]
+
+
+def logits(p):
+    return [math.log(x) for x in p]
+
+
+def convergence():
+    out = {}
+    # Example 23.6
+    table = {0.5: (1, 0.0051, 0.00050, 0.000050), 0.1: (8, 0.0055, 0.00051, 0.000050),
+             0.01: (56, 0.0119, 0.00053, 0.000050), 0.001: (510, 0.9988, 0.00103, 0.000053)}
+    for p0, (hit, a, b, c) in table.items():
+        path = [p for p in ascend(logits((p0, 1 - p0)), (1, 0), 1.0, 10000)]
+        assert next(n for n, p in enumerate(path) if p[0] > 0.5) == hit, "first step above one half"
+        for n, w, tol in ((100, a, 5.1e-5), (1000, b, 5.1e-6), (10000, c, 5.1e-7)):
+            assert close(path[n][1], w, tol), "table of Example 23.6"
+        assert all(u[0] < v[0] for u, v in zip(path, path[1:])), "monotone"
+        out[f"ex23.6_{p0}"] = [hit] + [path[n][1] for n in (100, 1000, 10000)]
+    for gap, eta in ((0.3, 2.0), (1.0, 0.5)):  # (23.13)
+        p = list(ascend((0, 0), (1 + gap, 1), eta, 20000))[-1]
+        assert close(p[1] * 2 * eta * gap * 20000, 1, 0.01), "1-p ~ 1/(2 eta gap n)"
+    # The estimate -G(z0)/(2 eta gap) of the steps to one half, with a small learning rate
+    z0 = math.log(0.01 / 0.99)
+    est = -(2 * z0 + math.exp(z0) - math.exp(-z0)) / (2 * 0.02)
+    hit = next(n for n, p in enumerate(ascend(logits((0.01, 0.99)), (1, 0), 0.02, 4000)) if p[0] > 0.5)
+    assert close(hit / est, 1, 0.01), "steps to one half"
+
+    # Theorem 23.1: monotone flow, correct limit and the stated bound, including ties
+    for r, p0 in (((1, 0.9, 0.1), (0.05, 0.05, 0.9)), ((1, 1, 0.5, 0), (0.02, 0.05, 0.6, 0.33))):
+        m, best, dt = sum(x == max(r) for x in r), max(r), 0.02
+        path = list(ascend(logits(p0), r, dt, 60000))
+        js = [sum(a * b for a, b in zip(p, r)) for p in path]
+        assert all(v >= u - 1e-13 for u, v in zip(js, js[1:])) and best - js[-1] < 0.01, "monotone, optimal limit"
+        c2 = min(sum(a for a, x in zip(p, r) if x == best) ** 2 / m for p in path)
+        assert all(best - j <= 1.01 / (c2 * dt * n) for n, j in enumerate(js) if n), "1/(c^2 t) bound"
+
+    # Bad start of Mei et al.
+    path = list(ascend(logits((0.01, 0.05, 0.94)), (1, 0.9, 0.1), 0.4, 8000))
+    low = min(p[0] for p in path)
+    hit = next(n for n, p in enumerate(path) if p[0] > 0.5)
+    assert close(low, 0.0038, 5e-5) and hit == 7525, "bad start"
+    out["bad_start"] = [low, hit]
+
+    # Sampled updates without a baseline: probability that the better response is never sampled
+    for eta, n, want, tol in ((0.1, 100, 6e-8, 1e-9), (5.0, 10000, 0.26, 5e-3)):
+        theta, prob, half = [0.0, 0.0], 1.0, None
+        for k in range(n):
+            p = softmax(theta)
+            prob *= p[1]
+            theta = [theta[0] - eta * p[0], theta[1] + eta * (1 - p[1])]
+            if k == n // 10 - 1:
+                half = prob
+        assert close(prob, want, tol), "never sampled"
+        if eta == 5.0:
+            assert close(math.log10(half / prob), 0.1, 0.005), "power n^(-1/(2 eta R_2))"
+        out[f"never_sampled_{eta}"] = prob
+
+    # Shared parameter (23.14) and Exercise 23.10
+    def shared(theta, a=2.0):
+        p = softmax((theta, -theta, 0))
+        return p, a * p[0] + p[1]
+
+    def climb(theta, a, steps=40000, lr=0.1, h=1e-6):
+        for _ in range(steps):
+            theta += lr * (shared(theta + h, a)[1] - shared(theta - h, a)[1]) / (2 * h)
+        return shared(theta, a)[1]
+    for x, pi in ((0.5, (0.143, 0.571, 0.286)), (0.3, (0.065, 0.719, 0.216))):
+        assert all(close(g, w, 5.1e-4) for g, w in zip(shared(math.log(x))[0], pi)), "starting policies"
+    assert close(shared(math.log(0.3))[1], 0.849, 5e-4), "starting reward"
+    assert climb(math.log(0.5), 2) > 1.99 and close(climb(math.log(0.3), 2), 1, 0.01), "two end points"
+    free = list(ascend(logits(shared(math.log(0.3))[0]), (2, 1, 0), 0.4, 20000))[-1]
+    assert free[0] > 0.99, "independent logits reach the optimum from the same start"
+    for a, want in ((2, (math.sqrt(3) - 1) / 2), (3, (math.sqrt(7) - 2) / 3)):
+        lo, hi = 0.01, 1.0  # J decreases to the left of the minimum and increases to its right
+        for _ in range(200):
+            u, v = lo + (hi - lo) / 3, hi - (hi - lo) / 3
+            lo, hi = (u, hi) if shared(math.log(u), a)[1] > shared(math.log(v), a)[1] else (lo, v)
+        assert close(lo, want, 1e-6), "dividing point"
+        out[f"dividing_point_{a}"] = lo
+    assert close(climb(math.log(0.2), 3), 1, 0.01) and climb(math.log(0.23), 3) > 2.98, "Exercise 23.10"
+    x = (-(1000 - 1) + math.sqrt(999 ** 2 + 1000)) / 1000
+    assert close(2 * 1000 * x, 1, 0.01), "x_a ~ 1/(2a)"
+
+    # KL penalty: exact recursion (23.15), geometric bound, and the rate in Figure 22.2
+    ref, r, beta, eta = (0.3, 0.7), (1.0, 0.0), 0.5, 0.8
+    star = math.log(0.3 / 0.7) + 1 / beta
+    path = list(ascend(logits((0.05, 0.95)), r, eta, 400, ref, beta))
+    z = [math.log(p[0] / p[1]) for p in path]
+    m = min(p[0] * p[1] for p in (path[0], softmax((star, 0))))
+    for n in range(20):
+        assert close(z[n + 1] - star, (1 - 2 * eta * beta * path[n][0] * path[n][1]) * (z[n] - star), 1e-9), "(23.15)"
+    assert all(abs(v - star) <= (1 - 2 * eta * beta * m) ** n * abs(z[0] - star) + 1e-9 for n, v in enumerate(z))
+    q = (0.5, 0.25, 0.25)
+    w = [a * math.exp(b) for a, b in zip(q, (2, 1, 0))]
+    opt = [v / sum(w) for v in w]
+    path = list(ascend(logits(q), (2, 1, 0), 0.3, 700, q, 1.0))
+    err = [sum(abs(a - b) for a, b in zip(p, opt)) for p in path]
+    rate = (err[700] / err[300]) ** (1 / 400)
+    assert close(rate, 0.978, 6e-4), "linear rate of the Chapter 22 experiment"
+    out["ch22_rate"] = rate
+
+    # Q&A: end point and exponent for two penalties
+    for beta, p_star, expo in ((1.0, 0.731, 0.39), (0.2, 0.993, 0.0027)):
+        s = softmax((1 / beta, 0))[0]
+        assert close(s, p_star, 5e-4) and close(2 * beta * s * (1 - s), expo, 0.0035 if beta == 1 else 5e-5)
+    # Exercise 23.9
+    hits, targets = [], [0.99, 0.999]
+    for n, p in enumerate(ascend((0, 0), (0.5, 0), 0.1, 10300)):
+        if targets and p[0] >= targets[0]:
+            hits.append(n)
+            targets.pop(0)
+    assert abs(hits[0] - 1082) <= 3 and abs(hits[1] - hits[0] - 9046) <= 5, "Exercise 23.9"
+    out["exercise_23_9"] = hits
+    return out
+
+
 def main() -> dict:
     out = {}
     # opening of 23.6: two constructed curves
@@ -134,7 +260,7 @@ def main() -> dict:
         assert close(dj, (1 - j) ** 2 * (pi[0] ** 2 + pi[1] ** 2 + j * j), 1e-7), "general speed (23.5)"
     for j, v in ((0.1, 0.01215), (0.5, 0.09375), (0.9, 0.01215), (0.99, 0.000147)):
         g = velocity(start(j))
-        assert close(sum(z * z for z in g), v, 5e-7), "speeds in Example 23.3"
+        assert close(sum(z * z for z in g), v, 5e-7), "speeds in Example 23.4"
     t5, t9, t99 = hitting_times(0.1, (0.5, 0.9, 0.99))
     assert close(t5, 8.86, 0.01), "0.1 to 0.5"
     assert close(t9 - t5, 8.86, 0.01), "0.5 to 0.9"
@@ -160,12 +286,12 @@ def main() -> dict:
     xn = bisect(lambda c: curve(c, a1, b, m1, r0) - curve(c, a2, b, m2, r0), 0.01, 1e4)
     assert close(xb, xn, 1e-6), "crossing formula (23.10)"
 
-    # Example 23.4: two parameter sets agree early, differ late
+    # Example 23.5: two parameter sets agree early, differ late
     s1, s2 = (0.65, 1.2, 2.0), (1.0, 0.9, 4.75)
     e1 = [curve(c, *s1) for c in (1, 2, 4, 100)]
     e2 = [curve(c, *s2) for c in (1, 2, 4, 100)]
     for got, want in ((e1, (0.197, 0.325, 0.453, 0.644)), (e2, (0.197, 0.315, 0.461, 0.939))):
-        assert all(close(g, w, 5.1e-4) for g, w in zip(got, want)), "table of Example 23.4"
+        assert all(close(g, w, 5.1e-4) for g, w in zip(got, want)), "table of Example 23.5"
     tr = [curve(c, 0.8, 1, 3) for c in (1, 2, 4, 100)]
     assert all(close(g, w, 5.1e-4) for g, w in zip(tr, (0.2, 0.32, 0.457, 0.777)))
     assert max(abs(e[i] - tr[i]) for e in (e1, e2) for i in range(3)) <= 0.01
@@ -225,6 +351,7 @@ def main() -> dict:
                 for i in range(3):
                     total[i] += weight * (((c - m) / sd) if sd else 0.0) * score[y][i] / 3
     assert all(close(x, 0, 1e-12) for x in total), "random rewards: zero expected update at the sampling policy"
+    out.update(convergence())
     return out
 
 

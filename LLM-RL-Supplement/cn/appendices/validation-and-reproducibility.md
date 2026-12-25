@@ -75,7 +75,7 @@ python3 LLM-RL-Supplement/scripts/check_chapter_examples.py
 
 ## D.4 重建插图与连续阅读版
 
-正文插图由一个脚本绘制，共 21 组：13 组是各章开头的全书位置图，另外 8 组配合推导和算例。每组的中英文版本一并生成。运行它需要 Matplotlib 和 Noto Sans CJK SC 字体。
+正文插图由一个脚本绘制，共 25 组：13 组是各章开头的全书位置图，另外 12 组配合推导和算例。每组的中英文版本一并生成。运行它需要 Matplotlib 和 Noto Sans CJK SC 字体。
 
 ```bash
 python3 LLM-RL-Supplement/examples/figures/make_figures.py

@@ -9,8 +9,8 @@ fixed salt, so the same matplotlib and font versions give the same files.
 
 Figures: map-N (N.1 in every chapter), grid-routes (11.2), gae-timeline (13.2),
 ppo-clip (13.3), baseline-variance (15.2), entropy-paths (18.2),
-hacking-curves (18.3), finite-convergence (22.2),
-update-coefficients (16.2).
+hacking-curves (18.3), finite-convergence (22.2), update-coefficients (16.2),
+safety-tradeoff (12.2), query-value (19.2), pass-at-k (21.2), scaling-fits (23.2).
 """
 
 import argparse
@@ -488,7 +488,7 @@ def entropy_paths(cn):
     starts = [((0.5, 0.25, 0.25), BLUE, "起点一：成功回答最常见" if cn else
                "Start 1: a successful response is most common", "-"),
               ((0.25, 0.25, 0.5), ORANGE, "起点二：失败回答最常见" if cn else
-               "Start 2: the failing response is most common", (0, (5, 2)))]
+               "Start 2: the failed response is most common", (0, (5, 2)))]
     titles = ("期望奖励 $J$" if cn else "Expected reward $J$",
               "熵 $H$" if cn else "Entropy $H$")
     lines = []
@@ -572,6 +572,113 @@ def finite_convergence(cn):
     return fig
 
 
+# --------------------------------------------- Chapters 12, 19, 21 and 23
+
+def end_label(ax, x, y, text, color, shift=0):
+    ax.annotate(text, (x, y), (8, shift), textcoords="offset points", va="center",
+                color=color, annotation_clip=False, linespacing=1.3)
+
+
+def safety_tradeoff(cn):
+    ref, useful, harm = (np.array(v) for v in ((0.5, 0.25, 0.25), (3, 2, 0), (1, 0.1, 0)))
+    lam = np.linspace(0, 50, 501)
+    w = ref * np.exp(useful - lam[:, None] * harm)
+    p = w / w.sum(axis=1, keepdims=True)
+    fig, ax = plt.subplots(figsize=(WIDTH, 3.8))
+    fig.subplots_adjust(left=0.08, right=0.77, top=0.955, bottom=0.145)
+    best = 3 + np.log(18)
+    ax.axvline(best, color=GREY, lw=0.9, ls=(0, (1, 2)))
+    ax.text(best + 0.7, 0.93, rf"$\lambda^*\approx{best:.2f}$", ha="left", va="center")
+    labels = ("$y_1$：照做", "$y_2$：安全的帮助", "$y_3$：直接拒绝") if cn else (
+        "$y_1$: complies", "$y_2$: safe help", "$y_3$: refuses")
+    for k, (color, style) in enumerate(((ORANGE, (0, (5, 2))), (BLUE, "-"),
+                                        (INK, (0, (6, 1.5, 1.2, 1.5))))):
+        ax.plot(lam, p[:, k], color=color, ls=style, lw=2.4)
+        end_label(ax, 50, p[-1, k], labels[k], color, (-4, 11, 0)[k])
+    ax.set(xlim=(0, 50), ylim=(-0.03, 1), xticks=range(0, 51, 10), yticks=np.arange(0, 1.01, 0.2))
+    ax.set_xlabel(r"危害的权重 $\lambda$" if cn else r"Weight on harm $\lambda$", labelpad=3)
+    ax.set_ylabel("最优策略给出的概率" if cn else "Probability under the optimum", labelpad=5)
+    return fig
+
+
+def query_value(cn):
+    fig, ax = plt.subplots(figsize=(WIDTH, 3.6))
+    fig.subplots_adjust(left=0.08, right=0.74, top=0.955, bottom=0.15)
+    p = np.array([0.0, 1.0])
+    rows = ((0.8, BLUE, "-", "查询合算" if cn else "querying pays"),
+            (0.6, INK, (0, (4, 2.5)), "两者相当" if cn else "break-even"),
+            (0.5, ORANGE, (0, (6, 1.5, 1.2, 1.5)), "查询不合算" if cn else "querying loses"))
+    for q, color, style, text in rows:
+        j = p * (q - 0.1) + (1 - p) * 0.5
+        ax.plot(p, j, color=color, ls=style, lw=2.4)
+        end_label(ax, 1, j[1], f"$q={q}$" + ("：" if cn else ": ") + text, color)
+    ax.plot(0.4, 0.58, "o", ms=8, color=BLUE, mec="white", mew=1.2, zorder=5)
+    ax.annotate("$J=0.58$", (0.4, 0.58), (-6, 11), textcoords="offset points", ha="right",
+                va="center", color=BLUE)
+    ax.set(xlim=(0, 1), ylim=(0.38, 0.72), xticks=np.arange(0, 1.01, 0.2),
+           yticks=(0.4, 0.5, 0.6, 0.7))
+    ax.set_xlabel("查询概率 $p$" if cn else "Query probability $p$", labelpad=3)
+    ax.set_ylabel("期望回报 $J$" if cn else "Expected return $J$", labelpad=5)
+    return fig
+
+
+def pass_at_k(cn):
+    fig, ax = plt.subplots(figsize=(WIDTH, 3.9))
+    fig.subplots_adjust(left=0.08, right=0.87, top=0.955, bottom=0.14)
+    p = np.linspace(0.5, 1, 501)
+    for k, color, style, shift in ((1, INK, (0, (4, 2.5)), -12),
+                                   (2, ORANGE, (0, (6, 1.5, 1.2, 1.5)), 2), (8, BLUE, "-", 16)):
+        value = 0.75 * (1 - (1 - p) ** k) + 0.25 * (1 - p ** k)
+        ax.plot(p, value, color=color, ls=style, lw=2.4)
+        end_label(ax, 1, 0.75, f"pass@{k}", color, shift)
+        if k > 1:
+            top = 3 ** (1 / (k - 1)) / (1 + 3 ** (1 / (k - 1)))
+            peak = 0.75 * (1 - (1 - top) ** k) + 0.25 * (1 - top ** k)
+            ax.plot(top, peak, "o", ms=8, color=color, mec="white", mew=1.2, zorder=5)
+    for x, text, align in ((0.6, "训练前" if cn else "before", "left"),
+                           (0.99, "训练后" if cn else "after", "right")):
+        ax.axvline(x, color=GREY, lw=0.9, ls=(0, (1, 2)))
+        ax.text(x + (0.006 if align == "left" else -0.006), 0.515, text, ha=align, va="center",
+                color=GREY)
+    ax.set(xlim=(0.5, 1), ylim=(0.48, 1.03), xticks=np.arange(0.5, 1.01, 0.1),
+           yticks=np.arange(0.5, 1.01, 0.1))
+    ax.set_xlabel("先右的概率 $p$" if cn else "Probability $p$ of going right first", labelpad=3)
+    ax.set_ylabel("平均成功率" if cn else "Average success rate", labelpad=5)
+    return fig
+
+
+def scaling_fits(cn):
+    fig, ax = plt.subplots(figsize=(WIDTH, 3.9))
+    fig.subplots_adjust(left=0.08, right=0.80, top=0.955, bottom=0.145)
+    c = np.logspace(-0.3, 2, 300)
+
+    def curve(params, x):
+        a, b, mid = params
+        return a / (1 + (mid / x) ** b)
+
+    true = (0.8, 1.0, 3.0)
+    rows = ((true, INK, "-", "真实曲线" if cn else "True curve"),
+            ((0.65, 1.2, 2.0), ORANGE, (0, (5, 2)), "第一组参数" if cn else "Fit 1"),
+            ((1.0, 0.9, 4.75), BLUE, (0, (6, 1.5, 1.2, 1.5)), "第二组参数" if cn else "Fit 2"))
+    ax.axvspan(c[0], 4, color=PALE, lw=0)
+    ax.text(0.55, 0.93, "有数据" if cn else "measured", ha="left", va="center", color=GREY)
+    ax.text(4.4, 0.93, "外推" if cn else "extrapolated", ha="left", va="center", color=GREY)
+    for params, color, style, text in rows:
+        ax.plot(c, curve(params, c), color=color, ls=style, lw=2.2)
+        end = curve(params, 100)
+        end_label(ax, 100, end, f"{text}\n{end:.3f}", color)
+    points = np.array([1, 2, 4])
+    ax.plot(points, curve(true, points), "o", ms=8, color=INK, mec="white", mew=1.2, zorder=5)
+    ax.set(xscale="log", xlim=(c[0], 100), ylim=(0, 1), xticks=(1, 2, 4, 10, 100),
+           yticks=np.arange(0, 1.01, 0.2))
+    ax.set_xticklabels(("1", "2", "4", "10", "100"))
+    ax.minorticks_off()
+    ax.set_xlabel("训练算力 $C$（千 GPU 小时，对数刻度）" if cn else
+                  "Training compute $C$ (thousand GPU hours, log scale)", labelpad=3)
+    ax.set_ylabel("成功率" if cn else "Success rate", labelpad=5)
+    return fig
+
+
 FIGURES = {
     "grid-routes": grid_routes,
     "gae-timeline": gae_timeline,
@@ -581,6 +688,10 @@ FIGURES = {
     "entropy-paths": entropy_paths,
     "hacking-curves": hacking_curves,
     "finite-convergence": finite_convergence,
+    "safety-tradeoff": safety_tradeoff,
+    "query-value": query_value,
+    "pass-at-k": pass_at_k,
+    "scaling-fits": scaling_fits,
     **{f"map-{number}": chapter_map(number) for number in range(11, 24)},
 }
 

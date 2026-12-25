@@ -1,4 +1,4 @@
-"""Checks for Section 17.3.5, Theorem 17.1, Section 17.7 and Exercise 17.5 (standard library only)."""
+"""Checks for Sections 17.3.5, 17.4.1, 17.5, 17.7, Theorem 17.1 and Exercises 17.5-17.6 (standard library only)."""
 import itertools
 import json
 import math
@@ -63,6 +63,45 @@ def shaped_returns(gamma=0.9):
     return vs["s"] - v["s"]
 
 
+def token_rewards(reference, model):
+    """beta = 1 log ratios of next-token probabilities, computed from response probabilities."""
+    def mass(q, prefix):
+        return sum(v for y, v in q.items() if y[:len(prefix)] == prefix)
+    return {y: [math.log(mass(model, y[:t + 1]) / mass(model, y[:t])
+                         / (mass(reference, y[:t + 1]) / mass(reference, y[:t])))
+                for t in range(len(y))] for y in reference}
+
+
+def implicit_rewards():
+    """Sections 17.4.1 and 17.5, and Exercise 17.6."""
+    rds, drs, rs = ("R", "D", "STOP"), ("D", "R", "STOP"), ("R", "STOP")
+    ref = {rds: 0.5, drs: 0.25, rs: 0.25}
+    model = {rds: 0.6, drs: 0.3, rs: 0.1}
+    r = token_rewards(ref, model)
+    want = {rds: (-0.069, 0.251, 0.0), drs: (0.182, 0.0, 0.0), rs: (-0.069, -0.847)}
+    for y in ref:
+        for g, w in zip(r[y], want[y], strict=True):
+            near(g, w, 6e-4, "token reward")
+        near(sum(r[y]), math.log(model[y] / ref[y]), 1e-12, "sum of token rewards")
+        # (17.13): the prefix score is a soft average over continuations of the reference model.
+        for t in range(len(y) + 1):
+            matching = [z for z in ref if z[:t] == y[:t]]
+            total = sum(ref[z] for z in matching)
+            soft = sum(ref[z] / total * math.exp(sum(r[z])) for z in matching)
+            near(math.log(soft), sum(r[y][:t]), 1e-12, "prefix score")
+        # A zero terminal potential makes the shaping rewards of every response sum to zero.
+        near(sum(r[y]) - math.log(model[y] / ref[y]), 0.0, 1e-12, "zero terminal potential")
+    near(2 / 3 * 1.2 + 1 / 3 * 0.4, 0.933, 5e-4, "average after R")
+
+    r = token_rewards(ref, {rds: 0.45, drs: 0.45, rs: 0.10})
+    for g, w in zip(r[rds] + r[drs], (-0.310, 0.205, 0.0, 0.588, 0.0, 0.0), strict=True):
+        near(g, w, 6e-4, "Exercise 17.6(a)")
+    returns = [success + sum(r[y]) for y, success in ((rds, 1), (drs, 1), (rs, 0))]
+    for g, w in zip(returns, (0.895, 1.588, -0.916), strict=True):
+        near(g, w, 6e-4, "Exercise 17.6(b)")
+    return returns
+
+
 def main():
     out = {}
     avg = [average(RUBRIC[k]) for k in "ABC"]
@@ -114,6 +153,7 @@ def main():
     near(gain_strong / gain_weak, 0.2, 1e-9, "share of real gain")
     out["weak_strong"] = (mean(p, weak), mean(p, strong))
 
+    out["implicit_returns"] = implicit_rewards()
     out["shaping_shift"] = shaped_returns()
     near(out["shaping_shift"], 2.0, 1e-12, "shaped value at the start")
 

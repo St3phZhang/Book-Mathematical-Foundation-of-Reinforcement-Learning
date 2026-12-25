@@ -79,7 +79,7 @@ The previous two sections changed the target, the feedback type, or the response
 
 ### F.3.1 A cycle of three responses
 
-Three annotators compare three responses that all reach the target. Response $`y_1`$ gives only the commands `R D STOP`, $`y_2`$ adds one sentence of reasoning, and $`y_3`$ explains every action. The first annotator likes short answers and ranks $`y_1\succ y_2\succ y_3`$. The second wants a reason but finds the full explanation too long, and ranks $`y_2\succ y_3\succ y_1`$. The third wants either the full explanation or nothing but the commands, and ranks $`y_3\succ y_1\succ y_2`$. Each ranking is consistent. If one annotator is chosen at random for each comparison, however, the result is a cycle:
+Three annotators compare three responses that all reach the goal. Response $`y_1`$ gives only the commands `R D STOP`, $`y_2`$ adds one sentence of reasoning, and $`y_3`$ explains every action. The first annotator likes short answers and ranks $`y_1\succ y_2\succ y_3`$. The second wants a reason but finds the full explanation too long, and ranks $`y_2\succ y_3\succ y_1`$. The third wants either the full explanation or nothing but the commands, and ranks $`y_3\succ y_1\succ y_2`$. Each ranking is consistent. If one annotator is chosen at random for each comparison, however, the result is a cycle:
 
 ```math
 P(y_1\succ y_2)=P(y_2\succ y_3)=P(y_3\succ y_1)=\frac23.
@@ -205,6 +205,8 @@ How do we find the equilibrium? The most direct idea is to respond repeatedly: t
 With $`\eta_t=2/(\beta(t+2))`$ for $`t=0,1,\ldots`$, they prove that $`D_{\mathrm{KL}}(\pi^*\|\pi_t)`$ decreases to zero at the rate $`1/t`$ [5]. In the example with $`\beta=0.05`$, one thousand steps give $`(0.367,0.263,0.370)`$, which differs from the equilibrium in the table by at most 0.001.
 
 For a language model, the responses cannot be enumerated. Instead, the current policy and the mixture policy each write a response, a pairwise preference model gives the win rate, and the win rate minus $`1/2`$, less the KL penalty, serves as the reward in a policy gradient. Munos et al. compared such methods on the TL;DR summarization task with T5X-L policies, using PaLM 2 Large as the judge. The opponent was a geometric mixture of the current policy and the reference policy. When the exponent of the reference was between 0.125 and 0.375, the results were better than playing directly against oneself and better than always playing against the reference [5].
+
+The paired comparisons within a group in Section 15.4.3 belong to the same game. With the win rate within the group as the reward, RLOO improves the win rate against the frozen current policy. Without a KL penalty, the update is zero at the equilibrium but may circle around it; Exercise 15.7 finds where the updates stop once the penalty is added.
 
 ## F.4 Questions and answers
 

@@ -11,6 +11,8 @@
 | KL 正则化策略优化 | 标量奖励 | 期望奖励减去 KL | 参考策略支持集及奖励／KL 的相对尺度 | [12](../chapters/12-reward-and-kl.md) |
 | Soft Bellman 方程 | 逐步奖励 | 参考分布加权的 log-sum-exp | 充分状态、终止与折扣 | [12](../chapters/12-reward-and-kl.md) |
 | 带安全约束的 RLHF（Safe RLHF） | 有用性与危害各自的比较，以及回答是否有害的标签 | 奖励取 $`R-\lambda C`$，平均危害超过上限时增大 $`\lambda`$，有余地时减小 | 约束的是平均危害，个别回答仍可能越线；代价的零点要靠标签确定 | [12.9.1](../chapters/12-reward-and-kl.md) |
+| 保守奖励 | 几个奖励模型各自的打分 | 从平均分中扣除模型之间的分歧，或直接取最低分 | 只能发现各模型不同的错误，共同的偏差（例如偏爱长回答）要另外测量；少见的好回答也会被扣分 | [12.10.2](../chapters/12-reward-and-kl.md) |
+| 策略组合 | 每种偏好各有一个奖励 | 对各自的最优策略取加权几何平均再归一化，换一组权重不必重新训练 | 各奖励共用同一个参考策略和 $`\beta`$；逐 token 组合和参数插值（Rewarded soups）都是近似 | [12.11](../chapters/12-reward-and-kl.md) |
 | GAE | 奖励与价值预测 | TD 残差的加权和 | 自举误差、$`\lambda`$ 与终止条件 | [13](../chapters/13-ppo-rlhf.md) |
 | TRPO | 优势 | 信赖域内的替代目标优化 | KL 方向与近似约束 | [13](../chapters/13-ppo-rlhf.md) |
 | PPO | 优势 | 按优势符号处理的局部比率裁剪 | 旧状态分布；裁剪不会硬性限制 KL | [13](../chapters/13-ppo-rlhf.md) |
@@ -21,6 +23,7 @@
 | RLOO | 同一输入的多个回报 | 留一基线 | 条件独立性、组大小与采样快照 | [15](../chapters/15-reinforce-rloo-grpo.md) |
 | GRPO | 组内回报 | 标准化组系数与裁剪 | 难度／长度加权、恒定奖励组及 KL | [15](../chapters/15-reinforce-rloo-grpo.md) |
 | GDPO | 同一组回答的多个奖励 | 各奖励分别在组内标准化，再按权重相加 | 每个奖励的实际权重随组变化，优化的不再是固定的加权和 | [15.5.3](../chapters/15-reinforce-rloo-grpo.md) |
+| 组内两两比较 | 同组回答相互比较的胜负 | 以组内胜率作奖励，再减去组均值 | 提高的是对冻结的当前策略的胜率；组均值恒为 $`1/2`$，看不出进步；偏好出现循环时，更新可能绕着均衡打转 | [15.4.3](../chapters/15-reinforce-rloo-grpo.md) |
 | 归一化分析（Dr. GRPO 案例） | 组内回报 | 去掉长度和组内标准差归一化 | 包含自身样本的均值带来的缩放，以及裁剪，仍需考虑 | [16](../chapters/16-stable-reasoning-optimization.md) |
 | DAPO | 正确性与长度反馈 | 非对称裁剪和 token 聚合 | 动态采样、长回答与采集成本 | [16](../chapters/16-stable-reasoning-optimization.md) |
 | GSPO | 组内回报 | 回答级几何比率与裁剪 | 几何比率不构成精确的轨迹重要性采样 | [16](../chapters/16-stable-reasoning-optimization.md) |
@@ -30,15 +33,20 @@
 | RLVR | 基于规则或执行的验证 | 可验证任务奖励 | 假阳性与可被利用的验证器 | [17](../chapters/17-verifiable-rewards-and-search.md) |
 | 监控惩罚与独立审计 | 监控器对投机行为的判断 | 从奖励中扣除惩罚，或只用来发现问题并修复验证器 | 监控器会漏检；把它写进奖励，可能教会策略绕开它 | [18.4](../chapters/18-exploration-entropy-and-reward-hacking.md) |
 | 过程奖励／奖励塑形 | 步骤反馈或势函数 | 修改逐步回报 | 策略不变性需要条件，包括终止势函数条件 | [17](../chapters/17-verifiable-rewards-and-search.md) |
+| 隐式过程奖励（PRIME） | 回答级的对错标签 | 奖励模型取两个语言模型的对数概率比，逐 token 拆开就是过程奖励 | 它在回答写完时不为零，加进奖励会改变目标；奖励模型要跟着策略更新 | [17.4.1](../chapters/17-verifiable-rewards-and-search.md) |
 | Best-of-N / MCTS / PUCT | 候选或过程分数 | 推理时搜索与选择 | 用固定模型搜索不会更新模型参数 | [17](../chapters/17-verifiable-rewards-and-search.md)、[21](../chapters/21-pretraining-distillation.md) |
 | 多轮策略训练 | 环境奖励与成本 | 轨迹回报与轮级优势 | 部分可观测、工具掩码和压缩历史 | [19](../chapters/19-multiturn-agent-rl.md) |
 | GiGPO | 同一任务多条轨迹的回报 | 把状态相同的时刻另编一组，步级系数与整条回报的系数相加 | 状态要会重复，而且能够辨认；只出现一次的状态没有步级信号 | [19.6.1](../chapters/19-multiturn-agent-rl.md) |
+| 自博弈（SPIRAL） | 对局的胜负 | 同一组参数扮演双方，每个动作乘自己一方的得分，并按角色设基线 | 双方总得分恒为零，要用固定对手或留出任务评估；只应对最近的对手可能打转 | [19.8.4](../chapters/19-multiturn-agent-rl.md) |
 | CompactionRL | 任务结果与价值预测 | 把摘要也当作动作，用带价值模型的 PPO，让优势跨过压缩的边界向前传 | 价值模型能否看懂压缩后的上下文；跨段的优势采用近似算法 | [13.9.4](../chapters/13-ppo-rlhf.md)、[19.8.5](../chapters/19-multiturn-agent-rl.md) |
+| 外部记忆（MemAgent） | 最后答案的对错 | 每读一段就改写一次记忆，写记忆也是动作，与最后的回答共用整条轨迹的优势 | 早先漏记或记错的内容，后面补不回来；段数越多，学会“第一次就记住”的信号越弱 | [19.8.6](../chapters/19-multiturn-agent-rl.md) |
 | 轨迹重要性采样 | 行为概率与目标概率 | 轨迹上的精确换测度 | 支持集覆盖，以及可能很大的方差 | [20](../chapters/20-offpolicy-and-systems.md) |
 | 混入专家轨迹（LUFFY） | 组内回报，其中一条回答来自专家 | 用整组奖励的均值作基线，专家的 token 按整形后的概率加权 | 专家轨迹不是当前策略的样本，更新里含有模仿的成分 | [20.5.1](../chapters/20-offpolicy-and-systems.md) |
+| 回放旧的成功轨迹（RLEP） | 组内回报，其中几条是以前答对的回答 | 新旧回答一起计算组均值，回放的回答也按同策略样本处理 | 不乘重要性权重就是在模仿旧策略，当前策略离它越远，偏差越大 | [20.5.1](../chapters/20-offpolicy-and-systems.md) |
 | V-trace（选读） | 离策略 TD 残差 | 使用截断比率的多步价值目标 | 固定点依赖截断方式；还需覆盖条件 | [20](../chapters/20-offpolicy-and-systems.md) |
 | MoE 路由重放 | 采样时记录的专家选择 | 在给定路由下计算概率比与梯度 | 重放哪个引擎的路由；优化的是给定路由下的替代目标 | [20.10](../chapters/20-offpolicy-and-systems.md) |
 | 筛选后 SFT（STaR / ReST-EM 分析） | 接受或筛选反馈 | 生成、筛选，再拟合似然目标 | 任务接受率、支持集和近似 EM | [21](../chapters/21-pretraining-distillation.md) |
+| Best-of-N 蒸馏（BOND） | 奖励模型对多条候选的打分 | 让一次采样的分布接近从 $`N`$ 条中选优的分布 | 只看奖励的名次，不看差距；$`N`$ 越大，越容易选中被奖励模型高估的回答 | [21.2.3](../chapters/21-pretraining-distillation.md) |
 | 序列蒸馏 / GKD | 教师回答或分布 | 似然或分布匹配 | 教师／学生前缀，以及采样过程的求导约定 | [21](../chapters/21-pretraining-distillation.md) |
 | 生成式反馈与评分准则奖励 | 评分准则、已观测的证据和 AI 比较 | 将评判结果转为标量分数或偏好；逐条判定时，可以加权平均，也可以一票否决 | 评判者能力、汇总方式与独立验证；准则没有问到的方面可能越训越差 | [12.7](../chapters/12-reward-and-kl.md)、[17.3.5](../chapters/17-verifiable-rewards-and-search.md) |
 | Kimi 从 KL 推导的更新 | 组中心化奖励与变化的参考策略 | 使对数策略比率回归到相对奖励目标 | 配分函数近似与局部替代目标 | [16.7](../chapters/16-stable-reasoning-optimization.md) |
@@ -79,7 +87,7 @@
 3. 标出可训练动作 token、工具观测、EOS、padding 和截断边界。
 4. 写出回报或优势估计器，包括每一个停止梯度操作。
 5. 展开概率比率、裁剪、KL 项和分母。说明每个统计量是按回答、任务组、微批次、工作进程还是全局计算的。
-6. 区分单次更新的数学目标、数据刷新循环，以及分布式执行引入的近似。
+6. 区分单次更新的数学目标、数据刷新循环，以及分布式执行引入的近似。采样与训练怎样分配机器，数据会因此变旧多少，见第 20.12 节。
 7. 在明确的计算预算下，用独立的任务评估，方法见第 23 章。
 
 例如，两个实现使用相同的 token 裁剪目标，但一个除以本条回答的 token 数，一个除以整个批次的 token 数。它们都叫 GRPO，平均的参数更新方向却可能不同。第 16 章用有限算例说明了这种差别，第 20 章解释各工作进程分别求平均时，为什么也会出现同样的问题。

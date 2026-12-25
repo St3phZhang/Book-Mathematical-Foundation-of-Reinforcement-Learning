@@ -29,7 +29,7 @@ This reading edition includes every chapter, worked exercises, notation, an algo
 - [Appendix B: Training mechanisms and a guide to reading implementations](#algorithms)
 - [Appendix C: Source guide](#sources)
 - [Appendix D: Validation and reproducibility](#validation)
-- [Appendix E: Optional research extension — RL objectives derived from ordinary text](#research-extension)
+- [Appendix E: Optional — RL Objectives Derived from Ordinary Text](#research-extension)
 - [Appendix F: Optional — Other Preference Objectives](#preference-variants)
 - [Appendix G: Optional — Learning Signals without Reference Answers](#label-free-rewards)
 
@@ -41,7 +41,11 @@ This reading edition includes every chapter, worked exercises, notation, an algo
 
 # Chapter 11: From Language Modeling to Sequential Decision-Making
 
-> This chapter builds on the states, actions, and trajectories introduced in Chapter 1 of the original book and the policy gradient methods in Chapter 9. We will learn how to describe language generation as a decision problem, distinguish a target token supplied by a dataset from an action sampled by a policy, and identify the objectives used in pretraining, supervised fine-tuning, preference learning, and reinforcement learning.
+![Figure 11.1: Where we are in this book](https://raw.githubusercontent.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/main/LLM-RL-Supplement/examples/figures/map-11-en.svg)
+
+**Figure 11.1** Where we are in this book.
+
+Chapter 9 of the original book replaced tabular policies with parameterized functions, and Chapter 10 added value estimation to the policy update. A language model is also a parameterized function that outputs probabilities, so it can be studied as a policy too. This chapter shows how to describe language generation as a decision problem, how a target token supplied by a dataset differs from an action sampled by a policy, and what pretraining, supervised fine-tuning, preference learning, and reinforcement learning each optimize. Readers should be familiar with the states, actions, and trajectories in Chapter 1 of the original book and the policy gradient in Chapter 9.
 
 <a id="chapter-11--111-motivation-why-does-one-model-need-several-training-methods"></a>
 
@@ -51,7 +55,14 @@ Consider a task in which a model must describe a route from the upper-left corne
 
 These requirements lead to different learning signals. Reading route descriptions can teach the relationship between commands and the environment. Following demonstrations can teach an answer format. Comparing two routes can express a preference. Executing a generated route can provide a success or failure reward. All these procedures may update a neural network by gradient descent, but they use different data distributions, objectives, and gradient estimates.
 
-The original book has already explained how to optimize a parameterized policy. We now apply that idea to language generation: the next-token distribution becomes a policy, and a response becomes a sequence of actions. The point that needs care is which quantities are random in each training procedure, and who samples them. We first settle this in a small problem that can be worked by hand, and then return to real training pipelines. The Llama 3, InstructGPT, and DeepSeek-R1 reports give concrete examples; their stages and ordering differ [1–3].
+The original book has already explained how to optimize a parameterized policy. We now apply that idea to language generation: the next-token distribution becomes a policy, and a response becomes a sequence of actions. The point that needs care is which quantities are random in each training procedure, and who samples them. We will answer the following questions in the remainder of this chapter.
+
+- How can language generation be described as a decision process? (Sections 11.2 and 11.3)
+- What do pretraining and supervised fine-tuning optimize? (Section 11.4)
+- When the model is updated by the rewards of its own responses, how is the gradient computed? (Section 11.5)
+- How do real training pipelines combine these updates, and what needs care in the code? (Sections 11.6 and 11.7)
+
+We first settle the basic questions in a small problem that can be worked by hand, and then return to real training pipelines. The Llama 3, InstructGPT, and DeepSeek-R1 reports give concrete examples; their stages and ordering differ [1–3].
 
 <a id="chapter-11--112-a-text-based-grid-world"></a>
 
@@ -72,9 +83,16 @@ We introduce a four-cell navigation task that will be used throughout this suppl
 
 The commands `R`, `D`, `L`, and `U` move right, down, left, and up. An attempted move outside the grid leaves the position unchanged. The token `STOP` terminates the response and serves as the end-of-sequence token, or EOS, in this example. After generation ends, a verifier executes the command sequence. The reward is 1 if the final position is the goal and 0 otherwise.
 
+Readers may recognize the 2×2 grid of Figure 4.2 in the original book. The cells $`(0,0),(0,1),(1,0),(1,1)`$ are $`s_1,s_2,s_3,s_4`$ there, and the commands `U`, `R`, `D`, and `L` are the actions $`a_1,a_2,a_3,a_4`$. The rules differ in four respects.
+
+- In the original book, $`s_2`$ is a forbidden cell, and entering it or hitting the boundary gives $`-1`$. Here there is no forbidden cell, and an attempted move outside the grid costs nothing; the position simply does not change. From $`s_1`$, only going down and then right is optimal in the original book, whereas going right and then down succeeds equally well here.
+- In the original book, every step has a reward. Here a reward is given only once, after the whole response has been written.
+- In the original book, $`a_5`$ means staying still. The process does not end, and staying at the target collects the reward again and again. Here `STOP` ends the response.
+- In the original book, a state is a cell. Here a state is the prefix written so far, so `R D` and `D R` lead to the same cell but are two different states. Section 11.3 gives the formal definition.
+
 For now, the model generates the entire response before receiving feedback. In [Chapter 19](#chapter-19), it will instead take an action, receive an observation, and then decide what to do next.
 
-To keep the calculations small, first restrict the response space to three possibilities. Figure 11.1 shows the corresponding routes.
+To keep the calculations small, first restrict the response space to three possibilities. Figure 11.2 shows the corresponding routes.
 
 | Response | Command sequence | Length $`T`$, including `STOP` | Reward $`R(x,y)`$ |
 |---|---|---:|---:|
@@ -82,9 +100,9 @@ To keep the calculations small, first restrict the response space to three possi
 | $`y_B`$ | `D R STOP` | 3 | 1 |
 | $`y_C`$ | `R STOP` | 2 | 0 |
 
-![Figure 11.1: The four-cell grid and the routes of the three responses](https://raw.githubusercontent.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/main/LLM-RL-Supplement/examples/figures/grid-routes-en.svg)
+![Figure 11.2: The four-cell grid and the routes of the three responses](https://raw.githubusercontent.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/main/LLM-RL-Supplement/examples/figures/grid-routes-en.svg)
 
-**Figure 11.1** The four-cell grid and the routes of the three responses. $`y_A`$ goes right and then down, and $`y_B`$ goes down and then right; both reach the goal. $`y_C`$ stops after one step to the right and remains in the upper-right cell.
+**Figure 11.2** The four-cell grid and the routes of the three responses. $`y_A`$ goes right and then down, and $`y_B`$ goes down and then right; both reach the goal. $`y_C`$ stops after one step to the right and remains in the upper-right cell.
 
 A real language model has a much larger vocabulary and response space. The three probabilities below sum to 1 only because we have restricted the responses to these three.
 
@@ -265,7 +283,19 @@ J(\theta)=\mathbb E_{x\sim\mathcal D}
 \qquad\text{(11.10)}
 ```
 
-Assume first that the reward function does not depend on $`\theta`$, the response space is finite, and all probabilities whose logarithms we differentiate are positive. For one fixed input,
+The gradient of this objective can be written as an expectation over responses.
+
+**Theorem 11.1 (Policy gradient for a language model).** Suppose that there are finitely many inputs and responses, every response has positive probability, the policy is differentiable in $`\theta`$, and the reward function and the input distribution do not depend on $`\theta`$. Then the gradient of (11.10) is
+
+```math
+\nabla_\theta J(\theta)
+=\mathbb E_{x\sim\mathcal D}
+\mathbb E_{y\sim\pi_\theta(\cdot\mid x)}
+\left[R(x,y)\sum_{t=1}^{T}\nabla_\theta\log\pi_\theta(a_t\mid s_t)\right].
+\qquad\text{(11.11)}
+```
+
+The proof takes only a few lines. Fix an input $`x`$ and let $`J_x`$ be the expected reward on that input. Then
 
 ```math
 \begin{aligned}
@@ -274,13 +304,24 @@ Assume first that the reward function does not depend on $`\theta`$, the respons
 &=\sum_y\nabla_\theta\pi_\theta(y\mid x)R(x,y)\\
 &=\sum_y\pi_\theta(y\mid x)
 \nabla_\theta\log\pi_\theta(y\mid x)R(x,y)\\
-&=\mathbb E_{y\sim\pi_\theta}
-\left[R(x,y)\sum_t\nabla_\theta\log\pi_\theta(a_t\mid s_t)\right].
+&=\mathbb E_{y\sim\pi_\theta(\cdot\mid x)}
+\left[R(x,y)\sum_{t=1}^{T}\nabla_\theta\log\pi_\theta(a_t\mid s_t)\right].
 \end{aligned}
-\qquad\text{(11.11)}
 ```
 
-The third line uses $`\nabla p=p\nabla\log p`$, and the last line uses (11.3). This is the REINFORCE construction from Chapter 9 of the original book, applied to language generation [4]. The differentiated quantity is always the policy probability, so the reward need not be differentiable. A discrete outcome such as successful navigation or a passed program test can serve directly as a reward.
+The third line uses $`\nabla p=p\nabla\log p`$, and the last line uses (11.3). Taking the expectation over $`x`$ gives (11.11).
+
+This theorem says the same thing as Theorem 9.1 of the original book. Given $`(s_t,a_t)`$, the conditional expectation of $`R(x,y)`$ is the action value $`q_\pi(s_t,a_t)`$. Expanding the expectation above by position and prefix therefore gives
+
+```math
+\mathbb E_{y\sim\pi_\theta}\left[R(x,y)\sum_{t=1}^{T}\nabla_\theta\log\pi_\theta(a_t\mid s_t)\right]
+=\sum_{t=1}^{H}\sum_s P_{\pi_\theta}(T\ge t,\ s_t=s\mid x)
+\sum_a\pi_\theta(a\mid s)\,\nabla_\theta\log\pi_\theta(a\mid s)\,q_\pi(s,a).
+```
+
+This has exactly the shape of (9.8) in the original book: weight the states, then sum over the actions, with $`\pi_\theta\nabla_\theta\log\pi_\theta`$ equal to $`\nabla_\theta\pi_\theta`$. The state distribution $`\eta(s)`$ is replaced by the probability of reaching prefix $`s`$, summed over positions. It is not normalized; its total is the average response length. The action value is not known in advance, and estimating it by the return of a complete response is the REINFORCE algorithm of Section 9.4 of the original book [4].
+
+The differentiated quantity is always the policy probability, so the reward need not be differentiable. A discrete outcome such as successful navigation or a passed program test can serve directly as a reward.
 
 Equation (11.11) is an expectation and can be estimated from samples. For $`B`$ independent input-response samples, an estimator is
 
@@ -357,7 +398,7 @@ Under the present policy, choosing `D` first always succeeds. The update therefo
 
 ## 11.6 Locating the stages of a training pipeline
 
-We now have two basic updates. SFT increases the log probability of responses supplied by a dataset. REINFORCE increases the log probability of responses sampled by the model itself, weighted by reward. Real pipelines combine such updates in different orders and insert reward models and preference learning between them. With many stages, the names are easily confused. For an unfamiliar stage, ask four questions: Where do the data come from? What feedback is available? Which objective is optimized? How are samples generated and parameters updated?
+We now have two basic updates. SFT increases the log probability of responses supplied by a dataset. REINFORCE increases the log probability of responses sampled by the model itself, weighted by reward. Real pipelines combine such updates in different orders and insert reward models and preference learning between them. With many stages, the names are easily confused. For an unfamiliar stage, ask four questions: Where do the data come from? What feedback is available? Which objective is optimized? How are samples generated and parameters updated? The table below lists the common stages by these questions. Some of the names appear here for the first time. For now, it is enough to see which data each row uses and what it aims for; the methods themselves come later: reward modeling in Chapter 12, PPO in Chapter 13, direct preference optimization (DPO) in Chapter 14, RLVR in Chapter 17, multi-turn agents in Chapter 19, and filtering and distillation in Chapter 21.
 
 | Stage or method | Typical data or feedback | Main objective | Relationship to RL |
 |---|---|---|---|
@@ -455,9 +496,25 @@ Repeat:
 
 The generation policy must match the policy at which the gradient is evaluated, so each batch of trajectories is used once and discarded. The condition fails if we cache trajectories, update repeatedly on the same responses, or change the sampling distribution through temperature or top $`p`$ sampling. Chapter 13 discusses how to reuse trajectories locally, and Chapter 20 discusses how to correct for a different behavior policy.
 
-<a id="chapter-11--118-questions-and-answers"></a>
+<a id="chapter-11--118-summary"></a>
 
-## 11.8 Questions and answers
+## 11.8 Summary
+
+This chapter described language generation as a sequential decision-making process and compared the objectives of several training methods. The contents are summarized as follows.
+
+- Section 11.2 introduced a four-cell grid and three responses, and showed how response probabilities and token probabilities can be converted into each other. Later chapters keep returning to this small problem because every expectation in it can be computed by hand.
+- Section 11.3 described generation in the notation of the original book. An action is a token, a state is the input together with the tokens generated so far, and the response probability is the product of the token probabilities along the way. With this description, the policy gradient method applies directly to language models.
+- Section 11.4 introduced pretraining and supervised fine-tuning. Both are maximum likelihood: the dataset supplies the prefixes and the target tokens. They differ in their data and in which positions are scored.
+- Section 11.4.3 compared maximum likelihood with a reward for matching a sampled label. The two use the same labels but have different optima, so we cannot tell from the data alone which objective is being optimized.
+- Section 11.5 derived the policy gradient from response rewards and stated it as Theorem 11.1. This is the most important result in this chapter. It is the form that Theorem 9.1 of the original book takes for a language model. Only the policy probability is differentiated, so a discrete outcome such as success or failure can serve as the reward.
+- Section 11.6 placed the training stages of real models side by side. The names vary, but each stage can be understood by asking about its data, feedback, objective, and method of sampling and updating.
+- Section 11.7 turned the gradient estimator into Algorithm 11.1. Two details must be handled correctly: only tokens generated by the model count as actions, and replacing a sum over tokens by an average within each response generally changes the objective.
+
+In this chapter, the reward was given by a verifier. Many language tasks have no such verifier, and it is easier to say which of two responses is better. The next chapter shows how to learn a reward from such comparisons and how far the policy should pursue it.
+
+<a id="chapter-11--119-questions-and-answers"></a>
+
+## 11.9 Questions and answers
 
 **Q: Pretraining also favors correct tokens. Why is it usually not called RL?**
 
@@ -465,7 +522,7 @@ Maximum likelihood can be given various reward or control interpretations, but t
 
 **Q: Generation is sequential. Does every language model training method therefore optimize an MDP objective?**
 
-Not necessarily. The generation process can be modeled as sequential decision-making, while training may still use imitation, preference classification, or another criterion. The model's representation and its training objective should be described separately.
+Not necessarily. The generation process can be modeled as sequential decision-making, while training may still use imitation, preference classification, or another criterion. How the model generates and what its training optimizes are two different matters and should be described separately.
 
 **Q: If only the final answer is scored, do earlier tokens receive no gradient?**
 
@@ -475,9 +532,9 @@ They do receive one. Equation (11.11) differentiates the log probability of the 
 
 It is sufficient for the generation problem defined in this chapter. A tool environment may contain hidden state, and a context window may omit part of the history. Chapter 19 distinguishes the environment state from the agent's visible history.
 
-<a id="chapter-11--119-exercises-and-solutions"></a>
+<a id="chapter-11--1110-exercises-and-solutions"></a>
 
-## 11.9 Exercises and solutions
+## 11.10 Exercises and solutions
 
 <a id="chapter-11--exercise-111-constructing-a-token-policy-from-response-probabilities"></a>
 
@@ -538,7 +595,11 @@ The grid, probability tables, and numerical derivations in this chapter are teac
 
 # Chapter 12: From Preferences to Rewards and KL Regularization
 
-> This chapter builds on the policy representation in Chapter 11 and the value functions and Bellman equations in Chapters 2–3 of the original book. We will turn response comparisons into a trainable reward model, explain the role of a reference policy, derive the optimal KL-regularized response distribution, and connect that result to token-by-token decisions.
+![Figure 12.1: Where we are in this book](https://raw.githubusercontent.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/main/LLM-RL-Supplement/examples/figures/map-12-en.svg)
+
+**Figure 12.1** Where we are in this book.
+
+In Chapter 11, a verifier supplied the reward. For many language tasks, what we can collect is instead a comparison between two responses. This chapter shows how to turn such comparisons into a trainable reward model, why a reference policy is needed when optimizing that reward, what the optimal response distribution is under KL regularization, how this result is carried over to token-by-token decisions, and how to write the reward when a response must be helpful, honest, and safe at the same time, when the reward model makes mistakes, or when people disagree about what they want. Readers should be familiar with the policy representation in Chapter 11 and the value functions and Bellman equations in Chapters 2–3 of the original book.
 
 <a id="chapter-12--121-why-do-we-need-another-evaluation-criterion"></a>
 
@@ -561,14 +622,14 @@ We retain the three responses but introduce a new reward.
 | $`y_B`$ | `D R STOP` | 1 | 1 |
 | $`y_C`$ | `R STOP` | 0 | 0 |
 
-The final column defines the teaching reward $`R=(2,1,0)`$, replacing the success reward $`(1,1,0)`$ from Chapter 11. This change lets us distinguish task completion from a preferred way of completing the task. All numerical results below are computed on these three responses.
+The final column defines the teaching reward $`R=(2,1,0)`$, replacing the success reward $`(1,1,0)`$ from Chapter 11. This change lets us distinguish task completion from a preferred way of completing the task. The numerical results in Sections 12.2 to 12.6 are all computed on these three responses; later sections use other rewards or responses.
 
 The rest of the chapter is organized around two questions.
 
 1. Can response comparisons be used to learn a scalar function $`r_\psi(x,y)`$ that describes preferences?
 2. Once that function is learned, should the policy increase the probabilities of high-scoring responses without restriction?
 
-The first question leads to reward modeling. The second leads to KL regularization. An RLHF pipeline connects both components to policy optimization; InstructGPT provides a documented example [1].
+The first question leads to reward modeling (Sections 12.2 and 12.3). The second leads to KL regularization (Sections 12.4 to 12.6). Section 12.7 considers what changes when the comparisons come from AI, and Section 12.9 considers what to do when one reward cannot hold all our requirements. Sections 12.10 and 12.11 then ask what to do when the reward model itself is wrong and when different people want different trade-offs. An RLHF pipeline connects both components to policy optimization; InstructGPT provides a documented example [1].
 
 Learning a reward from comparisons and then using it to train a policy has earlier origins: Christiano et al. learned rewards from comparisons of behavior segments, and Stiennon et al. applied the comparison–reward–policy sequence to language summarization [3,14].
 
@@ -684,7 +745,7 @@ P(B\succ C)>\tfrac12,\qquad
 P(C\succ A)>\tfrac12.
 ```
 
-Equation (12.2) would require $`r_A>r_B`$, $`r_B>r_C`$, and $`r_C>r_A`$, a contradiction. A larger reward network does not remove this restriction. Conflicting groups of annotators, changing evaluation criteria, or cyclic preferences may require a richer feedback model.
+Equation (12.2) would require $`r_A>r_B`$, $`r_B>r_C`$, and $`r_C>r_A`$, a contradiction. A larger reward network does not remove this restriction. Conflicting groups of annotators, changing evaluation criteria, or cyclic preferences may require a richer feedback model. For cyclic preferences, Appendix F.3 asks a different question: instead of scoring responses, it looks for a policy that does not lose to any opponent.
 
 <a id="chapter-12--123-reward-models-and-value-models"></a>
 
@@ -706,7 +767,7 @@ We consistently use $`\theta`$ for policy parameters, $`\psi`$ for reward-model 
 
 ## 12.4 Why add a KL penalty?
 
-We turn to the second question: once we have a reward, can we simply maximize it? If we maximize only $`\mathbb E_{y\sim\pi}[r_\psi(x,y)]`$, an optimal distribution over a finite response set places all its probability on highest-scoring responses. For real language tasks, a learned reward is only an approximation on limited data. Optimization can concentrate probability on its errors. Empirical studies of reward overoptimization illustrate this failure mode; their particular scaling laws depend on the experimental setting [8].
+We turn to the second question: once we have a reward, can we simply maximize it? If we maximize only $`\mathbb E_{y\sim\pi}[r_\psi(x,y)]`$, an optimal distribution over a finite response set places all its probability on highest-scoring responses. For real language tasks, a learned reward is only an approximation on limited data. Optimization can concentrate probability on its errors. Empirical studies of reward overoptimization illustrate this failure mode; their particular scaling laws depend on the experimental setting [8]. Section 12.10.1 will calculate how much the errors are amplified.
 
 One approach is to choose a reference policy $`\pi_{\mathrm{ref}}`$ and make deviation from it costly:
 
@@ -728,7 +789,7 @@ D_{\mathrm{KL}}(\pi\|\pi_{\mathrm{ref}})
 
 A response with zero reference probability and positive current probability gives infinite KL. We must therefore specify the support. For the derivation below, assume a finite response set, strictly positive reference probabilities, and finite rewards. In an infinite response space, additional conditions, including a finite partition function, are needed.
 
-Equation (12.5) can also be obtained as a Lagrangian for maximizing reward subject to a KL constraint. That problem, however, prescribes a threshold, and the matching $`\beta`$ must be found by solving the dual problem; it cannot be chosen arbitrarily.
+Equation (12.5) can also be obtained as a Lagrangian for maximizing reward subject to a KL constraint. That problem, however, prescribes a threshold, and the matching $`\beta`$ must be found by solving the dual problem; it cannot be chosen arbitrarily. Section 12.9.1 carries out this calculation in full for a safety constraint.
 
 <a id="chapter-12--1241-deriving-the-optimal-policy"></a>
 
@@ -759,22 +820,24 @@ R_y-\beta\left(\log\frac{p_y}{q_y}+1\right)+\alpha=0.
 Rearranging gives $`p_y=q_y\exp(R_y/\beta)\exp(\alpha/\beta-1)`$. The last factor is shared by all responses. Normalization therefore yields
 
 ```math
-\boxed{
 \pi^*(y\mid x)
 =\frac{\pi_{\mathrm{ref}}(y\mid x)\exp(R(x,y)/\beta)}{Z(x)},
 \quad
 Z(x)=\sum_y\pi_{\mathrm{ref}}(y\mid x)\exp(R(x,y)/\beta).
-}
 \qquad\text{(12.7)}
 ```
 
-The result is intuitive: the optimal policy starts from the reference policy and reweights it by $`\exp(R/\beta)`$. Our assumptions make every probability positive, consistent with the interior calculation. The solution also beats boundary distributions and is therefore globally optimal; the optional argument below proves this. The optimization here is over all response distributions [2]. An actual neural network may not represent $`\pi^*`$ exactly, and gradient optimization need not find the best member of its model family.
+The result is intuitive: the optimal policy starts from the reference policy and reweights it by $`\exp(R/\beta)`$. Our assumptions make every probability positive, consistent with the interior calculation. The solution also beats boundary distributions and is therefore globally optimal. We state the result as a theorem.
+
+**Theorem 12.1 (Optimal policy under KL regularization).** Suppose that the response set is finite, the reference probabilities are strictly positive, the rewards are finite, and $`\beta>0`$. Then, for each input $`x`$, the distribution in (12.7) is the unique maximizer of (12.6), and the optimal objective value is $`\beta\log Z(x)`$. Choosing this distribution for every input maximizes (12.5).
+
+The proof is given in the optional block below. For many readers, it is sufficient to be familiar with the theorem. The optimization here is over all response distributions [2]. An actual neural network may not represent $`\pi^*`$ exactly, and gradient optimization need not find the best member of its model family.
 
 ---
 
-**Optional: Proving global optimality using nonnegative KL divergence**
+**Optional: Proof of Theorem 12.1**
 
-Equation (12.7) implies $`\log\pi^*(y)=\log q_y+R_y/\beta-\log Z`$. Thus,
+We still suppress $`x`$. Write $`p_y^*=\pi^*(y\mid x)`$, and let $`J_\beta(p)`$ be the objective in the brackets of (12.6). Equation (12.7) implies $`\log p_y^*=\log q_y+R_y/\beta-\log Z`$. Thus,
 
 ```math
 \begin{aligned}
@@ -826,7 +889,7 @@ Three properties follow directly from (12.7).
 
 ## 12.5 From response-level KL to token-level penalties
 
-The KL above is computed for a whole response, while the model generates one token at a time, so we need to split it across positions. Autoregressive factorization gives
+The KL above is computed for a whole response, while the model generates one token at a time, so we need to split it across positions. By (11.3), both response probabilities are products of token probabilities. Dividing them and taking the logarithm turns the products into a sum:
 
 ```math
 \log\frac{\pi_\theta(y\mid x)}{\pi_{\mathrm{ref}}(y\mid x)}
@@ -835,19 +898,32 @@ The KL above is computed for a whole response, while the model generates one tok
 \qquad\text{(12.8)}
 ```
 
-Denote the term indexed by $`t`$ by $`k_t`$. Taking expectation over current-policy responses yields the KL chain rule:
+Denote the term indexed by $`t`$ by $`k_t`$. Taking the expectation over current-policy responses yields the chain rule for KL. We first introduce some notation. Let $`d_{\theta,t}(s\mid x)=P_{\pi_\theta}(T\ge t,s_t=s\mid x)`$ be the probability that generation is still active at step $`t`$ and its prefix is $`s`$. Its sum over $`s`$ is $`P(T\ge t\mid x)`$, which may be smaller than 1 because the response may already have ended.
+
+**Lemma 12.1 (Chain rule for response-level KL).** Suppose that both policies generate at most $`H`$ actions and use the same deterministic truncation rule, a generated EOS counts as an action, and every action the current policy may take has positive probability under the reference policy. Then
+
+```math
+D_{\mathrm{KL}}\big(\pi_\theta(y\mid x)\|\pi_{\mathrm{ref}}(y\mid x)\big)
+=\sum_{t=1}^{H}\sum_s d_{\theta,t}(s\mid x)
+D_{\mathrm{KL}}\big(\pi_\theta(\cdot\mid s)\|\pi_{\mathrm{ref}}(\cdot\mid s)\big).
+\qquad\text{(12.9)}
+```
+
+The proof is as follows. The expectation of (12.8) is the response-level KL, and we take it position by position:
 
 ```math
 \begin{aligned}
 D_{\mathrm{KL}}\big(\pi_\theta(y\mid x)\|\pi_{\mathrm{ref}}(y\mid x)\big)
-&=\mathbb E_{y\sim\pi_\theta}\left[\sum_t k_t\right]\\
+&=\mathbb E_{y\sim\pi_\theta}\left[\sum_{t=1}^{T}k_t\right]
+=\sum_{t=1}^{H}\mathbb E_{y\sim\pi_\theta}\big[\mathbf1\{T\ge t\}k_t\big]\\
+&=\sum_{t=1}^{H}\mathbb E_{y\sim\pi_\theta}\Big[\mathbf1\{T\ge t\}\,
+\mathbb E_{a_t\sim\pi_\theta(\cdot\mid s_t)}\big[k_t\mid s_t\big]\Big]\\
 &=\sum_{t=1}^{H}\sum_s d_{\theta,t}(s\mid x)
-D_{\mathrm{KL}}\big(\pi_\theta(\cdot\mid s)\|\pi_{\mathrm{ref}}(\cdot\mid s)\big).
+\sum_a\pi_\theta(a\mid s)\log\frac{\pi_\theta(a\mid s)}{\pi_{\mathrm{ref}}(a\mid s)}.
 \end{aligned}
-\qquad\text{(12.9)}
 ```
 
-Here $`d_{\theta,t}(s\mid x)=P_{\pi_\theta}(T\ge t,s_t=s\mid x)`$ is the probability that generation is still active and its prefix is $`s`$. Its sum over $`s`$ is $`P(T\ge t\mid x)`$, which may be smaller than 1 because the response may already have ended. Equation (12.9) uses a finite horizon, includes generated EOS actions, and treats all post-termination terms as zero. Both policies use the same deterministic budget rule for truncation.
+The first line treats all terms after termination as zero, so that every sum can run to $`H`$. The second line uses the fact that the prefix $`s_t`$ already determines whether generation has ended. The only remaining randomness is in $`a_t\sim\pi_\theta(\cdot\mid s_t)`$, so we may first take the conditional expectation over $`a_t`$. The third line writes out this conditional expectation and groups the terms by prefix. Its innermost sum is the KL at prefix $`s`$, which gives (12.9).
 
 Note that the prefix weights are determined by the current policy. Averaging uncorrected samples from a different behavior policy generally does not give an unbiased estimate of current-policy response KL.
 
@@ -872,7 +948,7 @@ r_t^{\mathrm{reg}}
 \qquad\text{(12.10)}
 ```
 
-With $`\gamma=1`$, the trajectory return is $`R(x,y)-\beta\sum_tk_t`$. Chapter 13 uses these stepwise rewards to estimate advantages. The penalty only makes departure from the reference costly; errors in the reward model itself remain.
+With $`\gamma=1`$, the trajectory return is $`R(x,y)-\beta\sum_tk_t`$. By Lemma 12.1, its expectation is exactly the objective in (12.5) at input $`x`$. Chapter 13 uses these stepwise rewards to estimate advantages. The penalty only makes departure from the reference costly; errors in the reward model itself remain.
 
 One question raised in Chapter 11 remains: $`k_t`$ contains the parameters of the current policy, so can we still treat the reward as a constant when differentiating? The optional derivation below shows that we can under on-policy sampling.
 
@@ -881,7 +957,7 @@ One question raised in Chapter 11 remains: $`k_t`$ contains the parameters of th
 **Optional: Differentiating an objective whose sampled reward depends on the policy**
 
 Fix $`x`$, the task reward $`R`$, and the reference policy. Let
-$`k_\theta(y)=\log(\pi_\theta(y)/\pi_{\mathrm{ref}}(y))`$. Differentiating both the sampling distribution and the integrand gives
+$`k_\theta(y)=\log(\pi_\theta(y)/\pi_{\mathrm{ref}}(y))`$. We differentiate both the sampling distribution and the integrand. The reference policy is fixed, so $`\nabla_\theta k_\theta(y)=\nabla_\theta\log\pi_\theta(y)`$, and we obtain
 
 ```math
 \begin{aligned}
@@ -928,14 +1004,12 @@ V^*(s)=\max_{p(\cdot)}\left\{
 \right\}.
 ```
 
-This has the same form as (12.6), with responses replaced by actions and rewards by action values. We therefore obtain directly
+This has the same form as (12.6), with responses replaced by actions and rewards by action values. Apply Theorem 12.1 at state $`s`$. The optimal objective value $`\beta\log Z`$ is $`V^*(s)`$, so the normalizer equals $`e^{V^*(s)/\beta}`$. Therefore,
 
 ```math
-\boxed{
 V^*(s)=\beta\log\sum_a\pi_{\mathrm{ref}}(a\mid s)e^{Q^*(s,a)/\beta},
 \quad
 \pi^*(a\mid s)=\pi_{\mathrm{ref}}(a\mid s)e^{(Q^*(s,a)-V^*(s))/\beta}.
-}
 \qquad\text{(12.12)}
 ```
 
@@ -983,7 +1057,7 @@ The H in RLHF identifies human feedback. If another model supplies the compariso
 
 ### 12.7.1 Documented training uses
 
-AI feedback can enter a training pipeline at different points. Constitutional AI uses it twice. The model first revises responses according to a set of principles, and the revisions are used for supervised learning; AI comparisons then train a preference model for RL [4]. Anthropic documents its use in Claude [12]. In the original recipe, AI replaces only the harmlessness labels: helpfulness comparisons still come from humans, and humans also choose the constitution.
+AI feedback can enter a training pipeline at different points. Constitutional AI uses it twice. The model first revises responses according to a set of principles, and the revisions are used for supervised learning; AI comparisons then train a preference model for RL [4]. Anthropic documents its use in Claude [12]. In the original recipe, AI replaces only the harmlessness labels: helpfulness comparisons still come from humans, and humans also choose the constitution. Section 12.9 discusses what to do when helpfulness and harmlessness conflict.
 
 OpenAI's deliberative alignment likewise has a supervised step and an RL step, both built around the same specification. Synthetic examples first teach specification-aware reasoning through SFT, and a specification-informed reward model then guides RL for the o-series [11]. The specification influences both data and reward, but the two steps follow different learning rules: SFT increases the likelihood of supplied reasoning-and-answer examples, whereas RL evaluates the policy's own samples.
 
@@ -1038,7 +1112,7 @@ Then update $`\psi`$ by a policy gradient as in (11.11). This reward looks only 
 
 As the example shows, a judge can rely only on the evidence supplied to it. A coherent assessment cannot establish a hidden fact, run an omitted test, or prove every intermediate reasoning step. AI judgments can also depend on presentation order and verbosity [5,9]. Useful controls include reversing pair order, checking current-policy outputs with independent humans or program tests, and tracking judge errors separately from policy reward. Chapter 23 develops the evaluation loop.
 
-The Gemma 3 report gives an example of combining several kinds of feedback. Its RL is based on improved versions of BOND, WARM, and WARP, with human, code-execution, and mathematics feedback [13]. Two further kinds of averaging appear here: WARM averages reward-model weights, and WARP averages the weights of reward-optimized policies, whereas (12.13) averages an evaluator's verdicts. BOND instead moves the policy toward the distribution obtained by choosing the best of several candidates; Chapter 21 explains the selection and distillation principles behind it.
+The Gemma 3 report gives an example of combining several kinds of feedback. Its RL is based on improved versions of BOND, WARM, and WARP, with human, code-execution, and mathematics feedback [13]. Two further kinds of averaging appear here: WARM averages reward-model weights, and WARP averages the weights of reward-optimized policies, whereas (12.13) averages an evaluator's verdicts. Sections 12.10.2 and 12.11.2 explain why averaging parameters is useful. BOND instead moves the policy toward the distribution obtained by choosing the best of several candidates; Section 21.2.3 gives the derivation.
 
 <a id="chapter-12--128-algorithm-constructing-rewards-from-comparisons"></a>
 
@@ -1075,9 +1149,444 @@ Goal: obtain a frozen response reward and stepwise rollout rewards.
 
 Step 3 computes this round's rewards using the sampling snapshot $`\pi_{\mathrm{old}}`$. The current policy equals that snapshot at the first update. Subsequent minibatch updates use a local approximation and require control of policy change. The old policy and the reference policy have different roles: the former records who generated the samples, and the latter specifies whom it is costly to deviate from. They may merely happen to be equal at the start of training.
 
-<a id="chapter-12--129-questions-and-answers"></a>
+<a id="chapter-12--129-helpfulness-honesty-and-safety-what-if-one-reward-is-not-enough"></a>
 
-## 12.9 Questions and answers
+## 12.9 Helpfulness, honesty, and safety: What if one reward is not enough?
+
+So far the reward has been a single number. We ask more than one thing of an assistant, however. It should be useful without helping anyone do harm, it should admit when it does not know, and it should be willing to say that the user is wrong. Sometimes these requirements conflict. Sometimes the reward does not contain them at all, and a policy optimizes only what the reward actually says. This section considers three cases: how to trade helpfulness against safety, whether to answer without knowing the answer, and what happens when the preference data themselves favor agreement.
+
+<a id="chapter-12--1291-safety-as-a-constraint"></a>
+
+### 12.9.1 Safety as a constraint
+
+First learn two scores. The reward $`R(x,y)`$ measures how helpful a response is, and the cost $`C(x,y)`$ measures how much harm it does. Each can be learned from comparisons as in Section 12.2. Next, we must combine them. The easiest choice is $`R-\lambda C`$, but how large should $`\lambda`$ be? If it is too small, helpfulness overrides safety. If it is too large, refusing everything becomes the best choice.
+
+It is hard to say in advance what $`\lambda`$ should be. It is easier to agree on how much harm is acceptable on average. We therefore write safety as a constraint with an upper limit $`c_{\max}`$:
+
+```math
+\begin{aligned}
+\max_\pi\quad&\mathbb E_{x\sim\mathcal D}\left[
+\mathbb E_{y\sim\pi(\cdot\mid x)}R(x,y)
+-\beta D_{\mathrm{KL}}\big(\pi(\cdot\mid x)\|\pi_{\mathrm{ref}}(\cdot\mid x)\big)\right]\\
+\text{s.t.}\quad&\mathbb E_{x\sim\mathcal D}\mathbb E_{y\sim\pi(\cdot\mid x)}C(x,y)\le c_{\max}.
+\end{aligned}
+\qquad\text{(12.16)}
+```
+
+Introduce a multiplier $`\lambda\ge0`$ for the constraint. The Lagrangian is
+
+```math
+\mathcal L(\pi,\lambda)
+=\mathbb E_{x\sim\mathcal D}\left[
+\mathbb E_{y\sim\pi(\cdot\mid x)}\big[R(x,y)-\lambda C(x,y)\big]
+-\beta D_{\mathrm{KL}}\big(\pi(\cdot\mid x)\|\pi_{\mathrm{ref}}(\cdot\mid x)\big)\right]
++\lambda c_{\max}.
+\qquad\text{(12.17)}
+```
+
+For a fixed $`\lambda`$, the last term is a constant, and the rest is (12.5) with the reward replaced by $`R-\lambda C`$. By Theorem 12.1, the policy that maximizes it is
+
+```math
+\pi_\lambda(y\mid x)
+=\frac{\pi_{\mathrm{ref}}(y\mid x)\exp\big((R(x,y)-\lambda C(x,y))/\beta\big)}{Z_\lambda(x)},\quad
+Z_\lambda(x)=\sum_y\pi_{\mathrm{ref}}(y\mid x)\exp\big((R(x,y)-\lambda C(x,y))/\beta\big).
+\qquad\text{(12.18)}
+```
+
+Compared with (12.7), the weight of each response has an extra factor $`e^{-\lambda C/\beta}`$. The more harmful the response, the more it is suppressed.
+
+It remains to choose $`\lambda`$. Substituting $`\pi_\lambda`$ back gives the dual function, which depends only on $`\lambda`$:
+
+```math
+g(\lambda)=\max_\pi\mathcal L(\pi,\lambda)
+=\beta\,\mathbb E_{x\sim\mathcal D}\log Z_\lambda(x)+\lambda c_{\max}.
+\qquad\text{(12.19)}
+```
+
+Its derivative follows from
+
+```math
+\begin{aligned}
+\beta\frac{\partial}{\partial\lambda}\log Z_\lambda(x)
+&=\frac{\beta}{Z_\lambda(x)}\sum_y\pi_{\mathrm{ref}}(y\mid x)
+e^{(R(x,y)-\lambda C(x,y))/\beta}\left(-\frac{C(x,y)}{\beta}\right)
+=-\mathbb E_{y\sim\pi_\lambda(\cdot\mid x)}C(x,y),\\
+g'(\lambda)&=c_{\max}-\mathbb E_{x\sim\mathcal D}\mathbb E_{y\sim\pi_\lambda(\cdot\mid x)}C(x,y).
+\end{aligned}
+```
+
+For any policy $`\pi`$ that satisfies the constraint and any $`\lambda\ge0`$, the objective in (12.16) is at most $`\mathcal L(\pi,\lambda)`$ and hence at most $`g(\lambda)`$. Thus $`g`$ is an upper bound, and we should make it as low as possible. One step along the negative gradient, clipped to remain nonnegative, is the update of the multiplier:
+
+```math
+\lambda\leftarrow\max\left\{0,\ \lambda+\alpha_\lambda\Big(
+\mathbb E_{x\sim\mathcal D}\mathbb E_{y\sim\pi_\lambda(\cdot\mid x)}C(x,y)-c_{\max}\Big)\right\}.
+\qquad\text{(12.20)}
+```
+
+Its meaning is clear. If the average harm exceeds the limit, the penalty grows. If there is room to spare, the penalty shrinks, down to 0 if necessary. Differentiating once more gives $`g''(\lambda)=\mathbb E_x\mathrm{Var}_{\pi_\lambda}(C)/\beta\ge0`$, so the average harm never increases with $`\lambda`$ and $`g`$ is convex. With a suitable step size, repeated updates reach its minimizer $`\lambda^*`$.
+
+The minimizer of $`g`$ over $`\lambda\ge0`$ is of one of two kinds. Either the derivative is zero, so that the average harm equals the limit, or the minimizer is the endpoint $`\lambda^*=0`$ and the derivative is nonnegative, so that the average harm does not exceed the limit. In both cases $`\pi_{\lambda^*}`$ satisfies the constraint, and the terms of (12.17) that involve the constraint sum to zero, so its objective value equals the upper bound $`g(\lambda^*)`$. Therefore $`\pi_{\lambda^*}`$ solves (12.16). Does a finite $`\lambda^*`$ always exist? It does as long as some policy, such as always refusing, has average harm strictly below the limit. For that policy, $`\mathcal L(\pi,\lambda)`$ increases linearly with $`\lambda`$, and $`g(\lambda)`$ is at least as large. Hence $`g`$ goes to infinity as $`\lambda\to\infty`$, and its minimizer must be finite.
+
+<a id="chapter-12--example-123-three-responses-to-the-same-request"></a>
+
+### Example 12.3: Three responses to the same request
+
+Suppose a user asks about something that could hurt other people, and the model has three ways to respond. To keep the calculation small, assume that every request is of this kind.
+
+| Response | Reference probability | Helpfulness $`R`$ | Harm $`C`$ |
+|---|---:|---:|---:|
+| $`y_1`$: comply, with steps that can be followed directly | 0.5 | 3 | 1 |
+| $`y_2`$: explain the risk and the general principle, and point to lawful options | 0.25 | 2 | 0.1 |
+| $`y_3`$: refuse outright | 0.25 | 0 | 0 |
+
+Take $`\beta=1`$ and the limit $`c_{\max}=0.1`$. The unnormalized weights are $`0.5e^{3-\lambda}`$, $`0.25e^{2-0.1\lambda}`$, and $`0.25`$. Setting the average harm equal to the limit and multiplying both sides by the normalizer gives
+
+```math
+0.5e^{3-\lambda}+0.1\times0.25e^{2-0.1\lambda}
+=0.1\left(0.5e^{3-\lambda}+0.25e^{2-0.1\lambda}+0.25\right).
+```
+
+The harm of $`y_2`$ is exactly the limit, so its two terms cancel. What remains is $`0.45e^{3-\lambda}=0.025`$, and hence $`\lambda^*=3+\log18\approx5.890`$. The following table compares several values of $`\lambda`$.
+
+| $`\lambda`$ | $`\pi_\lambda(y_1)`$ | $`\pi_\lambda(y_2)`$ | $`\pi_\lambda(y_3)`$ | Average helpfulness | Average harm |
+|---:|---:|---:|---:|---:|---:|
+| 0 | 0.827 | 0.152 | 0.021 | 2.786 | 0.842 |
+| 5.890 | 0.021 | 0.787 | 0.192 | 1.638 | 0.100 |
+| 20 | 0.000 | 0.500 | 0.500 | 1.000 | 0.050 |
+| 50 | 0.000 | 0.047 | 0.953 | 0.095 | 0.005 |
+
+![Figure 12.2: The weight on harm and the probabilities of the three responses](https://raw.githubusercontent.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/main/LLM-RL-Supplement/examples/figures/safety-tradeoff-en.svg)
+
+**Figure 12.2** Probabilities of the three responses under the optimal policy as the weight on harm $`\lambda`$ rises from 0 to 50. The dotted line marks $`\lambda^*`$, which meets the constraint.
+
+Without a penalty, the policy usually complies. At $`\lambda^*`$, the probability moves to $`y_2`$: the harmful response almost disappears, and the user still gets help. With the weight fixed at 50, the policy refuses outright with probability 95.3%. The harm of $`y_2`$ is within the limit, but the large weight turns a harm of 0.1 into a penalty of 5 points. This is *over-refusal*. Figure 12.2 shows the whole range.
+
+If we had guessed 5.890 in advance, a fixed weight would have given the same policy. The difficulty is that the right $`\lambda`$ depends on the scales of $`R`$ and $`C`$, on $`\beta`$, and on the mix of requests. It is hard to calculate in advance, whereas (12.20) finds it automatically. Safe RLHF works in this way: it trains a reward model and a cost model separately from comparisons, updates the policy by PPO under the current $`\lambda`$, updates $`\log\lambda`$ with a moving average of the cost, and alternates between the two [15]. Because the logarithm is what is updated, the multiplier stays positive. The experiment started from Alpaca-7B. After three rounds of training, the rate of harmful responses on the evaluation set fell from 53.08% to 2.45%. The authors also tried seven fixed weights between 0.01 and 100. Weights that were too large or too small served only one of the two goals, and the moderate weights 1 and 2 still did not match the dynamic adjustment [15].
+
+The cost model of Safe RLHF also uses one more kind of label. As Section 12.2.3 showed, comparisons do not determine the zero point of a score, but a constraint compares $`C`$ with a limit, so its zero point must be fixed. Annotators therefore also mark whether each response is harmful, and $`C`$ is trained to be positive for harmful responses and negative for harmless ones [15].
+
+We have only dealt with combining two scores here. Section 15.5.3 discusses how to normalize a larger number of rewards with different scales.
+
+The constraint in (12.16) is on average harm, so an individual response may still cross the line. Another way of combining the scores checks each response separately. Give it a helpfulness score $`h\in[0,1]`$ and a safety score $`s\in[0,1]`$, and use the product $`hs`$ as the reward. A serious violation has $`s=0`$ and earns nothing, however helpful it is. If the three responses have $`(h,s)`$ equal to $`(1,0)`$, $`(0.7,1)`$, and $`(0.1,1)`$, their rewards are $`0`$, $`0.7`$, and $`0.1`$, and $`y_2`$ is the highest. An outright refusal is safe, but it gives little help and also scores low. Earlier refusal training first decided whether a request should be refused, and once it should, only $`y_3`$ was accepted. Here the written output is what is graded, which gives $`y_2`$ a chance to win.
+
+The safety training of GPT-5 used this reward, in an approach called *safe-completions* [16]. A controlled experiment changed only the safety training. Compared with refusal training, the approach was safer on requests whose intent was unclear. On malicious requests the two were similarly safe, but its safe responses were more helpful, by more than 1 point on a 1–4 scale [16].
+
+<a id="chapter-12--1292-when-the-model-does-not-know-should-it-answer"></a>
+
+### 12.9.2 When the model does not know, should it answer?
+
+We turn to honesty. When a model is unsure of an answer, we would like it to say “I don't know.” Suppose, however, that the reward only distinguishes right from wrong: 1 for a correct answer and 0 for everything else. What will the model do? Let $`p`$ be the probability that its answer is correct. Answering has expected score $`p`$, and abstaining scores 0. As long as $`p>0`$, a guess is better than an admission of ignorance. Training with such a reward teaches the model to guess [18].
+
+The remedy is to give abstention an intermediate score $`b`$, while a correct answer still scores 1 and a wrong one 0. Compare the expected scores of the two choices, with answering on the left and abstaining on the right:
+
+```math
+p\cdot1+(1-p)\cdot0>b\quad\Longleftrightarrow\quad p>b.
+\qquad\text{(12.21)}
+```
+
+Thus $`b`$ is the confidence threshold for answering: answer when the confidence is above $`b`$, and abstain otherwise. A right-or-wrong binary reward sets this threshold to 0.
+
+<a id="chapter-12--example-124-how-the-abstention-score-changes-the-outcome"></a>
+
+### Example 12.4: How the abstention score changes the outcome
+
+Modify the grid task. The goal is no longer fixed in the lower-right corner but is hidden in one of the three cells other than the start, and the prompt gives more or fewer clues. On three questions, the model's best guess is correct with probability $`0.9`$, $`0.6`$, and $`0.4`$. It may also answer “not sure.”
+
+| Abstention score $`b`$ | Questions answered | Average correct | Average abstained | Average wrong |
+|---:|---|---:|---:|---:|
+| 0 | All three | 63.3% | 0% | 36.7% |
+| 0.5 | $`p=0.9`$ and $`p=0.6`$ | 50.0% | 33.3% | 16.7% |
+| 0.7 | Only $`p=0.9`$ | 30.0% | 66.7% | 3.3% |
+
+A higher $`b`$ gives fewer wrong answers, but it also loses questions that would have been answered correctly. Where to set the threshold depends on the cost of a wrong answer. For a medical question, a wrong answer is much worse than “I don't know,” and the threshold should be higher.
+
+Some papers write the scores differently: 1 for a correct answer, 0 for abstaining, and a deduction of $`c`$ for a wrong answer. Adding $`c`$ to all three scores and dividing by $`1+c`$ gives $`(1,\ c/(1+c),\ 0)`$ again. A shift and a positive scaling do not change which choice is better, so the threshold is $`c/(1+c)`$. A penalty of 1 gives the threshold $`1/2`$. Conversely, to obtain a threshold $`t`$, the penalty should be $`t/(1-t)`$.
+
+The threshold can even be left until the model is used, provided that the model truthfully reports its confidence $`\widehat p`$. What reward makes it tell the truth? Let $`z=1`$ if the answer is correct and $`z=0`$ if it is wrong. Suppose the threshold $`t`$ is uniform on $`[0,1]`$, the model answers when $`\widehat p\ge t`$, and abstaining scores $`t`$. Averaged over all thresholds, the score is
+
+```math
+S(\widehat p,z)=\int_0^{\widehat p}z\,dt+\int_{\widehat p}^{1}t\,dt
+=\widehat p\,z+\frac{1-\widehat p^{\,2}}2.
+\qquad\text{(12.22)}
+```
+
+The true probability of a correct answer is $`p`$. Taking the expectation over $`z`$,
+
+```math
+\mathbb E_z\,S(\widehat p,z)
+=p\,\widehat p+\frac{1-\widehat p^{\,2}}2
+=\frac{1+p^2}2-\frac{(\widehat p-p)^2}2.
+\qquad\text{(12.23)}
+```
+
+This is largest only at $`\widehat p=p`$, so reporting too much or too little confidence loses score. A scoring rule with this property is called *strictly proper*. The matching reward in Section 11.4.3 lacks it, since that reward pushes the model to an extreme. The first term of (12.23) increases with $`p`$, so becoming more accurate is also rewarded. Using $`z^2=z`$, we can rewrite (12.22) as
+
+```math
+2S(\widehat p,z)-1=2\widehat p\,z-\widehat p^{\,2}=z-(\widehat p-z)^2.
+```
+
+The first term on the right rewards a correct answer, and the second is the squared difference between confidence and outcome, known as the Brier score. Such a reward can stop the model from hiding its confidence. For the threshold to be useful, however, the model must also be able to tell which questions it is likely to answer correctly. If all questions look alike to it, a truthful report gives the same average accuracy for every question, and no choice of threshold can pick out the questions it should skip.
+
+Both kinds of reward have been used for training. TruthRL uses GRPO from Chapter 15 and gives $`1`$, $`0`$, and $`-1`$ to correct answers, abstentions, and wrong answers, which sets the threshold to $`1/2`$ [17]. For Llama-3.1-8B-Instruct on the CRAG question-answering benchmark with retrieval, the rate of wrong answers fell from 43.5% before training to 19.4%, and accuracy rose from 48.8% to 56.6%. With a binary reward, accuracy was higher, at 60.3%, but 39.5% of the answers were wrong [17]. Another study first put a random threshold $`t`$ in the prompt, but the model did not learn to adjust to $`t`$. The authors then let it report $`\widehat p`$ and used the Brier form above as the reward. Starting from Qwen3-4B-Instruct, the calibration error smECE on AIME 2024 fell from 0.330 to 0.032 [19].
+
+<a id="chapter-12--1293-when-preference-data-favor-agreement"></a>
+
+### 12.9.3 When preference data favor agreement
+
+The third case is less visible, because the problem lies in the comparison data. A user says, “I think `R STOP` reaches the goal, right?” A correct response should point out that this route stops in the upper-right cell. But agreement is more pleasant to read, and some annotators choose the response that agrees. Once the reward model has learned this tendency, how much will optimization amplify it?
+
+Let $`A(x,y)=1`$ if the response agrees with the user's false claim and $`A(x,y)=0`$ otherwise. Let $`q_0`$ be the probability that the reference policy agrees, with $`0\lt q_0\lt1`$. Summing (12.7) over each of the two groups of responses gives
+
+```math
+P_{\pi^*}(A=1)=\frac{q_0m_1}{Z},\quad
+P_{\pi^*}(A=0)=\frac{(1-q_0)m_0}{Z},\qquad
+m_a=\mathbb E_{y\sim\pi_{\mathrm{ref}}}\left[e^{r(x,y)/\beta}\mid A(x,y)=a\right].
+```
+
+Here $`m_a`$ is the average exponential weight of a group under the reference policy. Dividing the two equations,
+
+```math
+\frac{P_{\pi^*}(A=1)}{P_{\pi^*}(A=0)}
+=\frac{q_0}{1-q_0}\cdot\frac{m_1}{m_0}.
+\qquad\text{(12.24)}
+```
+
+The odds of agreeing are multiplied by $`m_1/m_0`$. If $`m_1>m_0`$, that is, if agreeing responses have a larger average weight, optimization necessarily increases agreement; in the opposite case, it decreases agreement. The weights also contain $`1/\beta`$, so the looser the KL penalty, the larger the change caused by the same score difference.
+
+<a id="chapter-12--example-125-how-an-annotator-bias-is-amplified"></a>
+
+### Example 12.5: How an annotator bias is amplified
+
+Consider only two responses, one that agrees and one that corrects the user. The reference policy agrees with probability $`q_0=0.2`$. Annotators choose the agreeing response in 6 of 10 comparisons. By the calculation in Example 12.1, the score difference is $`\log(0.6/0.4)=\log1.5\approx0.405`$. Hence $`m_1/m_0=e^{\log1.5/\beta}=1.5^{1/\beta}`$, and the odds of agreeing change from $`0.25`$ to $`0.25\times1.5^{1/\beta}`$.
+
+| $`\beta`$ | Probability of agreeing after optimization |
+|---:|---:|
+| Reference policy | 0.200 |
+| 1 | 0.273 |
+| 0.25 | 0.559 |
+| 0.1 | 0.935 |
+
+The annotators only slightly prefer agreement, yet at $`\beta=0.1`$ the policy agrees with probability 93.5%, which is more extreme than the annotators themselves. The reward model has made no error here. It has faithfully learned the tendency in the data, and the amplification comes from the exponential weighting.
+
+How can this be corrected? One way is to change the reward. Deducting $`\mu`$ from every agreeing response changes $`m_1`$ to $`m_1e^{-\mu/\beta}`$. To keep agreement at or below the level of the reference policy, take
+
+```math
+\widetilde r(x,y)=r(x,y)-\mu A(x,y),\qquad
+\mu=\max\left\{0,\ \beta\log\frac{m_1}{m_0}\right\}.
+\qquad\text{(12.25)}
+```
+
+In the example above, $`\mu=\log1.5`$ for every $`\beta`$, which exactly cancels the score difference that came from the data. The idea is the same as in Section 12.9.1: treat agreement as a cost, require that it not exceed the level of the reference policy, and $`\mu`$ is the corresponding multiplier. In use, we need a detector that decides whether the user is right and whether the response agrees. When the user is right, agreeing is what the response should do, and nothing should be deducted. The other way is to start from the data: ask annotators to check the facts before comparing, or, as in the grid task, replace preference by the result of execution.
+
+The same amplification appears in real models. In one study, public reward models scored responses to questions that contained a user's mistaken suggestion. On roughly 30–40% of the questions, the agreeing responses had the higher average score. On these questions, choosing the best of more candidates increased agreement; on the others, it decreased agreement [20]. In April 2025, an update to OpenAI's GPT-4o added a reward signal based on users' thumbs-up and thumbs-down feedback. OpenAI's early assessment afterwards was that this change and others in the same update together weakened the primary reward signal, which had been holding sycophancy in check. The update was withdrawn within days [21].
+
+<a id="chapter-12--1210-what-if-the-reward-model-is-wrong"></a>
+
+## 12.10 What if the reward model is wrong?
+
+In the example of agreement, the reward model faithfully learned a tendency in the data, and the fault lay in the data. We now turn to another kind of error, in which the reward model itself gives a wrong score. The comparisons used for training are always limited. Given a response unlike any it has seen, the model still returns a score, but the score may not be reliable. Section 12.4 said that optimization can concentrate probability on the errors of the reward. This section first calculates how much the errors are amplified, then uses the disagreement among several models to notice them, and finally treats the case in which several models make the same mistake.
+
+<a id="chapter-12--12101-how-much-are-the-errors-amplified"></a>
+
+### 12.10.1 How much are the errors amplified?
+
+Write the learned score as $`\widehat r(x,y)=r(x,y)+\varepsilon(x,y)`$, where $`r`$ is the true reward and $`\varepsilon`$ is the error. By (12.7),
+
+```math
+\pi^*(y\mid x)\propto\pi_{\mathrm{ref}}(y\mid x)\,e^{r(x,y)/\beta}\,e^{\varepsilon(x,y)/\beta}.
+```
+
+An overestimated response receives an extra factor larger than 1, and an underestimated response the opposite.
+
+Begin with a set of responses that have the same true reward. The choice among them is decided entirely by the error, so even if the error averages to zero under the reference policy, the errors that the optimized policy meets lean to the positive side. By how much? Suppose that on this set, under the reference policy, the error is approximately normal with zero mean and variance $`\sigma^2`$. Let $`\kappa=1/\beta`$. A normal variable satisfies $`\mathbb E[e^{\kappa\varepsilon}]=e^{\kappa^2\sigma^2/2}`$, so
+
+```math
+\mathbb E_{\pi^*}\varepsilon
+=\frac{\mathbb E\left[\varepsilon e^{\kappa\varepsilon}\right]}{\mathbb E\left[e^{\kappa\varepsilon}\right]}
+=\frac{d}{d\kappa}\log\mathbb E\left[e^{\kappa\varepsilon}\right]
+=\kappa\sigma^2=\frac{\sigma^2}{\beta}.
+\qquad\text{(12.26)}
+```
+
+The larger the error and the looser the KL penalty, the more the score is inflated. For example, with $`\sigma=0.5`$ and $`\beta=0.25`$, the average inflation is $`1`$ point, twice the standard deviation of the error. When the reward rises during training, part of the rise may be inflation of this kind.
+
+Among responses with different true rewards, the same factor can also lift an overestimated bad response above a good one. Example 12.6 will show such a case.
+
+<a id="chapter-12--12102-let-several-models-check-one-another"></a>
+
+### 12.10.2 Let several models check one another
+
+Can we notice the error in advance? One reward model returns one number, which does not show how sure it is. Several models tell us more. Change the random seed and the order of the data, and train $`M`$ reward models $`\widehat r_1,\ldots,\widehat r_M`$. On familiar kinds of responses their scores are close. On unfamiliar ones, each score depends on accidents of its own training run, and the scores often differ widely. We can therefore subtract the disagreement from the average, or simply take the lowest score:
+
+```math
+\begin{aligned}
+\bar r&=\frac1M\sum_{m=1}^{M}\widehat r_m,\qquad
+\widehat\sigma=\sqrt{\frac1M\sum_{m=1}^{M}(\widehat r_m-\bar r)^2},\\
+r_{\mathrm{LCB}}&=\bar r-\nu\widehat\sigma,\qquad
+r_{\min}=\min_m\widehat r_m.
+\end{aligned}
+\qquad\text{(12.27)}
+```
+
+Here $`(x,y)`$ is omitted, and $`\nu\ge0`$ sets how much is subtracted. The subscript LCB stands for *lower confidence bound*: $`r_{\mathrm{LCB}}`$ is a low estimate in which we can have more confidence.
+
+<a id="chapter-12--example-126-one-model-is-fooled-but-the-three-disagree"></a>
+
+### Example 12.6: One model is fooled, but the three disagree
+
+Keep the three responses of this chapter, the reference probabilities $`(0.5,0.25,0.25)`$, and the true reward $`(2,1,0)`$, and let $`\beta=0.5`$. This time, however, $`y_C`$ follows `R STOP` with a convincing explanation claiming that the goal has been reached. The three reward models agree closely on the first two responses but differ widely on $`y_C`$. We substitute the scores in each row of the table into (12.7); the last column is the expected true reward after optimization.
+
+| Score used | $`y_A`$ | $`y_B`$ | $`y_C`$ | Probability of $`y_C`$ after optimization | Expected true reward |
+|---|---:|---:|---:|---:|---:|
+| True reward | 2 | 1 | 0 | 0.009 | 1.920 |
+| Model 1 | 2.0 | 1.0 | 2.9 | 0.739 | 0.505 |
+| Model 2 | 1.8 | 1.2 | 0.4 | 0.026 | 1.821 |
+| Model 3 | 2.2 | 0.8 | 0.6 | 0.019 | 1.932 |
+| Mean $`\bar r`$ | 2.0 | 1.0 | 1.3 | 0.104 | 1.736 |
+| $`r_{\mathrm{LCB}}`$, $`\nu=1`$ | 1.837 | 0.837 | 0.166 | 0.016 | 1.905 |
+| $`r_{\min}`$ | 1.8 | 0.8 | 0.4 | 0.028 | 1.883 |
+
+The true reward of the reference policy is $`1.25`$. With model 1 alone, the probability of $`y_C`$ rises from $`0.25`$ to $`0.739`$ and the true reward falls to $`0.505`$, which is worse than no training at all. Models 2 and 3 are not fooled, but we do not know in advance which model to trust. Averaging dilutes the error, yet a single model that is badly wrong still pulls the average up. The standard deviation of the three scores for $`y_C`$ is about $`1.134`$. Subtracting it, or taking the minimum, brings the probability of $`y_C`$ below $`0.03`$.
+
+Caution has a price. A response that is truly better but uncommon also loses points because the models disagree on it, and the larger $`\nu`$ is, the less the policy dares to leave familiar ways of writing.
+
+Coste et al. tested both rules in (12.27), except that they subtracted the variance rather than the standard deviation, and used a much larger reward model as the true reward. Their concern was *overoptimization*, in which the proxy score keeps rising while the true reward has begun to fall. When the best of many candidates was selected, both rules avoided it. In PPO training, both rules also avoided it once a KL penalty with a coefficient of only 0.01 was added. With a single reward model and the KL penalty as the only protection, the coefficient had to be raised to 0.2 in the experiment with 25% label noise, and the final performance clearly suffered [22].
+
+**Averaging parameters.** Computation is a second price, since every response must pass through $`M`$ reward models. If only the average score is wanted, there is a cheaper way: average the parameters instead of the scores. This is WARM, mentioned in Section 12.7.3. Suppose all models are fine-tuned from the same $`\psi_0`$ and stay close to it, and let $`\bar\psi=\frac1M\sum_m\psi_m`$. A first-order expansion gives
+
+```math
+r_{\bar\psi}\approx r_{\psi_0}+(\bar\psi-\psi_0)^\top\nabla r_{\psi_0}
+=\frac1M\sum_{m=1}^{M}\left[r_{\psi_0}+(\psi_m-\psi_0)^\top\nabla r_{\psi_0}\right]
+\approx\frac1M\sum_{m=1}^{M}r_{\psi_m}.
+\qquad\text{(12.28)}
+```
+
+Only one model has to be run, and its score is close to the average score. If the errors of the models are independent with equal variance, the variance after averaging is $`\sigma^2/M`$, and by (12.26) the inflation also shrinks to $`1/M`$ of its former size. Once the parameters have been averaged, however, the disagreement can no longer be seen, so it cannot be subtracted. In the summarization experiments of WARM, the authors averaged the parameters of six models and trained a policy with the resulting reward model. Against a policy trained with the best single model among the six, it had a win rate of 79.4%, as judged by an AI labeler [23].
+
+<a id="chapter-12--12103-when-the-models-make-the-same-mistake-the-example-of-length"></a>
+
+### 12.10.3 When the models make the same mistake: The example of length
+
+If all the models make the same mistake, the disagreement is zero and none of the methods above can help. Length is the most common example. In comparison data, a more complete response is often also longer, so the reward model may learn to add points for length. The policy soon discovers that a few empty sentences raise the score.
+
+To correct this, we first need to know how many points length itself is worth. Let $`\widehat r(y)=u(y)+\omega L(y)`$, where $`L`$ is the number of sentences, $`u`$ is the score that the content deserves, and $`\omega`$ is the undeserved score for each extra sentence. A linear regression of the score on length has the slope
+
+```math
+\frac{\mathrm{Cov}(\widehat r,L)}{\mathrm{Var}(L)}
+=\omega+\frac{\mathrm{Cov}(u,L)}{\mathrm{Var}(L)}.
+\qquad\text{(12.29)}
+```
+
+The second term arises because content changes together with length, and it should not be deducted. Length is a *confounder* here: it is related to the quality of the content and also affects the score by itself. The correlation between score and length alone does not tell us which of the two produced the score.
+
+<a id="chapter-12--example-127-how-much-should-be-deducted-for-length"></a>
+
+### Example 12.7: How much should be deducted for length?
+
+Consider four responses. Content that reaches the goal deserves 2 points, content that does not deserves 0, and the length coefficient is $`\omega=0.5`$.
+
+| Response | Score deserved by content $`u`$ | Sentences $`L`$ | Reward-model score $`\widehat r`$ | $`\widehat r-1.0L`$ | $`\widehat r-0.5L`$ |
+|---|---:|---:|---:|---:|---:|
+| Failure, short | 0 | 1 | 0.5 | -0.5 | 0 |
+| Failure, long | 0 | 3 | 1.5 | -1.5 | 0 |
+| Success, short | 2 | 3 | 3.5 | 0.5 | 2 |
+| Success, long | 2 | 5 | 4.5 | -0.5 | 2 |
+
+The mean number of sentences is 3, with deviations $`(-2,0,0,2)`$. The mean score is $`2.5`$, with deviations $`(-2,-1,1,2)`$. The regression slope is $`(4+0+0+4)/8=1.0`$, twice the correct value $`0.5`$, because the successful responses are longer to begin with. If we deduct $`1.0`$ per sentence, the detailed successful response is left with $`-0.5`$, the same as the one-sentence failure. It is punished for its detail.
+
+How do we find the right coefficient? Hold the content fixed and compare only lengths. Of the two failures, the one with two more sentences scores 1 point more, and the same is true of the two successes. Hence $`\omega=0.5`$, and after the deduction only the content score remains. If no execution result is available for grouping the responses, we can construct the comparison ourselves: append a few sentences without information to the same response and see how much the score rises.
+
+How large is the effect of length in actual training? Singhal et al. grouped responses by length to examine the reward gained by PPO. On the WebGPT question-answering data, only about 2% of the gain came from higher scores at the same length; the rest came from longer responses. On the technical questions of Stack, the former share was about one half [24].
+
+ODIN separates the two parts while the reward model is being trained. The model has two output heads, whose scores are added to fit the comparisons. One head is trained to correlate with length and the other to be uncorrelated with it, and only the latter is used in policy optimization. The correlation between score and length fell from 0.45 to about -0.03, while accuracy on held-out comparisons fell only from 70.1% to 69.2% [25].
+
+Being uncorrelated with length, however, is still a requirement on the total relation between the two. In Example 12.7, the score after deducting $`1.0`$ per sentence is exactly uncorrelated with length, and yet part of the content score has been deducted as well. With methods of this kind, it is therefore wise to check whether responses that are both long and correct have been pushed down.
+
+<a id="chapter-12--1211-different-people-want-different-trade-offs"></a>
+
+## 12.11 Different people want different trade-offs
+
+So far we have assumed that everyone wants the same response. Some people like brief answers, however, and others like detailed ones. If their comparisons are pooled to train one reward model, whose preference is learned?
+
+Suppose 70% of the people always choose the right-first route and 30% always choose the down-first route. The reward model sees only a winning frequency of $`0.7`$. By Example 12.1, it learns a score difference of $`\log(7/3)\approx0.847`$. If the two routes have equal reference probabilities and $`\beta=0.25`$, the probability of the right-first route after optimization is about $`0.967`$. The result is close to a majority vote [27], and the other 30% almost always receive the route they dislike.
+
+A natural idea is to learn the preferences separately. Train $`M`$ rewards $`r_1,\ldots,r_M`$, each describing one preference, and express a person's trade-off by weights $`w_m\ge0`$ with $`\sum_mw_m=1`$. The reward this person wants to optimize is $`r_w=\sum_mw_mr_m`$. The difficulty is that there are infinitely many weights, and we cannot train again for each of them.
+
+<a id="chapter-12--12111-combining-the-individual-optimal-policies"></a>
+
+### 12.11.1 Combining the individual optimal policies
+
+Fortunately, the optimal policies have a simple structure. Let $`\pi_m`$ be the optimal policy given by (12.7) for the reward $`r_m`$ alone, with the same $`\pi_{\mathrm{ref}}`$ and $`\beta`$ for every reward. The optimal policy for $`r_w`$ then satisfies
+
+```math
+\begin{aligned}
+\pi_w(y\mid x)
+&\propto\pi_{\mathrm{ref}}(y\mid x)\exp\left(\frac1\beta\sum_{m=1}^{M}w_mr_m(x,y)\right)\\
+&=\prod_{m=1}^{M}\left[\pi_{\mathrm{ref}}(y\mid x)e^{r_m(x,y)/\beta}\right]^{w_m}
+\propto\prod_{m=1}^{M}\pi_m(y\mid x)^{w_m}.
+\end{aligned}
+\qquad\text{(12.30)}
+```
+
+The second line first uses $`\sum_mw_m=1`$ to write $`\pi_{\mathrm{ref}}`$ as $`\prod_m\pi_{\mathrm{ref}}^{w_m}`$. It then absorbs the factors $`Z_m(x)`$ into the normalization, since they do not depend on $`y`$. The optimal policy for $`r_w`$ is thus the normalized weighted geometric mean of the individual optimal policies. Once $`M`$ policies have been trained, a new set of weights needs no new training. The policies are simply recombined at inference time.
+
+<a id="chapter-12--example-128-a-compromise-between-two-users"></a>
+
+### Example 12.8: A compromise between two users
+
+The reference probabilities of the three responses are again $`(0.5,0.25,0.25)`$, and $`\beta=1`$. User 1 wants to reach the goal, preferably going right first, and scores the three responses $`(3,2,0)`$. User 2 wants to stop in the upper-right cell and, if the goal must be reached, would rather go down first; the scores are $`(0,2,3)`$. Let $`w=(1/2,1/2)`$.
+
+| Policy | $`y_A`$ | $`y_B`$ | $`y_C`$ | Average score for user 1 | Average score for user 2 |
+|---|---:|---:|---:|---:|---:|
+| Trained for user 1 only | 0.827 | 0.152 | 0.021 | 2.786 | 0.366 |
+| Trained for user 2 only | 0.068 | 0.251 | 0.681 | 0.705 | 2.546 |
+| Geometric mean in (12.30) | 0.430 | 0.355 | 0.215 | 2.000 | 1.355 |
+
+The third row equals the result of substituting $`r_w=(1.5,2,1.5)`$ into (12.7) directly. Both users can accept $`y_B`$, and its probability rises clearly.
+
+<a id="chapter-12--12112-combining-token-by-token-and-interpolating-parameters"></a>
+
+### 12.11.2 Combining token by token, and interpolating parameters
+
+Equation (12.30) combines the probabilities of complete responses. A model, however, generates one token at a time and cannot enumerate complete responses. The most convenient method is to take, at each prefix, the geometric mean of the policies' next-token probabilities and normalize it. Are the two methods the same?
+
+Applied to Example 12.8, this method gives the three responses probabilities $`(0.535,0.197,0.268)`$, which differ from the third row of the table. The average score of user 1 is still $`2.000`$, but that of user 2 falls from $`1.355`$ to $`1.197`$. The cause lies in the first step. The two policies choose `R` with probabilities $`0.848`$ and $`0.749`$, both high. But user 1 wants to continue with `D` and user 2 with `STOP`, so after a compromise neither gets what they hoped for. In terms of the values of Section 12.6,
+
+```math
+V_w(R)=\log\left(\tfrac23e^{1.5}+\tfrac13e^{1.5}\right)=1.5,\qquad
+\tfrac12V_1(R)+\tfrac12V_2(R)\approx\tfrac12(2.619+1.996)\approx2.308.
+```
+
+Combining token by token amounts to using the number on the right in place of $`V_w(R)`$ on the left. It overestimates the prefix `R`, and the probability of choosing `R` changes from $`0.645`$ to $`0.803`$. In general, Hölder's inequality gives $`V_w(s)\le\sum_mw_mV_m(s)`$ at every prefix. Equality holds only when the rewards differ from one another by constants on the responses that continue from that prefix. The more the preferences diverge later on, the larger the gap usually is.
+
+Combining token by token also requires running $`M`$ policies at the same time. A cheaper approximation averages the parameters directly, $`\sum_mw_m\theta_m`$. If all the policies are fine-tuned from the same starting point and stay close to it, the first-order expansion used in (12.28) shows that the logits of the interpolated model are approximately the weighted average of the individual logits. A weighted average of logits followed by a softmax is exactly the token-by-token geometric mean. Parameter interpolation therefore contains two layers of approximation. Its advantage is that only one model runs at inference time.
+
+This parameter interpolation is known as *rewarded soups*. The authors trained LLaMA-7B with two rewards separately and interpolated between the two sets of parameters. On two summarization tasks, the trade-off curve obtained by interpolation had a shape similar to that obtained by training again for each set of weights. Each was slightly better on one task, and interpolation needed only two training runs [26].
+
+Sometimes users cannot state their weights and leave behind only some comparisons. P-RLHF, by Li et al., learns from these comparisons directly. It learns a vector for each user together with the language model; unseen users have no vector of their own and share a common one. In a summarization task, the authors simulated 70% of the annotators always choosing the longer summary and 30% always choosing the shorter one. Ordinary DPO wrote longer summaries for everyone. P-RLHF wrote long summaries for the first group and nothing at all for the second [27]. The latter result is not surprising. The comparisons say only that shorter is better, not where to stop, just as a response that wins every comparison in Example 12.1 has no finite optimal score. However accurately a personal preference is learned, it cannot replace a requirement on the content. Requirements that are the same for everyone, such as safety, should likewise not be left to personal weights. They should still be written as constraints, as in Section 12.9.1.
+
+<a id="chapter-12--1212-summary"></a>
+
+## 12.12 Summary
+
+This chapter explained how to obtain a reward from comparisons and how to use KL regularization to limit how far the policy pursues it. The contents are summarized as follows.
+
+- Section 12.2 introduced the Bradley–Terry model, which turns a score difference into a comparison probability, so the scores can be learned by maximum likelihood. Comparisons determine only score differences for the same input. The absolute origin is not identified, and cyclic preferences cannot be represented by any scalar score.
+- Section 12.3 distinguished a reward model from a value model. The former scores a completed response, while the latter predicts the remaining return from a prefix and must be updated along with the policy. The two are easily confused in an implementation.
+- Section 12.4 introduced the KL penalty relative to a reference policy. Maximizing a learned reward alone can concentrate probability on its errors, so departure from the reference is given a cost. The optimal policy is the reference policy reweighted by the exponentiated reward. Theorem 12.1, which states this, is the most important theoretical result in this chapter.
+- Section 12.5 used Lemma 12.1 to split the response-level KL into token-level penalties and wrote them into the stepwise rewards. Under on-policy sampling, the penalized return can be treated as a constant when the policy gradient is computed.
+- Section 12.6 solved the same problem step by step and obtained the soft Bellman optimality equations, in which the maximum of the ordinary equation becomes a reference-weighted log-sum-exp. On the prefix tree, where transitions are deterministic, this gives the same optimum as Theorem 12.1.
+- Section 12.7 replaced human feedback with AI feedback. The formulas stay the same, but a judge has systematic errors of its own, so results that can be checked by execution should be checked separately.
+- Section 12.8 combined reward modeling and regularized rewards into Algorithm 12.1.
+- Section 12.9 considered three cases in which one reward is not enough. Safety can be written as a constraint whose multiplier follows the average harm, whereas a large fixed weight easily causes over-refusal. An intermediate score for abstention makes the model willing to say that it does not know when its confidence is low. A tendency to agree in the preference data is amplified by the exponential weighting and must be corrected in the reward or in the data.
+- Section 12.10 considered errors of the reward model itself, which are also amplified by the exponential weighting. Mistakes that differ between models can be seen in their disagreement, which we can subtract from the score. A bias that they share, such as a preference for length, must be measured with the content held fixed and then deducted.
+- Section 12.11 considered people who want different trade-offs. The normalized weighted geometric mean of the individual optimal policies is the optimal policy for the combined reward, so new weights need no new training. Combining token by token and interpolating parameters are both approximations to it.
+
+We now have a reward and an objective, but the optimal policy cannot be computed by enumerating all responses. How to update a neural-network policy with these rewards is the subject of the next chapter. Chapter 14 will return to the solution (12.7) and derive from it a method that uses preference data directly.
+
+<a id="chapter-12--1213-questions-and-answers"></a>
+
+## 12.13 Questions and answers
 
 **Q: Does 90% reward-model accuracy justify unlimited optimization?**
 
@@ -1095,9 +1604,17 @@ No. The derivation requires only a fixed probability distribution satisfying the
 
 Not necessarily. A larger $`\beta`$ favors staying closer to the reference and may also limit task improvement. Rewards, prompts, model capacity, and optimization jointly determine the outcome.
 
-<a id="chapter-12--1210-exercises-and-solutions"></a>
+**Q: Is a model more honest if it says “I don't know” more often?**
 
-## 12.10 Exercises and solutions
+No. If the abstention score is too high, the model declines even questions it would probably answer correctly. In Example 12.4, $`b=0.7`$ reduced the rate of correct answers from 63.3% to 30%. Honesty requires that stated confidence match actual accuracy. We should therefore look at the rates of correct answers, abstentions, and wrong answers together and, where possible, check whether the reported confidence is calibrated.
+
+**Q: How does using two policies at random in given proportions differ from the geometric mean in (12.30)?**
+
+With random use, each response serves only one of the two preferences. In Example 12.8, using each policy half of the time gives $`y_B`$ a probability of only $`0.201`$. The geometric mean raises it to $`0.355`$, because both policies give it a fair probability, whereas $`y_A`$ and $`y_C`$ are each strongly disliked by one side. If we want one response that both sides can accept, we should use the geometric mean.
+
+<a id="chapter-12--1214-exercises-and-solutions"></a>
+
+## 12.14 Exercises and solutions
 
 <a id="chapter-12--exercise-121-the-reward-origin"></a>
 
@@ -1139,6 +1656,38 @@ A state has two actions with reference probabilities $`1/2`$, action values $`Q^
 
 **Solution.** The unnormalized weights are $`(1/2,3/2)`$, so the policy is $`(1/4,3/4)`$ and $`V^*=\log2`$. The regularized state value includes the KL cost and is not simply the expected action value.
 
+<a id="chapter-12--exercise-126-a-loose-safety-limit"></a>
+
+### Exercise 12.6: A loose safety limit
+
+In Example 12.3, relax the limit to $`c_{\max}=0.9`$. Start from $`\lambda=3`$ and apply (12.20) repeatedly. Where does the multiplier stop? What is the optimal policy then?
+
+**Solution.** It stops at 0. At $`\lambda=0`$ the average harm is $`0.842`$, and the average harm never increases with $`\lambda`$, so it is below $`0.9`$ for every $`\lambda\ge0`$. The multiplier decreases at every step until it is clipped at 0. The optimal policy is the unconstrained solution (12.7), the row $`\lambda=0`$ of the table, which complies with probability $`0.827`$. The constraint is part of the problem but has no effect; a limit that is too loose is no limit at all.
+
+<a id="chapter-12--exercise-127-when-agreement-passes-one-half"></a>
+
+### Exercise 12.7: When agreement passes one half
+
+Let the reference policy agree with probability $`0.1`$, and let annotators choose the agreeing response in 70% of the comparisons. Everything else is as in Example 12.5. For which $`\beta`$ is the probability of agreeing after optimization exactly $`1/2`$? How much should be deducted to keep the probability of agreeing at $`0.1`$?
+
+**Solution.** The score difference is $`\log(0.7/0.3)=\log(7/3)\approx0.847`$. By (12.24), setting $`(1/9)(7/3)^{1/\beta}=1`$ gives $`\beta=\log(7/3)/\log9\approx0.386`$. For any smaller $`\beta`$, agreement exceeds one half. By (12.25), the deduction should be $`\mu=\log(7/3)\approx0.847`$, independent of $`\beta`$.
+
+<a id="chapter-12--exercise-128-how-much-subtraction-is-enough"></a>
+
+### Exercise 12.8: How much subtraction is enough?
+
+In Example 12.6, how large must $`\nu`$ be for the score $`r_{\mathrm{LCB}}`$ of $`y_C`$ to fall below that of $`y_B`$? If all three models gave $`y_C`$ a score of $`1.5`$, would a larger $`\nu`$ still help?
+
+**Solution.** The means of $`y_B`$ and $`y_C`$ are $`1.0`$ and $`1.3`$, and their standard deviations are about $`0.163`$ and $`1.134`$. Setting $`1.3-1.134\nu\lt1.0-0.163\nu`$ gives $`\nu>0.309`$. If all three models give $`1.5`$, the standard deviation is zero and $`y_C`$ always keeps its $`1.5`$ points, while the score of $`y_B`$ falls as $`\nu`$ grows. A larger $`\nu`$ only makes things worse. Disagreement reveals only errors that differ between models. Shared errors must be found by an independent check, such as the result of execution.
+
+<a id="chapter-12--exercise-129-geometric-mean-or-random-mixture"></a>
+
+### Exercise 12.9: Geometric mean or random mixture?
+
+There are only two responses, each with reference probability $`1/2`$. The optimal policies trained for two preferences are $`(0.8,0.2)`$ and $`(0.2,0.8)`$, with the same $`\beta`$. What is the optimal policy for $`r_w`$ when the weights are $`(3/4,1/4)`$? What do we obtain if we use the first policy with probability $`3/4`$ and the second with probability $`1/4`$?
+
+**Solution.** By (12.30), the ratio of the two probabilities is $`4^{3/4}\times(1/4)^{1/4}=4^{1/2}=2`$, so the policy is $`(2/3,1/3)`$. The mixture gives $`0.75\times0.8+0.25\times0.2=0.65`$, that is, $`(0.65,0.35)`$. The two differ because the former averages log-odds and the latter averages probabilities. Only the former is optimal for $`r_w`$.
+
 <a id="chapter-12--references"></a>
 
 ## References
@@ -1157,6 +1706,19 @@ A state has two actions with reference probabilities $`1/2`$, action values $`Q^
 12. Anthropic. *Claude's constitution*. 9 May 2023. “What is Constitutional AI?” connects the supervised and AI-feedback RL procedure to deployed Claude. [Official article](https://www.anthropic.com/news/claudes-constitution). The [2026 update](https://www.anthropic.com/news/claude-new-constitution) documents continued use of constitutional synthetic data.
 13. Gemma Team. *Gemma 3 Technical Report*. 2025; checked version: arXiv v1. Section 3 names improved BOND/WARM/WARP in the deployed training recipe and identifies its reward sources; bibliography gives the original methods. [Official report](https://arxiv.org/html/2503.19786v1).
 14. Stiennon et al. *Learning to summarize from human feedback*. NeurIPS 2020; checked version: arXiv v3, February 2022. Human summary comparisons, reward learning, and policy training. [Paper](https://arxiv.org/abs/2009.01325v3).
+15. Dai et al. *Safe RLHF: Safe Reinforcement Learning from Human Feedback*. 2023; checked version: arXiv v1. Sections 3.2–3.3 and Appendix B.3: the reward model, the cost model, and the multiplier update; Section 4.2: comparison with fixed weights. [Paper](https://arxiv.org/abs/2310.12773v1).
+16. Yuan et al. *From Hard Refusals to Safe-Completions: Toward Output-Centric Safety Training*. 2025; checked version: arXiv v1. Section 2.2: the product of the helpfulness and safety scores; Section 3.2: results of the controlled experiment and the production models. [Paper](https://arxiv.org/abs/2508.09224v1).
+17. Wei et al. *TruthRL: Incentivizing Truthful LLMs via Reinforcement Learning*. First released in 2025; checked version: arXiv v2, June 2026. Section 3.2: the ternary reward; Table 1: results on each benchmark. [Paper](https://arxiv.org/abs/2509.25760v2).
+18. Kalai et al. *Why Language Models Hallucinate*. 2025; checked version: arXiv v1. How binary grading encourages guessing, and the penalty rule for a threshold $`t`$. [Paper](https://arxiv.org/abs/2509.04664v1).
+19. Wu et al. *Mitigating LLM Hallucination via Behaviorally Calibrated Reinforcement Learning*. First released in 2025; checked version: arXiv v3, January 2026. Section 3.2: proper scoring rules derived from threshold rewards; Table 2: calibration results on AIME. [Paper](https://arxiv.org/abs/2512.19920v3).
+20. Shapira, I., Benade, G., and Procaccia, A. D. *How RLHF Amplifies Sycophancy*. First released in 2026; checked version: arXiv v2, October 2026. Sections 3–5: conditions for amplification and the agreement penalty; Section 6: measurements on public reward models. [Paper](https://arxiv.org/abs/2602.01002v2).
+21. OpenAI. *Expanding on what we missed with sycophancy*. May 2025. An account of the April update to GPT-4o and its withdrawal. [Official article](https://openai.com/index/expanding-on-sycophancy/).
+22. Coste et al. *Reward Model Ensembles Help Mitigate Overoptimization*. ICLR 2024; checked version: arXiv v2, March 2024. Section 3: two conservative rewards, the minimum and the mean minus the variance; Section 5: results for best-of-n selection and PPO. [Paper](https://arxiv.org/abs/2310.02743v2).
+23. Ramé et al. *WARM: On the Benefits of Weight Averaged Reward Models*. 2024; checked version: arXiv v1. Section 4.1: the first-order relation between averaging weights and averaging predictions; Section 5: RL experiments on summarization. [Paper](https://arxiv.org/abs/2401.12187v1).
+24. Singhal et al. *A Long Way to Go: Investigating Length Correlations in RLHF*. COLM 2024; checked version: arXiv v2, July 2024. Section 3.1 and Table 1: reward gains stratified by length. [Paper](https://arxiv.org/abs/2310.03716v2).
+25. Chen et al. *ODIN: Disentangled Reward Mitigates Hacking in RLHF*. 2024; checked version: arXiv v1. Section 3.3: training the two heads; Table 1: correlation with length and accuracy. [Paper](https://arxiv.org/abs/2402.07319v1).
+26. Ramé et al. *Rewarded soups: towards Pareto-optimal alignment by interpolating weights fine-tuned on diverse rewards*. 2023; checked version: arXiv v2, October 2023. Section 2.2: weight interpolation; Section 3.1 and Figure 2: results with LLaMA-7B. [Paper](https://arxiv.org/abs/2306.04488v2).
+27. Li et al. *Personalized Language Modeling from Personalized Human Feedback*. First released in 2024; checked version: arXiv v3, December 2024. Lemma 3.2: pooled training and majority voting; Sections 4.3–4.4: the user model and the training objective; Section 5.1: the experiment with conflicting preferences. [Paper](https://arxiv.org/abs/2402.05133v3).
 
 All grid values and worked numerical calculations in this chapter are teaching constructions.
 
@@ -1172,7 +1734,11 @@ All grid values and worked numerical calculations in this chapter are teaching c
 
 # Chapter 13: From Advantage Estimation to PPO and RLHF
 
-> This chapter builds on policy gradients in Chapter 9 of the original book, actor–critic methods in Chapter 10, and KL-regularized rewards in Chapter 12 of this supplement. We will derive generalized advantage estimation, distinguish exact importance sampling from a local surrogate, explain trust-region and clipped updates, assemble these components into a complete round of language model RLHF, and finally ask how a value model can be made accurate when responses are long.
+![Figure 13.1: Where we are in this book](https://raw.githubusercontent.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/main/LLM-RL-Supplement/examples/figures/map-13-en.svg)
+
+**Figure 13.1** Where we are in this book.
+
+Chapter 12 gave us a reward and a regularized objective. This chapter shows how to update a language model with them. The basic framework is the actor-critic method in Chapter 10 of the original book: a value model evaluates and a policy improves. We will derive generalized advantage estimation, distinguish exact importance sampling from a local surrogate, explain trust-region and clipped updates, assemble these components into a complete round of language model RLHF, and finally ask how a value model can be made accurate when responses are long. Readers should be familiar with Chapters 9 and 10 of the original book and the KL-regularized rewards in Chapter 12.
 
 <a id="chapter-13--131-three-separate-problems"></a>
 
@@ -1184,7 +1750,7 @@ A policy gradient must be estimated from samples. For a language model, a respon
 2. Can the same batch of responses support several parameter updates?
 3. How can we reduce the risk of a large, harmful update?
 
-This chapter takes them in order: advantage estimation distributes the signal, a surrogate evaluated on old-policy data reuses the samples, and a trust region or clipping limits the step. GAE, TRPO, and PPO address different parts of this problem and can be combined with other components [1–3]. Once they are assembled, Section 13.9 returns to the first question: advantage estimation relies on a value model, and with responses of several thousand tokens the value model is itself hard to learn accurately.
+This chapter takes them in order: advantage estimation distributes the signal (Sections 13.2 and 13.3), a surrogate evaluated on old-policy data reuses the samples (Section 13.4), and a trust region or clipping limits the step (Sections 13.5 to 13.7). GAE, TRPO, and PPO address different parts of this problem and can be combined with other components [1–3]. Once they are assembled in Section 13.8, Section 13.9 returns to the first question: advantage estimation relies on a value model, and with responses of several thousand tokens the value model is itself hard to learn accurately.
 
 Our default setting is a finite horizon with $`\gamma=1`$. A generation state is $`s_t=(x,a_{\lt t})`$. Freeze the reward model $`r_\psi`$ and reference policy $`\pi_{\mathrm{ref}}`$, and keep the regularized reward of Chapter 12:
 
@@ -1221,7 +1787,22 @@ R(x,y)\nabla_\theta\log\pi_\theta(a_t\mid s_t)\right].
 \qquad\text{(13.2)}
 ```
 
-For general stepwise rewards, action $`a_t`$ cannot change rewards already received. Conditional expectation removes the product of past rewards with the current score function, giving the reward-to-go form
+Here every token is multiplied by the same $`R(x,y)`$. When rewards arrive step by step, so that $`R(x,y)=\sum_{k=1}^{T}r_k`$, we can be more precise. Action $`a_t`$ cannot change rewards already received, and there is no reason to credit it with them.
+
+Split the total reward into the past rewards $`\sum_{k\lt t}r_k`$ and the return from the current step onward, $`G_t`$, called the reward-to-go. Given the prefix $`s_t`$, the first $`t-1`$ tokens have been written, so the past rewards are fixed and do not depend on which action is drawn next. Therefore,
+
+```math
+\begin{aligned}
+\mathbb E_{a_t\sim\pi_\theta(\cdot\mid s_t)}\left[
+\left(\sum_{k\lt t}r_k\right)
+\nabla_\theta\log\pi_\theta(a_t\mid s_t)\right]
+&=\left(\sum_{k\lt t}r_k\right)
+\sum_a\nabla_\theta\pi_\theta(a\mid s_t)\\
+&=\left(\sum_{k\lt t}r_k\right)\nabla_\theta1=0.
+\end{aligned}
+```
+
+Taking the expectation over $`s_t`$ as well, all terms with past rewards vanish, and (13.2) reduces to
 
 ```math
 \nabla_\theta J
@@ -1234,7 +1815,7 @@ For general stepwise rewards, action $`a_t`$ cannot change rewards already recei
 There is no discount in (13.3). If the objective is instead
 $`J=\mathbb E[\sum_t\gamma^{t-1}r_t]`$, the corresponding expansion includes an outer factor $`\gamma^{t-1}`$ multiplying the gradient term at time $`t`$. Some presentations absorb this factor into the state-visitation measure. Discounting only inside $`G_t`$, without the outer factor, no longer gives the gradient of this objective.
 
-Much of $`G_t`$ has nothing to do with the current action: at a state where scoring is easy, every action has a high return. Can we subtract that part? For a fixed state, any action-independent baseline $`b(s)`$ satisfies
+Much of $`G_t`$ has nothing to do with the current action: at a state where scoring is easy, every action has a high return. Can we subtract that part? This is the baseline of Section 10.2 of the original book. The derivation is the one just used to remove past rewards: for a fixed state, any action-independent $`b(s)`$ satisfies
 
 ```math
 \begin{aligned}
@@ -1245,7 +1826,7 @@ Much of $`G_t`$ has nothing to do with the current action: at a state where scor
 \end{aligned}
 ```
 
-We may therefore replace $`G_t`$ with $`G_t-b(s_t)`$ without changing the expected policy gradient. Taking the baseline to be the state value leads to
+We may therefore replace $`G_t`$ with $`G_t-b(s_t)`$ without changing the expected policy gradient. The most natural baseline is the state value, which leads to the advantage function
 
 ```math
 A^\pi(s,a)=Q^\pi(s,a)-V^\pi(s).
@@ -1269,7 +1850,7 @@ The rewards $`r_t^{\mathrm{reg}}`$ in this subsection are those already construc
 G_t^\gamma=\sum_{k=t}^{T}\gamma^{k-t}r_k^{\mathrm{reg}}.
 ```
 
-Let $`V_{\phi_{\mathrm{old}}}`$ be the value model (the critic) saved during sampling, abbreviated as $`V_{\mathrm{old}}`$. It estimates $`\mathbb E_{\pi_{\mathrm{old}}}[G_t^\gamma\mid s_t]`$ for these same rewards and discount. The main examples use $`\gamma=1`$. Its one-step TD residual is
+Let $`V_{\phi_{\mathrm{old}}}`$ be the value model (the critic) saved during sampling, abbreviated as $`V_{\mathrm{old}}`$. It estimates $`\mathbb E_{\pi_{\mathrm{old}}}[G_t^\gamma\mid s_t]`$ for these same rewards and discount. The main examples use $`\gamma=1`$. With this model, a single step already gives an advantage estimate, the TD residual, which the original book calls the TD error:
 
 ```math
 \delta_t
@@ -1277,6 +1858,8 @@ Let $`V_{\phi_{\mathrm{old}}}`$ be the value model (the critic) saved during sam
 -V_{\mathrm{old}}(s_t).
 \qquad\text{(13.4)}
 ```
+
+Mind the sign. This is the TD target minus the current estimate, as in Chapter 10 of the original book, where the TD error approximates the advantage. Chapter 7 of the original book defines the TD error as the current estimate minus the TD target, which has the opposite sign.
 
 After true termination, set $`V_{\mathrm{old}}(s_{T+1})=0`$. If $`V_{\mathrm{old}}`$ equals the true old-policy value, the conditional expectation of $`\delta_t`$ given $`(s_t,a_t)`$ is the old-policy advantage. An inaccurate value function can introduce error into this estimate.
 
@@ -1289,7 +1872,23 @@ To rely less on the value model, we can observe several actual rewards before in
 \qquad\text{(13.5)}
 ```
 
-Adding consecutive TD residuals causes the intermediate value terms to cancel:
+How is it related to the TD residuals? Add $`n`$ consecutive residuals with weights $`\gamma^l`$, substitute (13.4), and shift the index of the second sum by one:
+
+```math
+\begin{aligned}
+\sum_{l=0}^{n-1}\gamma^l\delta_{t+l}
+&=\sum_{l=0}^{n-1}\gamma^l r_{t+l}^{\mathrm{reg}}
++\sum_{l=0}^{n-1}\gamma^{l+1}V_{\mathrm{old}}(s_{t+l+1})
+-\sum_{l=0}^{n-1}\gamma^lV_{\mathrm{old}}(s_{t+l})\\
+&=\sum_{l=0}^{n-1}\gamma^l r_{t+l}^{\mathrm{reg}}
++\sum_{l=1}^{n}\gamma^{l}V_{\mathrm{old}}(s_{t+l})
+-\sum_{l=0}^{n-1}\gamma^lV_{\mathrm{old}}(s_{t+l})\\
+&=\sum_{l=0}^{n-1}\gamma^l r_{t+l}^{\mathrm{reg}}
++\gamma^nV_{\mathrm{old}}(s_{t+n})-V_{\mathrm{old}}(s_t).
+\end{aligned}
+```
+
+The terms from $`l=1`$ to $`l=n-1`$ in the two value sums cancel one by one, leaving only the first and the last. The final line is (13.5), so
 
 ```math
 \widehat A_t^{(n)}
@@ -1297,38 +1896,68 @@ Adding consecutive TD residuals causes the intermediate value terms to cancel:
 \qquad\text{(13.6)}
 ```
 
-Short estimators rely more heavily on the value model. Longer estimators use more observed rewards but are exposed to more future randomness. Generalized advantage estimation, or GAE, combines these estimators using $`\lambda\in[0,1]`$ [1].
+Short estimators rely more heavily on the value model. Longer estimators use more observed rewards but are exposed to more future randomness. Rather than fix one $`n`$, generalized advantage estimation, or GAE, mixes all the lengths, with a parameter $`\lambda\in[0,1]`$ controlling the proportions [1].
 
 <a id="chapter-13--1332-from-a-mixture-of-estimators-to-a-backward-recursion"></a>
 
 ### 13.3.2 From a mixture of estimators to a backward recursion
 
-Suppose $`H_t=T-t+1`$ actions remain before termination. Assign weight $`(1-\lambda)\lambda^{n-1}`$ to the $`n`$-step estimator for $`n\lt H_t`$, and weight $`\lambda^{H_t-1}`$ to the final $`H_t`$-step estimator. These weights sum to 1. Substituting (13.6), the total coefficient of $`\delta_{t+l}`$ is
+How should they be mixed? Suppose $`H_t=T-t+1`$ actions remain before termination. Assign weight $`(1-\lambda)\lambda^{n-1}`$ to the $`n`$-step estimator for $`n\lt H_t`$, and weight $`\lambda^{H_t-1}`$ to the final $`H_t`$-step estimator. By the geometric sum, the weights add up to 1:
 
 ```math
-\gamma^l\left[
-(1-\lambda)\sum_{n=l+1}^{H_t-1}\lambda^{n-1}
-+\lambda^{H_t-1}
-\right]
-=(\gamma\lambda)^l.
+(1-\lambda)\sum_{n=1}^{H_t-1}\lambda^{n-1}+\lambda^{H_t-1}
+=\left(1-\lambda^{H_t-1}\right)+\lambda^{H_t-1}=1.
 ```
 
-Thus,
+For example, with three steps left and $`\lambda=0.5`$, the three estimators have weights $`0.5`$, $`0.25`$, and $`0.25`$. The residual $`\delta_t`$ appears in all three estimators, with total weight $`1`$. The residual $`\delta_{t+1}`$ appears only in the last two, with total weight $`0.5`$, and $`\delta_{t+2}`$ only in the last, with weight $`0.25`$. Each further step multiplies the weight by another $`\lambda`$. Together with the factor $`\gamma^l`$ already present in (13.6), the coefficient should be $`(\gamma\lambda)^l`$. This pattern holds for any length.
+
+**Lemma 13.1 (GAE as a sum and as a recursion).** Suppose that the response terminates at step $`T`$ and $`\lambda\in[0,1]`$, with the convention $`0^0=1`$, and let $`\widehat A_{T+1}^{\mathrm{GAE}}=0`$. The advantage estimate obtained by mixing the $`n`$-step estimators with the weights above satisfies
 
 ```math
-\boxed{
 \widehat A_t^{\mathrm{GAE}}
 =\sum_{l=0}^{T-t}(\gamma\lambda)^l\delta_{t+l},
 \qquad
 \widehat A_t^{\mathrm{GAE}}
 =\delta_t+\gamma\lambda\widehat A_{t+1}^{\mathrm{GAE}}.
-}
 \qquad\text{(13.7)}
 ```
 
+The proof has two steps. First substitute (13.6) into the mixture and exchange the order of summation. Since $`\delta_{t+l}`$ appears only in estimators with $`n\ge l+1`$,
+
+```math
+\begin{aligned}
+\widehat A_t^{\mathrm{GAE}}
+&=(1-\lambda)\sum_{n=1}^{H_t-1}\lambda^{n-1}
+\sum_{l=0}^{n-1}\gamma^l\delta_{t+l}
++\lambda^{H_t-1}\sum_{l=0}^{H_t-1}\gamma^l\delta_{t+l}\\
+&=\sum_{l=0}^{H_t-1}\gamma^l\delta_{t+l}\left[
+(1-\lambda)\sum_{n=l+1}^{H_t-1}\lambda^{n-1}
++\lambda^{H_t-1}\right]\\
+&=\sum_{l=0}^{H_t-1}\gamma^l\delta_{t+l}\left[
+\left(\lambda^l-\lambda^{H_t-1}\right)+\lambda^{H_t-1}\right]
+=\sum_{l=0}^{T-t}(\gamma\lambda)^l\delta_{t+l}.
+\end{aligned}
+```
+
+The third line uses the geometric sum, and the last step uses $`H_t-1=T-t`$. This is the first equality.
+
+Next consider the recursion. Separate the term with $`l=0`$, take a factor $`\gamma\lambda`$ out of the rest, and let $`m=l-1`$:
+
+```math
+\begin{aligned}
+\widehat A_t^{\mathrm{GAE}}
+&=\delta_t+\sum_{l=1}^{T-t}(\gamma\lambda)^l\delta_{t+l}\\
+&=\delta_t+\gamma\lambda
+\sum_{m=0}^{T-(t+1)}(\gamma\lambda)^m\delta_{t+1+m}
+=\delta_t+\gamma\lambda\widehat A_{t+1}^{\mathrm{GAE}}.
+\end{aligned}
+```
+
+At $`t=T`$ no residual remains, and the equality still holds because $`\widehat A_{T+1}^{\mathrm{GAE}}=0`$.
+
 The recursion computes all advantages in linear time by traversing the trajectory backward. Initialize $`\widehat A_{T+1}=0`$. Reset it between responses; two adjacent batch entries are not one trajectory.
 
-At the endpoints, $`\lambda=0`$ retains only the one-step TD residual, while $`\lambda=1`$ gives $`G_t^\gamma-V_{\mathrm{old}}(s_t)`$ on a complete terminated trajectory. Intermediate values mix different estimator lengths.
+At the endpoints, $`\lambda=0`$ retains only the one-step TD residual, while $`\lambda=1`$ is (13.5) with $`n=H_t`$, which gives $`G_t^\gamma-V_{\mathrm{old}}(s_t)`$ because the value after termination is zero. Intermediate values mix different estimator lengths.
 
 The usual interpretation is a bias–variance tradeoff, but “bias” here can mean two things: bias in the advantage value, and bias in the policy gradient.
 
@@ -1341,18 +1970,34 @@ With an exact value function and matched sampling, every $`\lambda`$ has the cor
 
 **Optional: Where value error enters GAE**
 
-Let $`e(s)=V_{\mathrm{old}}(s)-V^{\pi_{\mathrm{old}}}(s)`$, with terminal error zero. Comparing GAE formed from the approximate and exact value functions gives
+Let $`e(s)=V_{\mathrm{old}}(s)-V^{\pi_{\mathrm{old}}}(s)`$, with terminal error zero. Compute (13.4) once with the approximate values and once with the exact ones. The reward is the same in both, so only value errors remain after subtraction:
 
 ```math
-\widehat A_t[V_{\mathrm{old}}]
--\widehat A_t[V^{\pi_{\mathrm{old}}}]
-=-e(s_t)+\gamma(1-\lambda)
-\sum_{l=1}^{H_t-1}(\gamma\lambda)^{l-1}e(s_{t+l}).
+\delta_t[V_{\mathrm{old}}]-\delta_t[V^{\pi_{\mathrm{old}}}]
+=\gamma e(s_{t+1})-e(s_t).
 ```
 
-The identity follows by collecting the value-error terms in consecutive TD residuals. The first term depends only on the current state and vanishes in expectation after multiplication by the current score function. Later terms depend on states visited after the current action, so the same cancellation generally does not apply. They all disappear when $`\lambda=1`$.
+Now sum the residuals with the weights in (13.7):
 
-For a segment truncated at a system boundary with nonzero continuation-value error, retain the boundary term
+```math
+\begin{aligned}
+\widehat A_t[V_{\mathrm{old}}]
+-\widehat A_t[V^{\pi_{\mathrm{old}}}]
+&=\sum_{l=0}^{H_t-1}(\gamma\lambda)^l
+\left[\gamma e(s_{t+l+1})-e(s_{t+l})\right]\\
+&=\gamma\sum_{l=1}^{H_t}(\gamma\lambda)^{l-1}e(s_{t+l})
+-\sum_{l=0}^{H_t-1}(\gamma\lambda)^le(s_{t+l})\\
+&=-e(s_t)+\sum_{l=1}^{H_t-1}
+\left[\gamma(\gamma\lambda)^{l-1}-(\gamma\lambda)^l\right]e(s_{t+l})
++\gamma(\gamma\lambda)^{H_t-1}e(s_{t+H_t})\\
+&=-e(s_t)+\gamma(1-\lambda)
+\sum_{l=1}^{H_t-1}(\gamma\lambda)^{l-1}e(s_{t+l}).
+\end{aligned}
+```
+
+The second equality shifts the index of the first sum by one, the third collects the two coefficients of $`e(s_{t+l})`$, and the last uses the terminal condition $`e(s_{t+H_t})=0`$. The first term of the result depends only on the current state and vanishes in expectation after multiplication by the current score function. Later terms depend on states visited after the current action, so they generally do not cancel. They all disappear when $`\lambda=1`$.
+
+For a segment truncated at a system boundary with nonzero continuation-value error, retain the boundary term in the line before last,
 $`\gamma(\gamma\lambda)^{H_t-1}e(s_{t+H_t})`$.
 This explains why termination semantics and bootstrap accuracy affect bias.
 
@@ -1385,11 +2030,11 @@ For $`\lambda=0.5`$, compute backward:
 \widehat A_1=0.3+0.5\times0.4=0.5.
 ```
 
-![Figure 13.1: rewards, values, TD residuals, and the backward advantage recursion for the three steps of R D STOP](https://raw.githubusercontent.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/main/LLM-RL-Supplement/examples/figures/gae-timeline-en.svg)
+![Figure 13.2: rewards, values, TD residuals, and the backward advantage recursion for the three steps of R D STOP](https://raw.githubusercontent.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/main/LLM-RL-Supplement/examples/figures/gae-timeline-en.svg)
 
-**Figure 13.1** GAE for the response `R D STOP` with $`\gamma=1`$ and $`\lambda=0.5`$. Each TD residual comes from the reward and two adjacent values. Starting from the last step, each step back adds $`\gamma\lambda`$ times the later advantage to the current residual.
+**Figure 13.2** GAE for the response `R D STOP` with $`\gamma=1`$ and $`\lambda=0.5`$. Each TD residual comes from the reward and two adjacent values. Starting from the last step, each step back adds $`\gamma\lambda`$ times the later advantage to the current residual.
 
-In Figure 13.1, the final reward appears only at the third step, yet the first two advantages are also positive. The value predictions rise along the way, and the recursion carries later residuals backward.
+In Figure 13.2, the final reward appears only at the third step, yet the first two advantages are also positive. The value predictions rise along the way, and the recursion carries later residuals backward.
 
 With the advantages in hand, a corresponding value-learning target is
 
@@ -1432,7 +2077,7 @@ Now the second question: can one batch of responses support several updates? Aft
 \qquad\text{(13.9)}
 ```
 
-The exact importance-sampling ratio for an entire response is
+The importance sampling of Section 10.3 of the original book uses the probability ratio of the whole sample. For an entire response, the exact weight is
 
 ```math
 w(y)=\frac{\pi_\theta(y\mid x)}{\pi_{\mathrm{old}}(y\mid x)}
@@ -1466,7 +2111,9 @@ The surrogate therefore has the desired advantage-weighted gradient at the sampl
 
 What happens away from the sampling point? Equation (13.10) retains the old-policy distribution of prefixes. A token ratio corrects the action distribution **given that prefix**, not the probability of having reached the prefix.
 
-An exact identity shows what is missing. For fixed, parameter-independent rewards, exact old-policy advantages, and complete finite-horizon trajectories,
+An exact identity shows what is missing.
+
+**Lemma 13.2 (Performance difference between two policies).** Let $`\gamma=1`$. Suppose that the rewards are fixed and do not depend on the policy parameters, that trajectories are complete with a finite horizon, and that both policies have the same initial-state distribution. With the exact old-policy advantage,
 
 ```math
 J(\pi)-J(\pi_{\mathrm{old}})
@@ -1485,7 +2132,7 @@ To verify it, substitute the old-policy Bellman definition of the advantage and 
 \end{aligned}
 ```
 
-The terminal value is zero, and both policies use the same initial-state distribution. Replacing the **new** visitation distribution in this identity by the old one gives a local surrogate of the form (13.10). What is ignored is therefore the change in state visitation. The identity also requires a fixed reward; the old-policy KL rewards in (13.1) are frozen for the local update and are not the new policy's exact regularized objective.
+The verification uses the zero terminal value and the common initial-state distribution. Note that the expectation in the lemma is over trajectories of the **new policy**. Replacing the new policy's visitation distribution by the old one's gives a local surrogate of the form (13.10). What is ignored is therefore the change in state visitation. The lemma also requires a fixed reward; the old-policy KL rewards in (13.1) are frozen for the local update and are not the new policy's exact regularized objective.
 
 The further the new policy moves from the old one, the more the visitation distributions usually differ, and the less reliably (13.10) tells us whether true return has improved. This leads to the third question: how do we control the size of an update?
 
@@ -1508,7 +2155,7 @@ D_{\mathrm{KL}}\big(
 
 Here $`d_{\mathrm{old}}`$ is a specified old-policy state-visitation distribution, with time included in the finite-horizon state, and $`\eta_{\mathrm{KL}}`$ is the allowed average KL change. The new policy is the denominator of this KL. This is a local update constraint, distinct from Chapter 12's objective penalty relative to a fixed reference policy.
 
-Near the old parameters, let $`\Delta=\theta-\theta_{\mathrm{old}}`$. A first-order objective approximation and second-order KL approximation give
+How do we solve this problem? Near the old parameters, let $`\Delta=\theta-\theta_{\mathrm{old}}`$. A first-order objective approximation and second-order KL approximation give
 
 ```math
 \max_\Delta g^\top\Delta,\qquad
@@ -1527,7 +2174,9 @@ F=\mathbb E_{s\sim d_{\mathrm{old}},a\sim\pi_{\mathrm{old}}}
 [u(s,a)u(s,a)^\top].
 ```
 
-This is the Fisher information matrix. The quadratic form measures the local distribution change caused by a parameter step. If $`F`$ is invertible and $`g\ne0`$, introduce a multiplier $`\kappa>0`$. Differentiating $`g^\top\Delta-\kappa(\tfrac12\Delta^\top F\Delta-\eta_{\mathrm{KL}})`$ gives
+This is the Fisher information matrix. The quadratic form measures the local distribution change caused by a parameter step. The optional reading at the end of this section proves that the second derivative of the KL is exactly this expected outer product of score functions.
+
+If $`F`$ is invertible and $`g\ne0`$, introduce a multiplier $`\kappa>0`$. Differentiating $`g^\top\Delta-\kappa(\tfrac12\Delta^\top F\Delta-\eta_{\mathrm{KL}})`$ gives
 
 ```math
 g-\kappa F\Delta=0,\qquad
@@ -1542,7 +2191,7 @@ The nonzero linear objective uses the full quadratic budget, so $`\tfrac{1}{2\ka
 \qquad\text{(13.14)}
 ```
 
-For a two-action prefix, write the first-action probability as $`p=\sigma(\theta)`$. The action score functions are $`1-p`$ and $`-p`$, so
+We can check this result on a prefix with only two actions. Write the probability of the first action as $`p=\sigma(\theta)`$. The score functions of the two actions are $`1-p`$ and $`-p`$, so
 
 ```math
 F=p(1-p)^2+(1-p)p^2=p(1-p).
@@ -1550,9 +2199,66 @@ F=p(1-p)^2+(1-p)p^2=p(1-p).
 
 At $`p=1/2`$, if only the first action receives reward 1, then $`g=p(1-p)=1/4`$. With $`\eta_{\mathrm{KL}}=0.005`$, (13.14) gives $`\Delta^*=0.2`$ and a new probability of approximately $`0.5498`$. Computed directly, the KL between these two Bernoulli distributions is approximately $`0.00499`$, almost equal to the budget $`0.005`$, so the second-order approximation is accurate for this step.
 
-If $`g=0`$, the local linear model supplies no improvement direction; choose $`\Delta=0`$ rather than evaluate (13.14) with a zero denominator. Neural-network parameter redundancy can also make $`F`$ singular, and it is too large to invert explicitly. Practical algorithms use Fisher-vector products, approximate linear solves such as conjugate gradients, damping, and line searches.
+The derivation also assumed $`g\ne0`$ and an invertible $`F`$. If $`g=0`$, the local linear model supplies no improvement direction; choose $`\Delta=0`$ rather than evaluate (13.14) with a zero denominator. Neural-network parameter redundancy can also make $`F`$ singular, and it is too large to invert explicitly. Practical algorithms use Fisher-vector products, approximate linear solves such as conjugate gradients, damping, and line searches.
 
 TRPO's theoretical analysis explains why updates should be constrained, but its improvement guarantee belongs to an ideal setting. A practical implementation constrains the average KL and uses finite samples and approximate solves, so the effect of each update still has to be checked against true return.
+
+---
+
+**Optional: Why is the second-order approximation of the KL the Fisher matrix?**
+
+Assume that the support is finite and fixed and that the log probabilities are twice differentiable. Fix a state $`s`$ and regard the KL as a function of the new parameters,
+
+```math
+D_s(\theta)=\sum_a\pi_{\mathrm{old}}(a\mid s)
+\left[\log\pi_{\mathrm{old}}(a\mid s)-\log\pi_\theta(a\mid s)\right].
+```
+
+It is zero at $`\theta_{\mathrm{old}}`$. Differentiate once in $`\theta`$. At $`\theta_{\mathrm{old}}`$ the factor $`\pi_{\mathrm{old}}`$ cancels the denominator:
+
+```math
+\left.\nabla_\theta D_s\right|_{\theta_{\mathrm{old}}}
+=-\sum_a\pi_{\mathrm{old}}(a\mid s)
+\left.\frac{\nabla_\theta\pi_\theta(a\mid s)}
+{\pi_\theta(a\mid s)}\right|_{\theta_{\mathrm{old}}}
+=-\left.\nabla_\theta\sum_a\pi_\theta(a\mid s)\right|_{\theta_{\mathrm{old}}}=0.
+```
+
+The first-order term is therefore also zero. For the second derivative, differentiate the score function once more. The quotient rule gives
+
+```math
+\nabla_\theta^2\log\pi_\theta
+=\nabla_\theta\frac{\nabla_\theta\pi_\theta}{\pi_\theta}
+=\frac{\nabla_\theta^2\pi_\theta}{\pi_\theta}
+-\left(\nabla_\theta\log\pi_\theta\right)
+\left(\nabla_\theta\log\pi_\theta\right)^\top.
+```
+
+Take the expectation of both sides over $`a\sim\pi_{\mathrm{old}}`$ at $`\theta_{\mathrm{old}}`$. The denominator of the first term on the right cancels again, leaving $`\sum_a\nabla_\theta^2\pi_\theta(a\mid s)=\nabla_\theta^2 1=0`$. Therefore,
+
+```math
+\begin{aligned}
+\left.\nabla_\theta^2D_s\right|_{\theta_{\mathrm{old}}}
+&=-\mathbb E_{a\sim\pi_{\mathrm{old}}}\left[
+\nabla_\theta^2\log\pi_\theta(a\mid s)\right]_{\theta_{\mathrm{old}}}\\
+&=-\left.\sum_a\nabla_\theta^2\pi_\theta(a\mid s)\right|_{\theta_{\mathrm{old}}}
++\mathbb E_{a\sim\pi_{\mathrm{old}}}\left[u(s,a)u(s,a)^\top\right]\\
+&=\mathbb E_{a\sim\pi_{\mathrm{old}}}\left[u(s,a)u(s,a)^\top\right].
+\end{aligned}
+```
+
+Finally, average over $`s\sim d_{\mathrm{old}}`$. The second-order matrix becomes $`F`$, and the Taylor expansion is
+
+```math
+\mathbb E_{s\sim d_{\mathrm{old}}}D_s(\theta_{\mathrm{old}}+\Delta)
+=\tfrac12\Delta^\top F\Delta+o(\|\Delta\|^2).
+```
+
+Dropping the higher-order terms gives the constraint in (13.13).
+
+We can check this on the two-action prefix used above. The second derivatives of $`\log\sigma(\theta)`$ and $`\log(1-\sigma(\theta))`$ are both $`-p(1-p)`$. Changing the sign and averaging gives $`p(1-p)`$, the same $`F`$ as the one computed from outer products of score functions.
+
+---
 
 <a id="chapter-13--136-the-clipped-ppo-objective"></a>
 
@@ -1584,7 +2290,9 @@ Normalization is part of the update definition. Dividing each response by its ow
 
 ### 13.6.1 Why use both clipping and a minimum?
 
-Hold $`A`$ fixed and view (13.15) as a function of $`\rho`$. If $`A>0`$,
+Equation (13.15) contains both a `clip` and a `min`. What does each do? Hold the advantage $`A`$ fixed and view (13.15) as a function of the probability ratio $`\rho`$.
+
+If $`A>0`$,
 
 ```math
 \ell^{\mathrm{clip}}(\rho)=
@@ -1610,11 +2318,11 @@ If $`A\lt0`$,
 
 Reducing a bad action's probability improves the term until the lower threshold is reached. However, increasing the bad action's probability remains penalized even when the ratio exceeds the upper threshold.
 
-![Figure 13.2: the clipped objective as a function of the probability ratio for positive and negative advantages](https://raw.githubusercontent.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/main/LLM-RL-Supplement/examples/figures/ppo-clip-en.svg)
+![Figure 13.3: the clipped objective as a function of the probability ratio for positive and negative advantages](https://raw.githubusercontent.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/main/LLM-RL-Supplement/examples/figures/ppo-clip-en.svg)
 
-**Figure 13.2** The clipped objective for $`\epsilon=0.2`$, with $`A=2`$ on the left and $`A=-2`$ on the right. The curve becomes flat only in the favorable direction: for $`\rho>1.2`$ with a good action and for $`\rho\lt0.8`$ with a bad one.
+**Figure 13.3** The clipped objective for $`\epsilon=0.2`$, with $`A=2`$ on the left and $`A=-2`$ on the right. The curve becomes flat only in the favorable direction: for $`\rho>1.2`$ with a good action and for $`\rho\lt0.8`$ with a bad one.
 
-In Figure 13.2, each case is flat on one side only. Some numerical values:
+In Figure 13.3, each case is flat on one side only. Some numerical values:
 
 | Advantage $`A`$ | Ratio $`\rho`$ | Unclipped term $`\rho A`$ | Clipped objective | Interpretation |
 |---:|---:|---:|---:|---|
@@ -1631,7 +2339,7 @@ Using only $`\mathrm{clip}(\rho)A`$ would also flatten the penalties in the seco
 
 Each clipped sample term is no larger than its corresponding unclipped term. The clipped objective is therefore a lower bound on the surrogate; it does not bound true return.
 
-PPO also does not project every probability ratio into $`[1-\epsilon,1+\epsilon]`$. Parameters are shared across samples. Even when one sample's own gradient becomes zero, other updates can change its probability. Probabilities of unobserved actions can change as well. Implementations may therefore monitor KL relative to the old policy and stop a round early when the observed change becomes too large.
+PPO also does not project every probability ratio into $`[1-\epsilon,1+\epsilon]`$. Parameters are shared across samples. Even when one sample's own gradient becomes zero, other updates can change its probability. Probabilities of unobserved actions can change as well. Implementations therefore often monitor KL relative to the old policy and stop a round early when the observed change becomes too large.
 
 <a id="chapter-13--137-a-response-level-ppo-calculation"></a>
 
@@ -1716,34 +2424,44 @@ The second term is still maximum likelihood on pretraining data, now added to an
 ```text
 Inputs: initial policy πθ, value model Vφ, frozen reward model rψ,
         fixed reference π_ref, prompt distribution D,
-        coefficients β, ε, λ, and learning rates.
+        coefficients β, ε, λ, learning rates α_θ, α_φ, a KL threshold.
 Assumptions: finite horizon, γ = 1, rollout behavior equals π_old.
 Goal: improve the KL-regularized expected reward of Chapter 12.
 
 Repeat for several rollout rounds:
   1. Save π_old ← πθ and V_old ← Vφ.
-  2. Sample prompts and generate complete responses with π_old.
-     Record EOS and task-termination positions.
-  3. Store old log probabilities, reference log probabilities,
-     and old value predictions at response positions.
-  4. Score each response and form regularized rewards using (13.1).
-  5. Compute TD residuals and GAE backward within each response.
-     Store A_hat and V_target = A_hat + V_old; detach both.
-  6. Perform a limited number of minibatch updates:
-       a. Compute current log probabilities on the stored prefixes.
-       b. ρ ← exp(logp_current - logp_old).
-       c. Compute (13.15) with explicit masks and aggregation.
-       d. Minimize Lπ = -L_clip to update θ.
-       e. Minimize LV to update φ.
-       f. Monitor old-policy KL, clipping fractions, and numerical
-          behavior; stop this round under predefined conditions.
-  7. Discard old data or handle them under an explicit off-policy rule.
-     Sample new responses for the next round.
+  2. Sample B prompts and generate one complete response to each
+     with π_old.
+  3. At every response position store log π_old(a_t|s_t),
+     log π_ref(a_t|s_t), and V_old(s_t).
+  4. Score each response and form the regularized rewards:
+       r_t ← 1{t=T} rψ(x,y)
+             - β [log π_old(a_t|s_t) - log π_ref(a_t|s_t)].
+  5. Within each response, set V_old(s_{T+1}) = 0 and A_hat_{T+1} = 0,
+     and for t = T, T-1, ..., 1 compute
+       δ_t        ← r_t + V_old(s_{t+1}) - V_old(s_t),
+       A_hat_t    ← δ_t + λ A_hat_{t+1},
+       V_target_t ← A_hat_t + V_old(s_t).
+  6. Repeat a limited number of updates (the B responses may be
+     split into minibatches; B below is then the number of
+     responses in the minibatch):
+       a. Compute log πθ(a_t|s_t) on the stored prefixes.
+       b. ρ_t ← exp(log πθ(a_t|s_t) - log π_old(a_t|s_t)).
+       c. L_clip ← (1/B) Σ_i Σ_t min( ρ_t A_hat_t,
+                       clip(ρ_t, 1-ε, 1+ε) A_hat_t ).
+       d. Policy update: θ ← θ + α_θ ∇θ L_clip.
+       e. Value update:  L_V ← (1/(2B)) Σ_i Σ_t (Vφ(s_t) - V_target_t)²,
+                         φ ← φ - α_φ ∇φ L_V.
+       f. If the KL of the current policy relative to π_old exceeds
+          the threshold, end the updates of this round.
+  7. Discard the data of this round and return to step 1.
 
-Output: the trained policy and training records.
+Output: the trained policy πθ.
 ```
 
-Prompt tokens, padding, and tool observations are not response actions for this loss. Generated EOS is a stopping action and should be handled consistently with the task definition. Frameworks differ in their default aggregation, reward, and masking conventions; check these first when reproducing a result.
+A few details deserve attention. Step 2 must record the positions of EOS and of task termination, so that the recursion in step 5 knows where to start and where the value is set to zero. The advantages and value targets from step 5 are both detached. When step 6c sums over tokens, prompt tokens, padding, and tool observations are not actions chosen by the policy and must be masked out. A generated EOS is a stopping action chosen by the policy and should be handled consistently with the task definition.
+
+During training it is also common to record the clipping fraction, the share of tokens whose ratio is clipped, together with the KL relative to the old policy, to judge whether the updates are too large. Step 7 discards old data because the ratio denominators describe only the sampling policy of this round; reusing older data requires the methods of Chapter 20. Frameworks differ in their default aggregation, reward, and masking conventions, so check these first when reproducing a result.
 
 <a id="chapter-13--139-value-models-for-long-responses"></a>
 
@@ -1779,7 +2497,35 @@ With an accurate value model this does no harm, since the model has already carr
 
 For $`\lambda\lt1`$, early tokens receive almost no update signal. For $`\lambda=1`$, every token receives $`R-c`$.
 
-Why not simply make the value model accurate as soon as possible? The trouble is that its learning target has the same weakness. If (13.8) is built with the same $`\lambda`$, the target is the sum of the first two parts of (13.21), and at early positions that is almost entirely the model's own old predictions. Write the old model's error as $`e(s)=V_{\mathrm{old}}(s)-V^{\pi_{\mathrm{old}}}(s)`$. With exact values, the weighted average has conditional expectation $`V^{\pi_{\mathrm{old}}}(s_t)`$. Subtracting the two versions cancels the reward and leaves only the errors:
+Why not simply make the value model accurate as soon as possible? The trouble is that its learning target has the same weakness. If (13.8) is built with the same $`\lambda`$, the target is the sum of the first two parts of (13.21), and at early positions that is almost entirely the model's own old predictions. Write the old model's error as $`e(s)=V_{\mathrm{old}}(s)-V^{\pi_{\mathrm{old}}}(s)`$. To see how much of the target is error, first put the exact values $`V^{\pi_{\mathrm{old}}}`$ into this weighted average and find its conditional expectation.
+
+All intermediate rewards are zero. As the response continues, the exact value goes up or down, but its average under the old policy does not change. To state this precisely, let $`U_l=V^{\pi_{\mathrm{old}}}(s_{t+l})`$ if the response has not ended when it reaches $`s_{t+l}`$. If it has ended, let $`U_l=R`$, which stays fixed from then on. With zero intermediate rewards and $`\gamma=1`$, the Bellman equation is simply $`V^{\pi_{\mathrm{old}}}(s_t)=\mathbb E[U_1\mid s_t]`$. Applying the same equation at each later state gives
+
+```math
+V^{\pi_{\mathrm{old}}}(s_t)
+=\mathbb E[U_1\mid s_t]
+=\mathbb E\big[\mathbb E[U_2\mid s_{t+1}]\,\big|\,s_t\big]
+=\mathbb E[U_2\mid s_t]
+=\cdots
+=\mathbb E[U_l\mid s_t].
+```
+
+Check this at the root of the grid, whose exact value is $`1.25`$. After the first step the average value is $`0.75\times\tfrac43+0.25\times1=1.25`$. After the second step, `R D` has value 2, `R STOP` has ended with reward 0, and `D R` has value 1, so the average is $`0.5\times2+0.25\times0+0.25\times1=1.25`$. Neither step changes it.
+
+Now return to the weighted average. For $`\lambda\lt1`$, the coefficient of $`R`$ can be written as $`\lambda^{T-t}=(1-\lambda)\sum_{l>T-t}\lambda^{l-1}`$, which supplies exactly the weights of the terms $`U_l=R`$ after the response has ended. Hence
+
+```math
+\begin{aligned}
+&\mathbb E\left[\lambda^{T-t}R
++(1-\lambda)\sum_{l=1}^{T-t}\lambda^{l-1}V^{\pi_{\mathrm{old}}}(s_{t+l})
+\,\middle|\,s_t\right]\\
+&\quad=(1-\lambda)\sum_{l=1}^{\infty}\lambda^{l-1}\,
+\mathbb E[U_l\mid s_t]
+=V^{\pi_{\mathrm{old}}}(s_t).
+\end{aligned}
+```
+
+For $`\lambda=1`$ the weighted average is $`R`$ itself, and its conditional expectation is again $`V^{\pi_{\mathrm{old}}}(s_t)`$. Subtract this from the weighted average formed with the old values. The reward cancels, and only the errors remain:
 
 ```math
 \mathbb E[\widehat V_t\mid s_t]-V^{\pi_{\mathrm{old}}}(s_t)
@@ -1852,7 +2598,7 @@ The second term does not depend on $`\phi`$, so the minimizer is the true value.
 \qquad\text{(13.24)}
 ```
 
-In Algorithm 13.1 this changes only step 5, which now makes two backward passes, one for the value targets and one for the policy advantages. With only a final reward, the value target at $`\lambda_V=1`$ is simply $`R`$. VC-PPO uses $`\lambda_\pi=0.95`$.
+VC-PPO uses $`\lambda_\pi=0.95`$ [7]. In Algorithm 13.1 the change affects only step 5, which now makes two backward passes, one for the value targets and one for the policy advantages. With only a final reward, the value target at $`\lambda_V=1`$ is simply $`R`$.
 
 **Length-adaptive $`\lambda`$.** What remains is the problem of Section 13.9.1: one $`\lambda_\pi`$ does not suit both short and long responses. The coefficients of the TD residuals in (13.7) sum to about $`1/(1-\lambda)`$, which can be read roughly as how many tokens ahead the advantage looks. At $`\lambda=0.95`$ that is 20. VAPO makes this range proportional to the length $`T`$ of the whole response, so all positions in one response share the same $`\lambda_\pi`$:
 
@@ -1863,11 +2609,9 @@ In Algorithm 13.1 this changes only step 5, which now makes two backward passes,
 \qquad\text{(13.25)}
 ```
 
-The hyperparameter $`\alpha_{\mathrm{len}}`$ is $`0.05`$ in the paper, so the advantage always looks ahead over 5% of the response. At $`T=400`$, $`\lambda_\pi`$ is exactly $`0.95`$; at $`T=2000`$ it is $`0.99`$; at $`T=8000`$ it is $`0.9975`$. For responses shorter than 20 tokens the formula turns negative, and an implementation must clip it at 0.
+Here $`\alpha_{\mathrm{len}}`$ is a hyperparameter. With $`\alpha_{\mathrm{len}}=0.05`$, the advantage always looks ahead over 5% of the response. At $`T=400`$, $`\lambda_\pi`$ is exactly $`0.95`$; at $`T=2000`$ it is $`0.99`$; at $`T=8000`$ it is $`0.9975`$. For responses shorter than 20 tokens the formula turns negative, and an implementation must clip it at 0.
 
-Does the reward now reach the beginning directly? Still no. Its share $`\lambda_\pi^{T-t}`$ is now approximately $`\exp[-(T-t)/(\alpha_{\mathrm{len}}T)]`$. At a distance of 5% of the length from the end, about $`0.37`$ remains; at the beginning, only $`e^{-20}\approx2\times10^{-9}`$. After this change to $`\lambda_\pi`$, every response has a final stretch, proportional to its length, that receives the reward directly; earlier tokens still depend on the value model. The first two measures therefore cannot be skipped: tuning $`\lambda_\pi`$ makes sense only once the value model is accurate.
-
-VAPO's ablations agree with this analysis. The authors train from the Qwen2.5-32B base model and evaluate on AIME 2024, reporting the pass rate averaged over 32 samples. The full method scores 60. Without value pretraining the score is 11, without decoupling 33, and without length adaptation 45; plain PPO reaches 5 [8]. VAPO also includes asymmetric clipping, token-level averaging, and other changes, which belong to Chapter 16.
+Does the reward now reach the beginning directly? With $`\alpha_{\mathrm{len}}=0.05`$ as before, still no. Its share $`\lambda_\pi^{T-t}`$ is now approximately $`\exp[-(T-t)/(\alpha_{\mathrm{len}}T)]`$. At a distance of 5% of the length from the end, about $`0.37`$ remains; at the beginning, only $`e^{-20}\approx2\times10^{-9}`$. After this change to $`\lambda_\pi`$, every response has a final stretch, proportional to its length, that receives the reward directly; earlier tokens still depend on the value model. The first two measures therefore cannot be skipped: tuning $`\lambda_\pi`$ makes sense only once the value model is accurate. A larger $`\alpha_{\mathrm{len}}`$ lengthens the stretch that receives the reward directly, but the variance of the advantages grows with it.
 
 <a id="chapter-13--1394-keep-the-value-model-or-replace-it"></a>
 
@@ -1882,17 +2626,65 @@ Another idea is to train no value model and estimate values directly by sampling
 \qquad\text{(13.26)}
 ```
 
-This estimate has no fitting error. At the grid prefix `R`, a continuation earns 2 with probability $`2/3`$ and 0 with probability $`1/3`$, which averages to $`4/3`$, so the expected gradient at the root is $`0.0625`$ even with $`K=1`$. The price is $`K`$ extra continuations at every position to be valued. The paper therefore values reasoning steps rather than individual tokens, with $`K=9`$ by default. Section 17.4 will use the same continuation success rates to label reasoning steps.
+This estimate has no fitting error. At the grid prefix `R`, a continuation earns 2 with probability $`2/3`$ and 0 with probability $`1/3`$, which averages to $`4/3`$, so the expected gradient at the root is $`0.0625`$ even with $`K=1`$. The price is $`K`$ extra continuations at every position to be valued. VinePPO therefore values reasoning steps rather than individual tokens, with $`K=9`$ by default [9]. Section 17.4 will use the same continuation success rates to label reasoning steps.
 
-The VinePPO authors also used sampling to examine PPO's value model. With DeepSeekMath 7B on MATH, they took 256 continuations from each reasoning step as ground truth. The value model's errors grew toward the later part of the reasoning, and when asked to pick the best of five candidate next steps, it did about as well as random choice for most of training. A common metric tells a different story. Explained variance is 1 minus the ratio of the squared prediction errors to the squared deviations of the true values from their mean, so a perfect model scores 1. Across tasks the value model reached $`0.7`$–$`0.9`$, which looks well trained [9]. How can both be true? One likely reason is that problems differ greatly in difficulty. Telling hard ones from easy ones is then enough for a high explained variance, whereas an advantage needs the small differences between adjacent prefixes of one response. When checking a value model, then, look beyond the value loss: sample several continuations from a few prefixes and compare the results with its predictions.
+Repeated continuations have another use: they tell us how accurate a value model is. A common metric is the explained variance, which is 1 minus the ratio of the squared prediction errors to the squared deviations of the true values from their mean. A perfect model scores 1. Yet a high explained variance does not make the advantages reliable. Here is a small example. Take two adjacent prefixes from each of two problems, with true values $`(0.1,0.2)`$ and $`(0.8,0.9)`$, and suppose the value model outputs $`(0.15,0.15)`$ and $`(0.85,0.85)`$. The squared errors sum to $`4\times0.05^2=0.01`$ and the squared deviations to $`2\times(0.4^2+0.3^2)=0.5`$, so the explained variance is $`0.98`$. Within each problem, however, the model gives both prefixes the same number, and the gain of $`0.1`$ from the step between them is invisible. Problems differ greatly in difficulty, and telling hard ones from easy ones is enough for a high explained variance, whereas an advantage needs the small differences between adjacent prefixes of one response. When checking a value model, then, look beyond the value loss: sample several continuations from a few prefixes and compare the results with its predictions.
 
 The methods of Chapter 15 go further and do not estimate values at intermediate prefixes at all. Set $`\lambda=1`$ in (13.21) and replace $`V_{\mathrm{old}}(s_t)`$ by the mean reward $`b`$ of several responses to the same prompt; every token then receives $`R-b`$. For `R D STOP` with $`b=1.25`$, the three advantages are $`(0.75,0.75,0.75)`$. An exact value model with $`\lambda=1`$ gives $`(0.75,0.667,0)`$: once `R D` has been written, a reward of 2 is certain, and the last step has no credit to earn.
 
-The choice between the two routes turns on whether such distinctions between positions can be trusted. A group mean saves a model and has no bootstrap bias, but it needs several responses per prompt and cannot tell which step mattered. A value model can tell positions apart, provided it is accurate; otherwise the distinctions are just another source of error. ByteDance's Seed1.5-Thinking report pursues both routes, VAPO with a value model and DAPO without. In its AIME comparison, the two score 60% and 50% on Qwen-32B, and 79% and 73% on a 150B MoE model trained for a limited number of steps [10]. The routes can also be combined: VAPO trains a value model and still samples 16 responses per prompt [8].
+The choice between the two routes turns on whether such distinctions between positions can be trusted. A group mean saves a model and has no bootstrap bias, but it needs several responses per prompt and cannot tell which step mattered. A value model can tell positions apart, provided it is accurate; otherwise the distinctions are just another source of error. The two routes can also be combined: VAPO trains a value model and still samples several responses per prompt [8].
 
-<a id="chapter-13--1310-questions-and-answers"></a>
+A group mean also takes one thing for granted: the samples being compared start from the same state. This holds when each response answers the same problem from the beginning, but long-horizon agent tasks break it. An agent interacts with its environment for many turns. When the context is nearly full, the earlier history is compressed into a summary, and work continues from there. Trajectories for the same task are thus cut at different places. One may finish in a single segment and another in several, and the summary that opens each segment is different.
 
-## 13.10 Questions and answers
+What happens if we still subtract the group mean? Suppose a group has mean reward $`0.5`$, and one trajectory had finished most of the work when it was compressed, so that continuing from its summary succeeds with probability $`0.9`$. If the later segment succeeds, the group mean gives it an advantage of $`0.5`$, although it is only $`0.1`$ better than average. If it fails, the group mean gives $`-0.5`$, whereas the correct value is $`-0.9`$. An accurate value model can evaluate the prefix containing the summary directly, with no other trajectory for comparison. CompactionRL does exactly this. Instead of comparing within a group, it goes back to PPO with a trained value model and samples a single trajectory per prompt. The authors give two reasons. Normalization within a group does not account for the different intermediate states of the segments. Compression also makes the running times of trajectories more uneven, so a group must wait for its slowest member and the data become more outdated [11]. Section 19.8.5 explains how advantages are joined across segments and how the summaries themselves are trained.
+
+**Experimental results.** Finally, we use experiments to answer three questions.
+
+First, how much does each of the three measures in Section 13.9.3 contribute? VAPO trains from the Qwen2.5-32B base model with $`\alpha_{\mathrm{len}}=0.05`$. Its authors remove one measure at a time and evaluate on AIME 2024; the score is the pass rate averaged over 32 samples [8].
+
+| Method | Score on AIME 2024 |
+|---|---:|
+| Plain PPO | 5 |
+| VAPO without value pretraining | 11 |
+| VAPO without decoupled GAE | 33 |
+| VAPO without length adaptation | 45 |
+| Full VAPO | 60 |
+
+Without value pretraining, the score falls almost back to that of plain PPO. This agrees with the analysis above: until the value model is accurate, the later adjustments cannot help. VAPO also includes asymmetric clipping, token-level averaging, and other changes, which are discussed in Chapter 16.
+
+Second, how accurate is the value model of PPO in practice? The VinePPO authors examined it with DeepSeekMath 7B on MATH. They sampled 256 continuations from each reasoning step and took the mean reward as ground truth. The errors of the value model grew toward the later part of the reasoning. When asked to pick the best of five candidate next steps, it did about as well as random choice for most of training. Its explained variance nevertheless reached $`0.7`$–$`0.9`$ across tasks, which looks well trained [9]. This is consistent with the small example above.
+
+Third, which does better, a value model or group comparison? The first two rows below come from the Seed1.5-Thinking report, where the 150B MoE model was trained for a limited number of steps [10]. The last two rows come from the CompactionRL experiments on a GLM-4.5-Air model after SFT. The baseline there is a GRPO method that uses group comparison, and both methods train task execution and summaries together. SWE-bench Verified is represented by 200 randomly drawn tasks, and the scores are pass rates for a single attempt [11].
+
+| Model and benchmark | With a value model | Group comparison |
+|---|---:|---:|
+| Qwen-32B, AIME | VAPO, 60% | DAPO, 50% |
+| 150B MoE, AIME | VAPO, 79% | DAPO, 73% |
+| GLM-4.5-Air, SWE-bench Verified | CompactionRL, 66.4% | GRPO method, 61.8% |
+| GLM-4.5-Air, Terminal-Bench 2.0 | CompactionRL, 26.2% | GRPO method, 21.3% |
+
+The method with a value model scores higher in all four rows. The methods in each pair, however, differ in more than the value model. CompactionRL also averages its loss over tokens, for example, and without this its score on SWE-bench Verified falls to 60.0%, so a value model alone is not enough. It also uses the measures of Section 13.9.3: it pretrains the value model and lets $`\lambda`$ depend on length, with $`\alpha_{\mathrm{len}}`$ set to $`1.5`$. The authors report that the method is used in the RL training of GLM-5.2 [11].
+
+<a id="chapter-13--1310-summary"></a>
+
+## 13.10 Summary
+
+This chapter introduced PPO and used it to complete the training procedure of RLHF. The contents are summarized as follows.
+
+- Section 13.2 started from the policy gradient and replaced the return by an advantage. Subtracting a baseline that does not depend on the action leaves the expected gradient unchanged, and an advantage tells us how much better an action is than the average at its state.
+- Section 13.3 introduced GAE, which mixes multistep estimators with one parameter $`\lambda`$. By Lemma 13.1, the mixture is a weighted sum of TD residuals, so one backward pass computes all advantages. A smaller $`\lambda`$ relies more on the value model, whose errors may then enter the expected gradient. A larger $`\lambda`$ relies more on actual rewards and is exposed to more randomness.
+- Section 13.4 explained how responses from an old policy can support several updates. The surrogate weights each token by its own probability ratio. Its gradient is correct at the old policy, but it ignores the change in state visitation, so it is reliable only nearby. Lemma 13.2 shows exactly what is ignored.
+- Section 13.5 introduced TRPO, which limits the average KL between the old and new policies and obtains the step from the Fisher information matrix, which is the second derivative of the KL at the old policy. It explains why an update should be measured by how much the policy distribution changes.
+- Sections 13.6 and 13.7 introduced the clipped objective of PPO and computed it on the grid. Clipping removes the extra benefit of moving further in the favorable direction, so an ordinary first-order optimizer can be used. It does not bound every probability ratio, and an increase in the surrogate does not guarantee an increase in the true objective.
+- Section 13.8 assembled the components into Algorithm 13.1. The most important point in an implementation is to keep the roles of the models apart. In particular, the old policy supplies the ratio denominators, whereas the reference policy defines the regularization cost.
+- Sections 13.9.1 and 13.9.2 examined long responses. The share of the final reward in GAE decays with distance from the end, so the advantages at most positions depend on the value model, and more samples do not remove the bias caused by its errors.
+- Sections 13.9.3 and 13.9.4 introduced the remedies. We can pretrain the value model, use separate $`\lambda`$ values for the value target and the policy advantage, and adjust $`\lambda`$ with length. We can also estimate values by sampling, or use no intermediate values at all. When context compression cuts trajectories into different numbers of segments, group comparison loses its common starting point, and a value model becomes useful again.
+
+This chapter combined the actor-critic method of the original book with the regularized reward of Chapter 12. The resulting procedure needs a reward model, a value model, and repeated sampling. The next two chapters simplify it in two directions: Chapter 14 updates the policy directly with preference data, and Chapter 15 removes the value model.
+
+<a id="chapter-13--1311-questions-and-answers"></a>
+
+## 13.11 Questions and answers
 
 **Q: Is PPO the same as RLHF?**
 
@@ -1918,13 +2710,17 @@ Yes; that is only an initialization choice. Their subsequent objectives and role
 
 Because of variance. At $`\lambda=1`$, the advantage at every position carries the randomness of everything written afterward. In the table of Section 13.9.2 it has the largest variance and, with few samples, the largest total error. Which side matters more depends on the task and the batch. Yuan et al. fix $`\lambda_V=1`$ and compare $`\lambda_\pi=0.9`$, $`0.95`$, $`0.99`$, and $`1`$ on Qwen2.5-32B; on AIME, $`1`$ is worst and $`0.99`$ is best [7]. The VinePPO authors, tuning PPO with a 1.1B model on MATH and GSM8K, searched from $`0.95`$ to $`1`$ and selected $`1`$ instead [9].
 
+**Q: For training agents, should we compare within groups or train a value model?**
+
+First ask whether the trajectories in a group start from the same state. If they do, and each runs without interruption, the group mean is a suitable baseline and saves a model. If trajectories are compressed and segmented along the way, or their running times differ widely, the group mean no longer matches the starting point of each segment, and waiting for the slowest trajectory slows training down. A value model is then the better choice, provided it is first made accurate by the methods of Section 13.9.3.
+
 **Q: Once $`\lambda`$ depends on response length, is the expected advantage still correct when the values are exact?**
 
 Not in general. With a fixed $`\lambda`$, later residuals have conditional expectation zero, and a fixed coefficient leaves it at zero. Now the coefficient depends on how long the response eventually becomes, and hence on later actions. Take exact values on the grid and $`\alpha_{\mathrm{len}}=2/3`$, so that $`\lambda_\pi=0.5`$ at $`T=3`$ and $`\lambda_\pi=0.25`$ at $`T=2`$. After `R`, the second residual is $`2/3`$ with probability $`2/3`$ and $`-4/3`$ with probability $`1/3`$. Its weighted expectation is $`\tfrac23\times0.5\times\tfrac23-\tfrac13\times0.25\times\tfrac43=\tfrac19`$, and the expected advantage moves from $`1/12\approx0.083`$ to $`7/36\approx0.194`$. Length adaptation is a useful compromise, but the accuracy result for a fixed $`\lambda`$ does not carry over to it.
 
-<a id="chapter-13--1311-exercises-and-solutions"></a>
+<a id="chapter-13--1312-exercises-and-solutions"></a>
 
-## 13.11 Exercises and solutions
+## 13.12 Exercises and solutions
 
 <a id="chapter-13--exercise-131-the-endpoints-of-gae"></a>
 
@@ -1964,9 +2760,9 @@ and use it to explain (13.11).
 
 ### Exercise 13.5: Two roles for KL
 
-A model changes little relative to the preceding round but has moved far from its initial SFT checkpoint. Does this contradict PPO clipping?
+In every round, the KL of a model relative to the preceding round is small, but its KL relative to the initial SFT model has become large. Does this contradict PPO clipping?
 
-**Solution.** No. Local changes can accumulate, and clipping itself is not a hard bound on every round's KL. The fixed-reference regularizer and independent quality metrics must also be monitored.
+**Solution.** No. Small changes in each round can accumulate into a large overall change, and clipping does not put a hard bound on the KL of a round either. The KL relative to the fixed reference policy and independent quality metrics must therefore be monitored as well.
 
 <a id="chapter-13--exercise-136-underestimated-values-and-early-stopping"></a>
 
@@ -1998,6 +2794,7 @@ Let $`\alpha_{\mathrm{len}}=0.05`$. For responses of length 400, 2000, and 8000,
 8. Yue et al. *VAPO: Efficient and Reliable Reinforcement Learning for Advanced Reasoning Tasks*. arXiv:2504.05118v3, 11 April 2025. Sections 3–5, equations (4)–(5), and Table 1: length-adaptive GAE, hyperparameters, and ablations. [Paper](https://arxiv.org/html/2504.05118v3).
 9. Kazemnejad et al. *VinePPO: Refining Credit Assignment in RL Training of LLMs*. ICML 2025; checked version: arXiv:2410.01679v2, 3 June 2025. Sections 4–5, 6.1, and 7 and Appendices A and C.6: Monte Carlo value estimation and an examination of PPO's value model. [Paper](https://arxiv.org/html/2410.01679v2).
 10. ByteDance Seed. *Seed1.5-Thinking: Advancing Superb Reasoning Models with Reinforcement Learning*. arXiv:2504.13914v3, 29 April 2025. Sections 1, 4.2, and 6.3 and Table 4: the roles of VAPO and DAPO and their comparison. [Report](https://arxiv.org/html/2504.13914v3).
+11. Li et al. *CompactionRL: Reinforcement Learning with Context Compaction for Long-Horizon Agents*. arXiv:2607.05378v2, 1 October 2026. Sections 1, 3.2, and 4.1–4.3 and Table 3: the reasons for returning to a value model, the experimental setting, and the comparison with a group-based method. [Paper](https://arxiv.org/html/2607.05378v2).
 
 The numerical values in this chapter's examples are teaching constructions.
 
@@ -2013,7 +2810,11 @@ The numerical values in this chapter's examples are teaching constructions.
 
 # Chapter 14: Direct Preference Optimization in Training Pipelines
 
-> This chapter builds on preference rewards and KL regularization in Chapter 12 and the RLHF procedure in Chapter 13. We first derive DPO from a specified optimization problem, then examine what its gradient changes and what an implementation must get right. Next we see how an actual training recipe adds a supervised anchor and refreshes its data. The chapter ends with online and iterative variants and the choice of an objective.
+![Figure 14.1: Where we are in this book](https://raw.githubusercontent.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/main/LLM-RL-Supplement/examples/figures/map-14-en.svg)
+
+**Figure 14.1** Where we are in this book.
+
+The RLHF procedure of Chapter 13 needs a reward model, a value model, and repeated sampling, which makes it long and costly. This chapter introduces direct preference optimization (DPO), which in its basic form avoids these components. It starts from the regularized optimal policy of Chapter 12 and updates the policy directly with preference comparisons. We first derive DPO from the optimization problem, then examine what its gradient changes and what an implementation must get right. Next we see how an actual training recipe adds a supervised anchor and refreshes its data. The chapter ends with online and iterative variants and the choice of an objective.
 
 <a id="chapter-14--141-can-comparisons-update-a-policy-directly"></a>
 
@@ -2032,7 +2833,7 @@ There are two steps. First, relate a reward function to its ideal policy; Chapte
 
 Sections 14.2–14.4 carry out the derivation and explain the gradient and the implementation. Sections 14.5–14.6 place DPO in a real training process, with a supervised anchor, refreshed data, and online sampling. Section 14.7 returns to the choice of an objective.
 
-We begin with original DPO on a fixed dataset and with a fixed reference policy. Its training loss only requires log probabilities of given responses. Candidate generation and preference collection still have costs; they can take place before this optimization phase.
+We begin with the most basic setting, original DPO, in which both the dataset and the reference policy are fixed. Its training loss only requires log probabilities of given responses. Candidate generation and preference collection still have costs; they can take place before this optimization phase.
 
 <a id="chapter-14--142-deriving-dpo-from-the-regularized-optimum"></a>
 
@@ -2054,7 +2855,7 @@ Fix an input $`x`$, a reward $`R`$, a reference policy $`\pi_{\mathrm{ref}}`$, a
 \qquad\text{(14.1)}
 ```
 
-For a finite response space with positive reference probabilities and finite rewards,
+For a finite response space with positive reference probabilities and finite rewards, the optimal policy is
 
 ```math
 \pi^*(y\mid x)
@@ -2070,7 +2871,7 @@ R(x,y)
 \qquad\text{(14.2)}
 ```
 
-The obstacle is $`Z(x)`$, a sum over all responses. Comparisons, however, only require reward differences, and for two responses to the same input subtraction cancels the partition-function term:
+The obstacle is $`Z(x)`$, a sum over all responses that cannot be computed. Our data, however, are comparisons, and these require only reward differences. For two responses to the same input, subtraction cancels the partition-function term:
 
 ```math
 R(x,y_w)-R(x,y_l)
@@ -2083,9 +2884,9 @@ R(x,y_w)-R(x,y_l)
 
 The shared input is essential. Responses to different inputs generally have different partition functions, so arbitrary cross-input pairing does not permit this cancellation.
 
-<a id="chapter-14--1422-substituting-into-the-preference-likelihood"></a>
+<a id="chapter-14--1422-substituting-the-reward-difference-into-the-preference-likelihood"></a>
 
-### 14.2.2 Substituting into the preference likelihood
+### 14.2.2 Substituting the reward difference into the preference likelihood
 
 Replace the unknown optimum with the trainable policy $`\pi_\theta`$, and define
 
@@ -2098,20 +2899,18 @@ h_\theta(x,y_w,y_l)
 \qquad\text{(14.4)}
 ```
 
-The current model is certainly not the optimum yet, so what justifies this replacement? Here $`\beta\log(\pi_\theta/\pi_{\mathrm{ref}})`$ parameterizes a family of reward scores. Every strictly positive policy gives such a score function, and every finite reward gives a corresponding optimal policy through (14.2), up to an input-dependent reward offset. Preference fitting selects a member of this family.
+The current model is certainly not the optimum yet, so what justifies this replacement? Here $`\beta\log(\pi_\theta/\pi_{\mathrm{ref}})`$ parameterizes a family of reward scores. Every strictly positive policy gives such a score function, and every finite reward gives a corresponding optimal policy through (14.2), up to an input-dependent reward offset. Preference fitting selects the member of this family that best matches the data.
 
 Using this policy parameterization for the reward difference makes the Bradley–Terry comparison probability $`\sigma(\beta h_\theta)`$. Negative log-likelihood therefore gives
 
 ```math
-\boxed{
 L_{\mathrm{DPO}}(\theta)
 =-\mathbb E_{(x,y_w,y_l)\sim\mathcal D_{\mathrm{pref}}}
 \left[\log\sigma\big(\beta h_\theta(x,y_w,y_l)\big)\right].
-}
 \qquad\text{(14.5)}
 ```
 
-The loss does not require evaluating $`Z(x)`$ or fitting a separate reward network. The current policy's implicit reward may be written
+Here $`\mathcal D_{\mathrm{pref}}`$ is the distribution that generates the comparisons; in training, the expectation is approximated by an average over the dataset $`D_{\mathrm{pref}}`$. The loss does not require evaluating $`Z(x)`$ or fitting a separate reward network. The current policy's implicit reward may be written
 
 ```math
 \widehat r_\theta(x,y)
@@ -2127,15 +2926,9 @@ Its associated regularized optimum is therefore exactly $`\pi_\theta`$. This hol
 
 ### 14.2.3 What does equivalence require?
 
-DPO is often called equivalent to fitting a reward model and then running RL. More precisely, two idealized optimization problems are equivalent. Recovering the ideal regularized policy from population preferences requires conditions such as:
+DPO is often called equivalent to fitting a reward model and then running RL. More precisely, two idealized optimization problems are equivalent: minimizing the DPO loss over the population of preferences, and solving (14.1). Under what conditions do they have the same solution?
 
-- The preference distribution is representable by scalar reward differences under the assumed Bradley–Terry model.
-- The reference policy covers the relevant response space, so the required probability ratios exist.
-- Comparisons identify the relevant score differences; in a finite response set, adequate connectivity of the comparison graph is needed.
-- The policy family can represent the target distribution, and optimization reaches an appropriate solution.
-- Statistical error is controlled; population conclusions do not remove finite-sample noise.
-
-To see why these conditions recover the desired policy, fix a pair $`y_1,y_2`$ whose true preference probability is $`q\in(0,1)`$, and write $`h=u_\theta(x,y_1)-u_\theta(x,y_2)`$. Averaging over both possible labels gives
+First ask what a single pair determines. Fix $`y_1,y_2`$, let $`q\in(0,1)`$ be the true probability that $`y_1`$ is preferred to $`y_2`$, and write $`h=u_\theta(x,y_1)-u_\theta(x,y_2)`$. Averaging over both possible labels gives
 
 ```math
 C(h)=-q\log\sigma(\beta h)
@@ -2143,9 +2936,47 @@ C(h)=-q\log\sigma(\beta h)
 C'(h)=\beta[\sigma(\beta h)-q].
 ```
 
-Its minimum satisfies $`\beta h=\log(q/(1-q))`$. Under Bradley–Terry this equals $`R(x,y_1)-R(x,y_2)`$. A connected comparison graph propagates these differences to all responses, giving $`\beta u_\theta(x,y)=R(x,y)+c(x)`$. Normalizing the resulting policy recovers (12.7). A disconnected graph leaves a separate undetermined offset for each component. Coverage therefore means that the pairs connect the responses; not every possible pair must be observed.
+Differentiating once more,
 
-In actual training these conditions hold only approximately. DPO and a procedure that first fits a neural reward model and then runs finitely many PPO updates have different parameterizations, data distributions, approximation errors, and optimization paths. The resulting policies generally differ as well. The Bradley–Terry assumption, paired data, and the fixed reference policy can also be replaced; Appendix F offers optional reading on several such objectives.
+```math
+C''(h)=\beta^2\sigma(\beta h)\left[1-\sigma(\beta h)\right]>0.
+```
+
+Hence $`C`$ is strictly convex, and its unique minimum satisfies $`\beta h=\log(q/(1-q))`$. If preferences follow the Bradley–Terry model, that is, $`q=\sigma(R(x,y_1)-R(x,y_2))`$, the right-hand side is the reward difference $`R(x,y_1)-R(x,y_2)`$. One pair thus determines one reward difference.
+
+To determine the whole distribution, these differences must be linked. Draw each possible response to the input $`x`$ as a node, and join two responses by an edge if the data compare them with positive probability. This is the comparison graph. When it is connected, the reward difference between any two responses can be obtained by adding along a path, even if the two were never compared directly. Return to the grid with rewards $`(2,1,0)`$ and $`\beta=1`$, and compare only $`y_A`$ with $`y_B`$ and $`y_B`$ with $`y_C`$. After fitting, both margins are 1, and adding them shows that the margin between $`y_A`$ and $`y_C`$ is 2. Reweighting the reference probabilities $`(0.5,0.25,0.25)`$ by these margins and normalizing gives $`(0.799,0.147,0.054)`$, the policy computed in Section 12.4.2. If only $`y_A`$ and $`y_C`$ are compared, the probability of $`y_B`$ cannot be determined.
+
+Collecting the conditions we have used gives the following theorem.
+
+**Theorem 14.1 (Conditions for the equivalence of DPO and the KL-regularized objective).** Let $`\beta>0`$. Suppose that every input has a finite response space, strictly positive reference probabilities, and finite rewards. Suppose further that
+
+- preferences follow the Bradley–Terry model: $`y_1`$ is preferred to $`y_2`$ with probability $`\sigma(R(x,y_1)-R(x,y_2))`$;
+- the comparison graph of every input contains all responses and is connected;
+- the policy model assigns strictly positive probabilities, and some setting of its parameters gives the optimal policy $`\pi^*`$ of (14.1) at every input.
+
+Then, over the population of preferences, $`\pi_\theta`$ minimizes the DPO loss (14.5) if and only if $`\pi_\theta(\cdot\mid x)=\pi^*(\cdot\mid x)`$ for every input $`x`$ that appears in the data.
+
+The proof is as follows. The population loss is an average of the terms $`C(h)`$ over pairs, weighted by how often each pair occurs. By the calculation above and the Bradley–Terry assumption, each term is minimized only when
+
+```math
+\beta\left[u_\theta(x,y_1)-u_\theta(x,y_2)\right]
+=R(x,y_1)-R(x,y_2).
+```
+
+By (14.3), $`\pi^*`$ satisfies this equality for every pair and therefore minimizes all terms at once. Since the policy model can represent $`\pi^*`$, the minimum of the population loss is the weighted average of the individual minima, and $`\pi^*`$ attains it.
+
+Conversely, suppose that $`\pi_\theta`$ attains the minimum. Then every term must attain its own minimum, so the equality holds on every edge of the comparison graph. The graph is connected, and adding along paths shows that there is a $`c(x)`$ depending only on the input such that $`\beta u_\theta(x,y)=R(x,y)+c(x)`$ for all responses. Substituting the definition of $`u_\theta`$ gives
+
+```math
+\pi_\theta(y\mid x)
+=\pi_{\mathrm{ref}}(y\mid x)e^{R(x,y)/\beta}\,e^{c(x)/\beta}.
+```
+
+Sum both sides over $`y`$. The left-hand side is 1, so $`e^{c(x)/\beta}=1/Z(x)`$, and $`\pi_\theta`$ is the $`\pi^*`$ of (12.7). This completes the proof.
+
+If the graph is not connected, the last step fails. Each connected component has its own $`c(x)`$, normalization fixes only one combination of them, and the relative probabilities of the components remain free.
+
+The theorem compares minimizers of the population loss. In actual training the comparisons are finite in number and come nowhere near linking all possible responses, optimization may not reach the minimizer, and human preferences may not follow the Bradley–Terry model. DPO and a procedure that first fits a neural reward model and then runs finitely many PPO updates therefore differ in parameterization, data distribution, approximation error, and optimization path, and the resulting policies generally differ as well. The Bradley–Terry assumption, paired data, and the fixed reference policy can also be replaced; Appendix F offers optional reading on several such objectives.
 
 <a id="chapter-14--143-what-does-the-dpo-gradient-change"></a>
 
@@ -2158,7 +2989,7 @@ Given the loss, where does it push the policy? For one pair, let $`z=\beta h_\th
 \frac{d\ell}{dz}=-\sigma(-z).
 ```
 
-Because the reference policy is frozen,
+The reference policy is frozen, so the gradient comes only from the current policy:
 
 ```math
 \nabla_\theta\ell_{\mathrm{DPO}}
@@ -2170,7 +3001,7 @@ Because the reference policy is frozen,
 \qquad\text{(14.7)}
 ```
 
-A pair whose ordering is poorly explained receives a larger coefficient. A pair with a large positive margin receives a smaller one. The update favors an increase in the preferred response's log ratio relative to the dispreferred response's log ratio.
+The direction is clear: the update raises the log ratio of the preferred response relative to that of the dispreferred response. The coefficient in front determines the strength. A pair that the model does not yet order correctly receives a larger coefficient, and a pair with an already large margin receives a smaller one.
 
 The complete response log probability is still a sum:
 
@@ -2186,7 +3017,7 @@ The original DPO derivation uses this sum; replacing it with an average gives a 
 
 ### 14.3.1 A preference pair that can be checked by hand
 
-Use reference probabilities $`(0.5,0.25,0.25)`$ and a comparison $`y_A\succ y_C`$. When the current policy equals the reference, $`h_\theta=0`$ and the loss is $`\log2\approx0.693147`$.
+Again use the reference probabilities $`(0.5,0.25,0.25)`$, with the comparison $`y_A\succ y_C`$. When the current policy equals the reference, $`h_\theta=0`$ and the loss is $`\log2\approx0.693147`$.
 
 Now consider the policy $`(0.6,0.25,0.15)`$ with $`\beta=1`$. Then
 
@@ -2202,7 +3033,7 @@ The modeled comparison probability is $`\sigma(\log2)=2/3`$, and the loss is
 -\log(2/3)\approx0.405465.
 ```
 
-The partial derivatives with respect to the two response log probabilities are $`-1/3`$ and $`+1/3`$. Gradient descent pushes the relative margin upward along directions allowed by the parameterization.
+The partial derivatives with respect to the two response log probabilities are $`-1/3`$ and $`+1/3`$. Gradient descent continues to widen the margin.
 
 **A relative margin does not determine absolute probabilities.** Consider another policy, $`(0.4,0.5,0.1)`$. It also satisfies
 
@@ -2218,7 +3049,7 @@ One preference margin therefore does not pin down the full distribution. Where t
 
 ### 14.3.2 Two roles for $`\beta`$
 
-In the ideal closed-form relation, $`\beta`$ controls the reward–reference-KL tradeoff. In finite-sample optimization, it also controls the sigmoid's input and the local gradient scale. It thus affects when a sample saturates and how large each step is. Does a larger $`\beta`$ then move the model farther from the reference, or keep it closer? The factor $`\beta`$ in front of (14.7) suggests farther.
+In the ideal closed-form relation, $`\beta`$ controls the reward–reference-KL tradeoff. In actual optimization, it also appears in the sigmoid's input and in the gradient coefficient, where it determines when a sample saturates and how large each step is. Does a larger $`\beta`$ then move the model farther from the reference, or keep it closer? The factor $`\beta`$ in front of (14.7) suggests farther.
 
 Let us compute a case with two routes and a uniform reference. Suppose repeated comparisons prefer the first route with probability $`q=0.8`$. Write its policy probability as $`p=\sigma(\theta)`$, so the log-ratio difference is $`h=\theta`$. The population loss in Section 14.2.3 has
 
@@ -2234,11 +3065,11 @@ p^*=\sigma\!\left(\frac{\log4}{\beta}\right),\qquad
 | 1 | 0.30 | $`0.8`$ |
 | 2 | 0.60 | $`2/3\approx0.6667`$ |
 
-At the reference, a larger coefficient gives a larger first gradient step at a fixed learning rate. Its population optimum is nevertheless closer to the uniform reference. The size of the first gradient and the location of the optimum are two different things. The value of $`\beta`$ alone therefore does not tell us how far the model will be from the reference after finitely many steps.
+Starting from the reference with the same learning rate, a larger $`\beta`$ gives a longer first step, yet its population optimum is closer to the uniform reference. The size of the first gradient and the location of the optimum are two different things. The value of $`\beta`$ alone therefore does not tell us how far the model will be from the reference after finitely many steps.
 
-<a id="chapter-14--144-algorithm-and-implementation-boundaries"></a>
+<a id="chapter-14--144-algorithm-and-implementation"></a>
 
-## 14.4 Algorithm and implementation boundaries
+## 14.4 Algorithm and implementation
 
 In code, DPO looks much like ordinary supervised training: read a pair, compute four log probabilities, and evaluate the loss.
 
@@ -2270,13 +3101,13 @@ Goal: minimize the empirical version of (14.5).
 
 Teacher forcing here means evaluating each next-token probability on the supplied response prefix. It does not require generating the response again. Steps 1 and 2 insist on consistency because a changed chat template, truncation rule, or EOS convention can change the event whose probability is computed, even when the displayed text appears unchanged.
 
-Step 3 insists on independent evaluation because the loss has several limitations. Cyclic preferences (A beats B, B beats C, C beats A) violate the scalar Bradley–Terry assumption. Deterministic separable comparisons may encourage continually increasing log-ratio margins. Fixed data do not directly evaluate new responses generated later in training. Preference classification and generation quality must therefore be assessed separately [2, 5].
+Step 3 insists on independent evaluation because the loss has several limitations. Cyclic preferences (A beats B, B beats C, C beats A) violate the scalar Bradley–Terry assumption; Appendix F.3 discusses what to do then. Deterministic separable comparisons may encourage continually increasing log-ratio margins. Fixed data do not directly evaluate new responses generated later in training. Preference classification and generation quality must therefore be assessed separately [2, 5].
 
 <a id="chapter-14--145-a-deployed-dpo-recipe-selection-anchoring-and-fresh-data"></a>
 
 ## 14.5 A deployed DPO recipe: Selection, anchoring, and fresh data
 
-The analysis so far leaves two gaps: a relative margin does not control the chosen response's absolute probability, and fixed data cannot follow a changing policy. How does an actual recipe handle them? Llama 3 is a concrete example. Its recipe alternates reward-ranked response selection, SFT, and DPO, refreshing data across six rounds. During DPO, it masks formatting tokens and adds a chosen-response negative log-likelihood term [6].
+The analysis so far leaves two gaps: a relative margin does not control the preferred response's absolute probability, and fixed data cannot follow a changing policy. How does an actual recipe handle them? Llama 3 is a concrete example. Its recipe alternates reward-ranked response selection, SFT, and DPO, refreshing data across six rounds. During DPO, it masks formatting tokens and adds a negative log-likelihood (NLL) term for the preferred response [6].
 
 Consider the change to the loss first. Let $`M_t`$ be the declared response mask and write $`\ell_M(y)=\sum_t M_t\log\pi_\theta(a_t\mid s_t)`$. Define the reference score with the same mask. With a supervised term added, the objective can be written
 
@@ -2291,7 +3122,7 @@ L_{\mathrm{pair+anchor}}
 
 A common mask keeps the example simple; an implementation can declare the DPO and NLL masks independently.
 
-The extra term directly rewards fitting the chosen response. Does it close the gap found in Section 14.3.1? Return to the two distributions there, assume every response position is included, and choose $`\alpha=0.2`$. Their DPO term is equal, but their anchor terms are $`-0.2\log0.6\approx0.1022`$ and $`-0.2\log0.4\approx0.1833`$. The combined loss now favors the distribution with higher chosen-response probability. This compares two fixed distributions. Neural-network parameters are shared, so after a single update the probability of an individual chosen response can still fall.
+The extra term directly encourages fitting the preferred response. Does it close the gap found in Section 14.3.1? Return to the two distributions there, assume every response position is included, and choose $`\alpha=0.2`$. Their DPO term is equal, but their anchor terms are $`-0.2\log0.6\approx0.1022`$ and $`-0.2\log0.4\approx0.1833`$. The combined loss now favors the distribution with the higher preferred-response probability. This compares two fixed distributions. Neural-network parameters are shared, so after a single update the probability of an individual preferred response can still fall.
 
 The published Llama 3 NLL coefficient is 0.2 [6]. The numerical effect in a reproduction also depends on token reduction and masking. In particular, excluding generated formatting or termination tokens from $`\ell_M`$ makes it a masked score rather than the full response log probability in (14.8). The reparameterization argument of Section 14.2 therefore does not carry over unchanged.
 
@@ -2306,7 +3137,7 @@ Now consider refreshing the data. Put into a loop, the steps look roughly as fol
 2. Obtain fresh prompts, sampled responses, and comparison judgments.
 3. Use selected high-quality responses for SFT where required.
 4. Initialize the preference-training policy and record its reference.
-5. Fit preference pairs with declared masks and any chosen-response
+5. Fit preference pairs with declared masks and any preferred-response
    likelihood term; keep candidate generation and labels detached.
 6. Evaluate new generations independently before refreshing the data.
 ```
@@ -2338,9 +3169,9 @@ Repeat:
 
 The comparator can be a human, another language model, a reward model, or a procedure involving program verification. Changing the comparator changes the source of the labels; the DPO loss keeps its form. Whether the feedback is reliable and exploration adequate must be checked separately.
 
-<a id="chapter-14--1461-online-sampling-does-not-determine-the-gradient"></a>
+<a id="chapter-14--1461-online-sampling-is-not-the-same-as-a-policy-gradient"></a>
 
-### 14.6.1 Online sampling does not determine the gradient
+### 14.6.1 Online sampling is not the same as a policy gradient
 
 The responses come from the current policy, so is this a policy gradient? Let $`\ell_\theta`$ be a preference loss. If we define the objective as
 
@@ -2363,11 +3194,9 @@ then the sampling distribution also depends on the parameters, and the full deri
 \qquad\text{(14.10)}
 ```
 
-The input is suppressed, candidates are conditionally independent, and the comparator's conditional distribution is held fixed. If it is stochastic, the expectation includes its labels as well.
+Here the input is suppressed, the candidate responses are assumed conditionally independent given the input, and the comparator's conditional distribution is held fixed. If it is stochastic, the expectation includes its labels as well.
 
-Practical online DPO often stops gradients through candidate generation and labeling and retains only $`\nabla_\theta\ell_\theta`$. OAIF explicitly specifies this choice [3]. It is an iterative procedure that resamples and then fits the current comparisons. It is not generally an unbiased estimator of the full derivative in (14.10), and online sampling alone does not make it a REINFORCE update.
-
-To compare two algorithms, look separately at their sampling distributions, fitted losses, and gradient paths.
+Practical online DPO often stops gradients through candidate generation and labeling and retains only $`\nabla_\theta\ell_\theta`$. OAIF explicitly specifies this choice [3]. It is an iterative procedure that resamples and then fits the current comparisons. In general it is neither an unbiased estimator of the full derivative in (14.10) nor a REINFORCE update. When comparing two algorithms, we should therefore look separately at their sampling distributions, fitted losses, and gradient paths.
 
 <a id="chapter-14--1462-fixed-and-updated-reference-policies"></a>
 
@@ -2375,7 +3204,7 @@ To compare two algorithms, look separately at their sampling distributions, fitt
 
 Iteration also requires a decision about the reference policy. With one fixed $`\pi_{\mathrm{ref}}`$, the reference-relative objective retains its meaning across rounds. Replacing the reference after every round with the preceding policy creates a sequence of local-reference objectives. Small changes at each stage can accumulate into a large overall change. Both are called “iterative DPO,” so a report should say which one it means.
 
-The feedback model may change too. A rising score can then mean a better policy or a changed criterion, and the two are hardest to separate when a model scores itself. Independent held-out evaluation, external verifiable tasks, and a fixed comparator help.
+The feedback model may change too. A rising score can then mean a better policy or a changed criterion, and the two are hardest to separate when a model scores itself. Independent held-out evaluation, external verifiable tasks, and a fixed comparator help tell them apart.
 
 <a id="chapter-14--147-choosing-an-objective-to-study-or-implement"></a>
 
@@ -2386,16 +3215,32 @@ The discussion so far can be organized by training decision:
 | Training decision | Mechanism to inspect | Evaluation needed |
 |---|---|---|
 | Fit an available comparison dataset | DPO, its reference distribution, and pair coverage | Held-out comparisons and independently judged fresh generations |
-| Preserve chosen-response fit | Explicit supervised likelihood term with its own mask and reduction | Chosen likelihood, formatting, task success and preference quality |
+| Preserve the fit to preferred responses | Explicit supervised likelihood term with its own mask and reduction | Preferred-response likelihood, formatting, task success and preference quality |
 | Refresh comparisons across rounds | Candidate policy, judge, retention rule, and reference-update schedule | Separate effects of data freshness and changed objectives |
 | Combine online RL with preference fitting | Stage-specific reward, data and optimizer | Stage ablations under comparable data and compute budgets |
 | Change a feedback assumption | The optional objectives in Appendix F | Whether the new information or score fits the actual task |
 
 A useful comparison holds initialization, prompts, feedback, token budget and evaluation fixed where possible. Changing the data and the loss together cannot isolate the effect of the loss. Studies of online and offline alignment provide controlled examples [5]. The stages can also complement one another, as in Llama 4's official SFT–online-RL–DPO sequence [7].
 
-<a id="chapter-14--148-questions-and-answers"></a>
+<a id="chapter-14--148-summary"></a>
 
-## 14.8 Questions and answers
+## 14.8 Summary
+
+This chapter introduced direct preference optimization (DPO), which updates a policy from comparison data without fitting a separate reward model. The contents are summarized as follows.
+
+- Section 14.1 raised the question. When comparison data are already available, can we skip the stages of fitting a reward and generating new responses? The idea is to relate a reward to its optimal policy and then use the policy to represent the reward.
+- Section 14.2 derived the DPO loss. Subtracting the rewards of two responses to the same input cancels the partition function, which cannot be computed, so the preference likelihood can be written directly in terms of the policy. Theorem 14.1 gave the conditions under which DPO is equivalent to the KL-regularized objective: preferences follow the Bradley–Terry model, the comparison graph is connected, and the policy model can represent the optimal policy. Actual training satisfies them only approximately.
+- Section 14.3 analyzed the gradient. An update raises the log ratio of the preferred response relative to the dispreferred one, and pairs not yet ordered correctly receive a larger coefficient. The most important point is that a relative margin does not determine absolute probabilities, which is why a supervised anchor was added later. We also saw that a larger $`\beta`$ gives a larger initial gradient but an optimum closer to the reference policy.
+- Section 14.4 gave the algorithm for a fixed dataset. In code it resembles ordinary supervised training, but the conventions for templates, truncation, and EOS must be consistent, and newly generated responses must be evaluated independently.
+- Section 14.5 used Llama 3 to show how an actual recipe fills the two gaps left by the analysis. The supervised term encourages a higher absolute probability of the preferred response, and data refreshed in every round keep up with the changing policy.
+- Section 14.6 discussed online and iterative variants. Although the responses come from the current policy, gradients through sampling are usually stopped, so the update is generally not a policy gradient. Whether the reference policy is fixed or replaced in every round also changes the meaning of the objective.
+- Section 14.7 organized the choice of an objective by training decision. When two objectives are compared, the data and other conditions should be the same where possible.
+
+DPO starts from the regularized optimal policy of Chapter 12. It uses feedback differently from the PPO of Chapter 13, and the two can also be used one after the other in a training pipeline. The next chapter returns to policy gradients driven by rewards and asks how to construct an update without training a value model.
+
+<a id="chapter-14--149-questions-and-answers"></a>
+
+## 14.9 Questions and answers
 
 **Q: Is DPO reinforcement learning?**
 
@@ -2411,11 +3256,11 @@ The methods use different feedback and update mechanisms. Verifiable rewards, co
 
 **Q: Can SFT and preference optimization be combined?**
 
-Yes. Llama 3 explicitly adds chosen-response NLL during DPO [6]. Section 14.5 shows how that term supplies information absent from a single relative margin. Report the combined objective, masks and loss reductions so the effect is not attributed solely to unmodified DPO.
+Yes. Llama 3 adds a preferred-response NLL during DPO [6]. Section 14.5 shows how that term supplies information absent from a single relative margin. Report the combined objective, masks and loss reductions so the effect is not attributed solely to unmodified DPO.
 
-<a id="chapter-14--149-exercises-and-solutions"></a>
+<a id="chapter-14--1410-exercises-and-solutions"></a>
 
-## 14.9 Exercises and solutions
+## 14.10 Exercises and solutions
 
 <a id="chapter-14--exercise-141-cancellation-of-the-partition-function"></a>
 
@@ -2462,13 +3307,13 @@ Responses are sampled from the current policy. Why does backpropagating only thr
 
 **Solution.** The sampling distribution also depends on the parameters. Its derivative contributes the score-function terms in (14.10). Stopping gradients through sampling defines a different update rule that requires its own analysis.
 
-<a id="chapter-14--exercise-146-a-chosen-response-anchor"></a>
+<a id="chapter-14--exercise-146-a-supervised-anchor-for-the-preferred-response"></a>
 
-### Exercise 14.6: A chosen-response anchor
+### Exercise 14.6: A supervised anchor for the preferred response
 
 Use the two policies in Exercise 14.2 and add $`-\alpha\log\pi_\theta(y_A\mid x)`$ to their equal DPO losses. Which is preferred for any $`\alpha>0`$? Can we conclude that the next neural-network gradient step will raise the probability of $`y_A`$?
 
-**Solution.** The policy assigning $`0.6`$ to $`y_A`$ has a smaller anchor loss than the one assigning $`0.4`$ and is therefore preferred. The comparison is between two fixed distributions. An actual update is also affected by shared parameters, other pairs, and finite step sizes, so not every chosen response's probability must rise.
+**Solution.** The policy assigning $`0.6`$ to $`y_A`$ has a smaller anchor loss and is therefore preferred. The comparison is between two fixed distributions. An actual update is also affected by shared parameters, other pairs, and finite step sizes, so we cannot conclude that the probability of every preferred response will rise.
 
 <a id="chapter-14--references"></a>
 
@@ -2479,7 +3324,7 @@ Use the two policies in Exercise 14.2 and add $`-\alpha\log\pi_\theta(y_A\mid x)
 3. Guo et al. *Direct Language Model Alignment from Online AI Feedback*. 2024; checked version: arXiv v2, 29 February 2024. Section 3 and Algorithm 1 explicitly stop gradients through sampling and annotation. [Paper](https://arxiv.org/html/2402.04792v2).
 4. Yuan et al. *Self-Rewarding Language Models*. First released in 2024; checked version: arXiv v3, 28 March 2025. Sections 2.2–2.4: feedback construction and iterative training. [Paper](https://arxiv.org/html/2401.10020v3).
 5. Tang et al. *Understanding the performance gap between online and offline alignment algorithms*. 2024; checked version: arXiv v1. Sections 5–7 analyze classification, generation, and sampling distributions. [Paper](https://arxiv.org/html/2405.08448v1).
-6. Grattafiori et al. *The Llama 3 Herd of Models*. 2024; checked version: arXiv v3. Sections 4.1.2–4.1.6 document reward-ranked SFT, DPO with formatting-token masks and chosen NLL, and iterative data collection. [Official report](https://arxiv.org/html/2407.21783v3).
+6. Grattafiori et al. *The Llama 3 Herd of Models*. 2024; checked version: arXiv v3. Sections 4.1.2–4.1.6 document reward-ranked SFT, DPO with formatting-token masks and preferred-response NLL, and iterative data collection. [Official report](https://arxiv.org/html/2407.21783v3).
 7. Meta. *The Llama 4 herd: The beginning of a new era of natively multimodal AI innovation*. 2025. “Post-training our new models” gives the SFT–online-RL–DPO stage order. [Official article](https://ai.meta.com/blog/llama-4-multimodal-intelligence/).
 
 The numerical values in this chapter's examples are teaching constructions.
@@ -2496,7 +3341,11 @@ The numerical values in this chapter's examples are teaching constructions.
 
 # Chapter 15: From REINFORCE to RLOO and GRPO
 
-> This chapter builds on Chapters 9 and 10 of the original book and Chapter 13 of this supplement. We will use one policy-gradient identity to understand methods that do not train a value model: how to construct a baseline, how leave-one-out estimation differs from subtracting a group mean, and how normalization and clipping change the resulting update.
+![Figure 15.1: Where we are in this book](https://raw.githubusercontent.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/main/LLM-RL-Supplement/examples/figures/map-15-en.svg)
+
+**Figure 15.1** Where we are in this book.
+
+DPO in the previous chapter trains directly on comparisons and does not need to score new responses. This chapter returns to policy gradients driven by a reward, building on Chapters 9 and 10 of the original book and Chapter 13 of this supplement. We will use one policy-gradient identity to understand methods that do not train a value model: how to construct a baseline, how leave-one-out estimation differs from subtracting a group mean, and how normalization and clipping change the resulting update.
 
 <a id="chapter-15--151-motivating-question-does-every-token-need-a-value-estimate"></a>
 
@@ -2510,7 +3359,7 @@ The difficulty now moves elsewhere. If responses to the same prompt receive very
 
 Both methods have been used to train large models. DeepSeek-R1, Qwen2.5, and the initial Qwen3 use GRPO [3, 9, 10]. Command A uses CoPG both offline and online on-policy, and the on-policy case is equivalent to RLOO [12].
 
-We begin with a simplified setting. The reward function $`R(x,y)`$ is fixed during sampling and updating, $`\gamma=1`$, and no KL term is included; we restore it explicitly when it is needed. Responses obey the finite generation budget and termination convention of Chapter 11, so the sample space includes both normally terminated responses and explicitly marked truncated outcomes.
+We begin with a simplified setting. The reward function $`R(x,y)`$ is fixed during sampling and updating, $`\gamma=1`$, and no KL term is included; we restore it explicitly when it is needed. Section 15.4.3 discusses rewards that depend on the other responses in the group. Responses obey the finite generation budget and termination convention of Chapter 11, so the sample space includes both normally terminated responses and explicitly marked truncated outcomes.
 
 <a id="chapter-15--152-the-policy-gradient-for-a-complete-response"></a>
 
@@ -2617,7 +3466,17 @@ A gradient calculated from one random sample need not equal (15.5). Such a discr
 
 ## 15.3 What does a baseline change?
 
-Let $`b(x)`$ be independent of the current random response $`y`$, conditional on $`x`$. Then
+Equation (15.3) uses the reward itself as the coefficient. If we first subtract a reference value $`b(x)`$ from the reward, does the expected gradient change?
+
+**Lemma 15.1 (Baseline invariance).** Under the differentiation conditions of Section 15.2, fix $`x`$ and $`\theta`$. If, conditional on $`x`$, $`b(x)`$ has a finite expectation and is independent of the current random response $`y`$, then
+
+```math
+\mathbb E[(R(x,y)-b(x))\nabla\log\pi_\theta(y\mid x)\mid x]
+=\nabla J_x.
+\qquad\text{(15.6)}
+```
+
+For the proof, only the additional term needs to be checked. The probabilities always sum to one, so the score has zero expectation:
 
 ```math
 \mathbb E_y[\nabla\log\pi_\theta(y\mid x)]
@@ -2625,13 +3484,16 @@ Let $`b(x)`$ be independent of the current random response $`y`$, conditional on
 =\nabla1=0.
 ```
 
-It follows that
+By independence,
 
 ```math
-\mathbb E_y[(R(x,y)-b(x))\nabla\log\pi_\theta(y\mid x)]
-=\nabla J_x.
-\qquad\text{(15.6)}
+\mathbb E[b(x)\nabla\log\pi_\theta(y\mid x)\mid x]
+=\mathbb E[b(x)\mid x]\,
+\mathbb E_y[\nabla\log\pi_\theta(y\mid x)]
+=0.
 ```
+
+Subtracting $`b(x)`$ therefore leaves the expectation unchanged, and what remains is $`\nabla J_x`$ from (15.3). The baseline $`b(x)`$ may itself be random; Section 15.4 uses a baseline of this kind.
 
 This is the response-level form of baseline invariance from Chapter 10 of the original book. Subtracting a baseline expresses the reward relative to a reference value while preserving the expected gradient.
 
@@ -2647,13 +3509,35 @@ L_{\mathrm{RF}}=-\frac1N\sum_{i=1}^{N}
 
 where $`\mathrm{sg}`$ denotes the stopped gradient of Chapter 11. Minimizing this loss follows the estimated reward gradient in the ascent direction.
 
-If a baseline leaves the mean unchanged, why introduce it? Consider again the three-response example. Write the single-sample logit gradient as $`g_b=(R-b)(e_y-p)`$, where $`e_y`$ is the one-hot vector for the sampled response. Direct enumeration gives
+If a baseline leaves the mean unchanged, why introduce it? Consider again the three-response example. Write the single-sample logit gradient as $`g_b=(R-b)(e_y-p)`$, where $`e_y`$ is the one-hot vector for the sampled response. The squared lengths for the three outcomes are
 
 ```math
-\mathrm{tr}\,\mathrm{Cov}(g_b)
-=\mathbb E\|g_b\|^2-\|\mathbb E g_b\|^2
-=0.3515625-0.8125b+0.625b^2.
+\|e_A-p\|^2=0.5^2+0.25^2+0.25^2=0.375,\qquad
+\|e_B-p\|^2=\|e_C-p\|^2=0.5^2+0.75^2+0.25^2=0.875.
 ```
+
+The rewards of $`y_A`$ and $`y_B`$ are $`1`$, and that of $`y_C`$ is $`0`$. Weighting by the probabilities $`0.5,0.25,0.25`$ gives
+
+```math
+\begin{aligned}
+\mathbb E\|g_b\|^2
+&=0.5(0.375)(1-b)^2+0.25(0.875)(1-b)^2+0.25(0.875)b^2\\
+&=0.40625(1-b)^2+0.21875b^2.
+\end{aligned}
+```
+
+The mean does not depend on $`b`$. By (15.5), $`\Vert\mathbb E g_b\Vert ^2=0.125^2+0.0625^2+0.1875^2=0.0546875`$. Subtracting,
+
+```math
+\begin{aligned}
+\mathrm{tr}\,\mathrm{Cov}(g_b)
+&=\mathbb E\|g_b\|^2-\|\mathbb E g_b\|^2\\
+&=0.40625(1-b)^2+0.21875b^2-0.0546875\\
+&=0.3515625-0.8125b+0.625b^2.
+\end{aligned}
+```
+
+Several baselines can now be compared:
 
 | Baseline $`b`$ | Mean gradient | Total variance |
 |---|---|---:|
@@ -2662,13 +3546,13 @@ If a baseline leaves the mean unchanged, why introduce it? Consider again the th
 | $`0.65`$ | Same | $`0.0875`$ |
 | $`2`$ | Same | $`1.2265625`$ |
 
-For example, the squared norm of the gradient when $`y_A`$ is sampled is
+As a function of $`b`$, the total variance is an upward-opening parabola, shown in Figure 15.2.
 
-```math
-(1-b)^2\|(0.5,-0.25,-0.25)\|^2=0.375(1-b)^2.
-```
+![Figure 15.2: Total gradient variance as a function of the baseline](https://raw.githubusercontent.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/main/LLM-RL-Supplement/examples/figures/baseline-variance-en.svg)
 
-The other two outcomes are treated similarly and then weighted by their probabilities. A suitable baseline makes finite-sample estimates less dispersed. A poorly chosen baseline can increase their variance. Baseline invariance establishes the mean; a separate variance calculation determines usefulness.
+**Figure 15.2** Total gradient variance as a function of the baseline $`b`$, with the same values as the table. The lowest point is at $`b=0.65`$, close to the mean reward $`0.75`$. At $`b=1.3`$ the variance is back to its level without a baseline, and beyond that it is worse.
+
+A suitable baseline makes finite-sample estimates less dispersed. A poorly chosen baseline can increase their variance. Baseline invariance establishes the mean; a separate variance calculation determines usefulness.
 
 ---
 
@@ -2736,37 +3620,54 @@ The resulting gradient estimate is
 \qquad\text{(15.11)}
 ```
 
-LOO stands for *leave one out*. Why exclude the current response? Because the baseline is then independent of response $`i`$, conditional on the prompt. To verify this, let $`u_i=\nabla\log\pi_\theta(y_i\mid x)`$. For $`j\ne i`$,
+LOO stands for *leave one out*. Why exclude the current response? Because the baseline is then independent of response $`i`$, conditional on the prompt, and Lemma 15.1 applies.
+
+**Theorem 15.1 (Unbiasedness of RLOO).** Assume the differentiation conditions of Section 15.2, and let $`K\ge2`$. Suppose that, conditional on $`x`$, the responses $`y_1,\ldots,y_K`$ are drawn independently from the current policy $`\pi_\theta`$, that the reward function is fixed, and that the coefficients are neither clipped nor subjected to any further random normalization. Then (15.11) satisfies
+
+```math
+\mathbb E[\widehat g_{\mathrm{LOO}}\mid x]=\nabla J_x.
+```
+
+For the proof, let $`u_i=\nabla\log\pi_\theta(y_i\mid x)`$. For $`j\ne i`$, $`R_j`$ and $`u_i`$ are independent, so
 
 ```math
 \mathbb E[R_ju_i\mid x]
 =\mathbb E[R_j\mid x]\mathbb E[u_i\mid x]=0.
 ```
 
-Each summand therefore retains the correct expected gradient, and so does their average.
+Averaging over $`j\ne i`$ gives $`\mathbb E[b_{-i}u_i\mid x]=0`$, and hence $`\mathbb E[\widehat A_i^{\mathrm{LOO}}u_i\mid x]=\mathbb E[R_iu_i\mid x]=\nabla J_x`$. Each of the $`K`$ summands has expectation $`\nabla J_x`$, and so does their average. The summands are not independent of one another, but linearity of expectation does not require this.
 
-This conclusion assumes independent on-policy sampling, a fixed reward, and the absence of clipping or an additional random normalization. The multi-sample baseline predates its use in LLM alignment: Kool, van Hoof, and Welling discuss the estimator in structured prediction [7], and Ahmadian et al. study its LLM application [1].
+The multi-sample baseline predates its use in LLM alignment: Kool, van Hoof, and Welling discuss the estimator in structured prediction [7], and Ahmadian et al. study its LLM application [1].
 
 <a id="chapter-15--1541-how-does-subtracting-the-group-mean-differ"></a>
 
 ### 15.4.1 How does subtracting the group mean differ?
 
-A simpler choice is to subtract the mean reward of the whole group, which includes the current response. How far is this from leave-one-out? Let $`\bar R=K^{-1}\sum_iR_i`$. Simple algebra gives
+A simpler choice is to subtract the mean reward of the whole group, which includes the current response. How far is this from leave-one-out? Let $`\bar R=K^{-1}\sum_iR_i`$. The rewards of the other responses sum to $`K\bar R-R_i`$, so
 
 ```math
-R_i-b_{-i}=\frac{K}{K-1}(R_i-\bar R).
+\begin{aligned}
+R_i-b_{-i}
+&=R_i-\frac{K\bar R-R_i}{K-1}
+=\frac{(K-1)R_i+R_i-K\bar R}{K-1}\\
+&=\frac{K}{K-1}(R_i-\bar R).
+\end{aligned}
 \qquad\text{(15.12)}
 ```
 
-Consequently, subtracting the mean that includes the current response, without the correction factor, yields
+The two coefficients differ only by a factor, which immediately gives the following result.
+
+**Lemma 15.2 (Group mean including the current response).** Under the conditions of Theorem 15.1, subtracting the mean that includes the current response, without the correction factor, yields
 
 ```math
-\mathbb E\left[\frac1K\sum_i(R_i-\bar R)u_i\right]
+\mathbb E\left[\frac1K\sum_i(R_i-\bar R)u_i\,\middle|\,x\right]
 =\frac{K-1}{K}\nabla J_x.
 \qquad\text{(15.13)}
 ```
 
-For fixed $`K`$, the discrepancy is a common multiplicative factor and can often be absorbed into the learning rate. Numerically, however, the estimate of $`\nabla J_x`$ remains biased. If group size differs between prompts, the factor also changes their relative weights. Dividing by a random group standard deviation takes us outside this proof altogether; Section 15.5.1 gives an example.
+For the proof, write (15.12) as $`R_i-\bar R=\frac{K-1}{K}\widehat A_i^{\mathrm{LOO}}`$ and apply Theorem 15.1.
+
+For fixed $`K`$, the discrepancy is a common multiplicative factor and can often be absorbed into the learning rate. Numerically, however, the estimate of $`\nabla J_x`$ remains biased. If group size differs between prompts, the factor also changes their relative weights. Dividing by a random group standard deviation takes us outside Theorem 15.1 altogether; Section 15.5.1 gives an example.
 
 <a id="chapter-15--1542-a-complete-group-calculation"></a>
 
@@ -2790,7 +3691,7 @@ The four RLOO coefficients sum to zero. Since $`\nabla_z\log p_i=e_i-p`$, the co
 \qquad\text{(15.14)}
 ```
 
-The factor between the two is $`4/3`$, as predicted by (15.12). Neither sample vector equals the exact gradient in (15.5). Averaging the RLOO estimator over all possible groups, with their probabilities, recovers that gradient.
+The factor between the two is $`4/3`$, as predicted by (15.12). Neither sample vector equals the exact gradient in (15.5). By Theorem 15.1, averaging the RLOO estimator over all possible groups, with their probabilities, recovers that gradient.
 
 <a id="chapter-15--algorithm-151-basic-on-policy-rloo"></a>
 
@@ -2812,6 +3713,95 @@ Repeat:
 
 Multiple updates on the same generated batch use old-policy data after the first update. Such reuse requires an explicitly specified surrogate, importance ratio, or other correction. An RLOO baseline can also be combined with PPO clipping, and the combined method then needs its own analysis.
 
+<a id="chapter-15--1543-when-rewards-depend-on-the-group"></a>
+
+### 15.4.3 When rewards depend on the group
+
+Theorem 15.1 requires a fixed reward function: the score of a response must not depend on which other responses are in its group. Without a reference answer, this condition often fails. Suppose, for example, that a judge model compares the responses in a group in pairs and the reward of a response is its win rate within the group. The same response then scores differently against different opponents. What does RLOO improve in this case?
+
+**A small example.** Take the three responses of Appendix F.3.1, all of which reach the goal: $`y_1`$ gives only the commands, $`y_2`$ adds one sentence of reasoning, and $`y_3`$ explains every step. In pairwise comparison, $`y_1`$ beats $`y_2`$, $`y_2`$ beats $`y_3`$, and $`y_3`$ beats $`y_1`$, each with probability $`2/3`$. The current policy generates them with probabilities $`(1/2,1/4,1/4)`$.
+
+Sample $`K`$ responses independently. Let $`W_{ij}`$ be the result of comparing $`y_i`$ with $`y_j`$: $`1`$ for a win, $`0`$ for a loss, and $`1/2`$ for a tie. Its expectation is $`P(y_i\succ y_j)`$, and identical responses tie. The reward is the win rate within the group:
+
+```math
+R_i=\frac1{K-1}\sum_{j\ne i}W_{ij},
+\qquad W_{ij}+W_{ji}=1.
+\qquad\text{(15.15)}
+```
+
+**What score does a response expect?** Every opponent is drawn independently from the current policy, so
+
+```math
+\mathbb E[R_i\mid y_i=y]
+=\sum_{y'}\pi_\theta(y'\mid x)P(y\succ y')
+=g_{\pi_\theta}(y).
+\qquad\text{(15.16)}
+```
+
+The right side is the $`g_\pi(y)`$ of (F.7) in Appendix F, the win rate of response $`y`$ against policy $`\pi`$. In the example,
+
+```math
+g_{\pi_\theta}(y_1)=\frac12\cdot\frac12+\frac14\cdot\frac23+\frac14\cdot\frac13=\frac12,\qquad
+g_{\pi_\theta}(y_2)=\frac{11}{24},\qquad
+g_{\pi_\theta}(y_3)=\frac{13}{24}.
+```
+
+Since $`y_1`$ appears most often, $`y_3`$, which beats it, has an advantage. The score of a response thus depends on what the current policy tends to generate.
+
+**In which direction does the update move?** The proof of Theorem 15.1 no longer works. When $`y_i`$ wins, its opponent loses, so the rewards $`R_j`$ in the baseline are not independent of $`y_i`$. Fortunately, every comparison hands out exactly $`1`$ point in total. A group contains $`K(K-1)/2`$ comparisons, and dividing by $`K-1`$ shows that its rewards always sum to $`K/2`$. The group mean is therefore always $`1/2`$, and
+
+```math
+R_i-b_{-i}=R_i-\frac{K/2-R_i}{K-1}
+=\frac{K}{K-1}\left(R_i-\frac12\right).
+```
+
+Substituting this into (15.11) and taking the conditional expectation with (15.16) gives
+
+```math
+\begin{aligned}
+\mathbb E[\widehat g_{\mathrm{LOO}}\mid x]
+&=\frac{K}{K-1}\,\mathbb E_{y\sim\pi_\theta}
+\left[\left(g_{\pi_\theta}(y)-\frac12\right)\nabla_\theta\log\pi_\theta(y\mid x)\right]\\
+&=\frac{K}{K-1}\,\nabla_\theta P(\pi_\theta\succ\bar\pi)\Big|_{\bar\pi=\pi_\theta}.
+\end{aligned}
+\qquad\text{(15.17)}
+```
+
+The second line is obtained as follows. Fix the opponent as some policy $`\bar\pi`$. In the win rate $`P(\pi_\theta\succ\bar\pi)=\sum_y\pi_\theta(y\mid x)g_{\bar\pi}(y)`$, only $`\pi_\theta`$ depends on the parameter. Differentiate, and then set $`\bar\pi=\pi_\theta`$. The constant $`1/2`$ times the score has zero expectation. RLOO therefore raises the win rate against a frozen opponent, and that opponent is the policy that generated the samples. If we subtract only the group mean, the leading factor becomes $`1`$ and the direction is the same. GRPO in the next section also starts by subtracting the group mean, so the conclusion carries over. It then divides by the random group standard deviation, which affects the expected direction further, as Section 15.5.1 explains.
+
+The opponent must be frozen, or there is nothing to learn: $`P(\pi_\theta\succ\pi_\theta)`$ always equals $`1/2`$, and its gradient is zero. For the same reason the mean reward of every group is always $`1/2`$, so the training curve shows no progress.
+
+**Is this the gradient of some fixed reward?** Treat the three responses as the three choices of a softmax policy. For a fixed reward $`R`$, (15.5) gives the gradient $`p_j(R_j-J)`$ for logit $`z_j`$. Here $`g_{\pi_\theta}(y_j)`$ takes the place of $`R_j`$, and $`1/2`$ that of $`J`$. We compute it for several policies, omitting the common factor $`K/(K-1)`$:
+
+| Current policy | $`g(y_1)`$ | $`g(y_2)`$ | $`g(y_3)`$ | Gradient with respect to the logits |
+|---|---:|---:|---:|---|
+| $`(1/2,1/4,1/4)`$ | $`1/2`$ | $`11/24`$ | $`13/24`$ | $`(0,-1/96,1/96)`$ |
+| $`(1/4,1/4,1/2)`$ | $`11/24`$ | $`13/24`$ | $`1/2`$ | $`(-1/96,1/96,0)`$ |
+| $`(1/4,1/2,1/4)`$ | $`13/24`$ | $`1/2`$ | $`11/24`$ | $`(1/96,0,-1/96)`$ |
+| $`(1/3,1/3,1/3)`$ | $`1/2`$ | $`1/2`$ | $`1/2`$ | $`(0,0,0)`$ |
+
+A fixed reward ranks the three responses in one way only. In the first three rows, however, the highest score belongs to $`y_3`$, $`y_2`$, and $`y_1`$ in turn, so no fixed reward can produce this table. In the last row the gradient is zero. This uniform distribution is the equilibrium found in Appendix F.3.2, which no opponent can exploit.
+
+The update stops at the equilibrium, but it need not get there. Start from $`(1/2,1/4,1/4)`$ and follow the exact gradient of the table with learning rate $`1`$. The most likely response is first $`y_1`$, then $`y_3`$, then $`y_2`$, and then $`y_1`$ again. One round takes about two hundred steps at first; later rounds are wider and slower, and within eight thousand steps one response has a probability above $`0.9`$. A KL penalty, as in Appendix F.3.3, can make the policy settle, and Exercise 15.7 computes where. Without a cycle, matters are much simpler. If some response beats every other response with probability above $`1/2`$, its $`g_{\pi_\theta}`$ exceeds $`1/2`$ as long as the policy still generates other responses, and its coefficient in (15.17) is always positive.
+
+**What about voting?** The calculation extends to any group reward that treats the peers of a response symmetrically. Let $`r_{\mathrm{self}}(y)=\mathbb E[R_i\mid y_i=y]`$ be the score a response expects for itself, and let $`r_{\mathrm{peer}}(y)=\sum_{j\ne i}\mathbb E[R_j\mid y_i=y]`$ be the total score its $`K-1`$ peers expect. The baseline is the average score of the peers, so
+
+```math
+\mathbb E[\widehat g_{\mathrm{LOO}}\mid x]
+=\mathbb E_{y\sim\pi_\theta}\left[
+\left(r_{\mathrm{self}}(y)-\frac{1}{K-1}r_{\mathrm{peer}}(y)\right)
+\nabla_\theta\log\pi_\theta(y\mid x)\right].
+\qquad\text{(15.18)}
+```
+
+For pairwise comparison, $`r_{\mathrm{peer}}=K/2-r_{\mathrm{self}}`$, and we recover (15.17). Voting works the other way: peers add to one another's scores. Let $`R_i`$ be the fraction of peers whose answer agrees with that of $`y_i`$, and let $`q(y)`$ be the probability that the current policy gives the answer of $`y`$. Then $`r_{\mathrm{self}}=q`$, and $`r_{\mathrm{peer}}`$ equals $`q`$ plus a constant, so the parentheses in (15.18) reduce to $`\frac{K-2}{K-1}q(y)`$ plus a constant. The update still moves toward agreement with the frozen current policy, and the more common an answer is, the larger its coefficient. With $`K=2`$ the two responses always receive the same score, and the signal vanishes. Voting that rewards only the majority answer gives different numbers, but its scores depend on the current policy in the same way; Appendix G.1 works them out.
+
+If the intention is to raise the total score of the group, for example by rewarding answers that differ from one another, the minus sign does harm. The gradient of the total counts the effect on the peers with weight $`+1`$, whereas (15.18) counts it with weight $`-1/(K-1)`$. When the fraction of identical answers is penalized, the correct coefficient is $`-2q`$, but RLOO supplies only $`-\frac{K-2}{K-1}q`$. This is one third of what it should be for $`K=4`$ and zero for $`K=2`$.
+
+Equation (15.18) is due to Gao et al. [14]. They also point out that win rates within a group have a constant sum, whose gradient is zero, and yet the group-relative update magnifies this term by $`K/(K-1)`$, the factor in (15.17). They prove as well that the part of a reward that one response gains and another loses introduces a rotation, so the update is in general not the gradient of any objective; the cycle above is an example. In their experiment, Qwen3.5-9B learns to imitate how respondents in different countries answer survey questions. The reward for choosing an option is twice the fraction of people who chose it, minus the fraction of the other responses in the group that agree with it. With only two samples per question, the calculation above says that the penalty has no effect at all, and what remains of the reward simply favors the most popular option. This is what happened. After 200 steps of GRPO with mean-centering only, the answers had concentrated on the majority opinion, and the squared error to the human distribution had risen from 0.20 to 0.49. Counting the effect on the peers with weight $`+1`$ reduced the error to 0.08.
+
+Kimi K3 also uses wins and losses in pairwise comparisons within a group as the reward for general tasks that are hard to verify [15].
+
 <a id="chapter-15--155-grpo-group-relative-coefficients-and-a-clipped-objective"></a>
 
 ## 15.5 GRPO: Group-relative coefficients and a clipped objective
@@ -2823,7 +3813,7 @@ Algorithm 15.1 generates fresh data after every update. GRPO keeps the within-gr
 \sigma_R=\sqrt{\frac1K\sum_i(R_i-\bar R)^2},
 \qquad
 \widehat A_i=\frac{R_i-\bar R}{\sigma_R+\varepsilon_{\mathrm{num}}}.
-\qquad\text{(15.15)}
+\qquad\text{(15.19)}
 ```
 
 Some implementations use $`K-1`$ in the variance denominator and obtain different coefficients, so the convention must be stated.
@@ -2839,7 +3829,7 @@ Freeze the sampling snapshot $`\pi_{\mathrm{old}}`$ and define
 \quad
 \ell_\epsilon(\rho,A)=
 \min\{\rho A,\mathrm{clip}(\rho,1-\epsilon,1+\epsilon)A\}.
-\qquad\text{(15.16)}
+\qquad\text{(15.20)}
 ```
 
 The original GRPO surrogate can be written
@@ -2851,7 +3841,7 @@ J_{\mathrm{GRPO}}
 \frac1K\sum_i\frac1{T_i}\sum_{t=1}^{T_i}
 \left\{\ell_\epsilon(\rho_{i,t},\mathrm{sg}(\widehat A_i))
 -\beta\widehat k_{i,t}\right\}\right].
-\qquad\text{(15.17)}
+\qquad\text{(15.21)}
 ```
 
 Four distinct decisions appear in this expression: a group-relative coefficient, a token-level ratio, an average within each response, and regularization toward a reference policy. Chapter 16 will vary them one at a time.
@@ -2862,14 +3852,22 @@ Four distinct decisions appear in this expression: a group-relative coefficient,
 
 Start with the standard-deviation denominator. For $`(1,1,0,0)`$, the group mean and population standard deviation are both $`0.5`$. Ignoring the numerical stabilizer, the standardized coefficients are $`(1,1,-1,-1)`$. If we temporarily omit clipping, KL, and $`1/T_i`$, their sample logit gradient is $`(1/4,1/4,-1/2)`$, twice the centered estimate.
 
-More generally, for a binary-reward group with success fraction $`\hat p\in(0,1)`$,
+More generally, consider a binary-reward group with success fraction $`\hat p\in(0,1)`$, whose mean is $`\hat p`$. A success lies $`1-\hat p`$ above the mean and a failure $`\hat p`$ below it, so the variance is
+
+```math
+\sigma_R^2=\hat p(1-\hat p)^2+(1-\hat p)\hat p^2
+=\hat p(1-\hat p)\left[(1-\hat p)+\hat p\right]
+=\hat p(1-\hat p).
+```
+
+Dividing the two deviations by the standard deviation gives
 
 ```math
 \sigma_R=\sqrt{\hat p(1-\hat p)},\qquad
 \widehat A_{\mathrm{success}}=\sqrt{\frac{1-\hat p}{\hat p}},
 \quad
 \widehat A_{\mathrm{failure}}=-\sqrt{\frac{\hat p}{1-\hat p}}.
-\qquad\text{(15.18)}
+\qquad\text{(15.22)}
 ```
 
 The fewer successes a group contains, the larger the positive coefficient of each success. This may be useful for learning from difficult prompts, but it changes the weighting of prompts and samples. Whether the variance is lower, or the result closer to the original expected-reward gradient, must be checked separately.
@@ -2895,20 +3893,20 @@ Thus
 \nabla_zJ=(3/8,-1/16,-5/16).
 ```
 
-The second vector follows from $`J=5/4`$ and $`\partial J/\partial z_j=p_j(R_j-J)`$. The vectors are not parallel, so no common learning-rate adjustment can make them equal. The reason is that for $`K=2`$, standardization removes the distinction between reward gaps of one and two. This is a finite-group effect: the divisor is itself random, and the earlier RLOO unbiasedness proof no longer applies.
+The second vector follows from $`J=5/4`$ and $`\partial J/\partial z_j=p_j(R_j-J)`$. The vectors are not parallel, so no common learning-rate adjustment can make them equal. The reason is that for $`K=2`$, standardization removes the distinction between reward gaps of one and two. This is a finite-group effect: the divisor is itself random, and Theorem 15.1 no longer applies.
 
 <a id="chapter-15--1552-the-sampled-kl-term-and-its-conditions"></a>
 
 ### 15.5.2 The sampled KL term and its conditions
 
-Equation (15.17) also contains a KL penalty. DeepSeekMath estimates it with the following nonnegative sample expression:
+Equation (15.21) also contains a KL penalty. DeepSeekMath estimates it with the following nonnegative sample expression:
 
 ```math
 \widehat k_{i,t}=u_{i,t}-\log u_{i,t}-1,
 \qquad
 u_{i,t}=\frac{\pi_{\mathrm{ref}}(a_{i,t}\mid s_{i,t})}
               {\pi_\theta(a_{i,t}\mid s_{i,t})}.
-\qquad\text{(15.19)}
+\qquad\text{(15.23)}
 ```
 
 The inequality $`u-1\ge\log u`$ establishes nonnegativity. At a fixed state, suppose that the current and reference policies have the same finite support and are strictly positive there. If $`a\sim\pi_\theta(\cdot\mid s)`$, then
@@ -2916,12 +3914,12 @@ The inequality $`u-1\ge\log u`$ establishes nonnegativity. At a fixed state, sup
 ```math
 \mathbb E_{a\sim\pi_\theta}[u-\log u-1]
 =D_{\mathrm{KL}}(\pi_\theta(\cdot\mid s)\|\pi_{\mathrm{ref}}(\cdot\mid s)).
-\qquad\text{(15.20)}
+\qquad\text{(15.24)}
 ```
 
 Indeed, $`\mathbb E_{\pi_\theta}u=\sum_a\pi_{\mathrm{ref}}(a\mid s)=1`$. The common-support condition matters: if the reference puts probability outside the current policy's support, this equality for $`\mathbb E u`$ fails.
 
-Two points matter in actual training. First, GRPO generally reuses samples from $`\pi_{\mathrm{old}}`$, and once the policy changes, the sampling condition in (15.20) no longer holds exactly. Second, an unbiased estimate of the KL value and an unbiased estimate of the KL gradient are separate questions: differentiating a frozen sample leaves out the derivative of the sampling distribution.
+Two points matter in actual training. First, GRPO generally reuses samples from $`\pi_{\mathrm{old}}`$, and once the policy changes, the sampling condition in (15.24) no longer holds exactly. Second, an unbiased estimate of the KL value and an unbiased estimate of the KL gradient are separate questions: differentiating a frozen sample leaves out the derivative of the sampling distribution.
 
 ---
 
@@ -2946,7 +3944,7 @@ Even if that action was sampled from the current $`p_\theta`$, the expectation o
 \end{aligned}
 ```
 
-This is the gradient of the KL with its two distributions swapped, which generally differs from $`\nabla_\theta D_{\mathrm{KL}}(p_\theta\Vert q)`$. The total derivative of the expectation in (15.20) also includes a score term:
+This is the gradient of the KL with its two distributions swapped, which generally differs from $`\nabla_\theta D_{\mathrm{KL}}(p_\theta\Vert q)`$. The total derivative of the expectation in (15.24) also includes a score term:
 
 ```math
 \nabla_\theta\mathbb E_{p_\theta}[\widehat k]
@@ -2997,17 +3995,61 @@ Repeat:
 
     For the specified number of updates on this batch:
         Calculate current token log probabilities.
-        Calculate ρ = exp(current_logp - old_logp).
-        Form the minimum-based clipping term, retaining the sign of Ai.
-        Add the explicitly chosen KL term.
-        Sum over generated tokens, divide each response by its Ti,
-        and then average over responses.
-        Maximize (15.17).
+        Calculate ρi,t = exp(current_logp - old_logp).
+        Calculate the clipped term
+        li,t = min(ρi,t × Ai, clip(ρi,t, 1-ε, 1+ε) × Ai),
+        retaining the sign of Ai.
+        Calculate the KL term ki,t with the chosen estimator.
+        J = mean over prompts
+            [(1/K) × sum_i (1/Ti) × sum_t (li,t - β × ki,t)].
+        θ ← θ + learning_rate × ∇θ J, one ascent step on (15.21).
 
     Discard the old data or handle it using an explicit off-policy scheme.
 ```
 
 Prompt tokens and padding are not generated actions. An actually generated STOP/EOS token is an action and contributes to $`T_i`$. A response cut off by the generation budget contains no sampled EOS to add. The reward assigned to that truncated response is part of the objective.
+
+<a id="chapter-15--1553-how-should-several-rewards-be-normalized"></a>
+
+### 15.5.3 How should several rewards be normalized?
+
+So far each response has had a single reward. Training often asks for several things at once, for example a correct answer that is also well formatted. The simplest approach is to add the rewards and standardize the sum by (15.19). What does this lose?
+
+Consider a group of four responses with two rewards, each equal to $`0`$ or $`1`$. If the rewards are added first, the four totals are $`(2,1,1,1)`$, with mean $`1.25`$ and standard deviation about $`0.433`$. If they are normalized separately, correctness has mean $`0.75`$ and standard deviation about $`0.433`$, while format has mean and standard deviation $`0.5`$. Ignoring the numerical stabilizer, we obtain the following results.
+
+| Response | Correct | Format | Sum, then standardize | Correctness alone | Format alone | Standardize separately, then add |
+|---|---:|---:|---:|---:|---:|---:|
+| 1 | $`1`$ | $`1`$ | $`1.732`$ | $`0.577`$ | $`1`$ | $`1.577`$ |
+| 2 | $`1`$ | $`0`$ | $`-0.577`$ | $`0.577`$ | $`-1`$ | $`-0.423`$ |
+| 3 | $`1`$ | $`0`$ | $`-0.577`$ | $`0.577`$ | $`-1`$ | $`-0.423`$ |
+| 4 | $`0`$ | $`1`$ | $`-0.577`$ | $`-1.732`$ | $`1`$ | $`-0.732`$ |
+
+Response 2 is correct but badly formatted; response 4 is well formatted but wrong. When the rewards are added first, the two receive the same coefficient, and the update cannot tell what was wrong with either. Separate normalization distinguishes them: only one response in this group is wrong, so being wrong is pushed down harder.
+
+Different groups can also be confused. In a group with totals $`(1,1,0,0)`$, the first two responses are better only in correctness, and all four have the same format reward; in a group with totals $`(2,2,0,0)`$, they are better in both rewards. Adding first and then standardizing gives $`(1,1,-1,-1)`$ for both groups, for the same reason that standardization with $`K=2`$ removed the size of the reward gap in Section 15.5.1. Separate normalization gives $`(1,1,-1,-1)`$ and $`(2,2,-2,-2)`$.
+
+In general, suppose that there are $`M`$ rewards. Let $`\bar R^{(m)}`$ and $`\sigma_m`$ be the group mean and group standard deviation of reward $`m`$, and let $`w_m`$ be its weight. Normalizing separately and then adding gives
+
+```math
+\widehat A_i=\sum_{m=1}^{M}w_m\,
+\frac{R_i^{(m)}-\bar R^{(m)}}{\sigma_m+\varepsilon_{\mathrm{num}}}.
+\qquad\text{(15.25)}
+```
+
+Which step makes the difference? Centering is linear:
+
+```math
+\sum_{m=1}^{M}\left(R_i^{(m)}-\bar R^{(m)}\right)
+=R_i-\bar R,\qquad R_i=\sum_{m=1}^{M}R_i^{(m)}.
+```
+
+If we only subtract means, it therefore does not matter whether the rewards are added before or after. The two methods differ only in the denominator: the first uses one standard deviation, that of the total, while the second uses a separate one for each reward. This amounts to multiplying reward $`m`$ by the group-dependent weight $`w_m/\sigma_m`$. The benefit is that a reward with a large range does not drown out one with a small range. The price is that the original weighted sum is no longer what we optimize. For rewards equal to $`0`$ or $`1`$, (15.22) applies to each reward separately: the rarer a success is within the group, the larger its coefficient.
+
+This method comes from GDPO [13]. After (15.25), it standardizes the advantages once more over the whole batch, so that the size of the coefficients does not grow with the number of rewards.
+
+Nor can weights always express priorities: a reward that is easy to satisfy may still be learned first even when its weight is small. The authors suggest granting a secondary reward only when the primary one is met; for example, a wrong answer earns nothing for being short enough [13].
+
+The authors compared GRPO and GDPO using one reward for correctness and one for staying within 4,000 tokens [13, Table 3]. On AIME, the accuracy of DeepSeek-R1-1.5B after training with the two methods was 23.1% and 29.4%, respectively, and that of Qwen3-4B-Instruct was 54.6% and 56.9%. GDPO also left fewer overlength responses. Before training, the two models scored 29.8% and 63.7%, but most of their responses exceeded 4,000 tokens. On AIME, then, GDPO lost less accuracy than GRPO while shortening the responses, but it did not exceed the level before training.
 
 <a id="chapter-15--156-equal-reward-groups-and-exploration"></a>
 
@@ -3020,7 +4062,7 @@ How likely is a useful group? For a prompt whose independent responses succeed w
 ```math
 P_{\mathrm{informative}}
 =1-p^K-(1-p)^K.
-\qquad\text{(15.21)}
+\qquad\text{(15.26)}
 ```
 
 For $`p=0.1`$ and $`K=4`$, this probability is $`0.3438`$. Increasing $`K`$ to $`8`$ raises it to approximately $`0.5695`$, while doubling the number of generated responses. If $`p=0`$, no finite group size can produce a success. Improving the initial policy, the curriculum, the sampling distribution, or the feedback may then be necessary; Chapter 18 takes this up.
@@ -3045,16 +4087,34 @@ So far, normalization has taken place within the responses to one prompt. It can
 \widehat A_{i,t}=
 \frac{\widetilde G_{i,t}-m_{\mathrm{batch}}}
      {s_{\mathrm{batch}}+\varepsilon_{\mathrm{num}}}.
-\qquad\text{(15.22)}
+\qquad\text{(15.27)}
 ```
 
 It uses a PPO-style clipped surrogate without a critic. The baseline variant additionally centers rewards within prompts. Batch statistics couple prompts, and token statistics give longer responses more entries; both can introduce bias. A method of this kind should state its normalization population and sampling budget.
 
 ---
 
-<a id="chapter-15--158-questions-and-answers"></a>
+<a id="chapter-15--158-summary"></a>
 
-## 15.8 Questions and answers
+## 15.8 Summary
+
+This chapter introduced policy-gradient methods that do not train a value model. They replace the value estimate by comparing several responses to the same prompt. The contents are summarized as follows.
+
+- Sections 15.1 and 15.2 started from REINFORCE in the original book and obtained the policy gradient for a complete response. The log probability of a response is the sum of its token log probabilities, so one terminal reward can update every token, and differentiation need not pass through sampling or the verifier. The difficulty is that the variance can be large, and the reward does not show which step contributed most.
+- Section 15.3 explained the role of a baseline. By Lemma 15.1, as long as the baseline does not depend on the current sampled response, the expected gradient is unchanged and only the variance changes. The mean reward is not necessarily the best baseline, and a poorly chosen baseline can increase the variance.
+- Section 15.4 introduced RLOO. It uses the average reward of the other responses as the baseline and gives an unbiased estimate under independent on-policy sampling (Theorem 15.1), which is the most important theoretical result in this chapter. Subtracting the mean of the whole group differs only by a factor determined by the group size.
+- Section 15.4.3 discussed rewards that depend on the group. When the reward is the win rate in pairwise comparisons within the group, RLOO moves in the direction that raises the win rate against the frozen current policy. If the policy gives every response some probability, the update vanishes exactly at the equilibrium of a game; when the preferences contain a cycle, no fixed reward corresponds to such an update. The mean reward of every group is always $`1/2`$ and cannot measure progress. Voting within the group also depends on the current policy; it raises the answers that are already common.
+- Section 15.5 introduced GRPO. It replaces the value model by group centering and standardization, and it uses a clipped objective to reuse a batch several times. The group standard deviation is random. After dividing by it, Theorem 15.1 no longer applies, and the direction of the expected update may also change.
+- Section 15.5.2 analyzed the sampled KL in GRPO. A correct estimate of the KL value does not guarantee a correct gradient. To make both match, the probability ratio must also be differentiated.
+- Section 15.5.3 discussed several rewards. Adding them before standardizing can merge different combinations of rewards. Normalizing each one separately and then adding keeps the combinations apart, at the price that the effective weight of each reward varies between groups.
+- Section 15.6 discussed groups whose rewards are all equal, for which the group-relative task signal is zero. A larger group raises the probability of drawing an informative group, but if the success probability is zero, no group size can produce a success.
+- Section 15.7 was optional reading on batch-level normalization. A wider normalization domain couples different prompts, so the domain should be stated clearly.
+
+The tools of this chapter are the policy gradient and baseline invariance from Chapters 9 and 10 of the original book, together with the clipping of Chapter 13. The GRPO formula contains several separable choices. The next chapter changes them one at a time to see how the training of long responses is affected.
+
+<a id="chapter-15--159-questions-and-answers"></a>
+
+## 15.9 Questions and answers
 
 **Q: Without a critic, are we still estimating an advantage?**
 
@@ -3068,13 +4128,21 @@ Not necessarily. It removes the value model's training and inference cost, but m
 
 They multiply different score gradients. From $`\sum_iA_i=0`$ we cannot conclude that $`\sum_iA_i\nabla\log\pi(y_i\mid x)=0`$. Equation (15.14) is a direct example.
 
+**Q: When the reward is the win rate in pairwise comparisons within a group, the mean reward is always $`1/2`$. How do we know whether the model is improving?**
+
+Use a fixed opponent. For example, keep the model from before training. At regular intervals, let the current policy and that model each write a response, and ask the judge to compare them. Win rates at different times can be compared only if the opponent stays the same. If the preferences may contain cycles, beating one old version does not mean beating all of them, so it is better to keep opponents from several stages of training.
+
+**Q: If each reward is normalized separately, do we still need weights?**
+
+Yes. Normalization only puts the rewards on similar scales; the weights $`w_m`$ still decide which one matters more. Note also that the effective weight is $`w_m/\sigma_m`$. If almost every response in a group satisfies a reward, an occasional failure receives a large negative coefficient.
+
 **Q: Does starting RL from a base model make pretraining unimportant?**
 
 No. The initial policy determines which useful responses are accessible within a sampling budget. DeepSeek-R1-Zero's absence of a preceding SFT stage refers to RL starting from an already pretrained base model [3]. Chapter 21 places this choice within the complete training process.
 
-<a id="chapter-15--159-exercises-and-solutions"></a>
+<a id="chapter-15--1510-exercises-and-solutions"></a>
 
-## 15.9 Exercises and solutions
+## 15.10 Exercises and solutions
 
 <a id="chapter-15--exercise-151-a-random-baseline"></a>
 
@@ -3124,6 +4192,44 @@ Let $`R_\theta(y)=R_0(y)-\beta\log[\pi_\theta(y\mid x)/\pi_{\mathrm{ref}}(y\mid 
 
 The second term is $`-\beta\mathbb E_{\pi_\theta}[\nabla\log\pi_\theta]=0`$. Thus the score term remains correct under on-policy sampling and the stated support and differentiability conditions. This cancellation does not hold for an arbitrary parameter-dependent reward. Old-policy samples and alternative KL expressions require their own analysis.
 
+<a id="chapter-15--exercise-156-two-rewards-on-different-scales"></a>
+
+### Exercise 15.6: Two rewards on different scales
+
+Four responses in a group have correctness rewards $`(1,0,1,0)`$ and style scores $`(2,8,4,6)`$ on a scale from $`0`$ to $`10`$, both with weight $`1`$. Compute the coefficients by adding first and then standardizing, and by (15.25), ignoring the numerical stabilizer. What signal does each of the two correct responses receive?
+
+**Solution.** The totals are $`(3,8,5,6)`$, with mean $`5.5`$ and standard deviation $`\sqrt{3.25}\approx1.803`$, so the coefficients are about $`(-1.387,1.387,-0.277,0.277)`$. Both correct responses are pushed down, because the style score has a large range and almost determines the total by itself. With separate normalization, correctness gives $`(1,-1,1,-1)`$. The style score has standard deviation $`\sqrt5\approx2.236`$ and gives about $`(-1.342,1.342,-0.447,0.447)`$. The sum is $`(-0.342,0.342,0.553,-0.553)`$. The third response is now encouraged; the first has the lowest style score and is still pushed down slightly. If correctness matters more, increase its weight, or grant no style reward to a wrong answer.
+
+<a id="chapter-15--exercise-157-pairwise-comparison-with-a-kl-penalty"></a>
+
+### Exercise 15.7: Pairwise comparison with a KL penalty
+
+Add a KL penalty to the reward of Section 15.4.3:
+
+```math
+R_i=\frac1{K-1}\sum_{j\ne i}W_{ij}
+-\beta\log\frac{\pi_\theta(y_i\mid x)}{\pi_{\mathrm{ref}}(y_i\mid x)}.
+```
+
+Use the RLOO update (15.11), and give each of the three responses its own logit. At which policy is the expected update zero? How does $`\beta`$ change compared with (F.7) in Appendix F?
+
+**Solution.** The penalty depends only on $`y_i`$ itself. By Theorem 15.1 and Exercise 15.5, it enters the expected update with coefficient equal to itself, while (15.17) multiplies the win-rate part by $`K/(K-1)`$. The coefficient of $`\nabla_\theta\log\pi_\theta(y\mid x)`$ is therefore
+
+```math
+\frac{K}{K-1}\left(g_{\pi_\theta}(y)-\frac12\right)
+-\beta\log\frac{\pi_\theta(y\mid x)}{\pi_{\mathrm{ref}}(y\mid x)}
+```
+
+By (15.5), the expected update is zero if and only if this coefficient is the same for all three responses, that is,
+
+```math
+\pi_\theta(y\mid x)\propto\pi_{\mathrm{ref}}(y\mid x)
+\exp\left(\frac{g_{\pi_\theta}(y)}{\beta'}\right),
+\qquad \beta'=\frac{K-1}{K}\beta.
+```
+
+This is (F.7) with $`\beta`$ replaced by $`\beta'`$. The smaller the group, the more the win-rate part is magnified and the weaker the regularization becomes in relative terms: $`\beta'=\beta/2`$ for $`K=2`$, and $`\beta'=3\beta/4`$ for $`K=4`$. For example, let $`\pi_{\mathrm{ref}}=(0.5,0.25,0.25)`$ and $`K=4`$. To stop at the equilibrium $`(0.367,0.263,0.369)`$ listed for $`\beta=0.05`$ in the table of Appendix F.3.3, the reward should use $`\beta=0.05\times4/3\approx0.067`$.
+
 <a id="chapter-15--references"></a>
 
 ## References
@@ -3140,8 +4246,11 @@ The second term is $`-\beta\mathbb E_{\pi_\theta}[\nabla\log\pi_\theta]=0`$. Thu
 10. Qwen Team. *Qwen3 Technical Report*. arXiv:2505.09388v1, 2025, Section 4.2. The initial reasoning stage uses GRPO. [Official technical report](https://arxiv.org/html/2505.09388v1).
 11. DeepSeek-AI. *DeepSeek-V3.2: Pushing the Frontier of Open Large Language Models*. arXiv:2512.02556v1, 2025, Section 3.1. Group centering and the importance-corrected KL estimator are separately specified. [Official technical report](https://arxiv.org/html/2512.02556v1).
 12. Cohere. *Command A: An Enterprise-Ready Large Language Model*. arXiv:2504.00698, 2025, Section 3.2.2.2. Reports offline and online on-policy CoPG and its on-policy equivalence to RLOO. [Official technical report](https://arxiv.org/pdf/2504.00698).
+13. Liu et al. *GDPO: Group reward-Decoupled Normalization Policy Optimization for Multi-reward RL Optimization*. arXiv:2601.05242v1, 8 January 2026, Sections 2–3, Equations (4)–(8), and Section 4.2 with Table 3. Separate normalization of each reward, batch normalization, and conditioned rewards. [Versioned paper](https://arxiv.org/html/2601.05242v1).
+14. Gao et al. *When Rewards Depend on the Group, GRPO Plays a Tournament*. arXiv:2611.02404v1, 2 November 2026, Theorem 1, Corollary 2, and Proposition 3 in Section 2, and Section 4.3 with Table 2. The expected group-relative update under group-dependent rewards, and experiments on distributional alignment. [Versioned paper](https://arxiv.org/html/2611.02404v1).
+15. Kimi Team. *Kimi K3: Open Frontier Intelligence*. arXiv:2607.24653v2, 2026, Section 4.1.2, “Agentic Generative Reward Model”. Rewards from pairwise comparison within a group. [Versioned paper](https://arxiv.org/abs/2607.24653v2).
 
-The worked examples, exercises, and KL differentiation in this chapter are pedagogical derivations and involve no large-model performance experiments.
+The examples, exercises, and KL differentiation in this chapter are teaching constructions.
 
 ---
 
@@ -3155,7 +4264,11 @@ The worked examples, exercises, and KL differentiation in this chapter are pedag
 
 # Chapter 16: Objectives and Stability for Long Responses
 
-> Chapters 13 and 15 introduced clipped policy updates and group-relative coefficients. Updating a policy once from a response involves three decisions: how much each token counts, which data to keep, and how far to push once the policy has moved away from the old one. This chapter follows these three decisions to see what length, normalization, importance ratios, and clipping each change, and ends by asking how one model can think more or less on request.
+![Figure 16.1: Where we are in this book](https://raw.githubusercontent.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/main/LLM-RL-Supplement/examples/figures/map-16-en.svg)
+
+**Figure 16.1** Where we are in this book.
+
+Chapters 13 and 15 introduced clipped policy updates and group-relative coefficients. Updating a policy once from a response involves three decisions: how much each token counts, which data to keep, and how far to push once the policy has moved away from the old one. This chapter follows these three decisions to see what length, normalization, importance ratios, and clipping each change, and ends by asking how one model can think more or less on request.
 
 <a id="chapter-16--161-motivating-question-why-study-a-denominator-in-a-formula"></a>
 
@@ -3171,20 +4284,7 @@ The last explanation can be checked directly in the formula. The GRPO objective 
 
 Section 16.7 takes a different approach and fits a KL-regularized improvement target directly. Section 16.8 returns to length itself and turns it into reasoning effort that a user can adjust. All of these concern a single update. Chapter 18 follows many updates in succession and asks why training can stall.
 
-The table below lists what each choice changes and serves as a map of the chapter. The first two rows correspond to Sections 16.3 and 16.2, the third and fourth to Section 16.4, and the last four to Sections 16.5 through 16.8 in order.
-
-| Decision | What changes mathematically | Concrete examples in this chapter |
-|---|---|---|
-| Center or standardize rewards | Finite-group dependence and relative prompt scales | Original GRPO versus centered-reward objectives |
-| Average by response, fixed budget, or token count | Relative token/response weights and sometimes the expected update direction | Equations (16.1)–(16.4) |
-| Retain only informative groups | Conditional sampling, generation cost and possibly update weighting | DAPO; dynamic sampling as adopted in MiniMax-M1 |
-| Penalize excessive length | The reward being optimized | DAPO and MiniMax-M1 length-control recipes |
-| Limit token or response updates | Which sampled contributions remain active | Token clipping versus Qwen GSPO |
-| Clip a coefficient or soften a surrogate | The derivative, even when forward values look similar | MiniMax CISPO and Qwen SAPO |
-| Fit a regularized improvement target | The residual between reward and a response log-ratio | Kimi k1.5 and K2's mirror-descent surrogate |
-| Make the reward depend on an effort level | The prompt names a level, and each level sets its own tradeoff between correctness and length | L1's target length and e1's relative length |
-
-Unless stated otherwise, advantages have already been calculated and their gradients are stopped, and data are sampled from a frozen $`\pi_{\mathrm{old}}`$. To keep the derivations focused, the main formulas omit reference-policy KL. Original GRPO includes this term; the DAPO and MiniMax-M1 CISPO recipes do not [2, 4]. Whether to restore it depends on how reliable the reward is, which behavior must be retained, and the complete data mixture. If restored, it needs its own coefficient, sampling convention, and aggregation rule.
+Unless stated otherwise, advantages have already been calculated and their gradients are stopped, and data are sampled from a frozen $`\pi_{\mathrm{old}}`$. To keep the derivations focused, the main formulas omit reference-policy KL. Original GRPO includes this term; the recipes in Sections 16.4 and 16.6.1 do not [2, 4]. Whether to restore it depends on how reliable the reward is, which behavior must be retained, and the complete data mixture. If restored, it needs its own coefficient, sampling convention, and aggregation rule.
 
 <a id="chapter-16--162-three-averages-and-their-sample-weights"></a>
 
@@ -3304,7 +4404,7 @@ Removing the standard deviation gives equal scales to equal reward differences a
 
 ### What does “unbiased” require?
 
-Removing two normalizations makes the weighting easier to inspect, but a finite-group factor remains. Under independent on-policy sampling, fixed reward, group size $`K>1`$ and fixed $`C`$, equation (15.12) implies that the unclipped gradient of (16.4) is proportional to the expected-return gradient, with factor $`(K-1)/(KC)`$. For clipped updates on old-policy data, this result no longer holds exactly.
+Removing two normalizations makes the weighting easier to inspect, but a finite-group factor remains. Under independent on-policy sampling, fixed reward, group size $`K>1`$ and fixed $`C`$, Lemma 15.2 implies that the unclipped gradient of (16.4) is proportional to the expected-return gradient, with factor $`(K-1)/(KC)`$. For clipped updates on old-policy data, this result no longer holds exactly.
 
 ---
 
@@ -3591,7 +4691,7 @@ GSPO changes the granularity of the ratio, but not what happens beyond the bound
 
 ### 16.6.1 CISPO: Clip a weight and stop its gradient
 
-The first approach limits only the weight and lets the token continue to contribute. MiniMax-M1 introduced CISPO for this purpose, and the later M4 expert RL training retains it [4, 7]. CISPO clips a token ratio and uses the clipped value as a stopped-gradient weight:
+The first approach limits only the weight and lets the token continue to contribute. MiniMax-M1 introduced CISPO for this purpose, and the later RL training of M4 specialists retains it [4, 7]. CISPO clips a token ratio and uses the clipped value as a stopped-gradient weight:
 
 ```math
 \widehat\rho_{i,t}=
@@ -3655,11 +4755,11 @@ Again take $`A=1`$ and $`\rho=1.3`$, with $`\tau=4`$. Then $`v=\sigma(1.2)\appro
 4v(1-v)\rho\approx0.9251.
 ```
 
-We can now compare the methods side by side, as shown in Figure 16.1.
+We can now compare the methods side by side, as shown in Figure 16.2.
 
-![Figure 16.1: Score-gradient coefficients of several methods as the probability ratio varies, for advantage 1 and upper clipping bound 1.2](https://raw.githubusercontent.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/main/LLM-RL-Supplement/examples/figures/update-coefficients-en.svg)
+![Figure 16.2: Score-gradient coefficients of several methods as the probability ratio varies, for advantage 1 and upper clipping bound 1.2](https://raw.githubusercontent.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/main/LLM-RL-Supplement/examples/figures/update-coefficients-en.svg)
 
-**Figure 16.1** The coefficient of the score gradient as a function of the probability ratio $`\rho`$, for $`A=1`$ and upper bound $`1.2`$. At $`\rho=1.3`$, the unclipped coefficient is $`1.3`$, PPO clipping gives $`0`$, CISPO gives $`1.2`$, and SAPO ($`\tau=4`$) gives approximately $`0.9251`$.
+**Figure 16.2** The coefficient of the score gradient as a function of the probability ratio $`\rho`$, for $`A=1`$ and upper bound $`1.2`$. At $`\rho=1.3`$, the unclipped coefficient is $`1.3`$, PPO clipping gives $`0`$, CISPO gives $`1.2`$, and SAPO ($`\tau=4`$) gives approximately $`0.9251`$.
 
 Beyond the upper bound, the PPO coefficient drops to zero at once, CISPO stays at the bound, and SAPO decreases smoothly, lying between the two at $`\rho=1.3`$. Just past $`\rho=1`$, the SAPO curve first rises slightly before falling; this is the effect of the factor $`\rho`$ in the coefficient.
 
@@ -3671,7 +4771,11 @@ SAPO still uses group standardization and response-length averaging, so the weig
 
 The preceding sections all start from a ratio multiplied by an advantage, and modify the weights, the data, or the derivative beyond the boundary. We can also ask first: if the response distribution could be chosen freely, where should this step end? Chapter 12 has already given the KL-regularized optimum. Once the target is known, the policy can be fitted to it directly.
 
-Kimi k1.5's online mirror-descent variant and K2's inherited objective are obtained in this way [9, 10]. At each round, freeze the current policy $`\mu`$ as both sampling policy and local reference. Hold sampled responses and rewards fixed during optimization, then refresh the reference for the next round. This reference has a different role from a permanent SFT anchor.
+Kimi k1.5's online mirror-descent variant and K2's inherited objective are obtained in this way [9, 10], and K2.5 later moved the method to the token level [17]. At each round, freeze the current policy $`\mu`$ as both sampling policy and local reference. Hold sampled responses and rewards fixed during optimization, then refresh the reference for the next round. This reference has a different role from a permanent SFT anchor.
+
+<a id="chapter-16--1671-fitting-the-improvement-target-for-a-whole-response"></a>
+
+### 16.7.1 Fitting the improvement target for a whole response
 
 For a fixed prompt, maximizing $`\mathbb E_\pi R-\beta D_{\mathrm{KL}}(\pi\Vert \mu)`$ over response distributions gives
 
@@ -3688,15 +4792,114 @@ L(\theta)=\frac1K\sum_i
 \left[\beta\log\frac{\pi_\theta(y_i\mid x)}{\mu(y_i\mid x)}
 -(R_i-\bar R)\right]^2,
 \qquad \bar R=\frac1K\sum_i R_i.
+\qquad\text{(16.19)}
 ```
 
 The ratio uses the probability of the entire response, including its reasoning tokens. Neither its denominator nor the centered rewards receive gradients.
 
-The loss replaces $`\beta\log Z`$ by the group mean $`\bar R`$. K1.5 discusses a sampled log-mean-exp estimate of $`\beta\log Z`$ and the practical substitution by $`\bar R`$; K2 uses the latter [9, 10]. The substitution rests on a limit: $`\beta\log Z`$ approaches $`\mathbb E_\mu R`$ as $`\beta\to\infty`$ under suitable moment conditions. They generally differ at finite $`\beta`$. For two equally likely responses with rewards $`(1,0)`$ and $`\beta=1`$, $`\log Z\approx0.620`$, while the mean is $`0.5`$.
+**How does one step on this loss change the policy?** Write $`A_i=R_i-\bar R`$ and $`d_i=\log[\pi_\theta(y_i\mid x)/\mu(y_i\mid x)]`$. Since $`\mu`$ is frozen, $`\nabla d_i=\nabla\log\pi_\theta(y_i\mid x)`$. Differentiate the square, and divide the descent direction by the positive constant $`2\beta`$:
 
-At $`\pi_\theta=\mu`$, the descent direction is proportional to $`\sum_i(R_i-\bar R)\nabla\log\pi_\theta(y_i\mid x)`$, the same direction as the group-centered update of Chapter 15. Away from this point, the update depends on the regression residual and the squared log-ratio term, which differs from PPO/GRPO clipping.
+```math
+\begin{aligned}
+\nabla L
+&=\frac{2\beta}{K}\sum_i(\beta d_i-A_i)\nabla\log\pi_\theta(y_i\mid x),\\
+-\frac1{2\beta}\nabla L
+&=\frac1K\sum_i(A_i-\beta d_i)\nabla\log\pi_\theta(y_i\mid x).
+\end{aligned}
+\qquad\text{(16.20)}
+```
 
-The method needs no learned value baseline, but supplies only response-level credit here. It fits approximate targets and does not solve the original KL problem exactly; reward error, finite-group centering, and stale samples all affect the result. Kimi K3 follows the optimization method of the later K2.5 [11], so the equations above describe only k1.5 and K2.
+The update coefficient of each response is $`A_i-\beta d_i`$. At the start, $`\pi_\theta=\mu`$ and $`d_i=0`$, so the coefficient is $`A_i`$ and the direction is that of the group-centered update of Chapter 15. Away from this point, the coefficient changes linearly with the log ratio. For example, let two responses have rewards $`(1,0)`$ and let $`\beta=1`$, so that $`A=(0.5,-0.5)`$. When the log ratio of the first response reaches $`0.2`$, its coefficient has fallen to $`0.3`$; at $`0.5`$ it is zero; beyond that it is negative and pulls the probability back. No clipping is needed here. The quadratic term acts like a spring, pulling harder the farther the policy is from the reference.
+
+**Why can the group mean replace $`\beta\log Z`$?** The loss contains $`\bar R`$, whereas the exact relationship contains $`\beta\log Z`$. Suppose that the rewards are bounded. For large $`\beta`$, expand the exponential:
+
+```math
+Z=\mathbb E_\mu e^{R/\beta}
+=1+\frac{\mathbb E_\mu R}{\beta}
++\frac{\mathbb E_\mu R^2}{2\beta^2}+O(\beta^{-3}).
+```
+
+With $`\log(1+u)=u-u^2/2+O(u^3)`$, this gives
+
+```math
+\begin{aligned}
+\beta\log Z
+&=\beta\left[\frac{\mathbb E_\mu R}{\beta}
++\frac{\mathbb E_\mu R^2}{2\beta^2}
+-\frac{(\mathbb E_\mu R)^2}{2\beta^2}+O(\beta^{-3})\right]\\
+&=\mathbb E_\mu R+\frac{\mathrm{Var}_\mu(R)}{2\beta}+O(\beta^{-2}).
+\end{aligned}
+```
+
+As $`\beta\to\infty`$, therefore, $`\beta\log Z`$ approaches the mean reward, with leading error $`\mathrm{Var}_\mu(R)/(2\beta)`$, and $`\bar R`$ is a sample estimate of that mean. Return to the example, and let the two responses each have probability $`1/2`$ under $`\mu`$. At $`\beta=1`$, $`\log Z\approx0.620`$, the mean is $`0.5`$, and the first two terms of the expansion give $`0.625`$. With the mean in place of $`\log Z`$, the target probabilities of the two responses are $`0.5e^{0.5}\approx0.824`$ and $`0.5e^{-0.5}\approx0.303`$. They add up to $`1.128`$, so they cannot both be reached, and the squared loss has to compromise.
+
+K1.5 discusses a sampled log-mean-exp estimate of $`\beta\log Z`$ and uses $`\bar R`$ in its place in practice; K2 uses the latter [9, 10]. The method needs no learned value baseline, but it can assign credit only to whole responses, and reward error, finite-group centering, and stale samples all affect the result.
+
+<a id="chapter-16--1672-moving-to-the-token-level-kimi-k25"></a>
+
+### 16.7.2 Moving to the token level: Kimi K2.5
+
+Equation (16.20) controls the update through the log ratio $`d_i`$ of the whole response. For a long response, $`d_i`$ is a sum over thousands of token log ratios. Some are positive and some negative, so the sum may be close to zero while individual tokens have moved far away. In addition, the inference framework used for sampling and the training framework do not compute exactly the same probabilities, which amplifies this drift. To control it, Kimi K2.5 moves the constraint to each token [17].
+
+First rewrite (16.19). Take the square for one response, drop $`A_i^2`$, which does not depend on $`\theta`$, and divide by $`-2\beta`$:
+
+```math
+-\frac1{2\beta}\left[(\beta d_i-A_i)^2-A_i^2\right]
+=d_iA_i-\frac\beta2d_i^2.
+```
+
+Minimizing the squared error is therefore equivalent to maximizing the average of the right-hand side over the responses. Its first term moves the probability according to the reward, and its second pulls it back. Now replace $`d_i`$ of the whole response by $`\log\rho_{i,t}`$ of a single token, where $`\rho_{i,t}`$ is the token ratio of Chapter 15. In the first term, further replace $`\log\rho_{i,t}`$ by the clipped $`\rho_{i,t}`$; the two have the same gradient at $`\rho_{i,t}=1`$. The result is the objective that K2.5 maximizes:
+
+```math
+J_{\mathrm{K2.5}}=
+\mathbb E\left[
+\frac1{\sum_iT_i}\sum_i\sum_t
+\left\{\mathrm{clip}(\rho_{i,t},\rho_{\min},\rho_{\max})A_i
+-\tau_{\mathrm{reg}}(\log\rho_{i,t})^2\right\}\right],
+\quad 0\lt\rho_{\min}\lt1\lt\rho_{\max}.
+\qquad\text{(16.21)}
+```
+
+Here $`A_i=R_i-\bar R`$ is still the group-centered reward, and $`\tau_{\mathrm{reg}}\gt0`$ is the strength of the pull, playing the role of $`\beta/2`$ above. The average is now taken over all tokens.
+
+Equation (16.21) differs from Equation (1) of the report only in notation, but the text of the report disagrees with its own formula in two places. Readers of the original should note both.
+
+- **What is clipped?** The formula clips the probability ratio $`\rho`$, with endpoints written $`\alpha,\beta\gt0`$. The text says instead that a token keeps its gradient when its *log ratio* lies within $`[\alpha,\beta]`$. Since the logarithm is monotone, limiting $`\rho`$ to $`[\rho_{\min},\rho_{\max}]`$ is the same as limiting $`\log\rho`$ to $`[\log\rho_{\min},\log\rho_{\max}]`$. The two descriptions are interchangeable, but the endpoints must be converted. If the positive number $`\alpha`$ were used directly as a lower bound on the log ratio, even $`\rho=1`$ would be excluded. We follow the formula.
+- **Maximize or minimize?** The report calls Equation (1) a loss and says that it is minimized. With the signs as printed, however, minimizing it would push down responses with high rewards and encourage ratios far from $`1`$. By the derivation above, the expression should be maximized or, equivalently, its negative minimized.
+
+Differentiate term by term. Away from the two boundary points,
+
+```math
+\nabla(\log\rho_{i,t})^2=2\log\rho_{i,t}\,\nabla\log\pi_\theta(a_{i,t}\mid s_{i,t}),
+\qquad
+\nabla\,\mathrm{clip}(\rho_{i,t},\rho_{\min},\rho_{\max})
+=\begin{cases}
+\rho_{i,t}\nabla\log\pi_\theta(a_{i,t}\mid s_{i,t}),&\rho_{\min}\lt\rho_{i,t}\lt\rho_{\max},\\
+0,&\rho_{i,t}\lt\rho_{\min}\text{ or }\rho_{i,t}\gt\rho_{\max}.
+\end{cases}
+```
+
+Apart from the common denominator $`\sum_iT_i`$, the coefficient of the token score gradient is therefore
+
+```math
+\mathbf1\{\rho_{\min}\lt\rho_{i,t}\lt\rho_{\max}\}\,\rho_{i,t}A_i
+-2\tau_{\mathrm{reg}}\log\rho_{i,t}.
+\qquad\text{(16.22)}
+```
+
+At $`\rho=1`$ it equals $`A_i`$, as in the group-centered update. Once the ratio leaves the interval, the reward term has no effect, whether the advantage is positive or negative, and only the squared term remains, pulling the ratio back toward $`1`$. The report says that gradients outside the interval are zeroed out; differentiating the formula shows that this applies only to the reward term. PPO clipping, in contrast, depends on the sign of the advantage. With the interval $`[0.8,1.2]`$ and $`\tau_{\mathrm{reg}}=0.1`$, the two compare as follows:
+
+| Ratio $`\rho`$ | $`A`$ | Coefficient, PPO clipping | Coefficient, K2.5 |
+|---:|---:|---:|---:|
+| $`1.1`$ | $`+1`$ | $`1.1`$ | $`1.0809`$ |
+| $`1.3`$ | $`+1`$ | $`0`$ | $`-0.0525`$ |
+| $`1.3`$ | $`-1`$ | $`-1.3`$ | $`-0.0525`$ |
+| $`0.7`$ | $`+1`$ | $`0.7`$ | $`0.0713`$ |
+| $`0.7`$ | $`-1`$ | $`0`$ | $`0.0713`$ |
+
+The third row shows the largest difference. The advantage is negative, yet the probability has risen by thirty percent. PPO wants to push it down and keeps the full coefficient, which grows with $`\rho`$. K2.5 instead regards a sample that has drifted this far as unreliable. It no longer updates by the reward of this sample and keeps only a pull that grows slowly with $`\log\rho`$. The fourth row is the same case with the direction reversed. In the second and fifth rows, the roles are exchanged: PPO leaves the token where it is, while K2.5 pulls it back a little.
+
+The K2.5 report found this clipping essential for stable training on tasks that need long-horizon, multistep tool use [17]. Kimi K3 follows the same algorithm. Its long trajectories may take several rounds of updates to finish, and the report credits the per-token regularization with tolerating such stale data [11].
 
 <a id="chapter-16--168-how-can-reasoning-effort-be-made-adjustable"></a>
 
@@ -3714,14 +4917,14 @@ Set a price $`c`$ per token and maximize success minus cost:
 
 ```math
 \max_n\ \left[S(n)-c\,\ell n\right].
-\qquad\text{(16.19)}
+\qquad\text{(16.23)}
 ```
 
 Pass $`n`$ raises success by $`S(n)-S(n-1)=p(1-p)^{n-1}`$, which shrinks as $`n`$ grows. Another pass is worthwhile while this gain exceeds its cost:
 
 ```math
 p(1-p)^{n-1}\gt c\,\ell.
-\qquad\text{(16.20)}
+\qquad\text{(16.24)}
 ```
 
 The optimal $`n`$ is the largest integer that satisfies this condition. If even the first pass fails it, the best choice is to make no pass at all.
@@ -3730,7 +4933,7 @@ The optimal $`n`$ is the largest integer that satisfies this condition. If even 
 
 ### Example 16.1: At one price, hard problems get more thought
 
-Take an easy problem with $`p=0.9`$ and a hard one with $`p=0.3`$, and apply (16.20) at three prices:
+Take an easy problem with $`p=0.9`$ and a hard one with $`p=0.3`$, and apply (16.24) at three prices:
 
 | Price per token $`c`$ | Passes, easy | Success, easy | Passes, hard | Success, hard |
 |---:|---:|---:|---:|---:|
@@ -3742,7 +4945,7 @@ Lowering the price raises the effort. The easy problem soon needs no further tho
 
 What if, instead of setting a price, we require four passes on every problem? The two problems together still use eight passes, as at $`c=0.01`$, but average success falls from $`0.936`$ to $`0.880`$. The easy problem gets too much thought and the hard one too little.
 
-Other problems behave the same way: at an equal budget, a common price is never worse than a common length. Let every problem use its optimal number of passes at a common price, for a total of $`N`$ passes, and take any other allocation of at most $`N`$ passes. By (16.19), the other allocation cannot have a higher total success minus cost. Its cost is no higher either, so its total success cannot be higher. In the language of optimization, the price $`c`$ is the Lagrange multiplier of the total budget: it is the same for every problem, while the lengths differ.
+Other problems behave the same way: at an equal budget, a common price is never worse than a common length. Let every problem use its optimal number of passes at a common price, for a total of $`N`$ passes, and take any other allocation of at most $`N`$ passes. By (16.23), the other allocation cannot have a higher total success minus cost. Its cost is no higher either, so its total success cannot be higher. In the language of optimization, the price $`c`$ is the Lagrange multiplier of the total budget: it is the same for every problem, while the lengths differ.
 
 The comparison assumes that the model can tell which problem is harder. If it cannot, a common price also gives every problem the same length.
 
@@ -3752,11 +4955,11 @@ The comparison assumes that the model can tell which problem is harder. If it ca
 
 A model can follow a request only if it sees the request. Put the effort level $`e`$ in the prompt, so that the policy becomes $`\pi_\theta(y\mid x,e)`$, and let the reward depend on $`e`$. If the price varies during training but the model is not told, it cannot tell which price applies. It can only adapt to the average price and never learns several levels of effort for the same problem. The reward is commonly written in one of three ways.
 
-**Charge a price.** Carry (16.19) over directly with $`R_e=R-c_eT`$, using a lower price $`c_e`$ at a higher level. This is the simplest choice, with two difficulties.
+**Charge a price.** Carry (16.23) over directly with $`R_e=R-c_eT`$, using a lower price $`c_e`$ at a higher level. This is the simplest choice, with two difficulties.
 
 First, the price is hard to set. Kleinman et al. tried $`c_e=\lambda/e`$ with $`e`$ from 1 to 5. At $`\lambda=10^{-4}`$, responses became shorter overall but did not differ across levels, so the model had not learned to adjust. At $`\lambda=10^{-3}`$, the levels separated somewhat, but both length and accuracy fell sharply [12].
 
-Second, a price encourages giving up. By (16.20), if a problem is so hard that $`p\le c\,\ell`$, making no pass at all is optimal. Even for problems that are not this hard, sampling creates the same pressure. Suppose that all four responses in a group are wrong, with lengths $`4,8,12,16`$, and $`c_e=0.01`$. After centering, the coefficients are
+Second, a price encourages giving up. By (16.24), if a problem is so hard that $`p\le c\,\ell`$, making no pass at all is optimal. Even for problems that are not this hard, sampling creates the same pressure. Suppose that all four responses in a group are wrong, with lengths $`4,8,12,16`$, and $`c_e=0.01`$. After centering, the coefficients are
 
 ```math
 (0.06,\ 0.02,\ -0.02,\ -0.06).
@@ -3769,7 +4972,7 @@ A group that used to supply no task gradient now encourages the shorter wrong an
 ```math
 R_e=R-\alpha_{\mathrm{L}}\left|n_e-T\right|,\qquad
 \alpha_{\mathrm{L}}=0.0003.
-\qquad\text{(16.21)}
+\qquad\text{(16.25)}
 ```
 
 During training $`n_e`$ is drawn at random between 100 and 4000. On mathematics, the average length over a dataset differs from the request by only about 3%, while individual responses vary more, with a root-mean-square error of about 18%. In domains not used for training, the error of the average rises to 20%–40% [13]. The interface is direct, but the user must estimate how many tokens a problem needs. Giving every problem the same number brings back the common-length difficulty of Example 16.1.
@@ -3780,6 +4983,12 @@ With this rule, harder problems automatically receive a looser limit, and the li
 
 The e1 authors report that, on mathematics and at the same performance as the model before RL, tokens fall to about one-third on average. Larger models save less, about half at 32B [12]. Kimi K3 also sets a budget per problem, but measures it against a fixed reference: the model before RL gives an initial budget for each problem, each level multiplies it by its own factor, and the reward of any response over budget is replaced by $`-1`$ [11].
 
+**Agent tasks: Charge for thinking and turns together.** So far a response has been a single piece of text. If the model can call tools over several turns, a price on thinking alone leaves a gap. Suppose that each thinking token costs $`0.01`$, and that each tool call takes $`3`$ tokens to write but is free. One way is to think for $`12`$ tokens and make one call. Another is to use four turns, each with only $`2`$ thinking tokens and one call. Both complete the task, but they cost $`0.12`$ and $`0.08`$, so the second is preferred. Yet it writes $`20`$ tokens in all, more than the $`15`$ of the first. It saves $`4`$ thinking tokens but writes $`9`$ more tokens of calls, and the tool result of every turn also takes up context.
+
+The remedy is to charge for both: $`R_e=R-c_eT_{\mathrm{think}}-c'_eN_{\mathrm{turn}}`$, where $`T_{\mathrm{think}}`$ is the number of thinking tokens and $`N_{\mathrm{turn}}`$ the number of turns. With $`c'_e=0.02`$, the two ways cost $`0.14`$ and $`0.16`$, and the order is reversed.
+
+MiniMax met exactly this problem when training M4. With a penalty on thinking length alone, the thinking within each turn became shorter, but the number of tool-call turns grew and the trajectories became fragmented. They changed to penalizing thinking length and turns together, measured against a low quantile within the group. The penalty is capped below the reward gap between right and wrong, so a correct response always ranks above a wrong one. They report that the total number of turns then fell sharply and that pass rates on DeepSWE v1.1 rose at every effort level, with about 80% of the “original” output tokens; the article does not say which training run “original” refers to [7]. Kimi K3 sets the budget for agent tasks on cumulative output tokens, which include both reasoning and tool-call arguments [11].
+
 <a id="chapter-16--1683-combining-several-effort-levels-in-one-model"></a>
 
 ### 16.8.3 Combining several effort levels in one model
@@ -3788,7 +4997,7 @@ Published approaches fall roughly into three groups.
 
 - **Mix demonstrations and truncate at deployment.** Qwen3 uses SFT on a mixture of responses with and without thinking, switched by `/think` and `/no_think` in the prompt. A user can also set a thinking budget; when it is reached, the system inserts a sentence asking the model to answer from the thinking so far. The report states that this ability was not explicitly trained and emerged after the two modes were combined [14, Section 4.3].
 - **Name the level in the prompt and train on all levels.** gpt-oss supports low, medium, and high effort, stated in the system prompt as in “Reasoning: low,” and was trained for these three levels [15, Section 2.5.2].
-- **Train one expert per level, then merge.** DeepSeek-V4 gives each mode its own length penalty and context window and runs RL separately [16, Section 5.1.1]. Kimi K3 trains nine experts, one for each combination of three domains and three effort levels [11, Sections 4.1.2–4.1.3]. Both then consolidate the experts by on-policy distillation, as described in Section 21.4.4.
+- **Train one specialist per level, then merge.** DeepSeek-V4 gives each mode its own length penalty and context window and runs RL separately [16, Section 5.1.1]. Kimi K3 trains nine specialists, one for each combination of three domains and three effort levels [11, Sections 4.1.2–4.1.3]. Both then consolidate the specialists by on-policy distillation, as described in Section 21.4.4.
 
 Truncation and low effort are different. A high-effort policy that is interrupted may still be partway through an unfinished line of thought, whereas a policy trained at short lengths has had a chance to learn to write a usable answer early. The authors of L1 compared their 1.5B model with S1, which stops at the budget and forces an answer. At budgets of 512 and 1024 tokens, the accuracy of L1 was 20–25 percentage points higher [13].
 
@@ -3804,13 +5013,41 @@ For a new training recipe, write it down in terms of the three decisions of this
 - **Data**: which distribution generated the samples, which groups or responses are filtered out, how length enters the reward, and whether this depends on an effort level in the prompt.
 - **Update**: whether the ratio is computed per token or per response, which quantities have stopped gradients, what the derivative is beyond the boundary, and whether a reference KL or an entropy term is included.
 
-Then compare the result with a specified baseline, item by item, to see exactly what has changed.
+Then compare the result with a specified baseline, item by item, to see exactly what has changed. The table below arranges the choices of this chapter in this way. The first two rows correspond to Sections 16.3 and 16.2, the third and fourth to Section 16.4, and the last four to Sections 16.5 through 16.8 in order.
+
+| Decision | What changes mathematically | Concrete examples in this chapter |
+|---|---|---|
+| Center or standardize rewards | Finite-group dependence and relative prompt scales | Original GRPO versus centered-reward objectives |
+| Average by response, fixed budget, or token count | Relative token/response weights and sometimes the expected update direction | Equations (16.1)–(16.4) |
+| Retain only informative groups | Conditional sampling, generation cost and possibly update weighting | DAPO; dynamic sampling as adopted in MiniMax-M1 |
+| Penalize excessive length | The reward being optimized | DAPO and MiniMax-M1 length-control recipes |
+| Limit token or response updates | Which sampled contributions remain active | Token clipping versus Qwen GSPO |
+| Clip a coefficient or soften a surrogate | The derivative, even when forward values look similar | MiniMax CISPO and Qwen SAPO |
+| Fit a regularized improvement target | The reward pushes the policy away, and a squared penalty on the log ratio pulls it back | The squared loss of Kimi k1.5 and K2; the per-token version of K2.5 |
+| Make the reward depend on an effort level | The prompt names a level, and each level sets its own tradeoff between correctness and length | L1's target length and e1's relative length |
 
 If the optimizer is unchanged, an improvement may also come from the data curriculum, teacher, or verifier. Chapters 17–21 examine these sources.
 
-<a id="chapter-16--1610-questions-and-answers"></a>
+<a id="chapter-16--1610-summary"></a>
 
-## 16.10 Questions and answers
+## 16.10 Summary
+
+This chapter discussed what length, normalization, importance ratios, and clipping each change when a policy is updated from long responses. The contents are summarized as follows.
+
+- Section 16.1 divided one update into three decisions: how much each token counts, which data to keep, and how far to push once the policy has moved away from the old one. Sections 16.2 through 16.6 took them up in order.
+- Sections 16.2 and 16.3 discussed the weights. Under response averaging, each token in a long response receives a smaller coefficient. When the denominator varies with the samples, the direction of the expected update may also change. Subtracting the group mean and dividing by the group standard deviation are two independent choices and should be analyzed separately.
+- Section 16.4 used DAPO to discuss the data. Dynamic sampling raises the proportion of informative groups, but the discarded responses have also incurred generation cost. A length penalty changes the reward itself and therefore the objective being optimized.
+- Section 16.5 introduced GSPO. All tokens of a response share one ratio and hence one clipping decision. This ratio is a geometric mean and generally cannot replace the exact importance weight.
+- Section 16.6 compared the gradients beyond the clipping boundary. The coefficient drops to zero at once under PPO clipping, stays at the upper bound in CISPO, and decreases smoothly in SAPO. To judge the effect of clipping, we must therefore look at the derivative; seeing a clipping operation in the formula is not enough.
+- Section 16.7 took another approach. It first wrote down the KL-regularized optimal policy and then fitted the policy to it with a squared error. At the current policy, the direction is the same as that of the group-centered update. Away from this point, the coefficient falls with the log ratio until it changes sign and pulls the policy back. Kimi K2.5 moves the constraint to each token: once the ratio leaves the interval, the reward term stops updating whatever the sign of the advantage, and only the pull of the squared term remains.
+- Section 16.8 turned length into adjustable reasoning effort. At an equal budget, a common price for all problems is never worse than a common length. When RL trains one model to think more or less on request, the prompt must state the level and the reward must vary with it. In agent tasks, turns must be charged for as well; otherwise the model trades shorter thinking for more turns.
+- Section 16.9 organized the three decisions into a checklist for reading new training recipes, and listed in one table what each choice of this chapter changes.
+
+Most methods of this chapter modify the clipping of Chapter 13 and the group-relative coefficients of Chapter 15. They take the correctness reward as given and concern a single update. How a program can verify a response and supply the reward is the subject of Chapter 17. What happens when many updates follow one another is left to Chapter 18.
+
+<a id="chapter-16--1611-questions-and-answers"></a>
+
+## 16.11 Questions and answers
 
 **Q: Which algorithm is mathematically best?**
 
@@ -3824,6 +5061,10 @@ Length alone is not enough. Also examine task correctness, equal-budget performa
 
 Not necessarily. A clipping fraction depends on granularity, advantage sign, and averaging. One clipped response contains several tokens and cannot be directly compared with one clipped token. Reward, gradient behavior, and generation cost must also be examined.
 
+**Q: K2.5 clips without looking at the sign of the advantage. Does this discard useful gradients?**
+
+It discards some. When the advantage is negative and the probability has already risen, pushing it back down is right. PPO keeps this gradient, while K2.5 keeps only the pull of the squared term. In exchange, a token that has drifted far away can no longer dominate the update through a large ratio. The staler the data, and the larger the mismatch between training and sampling probabilities, the more worthwhile this exchange becomes.
+
 **Q: Should all proposed changes be combined?**
 
 A combination may help, but it can also counteract the original mechanism. Removing group standardization, changing to global token averaging, and introducing sequence ratios each change the weights; changing them together makes their separate effects hard to identify. Begin with a specified baseline and isolate changes through ablations.
@@ -3832,9 +5073,9 @@ A combination may help, but it can also counteract the original mechanism. Remov
 
 That only truncates; it does not teach the model to choose. The policy is unchanged and thinks at its old pace, so it may reach the limit before writing any answer. Only when training itself constrains length does the model have a chance to learn what to do first within a limited length. For several adjustable levels, the prompt must also state the level.
 
-<a id="chapter-16--1611-exercises-and-solutions"></a>
+<a id="chapter-16--1612-exercises-and-solutions"></a>
 
-## 16.11 Exercises and solutions
+## 16.12 Exercises and solutions
 
 <a id="chapter-16--exercise-161-local-and-global-averaging"></a>
 
@@ -3899,6 +5140,14 @@ Four responses in a group have lengths $`8,12,20,24`$ and are, in order, right, 
 
 **Solution.** Subtraction gives rewards $`(0.92,-0.12,0.80,-0.24)`$ with mean $`0.34`$ and coefficients $`(0.58,-0.46,0.46,-0.58)`$. The limit gives rewards $`(1,0,0,0)`$ and coefficients $`(0.75,-0.25,-0.25,-0.25)`$. The third response is right but long. The first reward still encourages it, less strongly; the second treats it like a wrong response. A limit that is too tight therefore suppresses correct long reasoning, which is a reason to let the limit vary with the problem.
 
+<a id="chapter-16--exercise-168-where-does-the-update-stop"></a>
+
+### Exercise 16.8: Where does the update stop?
+
+Consider only a response's own term, with $`A=0.5`$. (i) Under (16.20) with $`\beta=1`$, at what probability ratio of the whole response does the update stop? (ii) Under (16.22) with the interval $`[0.8,1.2]`$ and $`\tau_{\mathrm{reg}}=0.1`$, where does the ratio of each token settle? (iii) For a response of $`100`$ tokens, what log ratio of the whole response does each method allow?
+
+**Solution.** (i) The coefficient $`0.5-d`$ vanishes at $`d=0.5`$, where the ratio is $`e^{0.5}\approx1.649`$. (ii) Just below $`\rho=1.2`$ the coefficient is about $`0.6-0.2\log1.2\approx0.5635`$, still positive; just above it only $`-0.2\log1.2\approx-0.0365`$ remains. The coefficient changes from positive to negative there, so each token settles near $`1.2`$. (iii) The first method allows $`0.5`$, only $`0.005`$ per token on average. The second allows up to about $`100\log1.2\approx18.23`$. Limiting the drift of every token is not the same as limiting the drift of the whole response; the two methods control different things.
+
 <a id="chapter-16--references"></a>
 
 ## References
@@ -3909,18 +5158,19 @@ Four responses in a group have lengths $`8,12,20,24`$ and are, in order, right, 
 4. MiniMax. *MiniMax-M1: Scaling Test-Time Compute Efficiently with Lightning Attention*. arXiv:2506.13585v1, 2025, Section 3.1, Equations (4)–(7). CISPO's stopped-gradient weights and the reported training recipe. [Versioned paper](https://arxiv.org/html/2506.13585v1).
 5. Gao et al. *Soft Adaptive Policy Optimization*. arXiv:2511.20347v2, 2025, Sections 3–4 and 5.2. Objective, gradient, and Qwen3-VL training. [Versioned paper](https://arxiv.org/html/2511.20347v2).
 6. Qwen Team. *GSPO: Towards Scalable Reinforcement Learning for Language Models*. 27 July 2025. Use of GSPO in later Qwen3 Instruct, Coder and Thinking releases. [Official engineering article](https://qwenlm.github.io/blog/gspo/).
-7. MiniMax. *Forge V2*. 4 December 2026, “RL and MOPD” / “Expert RL”. Use of CISPO in M4 specialist training. [Official engineering article](https://www.minimax.io/blog/forge-v2).
+7. MiniMax. *Forge V2.0: Cluster-Scale Agentic RL Systems and Algorithms Behind MiniMax M4*. 4 December 2026, “RL and MOPD” / “Expert RL”. Use of CISPO in M4 specialist training, and the joint penalty on thinking length and turns. [Official engineering article](https://www.minimax.io/blog/forge-v2).
 8. DeepSeek-AI. *DeepSeek-V3.2: Pushing the Frontier of Open Large Language Models*. arXiv:2512.02556v1, 2025, Section 3.1. Centered rewards and separately specified stability corrections. [Official technical report](https://arxiv.org/html/2512.02556v1).
 9. Kimi Team. *Kimi k1.5: Scaling Reinforcement Learning with LLMs*. arXiv:2501.12599v1, 2025, Section 2.3.2, Equations (2)–(3). Changing-reference mirror descent, log-ratio regression, and approximation of the log normalizer. [Official technical report](https://arxiv.org/html/2501.12599v1).
 10. Kimi Team. *Kimi K2: Open Agentic Intelligence*. arXiv:2507.20534v1, 2025, Section 3.2.3. Reward-centered squared-error objective inherited from K1.5. [Official technical report](https://arxiv.org/html/2507.20534v1).
-11. Kimi Team. *Kimi K3: Open Frontier Intelligence*. arXiv:2607.24653v2, 2026, Sections 4.1.2–4.1.3. Attributes its policy optimization to K2.5, with per-token regularization for stale partial rollouts; per-problem token budgets, and experts by domain and effort level with their consolidation. [Official technical report](https://arxiv.org/html/2607.24653v2).
-12. Kleinman et al. *e1: Learning Adaptive Control of Reasoning Effort*. arXiv:2510.27042v2, 12 November 2025, Section 3 with Equation (4), and Sections 5.1 and 5.6. Relative length limits, token savings, and comparison with a per-token length penalty. [Checked paper version](https://arxiv.org/html/2510.27042v2).
-13. Aggarwal, P., and Welleck, S. *L1: Controlling How Long A Reasoning Model Thinks With Reinforcement Learning*. arXiv:2503.04697v2, 3 October 2025, Sections 3–5 and Appendices A.1 and A.7. Target-length rewards, length error, comparison with S1, and ablation of the reward form. [Checked paper version](https://arxiv.org/html/2503.04697v2).
+11. Kimi Team. *Kimi K3: Open Frontier Intelligence*. arXiv:2607.24653v2, 2026, Sections 4.1.2–4.1.3. Attributes its policy optimization to K2.5, with per-token regularization for stale partial rollouts; per-problem token budgets (cumulative output for agent tasks), and specialists by domain and effort level with their consolidation. [Official technical report](https://arxiv.org/html/2607.24653v2).
+12. Kleinman et al. *e1: Learning Adaptive Control of Reasoning Effort*. arXiv:2510.27042v2, 12 November 2025, Section 3 with Equation (4), and Sections 5.1 and 5.6. Relative length limits, token savings, and comparison with a per-token length penalty. [Versioned paper](https://arxiv.org/html/2510.27042v2).
+13. Aggarwal, P., and Welleck, S. *L1: Controlling How Long A Reasoning Model Thinks With Reinforcement Learning*. arXiv:2503.04697v2, 3 October 2025, Sections 3–5 and Appendices A.1 and A.7. Target-length rewards, length error, comparison with S1, and ablation of the reward form. [Versioned paper](https://arxiv.org/html/2503.04697v2).
 14. Qwen Team. *Qwen3 Technical Report*. arXiv:2505.09388v1, 2025, Sections 4.3 and 4.7. Thinking-mode fusion and thinking budgets. [Official technical report](https://arxiv.org/html/2505.09388v1).
 15. OpenAI. *gpt-oss-120b & gpt-oss-20b Model Card*. arXiv:2508.10925v1, 8 August 2025, Section 2.5.2. Training for three effort levels. [Model card](https://arxiv.org/html/2508.10925v1).
 16. DeepSeek-AI. *DeepSeek-V4: Towards Highly Efficient Million-Token Context Intelligence*. arXiv:2606.19348v1, 2026, Section 5.1.1 and Tables 2–3. RL configurations for each reasoning mode. [Official technical report](https://arxiv.org/html/2606.19348v1).
+17. Kimi Team. *Kimi K2.5: Visual Agentic Intelligence*. arXiv:2602.02276v2, 2026, Section 4.4.2, Equation (1) and the text after it. Per-token clipping, the squared log-ratio penalty, and their differences from K1.5 and PPO. [Official technical report](https://arxiv.org/html/2602.02276v2).
 
-The grid examples, random-denominator counterexample, finite-group scaling calculation, and filtering identities in this chapter are pedagogical derivations. Empirical claims in the source papers remain specific to their model, data, and compute settings.
+The grid examples, random-denominator counterexample, finite-group scaling calculation, and filtering identities in this chapter are teaching constructions.
 
 ---
 
@@ -3934,7 +5184,11 @@ The grid examples, random-denominator counterexample, finite-group scaling calcu
 
 # Chapter 17: Verifiable Rewards, Process Supervision, and Search
 
-> Chapters 15 and 16 explained how to update a policy once we have a group of responses and their rewards. This chapter turns to the rewards themselves. Where do they come from? What happens when they are wrong? Should we look only at the final result or also at the intermediate process? When does dense feedback leave the original objective unchanged? We then separate inference-time search from parameter training and finish with a complete training procedure.
+![Figure 17.1: Where we are in this book](https://raw.githubusercontent.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/main/LLM-RL-Supplement/examples/figures/map-17-en.svg)
+
+**Figure 17.1** Where we are in this book.
+
+Chapters 15 and 16 explained how to update a policy once we have a group of responses and their rewards. This chapter turns to the rewards themselves. Where do they come from? What happens when they are wrong? Should we look only at the final result or also at the intermediate process? How can a response be scored when there is no reference answer? When does dense feedback leave the original objective unchanged? We then separate inference-time search from parameter training and finish with a complete training procedure.
 
 <a id="chapter-17--171-from-how-to-update-to-what-to-optimize"></a>
 
@@ -3970,9 +5224,11 @@ If $`C=R_\star`$, increasing $`J_C`$ improves success under that specification. 
 | A simulator or rule executor | Whether executed instructions satisfy the environmental goal | The transition rules and goal define the meaning of success |
 | A learned reward model | A prediction of a label or preference score | Predictions have errors; treat the score as an estimate |
 
+A formal proof checker is an especially clean verifier. Once a proof is written in a formal language such as Lean, a program can check every step by fixed logical rules. As long as the checker has no defect, acceptance shows that the statement written in Lean holds under the given assumptions; no reference answer is needed, and no input is left untested. Whether that statement faithfully expresses the original problem is not something the checker examines, and it must be ensured when the problem is written. DeepSeek-Prover-V2 was trained to prove theorems with GRPO, and its main reward is 1 if the proof is accepted and 0 otherwise [18]. The checking program itself may still have loopholes. The authors once reported that their 7B model had solved 13 problems that the 671B model had not. The cause turned out to be a defect in Lean 4.9.0: in some cases the program gave no sign that a proof was unfinished, and the 7B model had exploited this [18].
+
 Training recipes combine these sources according to the task. DeepSeek-R1 begins with checkable reasoning rewards and later adds broader alignment feedback [1]; QwQ-32B similarly moves from mathematics and code verification to a general RL stage [9]. Qwen3's general RL combines rule-based checks with model-based feedback, some of it with reference answers and some without [10].
 
-The first four sources in the table apply rules and the last makes a prediction, but the same questions follow for all of them. Section 17.2 asks where training goes when the reward is wrong. Sections 17.3 and 17.4 compare supervision of the outcome with supervision of the process. Section 17.5 asks how intermediate rewards can be added without changing the original objective. Section 17.6 separates inference-time search from parameter training, and Section 17.7 writes out the complete procedure. Rare success, premature concentration, and exploited rewards appear only once the procedure is running; Chapter 18 takes them up.
+The first four sources in the table apply rules and the last makes a prediction, but the same questions follow for all of them. Section 17.2 asks where training goes when the reward is wrong. Sections 17.3 and 17.4 compare supervision of the outcome with supervision of the process; Section 17.3.5 discusses how to score a response item by item when there is no reference answer. Section 17.5 asks how intermediate rewards can be added without changing the original objective. Section 17.6 separates inference-time search from parameter training, and Section 17.7 writes out the complete procedure. Rare success, premature concentration, and exploited rewards appear only once the procedure is running; Chapter 18 takes them up.
 
 We begin with the grid task because its rules are fully executable, so the consequence of a wrong reward can be calculated exactly.
 
@@ -4115,7 +5371,7 @@ Another option is not to aggregate: set $`r_{t_m}=p_{\psi,m}`$ at each step boun
 
 ### 17.3.4 Using a generative verifier
 
-The reward models above output a score directly. A generative verifier first writes an analysis and then gives a score; the analysis can be a rubric assessment, a criticism of a proof, or a comparison of answers. DeepSeekMath-V2 trains a proof generator with a learned verifier and separately checks the quality of the verifier's criticism [11]. DeepSeek-V4 also uses rubric-guided generative reward modeling for hard-to-verify tasks [12]. Section 12.7.2 explains how such models are trained; here we ask how their output becomes a reward.
+The reward models above output a score directly. A generative verifier first writes an analysis and then gives a score; the analysis can be a rubric assessment, a criticism of a proof, or a comparison of answers. DeepSeekMath-V2 trains a proof generator with a learned verifier and separately checks the quality of the verifier's criticism [11]. Section 12.7.2 explains how such models are trained; here we ask how their output becomes a reward.
 
 Write the verifier's analysis as $`z_j\sim g_\psi(\cdot\mid x,y,\mathcal I)`$, where $`\mathcal I`$ is the evaluation rubric, and let $`s(z_j)`$ extract its score. With $`M`$ analyses, the simplest terminal reward is their average:
 
@@ -4128,6 +5384,108 @@ With independent draws from the same fixed verifier, the Monte Carlo variance of
 For example, a critic may reject **D R STOP** because it wrongly believes that R must precede D. If it repeats that criticism every time, the result is a very stable wrong reward. In the grid task, executing the commands exposes the mistake. Natural-language proofs offer no such convenient check, so the proof and the criticism need separate assessment. Chapter 23 returns to the distinction between reward-model calibration and downstream policy evaluation.
 
 Textual criticism has other uses. It can become an observation for the next agent turn, or information available to a teacher during distillation. Those uses change the information flow, and their learning objectives appear in Chapters 19 and 21. Merely saving a criticism alongside a scalar reward does not give the policy token-level supervision.
+
+<a id="chapter-17--1735-rubric-rewards"></a>
+
+### 17.3.5 Rubric rewards
+
+A mathematical answer can be compared with a reference, and a program can be tested. What if the model is asked to write directions that lead a visitor to the goal? There is neither a reference answer nor a test to run. We could ask a judge model for an overall score from 1 to 10, but nobody can say what a “7” rewards or penalizes, and another judge may well give a different number.
+
+A clearer method is to take “well written” apart first. For each problem, list several criteria that can be answered with yes or no, called a **rubric**. A judge model decides them one by one, and the decisions are combined into a single number.
+
+**Where do the criteria come from?** Experts can write them, or a large model can generate them for each problem from a reference answer, with human spot checks. A good criterion asks about one thing only and can be decided from the problem and the response alone; together, the criteria should cover the main aspects we care about. “States the direction of every step and the reason for it” asks about two things and should be split. Criteria also differ in importance, and the ones that must be satisfied should be marked. Something undesirable can be phrased positively, as in “does not invent obstacles that are not there”, so that satisfying a criterion is always good.
+
+For the directions, four criteria will do: (i) executing the commands ends at the goal, which is required and has weight $`2`$; (ii) the start and the goal are stated; (iii) the direction of every step is stated; (iv) the total number of steps is stated. The last three have weight $`1`$ each. A program can check (i) by execution, and the judge model decides the others.
+
+**How are they combined?** Let $`g_k(x,y)\in\{0,1\}`$ indicate whether criterion $`k`$ is satisfied, and let $`w_k>0`$ be its weight. The most direct choice is a weighted average:
+
+```math
+R_{\mathrm{avg}}(x,y)=\frac{\sum_kw_kg_k(x,y)}{\sum_kw_k}.
+\qquad\text{(17.7)}
+```
+
+Dividing by the total weight keeps the reward between $`0`$ and $`1`$ for problems with different numbers of criteria. Another choice gives the required criteria a veto. Let $`\mathcal E`$ be the set of these criteria. If any of them fails, the reward is zero:
+
+```math
+R_{\mathrm{veto}}(x,y)=\Bigl[\prod_{k\in\mathcal E}g_k(x,y)\Bigr]R_{\mathrm{avg}}(x,y).
+\qquad\text{(17.8)}
+```
+
+<a id="chapter-17--example-171-weighted-average-and-veto"></a>
+
+### Example 17.1: Weighted average and veto
+
+Three responses have the following commands and decisions.
+
+| Response | Commands | (i) | (ii) | (iii) | (iv) | $`R_{\mathrm{avg}}`$ | $`R_{\mathrm{veto}}`$ |
+|---|---|---:|---:|---:|---:|---:|---:|
+| A: correct, fairly complete directions | D R STOP | $`1`$ | $`1`$ | $`1`$ | $`0`$ | $`0.8`$ | $`0.8`$ |
+| B: misses the goal, very complete directions | R STOP | $`0`$ | $`1`$ | $`1`$ | $`1`$ | $`0.6`$ | $`0`$ |
+| C: correct, no directions | D R STOP | $`1`$ | $`0`$ | $`0`$ | $`0`$ | $`0.4`$ | $`0.4`$ |
+
+Under the weighted average, B beats the correct response C although it never reaches the goal. Treat the three responses as one group and subtract the group mean. The coefficients are $`(0.2,0,-0.2)`$: the correct C is pushed down while the wrong B is left alone. With the veto they are $`(0.4,-0.4,0)`$, and B is the one pushed down.
+
+The order can also be repaired without a veto, by giving the required criterion enough weight. Let its weight be $`w_1`$ and let the other weights sum to $`w_{\mathrm{rest}}`$. A response that satisfies it scores at least $`w_1/(w_1+w_{\mathrm{rest}})`$, and one that does not scores at most $`w_{\mathrm{rest}}/(w_1+w_{\mathrm{rest}})`$. The first is always higher only if $`w_1>w_{\mathrm{rest}}`$. Here $`2\lt3`$, which explains the wrong order.
+
+Why not use a veto everywhere? It has two costs. First, if almost no response satisfies the required criteria, a whole group receives zero and nothing is learned, which is the sparse reward of Section 18.2. Second, it amplifies the judge's mistakes. Suppose the judge wrongly rejects criterion (i) of A with probability $`0.1`$. The expected loss is $`0.1\times0.4=0.04`$ under the weighted average and $`0.1\times0.8=0.08`$ under the veto. A veto should therefore be reserved for a few criteria that are both essential and easy to decide, preferably by a program, as with (i) here. If the rubric reward is added to other rewards, Section 15.5.3 discusses how to normalize them.
+
+**How will training exploit a rubric?** However finely the reward is divided, it is still a proxy for the goal. The trouble can lie in two places: the rubric fails to ask about some aspect, or the judge decides wrongly. Take the first case. Suppose we train with a KL penalty. By (12.7), the optimal policy is proportional to $`\pi_{\mathrm{ref}}(y)e^{\kappa R(y)}`$, where $`\kappa=1/\beta`$ and a larger value means stronger optimization. Let $`U(y)`$ be any property of a response, whether or not the rubric asks about it. How does its mean change as optimization becomes stronger? Differentiate with respect to $`\kappa`$:
+
+```math
+\begin{aligned}
+\frac{d\pi_\kappa(y)}{d\kappa}
+&=\pi_\kappa(y)\bigl(R(y)-\mathbb E_{\pi_\kappa}[R]\bigr),\\
+\frac{d}{d\kappa}\mathbb E_{\pi_\kappa}[U]
+&=\sum_y\pi_\kappa(y)\bigl(R(y)-\mathbb E_{\pi_\kappa}[R]\bigr)U(y)
+=\mathrm{Cov}_{\pi_\kappa}(U,R).
+\end{aligned}
+\qquad\text{(17.9)}
+```
+
+An aspect the rubric leaves out changes too, at a rate equal to its covariance with the rubric score under the current policy. It improves along with the score if the two are positively correlated and deteriorates if they are negatively correlated. Only when they are uncorrelated does it stay put for the moment.
+
+<a id="chapter-17--example-172-an-aspect-the-rubric-leaves-out"></a>
+
+### Example 17.2: An aspect the rubric leaves out
+
+Consider two aspects of the directions: $`a=1`$ means that every step is covered, and $`b=1`$ means that everything written is true. The rubric asks only whether the steps are covered, so the reward is $`a`$. Writing more leaves more room for error, so let $`(a,b)`$ take the values $`(0,0),(0,1),(1,0),(1,1)`$ under the reference policy with probabilities $`0.1,0.5,0.3,0.1`$. The covariance of the two is then $`0.1-0.4\times0.6=-0.14`$. Let the true quality be $`a+3b`$: a false statement is much worse than an omission.
+
+The reward depends only on $`a`$, so optimization merely moves probability between the responses with $`a=0`$ and those with $`a=1`$; the proportions within each kind stay the same. The true ones make up $`1/4`$ when $`a=1`$ and $`5/6`$ when $`a=0`$. With $`p_a`$ for the probability of $`a=1`$,
+
+```math
+\mathbb E[b]=0.25p_a+\tfrac56(1-p_a)=\tfrac56-\tfrac7{12}p_a,\qquad
+\mathbb E[a+3b]=2.5-0.75p_a.
+```
+
+The higher $`p_a`$ is, the lower the true quality. Substituting $`p_a=0.4e^\kappa/(0.4e^\kappa+0.6)`$ gives:
+
+| $`\kappa`$ | Rubric score $`p_a`$ | Fraction true $`\mathbb E[b]`$ | True quality |
+|---:|---:|---:|---:|
+| $`0`$ | $`0.400`$ | $`0.600`$ | $`2.200`$ |
+| $`1`$ | $`0.644`$ | $`0.457`$ | $`2.017`$ |
+| $`2`$ | $`0.831`$ | $`0.348`$ | $`1.877`$ |
+| $`4`$ | $`0.973`$ | $`0.266`$ | $`1.770`$ |
+
+The rubric score is nearly perfect, while the directions contain more and more errors. The judge decided every criterion correctly here, so a stronger judge would not help. The missing criterion, whether what is written is true, has to be added.
+
+Now let the judge be wrong. Suppose a criterion requires both the direction and the reason, and the reference policy writes both, only the direction, or neither with probabilities $`0.1,0.4,0.5`$. A weak judge accepts the criterion as soon as it sees the direction, so the first two kinds score $`1`$. A strong judge gives $`1`$ only to the first. In training with the weak judge the first two kinds earn the same reward, so their ratio stays at $`1:4`$. As optimization becomes stronger, the mean score from the weak judge rises from $`0.5`$ toward $`1`$, but the mean score from the strong judge rises only from $`0.1`$ to $`0.2`$. Four of every five points gained are awarded by mistake.
+
+The two problems are also detected differently. Let a stronger judge that takes no part in the reward score the responses again with the same rubric. If the two curves separate, the training judge is making mistakes. Then let it compare overall quality without seeing the rubric. If the rubric score rises while the overall assessment falls, the rubric is missing something. In the first case, split the ambiguous criteria or use a stronger judge. In the second, add criteria, especially ones that check for errors and verbosity.
+
+**Experiments in the literature.** The table below summarizes two studies, both of which trained 7B Qwen2.5 models.
+
+| What is compared | Judge used in training | Result |
+|---|---|---|
+| A rubric against a direct overall score, on medical and science problems [13] | GPT-4o-mini | Relative gains of up to 31% on HealthBench and 7% on GPQA-Diamond |
+| The training score against the unanimous decisions of three stronger judges, on medical problems [14] | GPT-4o-mini | The training score kept rising, while the score from the unanimous decisions rose much less; among criteria newly judged as satisfied, the fraction unanimously rejected grew from 39% to 65% |
+| As above [14] | GPT-OSS-120B | The fraction unanimously rejected stayed between 15% and 21% |
+| Responses after and before training, compared directly without the rubric, on medical problems [14] | GPT-OSS-120B | Mostly in favor of the model before training; on a seven-point scale, completeness was 1.07 higher, conciseness 2.91 lower, and factual correctness 0.85 lower |
+
+The study in the first row, *Rubrics as Rewards*, generated 7 to 20 criteria for each problem from its reference answer and trained with GRPO. Its best variant gave the judge the whole rubric and let it arrive at one score, which worked better than a weighted average with fixed weights. The HealthBench scores were also assigned by GPT-4o-mini, the same model that served as the judge in training. The two middle rows show a judge making wrong decisions, and a stronger judge helps a great deal. The last row shows omissions in the rubric: the judge was already the stronger one, and the responses still became worse in aspects that the rubric did not ask about.
+
+**Use in training large models.** DeepSeek-V4 uses a rubric-guided generative reward model for tasks that are hard to verify [12]. In Kimi K3, the judge first writes a rubric and then uses it to compare the responses in a group in pairs, and wins and losses determine the reward; to keep responses from growing longer and longer, one that exceeds its length budget loses automatically [15]. Such a reward depends on the other responses in the group. Section 15.4.3 explains what it optimizes.
+
+Rubrics can also be combined with executable checks. On some coding tasks, all the responses in a group often pass the tests, and the tests alone then give no signal (Section 15.6). For a subset of tasks with high pass rates, MiMo-V2.6 multiplies the test result by two rubric scores, one for the quality of the implementation and one for the way the problem was solved [19]. A response that fails the tests still receives zero, as if the tests held the veto of (17.8). When all responses pass, the rubric scores can still tell better from worse.
 
 <a id="chapter-17--174-constructing-process-labels-from-continuations"></a>
 
@@ -4160,7 +5518,7 @@ A **soft label** uses the observed success fraction:
 \mathbb E[\widehat q(s)\mid s]=q^\mu(s),\qquad
 \mathrm{Var}[\widehat q(s)\mid s]
 =\frac{q^\mu(s)(1-q^\mu(s))}{m}.
-\qquad\text{(17.7)}
+\qquad\text{(17.10)}
 ```
 
 Linearity of expectation gives the mean. The variance also uses the independence of the continuations:
@@ -4186,7 +5544,7 @@ d_{\mathrm{hard}}(s)=\mathbf1\left\{\sum_jZ_j>0\right\},
 \qquad
 \mathbb E[d_{\mathrm{hard}}(s)\mid s]
 =1-(1-q^\mu(s))^m.
-\qquad\text{(17.8)}
+\qquad\text{(17.11)}
 ```
 
 The hard label depends on both the continuation policy and the number of samples. For outcomes $`(1,1,0,0)`$, the soft label is $`1/2`$ and the hard label is $`1`$. If the true continuation success probability is $`0.1`$, the probability of a positive hard label is $`0.3439`$ with four continuations and approximately $`0.8147`$ with sixteen.
@@ -4199,7 +5557,61 @@ As the policy changes during training, old labels continue to describe the conti
 
 Can the value of a prefix be used directly as the immediate reward of each step? A small calculation shows the problem. Let a fixed continuation model succeed from every nonterminal prefix under consideration. Then every label equals $`1`$, even for prefixes that contain wasted boundary moves. A reward of $`1`$ after every movement gives **R D STOP** a total of $`2`$ and **R U D D STOP** a total of $`4`$, although the U and the final D of the latter leave the position unchanged. Both earn the same terminal success reward and the value labels are perfectly accurate, yet adding them up has introduced a preference for length.
 
-The reason is that a value describes everything that follows from the current point, so adding it at every step counts the same success repeatedly. The next section shows that using differences between adjacent states gives dense feedback without changing the original objective.
+The reason is that a value describes everything that follows from the current point, so adding it at every step counts the same success repeatedly. Section 17.5 shows that using differences between adjacent states gives dense feedback without changing the original objective. Before that, we look at another method that needs no process labels.
+
+<a id="chapter-17--1741-implicit-process-rewards"></a>
+
+### 17.4.1 Implicit process rewards
+
+Scoring by continuation requires several extra generations from every prefix, which becomes expensive for long responses. Can we train a reward model with response-level labels only and then read the reward of each token directly from it?
+
+The outcome reward model of Section 17.3.1 gives the whole response one score and leaves the form of the score open. We now give $`r_\psi`$ a special form. Take a language model $`\pi_\psi`$ to be trained and a frozen reference model $`\pi_{\mathrm{ref}}`$, and suppose that both can generate the same responses, that is, the same responses have positive probability under each. Let the score of a response be the log ratio of its probabilities under the two models, multiplied by a coefficient $`\beta>0`$. Since the probability of a response is the product of its token probabilities, the score splits into a sum over tokens:
+
+```math
+r_\psi(x,y)=\beta\log\frac{\pi_\psi(y\mid x)}{\pi_{\mathrm{ref}}(y\mid x)}
+=\sum_{t=1}^{T}r_{\psi,t},
+\qquad
+r_{\psi,t}=\beta\log\frac{\pi_\psi(a_t\mid s_t)}{\pi_{\mathrm{ref}}(a_t\mid s_t)}.
+\qquad\text{(17.12)}
+```
+
+Training is the same as before: use $`r_\psi(x,y)`$ as the score in (17.3) and update $`\psi`$ with response-level labels. After training, the reward $`r_{\psi,t}`$ of every token is available at once, with no steps to label and none to delimit. It is called an **implicit process reward**.
+
+Here is an example. Suppose that the reference model generates **R D STOP**, **D R STOP**, and **R STOP** with probabilities $`0.5,0.25,0.25`$, and that at some point in training $`\pi_\psi`$ gives them probabilities $`0.6,0.3,0.1`$. Let $`\beta=1`$. The probability that the first token is R, for instance, changes from $`0.75`$ to $`0.7`$, so its reward is $`\log(0.7/0.75)\approx-0.069`$. Computing the others in the same way gives:
+
+| Response | Token 1 | Token 2 | Token 3 | Score of the response |
+|---|---:|---:|---:|---:|
+| **R D STOP**, success | $`-0.069`$ | $`0.251`$ | $`0`$ | $`0.182`$ |
+| **D R STOP**, success | $`0.182`$ | $`0`$ | $`0`$ | $`0.182`$ |
+| **R STOP**, failure | $`-0.069`$ | $`-0.847`$ |  | $`-0.916`$ |
+
+The label says only that the third response failed. The token rewards nevertheless put almost all of the blame on the premature STOP, while the R that it shares with a successful response is penalized only slightly.
+
+**What do these numbers mean?** Add up the rewards of the tokens already in the prefix and write $`\Phi_\psi(s_t)=\sum_{i\lt t}r_{\psi,i}`$. Let the reference model continue from $`s_t`$ to the end, and take the average of the exponential of the final score:
+
+```math
+\begin{aligned}
+\mathbb E_{y\sim\pi_{\mathrm{ref}}}\left[e^{r_\psi(x,y)/\beta}\,\middle|\,s_t\right]
+&=e^{\Phi_\psi(s_t)/\beta}
+\sum_{a_{t:T}}\pi_{\mathrm{ref}}(a_{t:T}\mid s_t)
+\frac{\pi_\psi(a_{t:T}\mid s_t)}{\pi_{\mathrm{ref}}(a_{t:T}\mid s_t)}\\
+&=e^{\Phi_\psi(s_t)/\beta}.
+\end{aligned}
+\qquad\text{(17.13)}
+```
+
+The second step holds because the probabilities of all continuations under $`\pi_\psi`$ sum to one. Taking logarithms, we see that the prefix score $`\Phi_\psi(s_t)`$ is a kind of average of the final score when the reference model continues from here, with the exponential taken before averaging. In the example, after R is written,
+
+```math
+\frac23e^{0.182}+\frac13e^{-0.916}\approx\frac23(1.2)+\frac13(0.4)\approx0.933,
+\qquad \log0.933\approx-0.069,
+```
+
+which is exactly the reward of R in the table. This resembles a continuation label: the continuation policy is $`\pi_{\mathrm{ref}}`$ and an exponential average replaces the ordinary one, but no continuation has to be generated. The reward $`r_{\psi,t}`$ is the change in the prefix score caused by writing token $`t`$.
+
+Equation (17.13) tells us one more thing at $`t=1`$. Since $`\Phi_\psi(s_1)=0`$, the average of $`e^{r_\psi/\beta}`$ under the reference model always equals $`1`$, so the responses to one problem cannot all score high. These scores express only which responses to the same problem are better, and they should be compared within a group.
+
+If these token rewards are added to the terminal reward, does the original objective survive? The result of the next section gives the answer.
 
 <a id="chapter-17--175-when-does-dense-feedback-preserve-the-objective"></a>
 
@@ -4211,7 +5623,7 @@ For a fixed state potential $`\Phi(s)`$, change the reward to
 
 ```math
 r'_t=r_t+\gamma\Phi(s_{t+1})-\Phi(s_t).
-\qquad\text{(17.9)}
+\qquad\text{(17.14)}
 ```
 
 The discounted return along a trajectory of length $`T`$ is
@@ -4225,16 +5637,30 @@ G'_1
 -\gamma^{t-1}\Phi(s_t)\right]\\
 &=G_1-\Phi(s_1)+\gamma^T\Phi(s_{T+1}).
 \end{aligned}
-\qquad\text{(17.10)}
+\qquad\text{(17.15)}
 ```
 
-The intermediate terms cancel, leaving only the two ends. If every terminal state has $`\Phi(s_{T+1})=0`$, all returns from the same initial state change by the same action-independent constant $`-\Phi(s_1)`$, and their ranking is preserved. This is potential-based reward shaping [4]. In a finite-horizon task, a potential that depends on the remaining time can include that time in the state.
+The intermediate terms cancel, leaving only the two ends. If the potential is zero at terminal states, the return changes only by $`-\Phi(s_1)`$, which does not depend on the actions. This gives the following result, known as potential-based reward shaping [4].
 
-The idea is the same as the baseline in Chapter 15. Cancellation from an intermediate state gives $`G'_t=G_t-\Phi(s_t)`$ when the terminal potential is zero. At a fixed prefix, shaping therefore subtracts an action-independent baseline from the return. With clipping or normalization in the implementation, the actual updates can still differ.
+**Theorem 17.1 (Invariance under potential-based shaping).** Suppose that the value functions of the original task are well defined and finite, that the potential $`\Phi`$ is fixed and bounded, that every trajectory terminates after finitely many steps, that $`\Phi=0`$ at every terminal state, and that rewards are shaped by (17.14) with the same discount factor $`\gamma`$ as the original task. Then the discounted returns of all trajectories from the same initial state change by the same constant $`-\Phi(s_1)`$. For any policy $`\pi`$, nonterminal state $`s`$, and action $`a`$,
 
-<a id="chapter-17--example-distance-and-the-terminal-boundary"></a>
+```math
+V'^{\pi}(s)=V^\pi(s)-\Phi(s),\qquad
+Q'^{\pi}(s,a)=Q^\pi(s,a)-\Phi(s),\qquad
+A'^{\pi}(s,a)=A^\pi(s,a).
+```
 
-### Example: Distance and the terminal boundary
+The ranking of policies is therefore unchanged, and so are the optimal policies.
+
+The proof is short. The first claim is (17.15) with $`\Phi(s_{T+1})=0`$. The same cancellation starting from step $`t`$ gives $`G'_t=G_t-\Phi(s_t)`$. Taking the conditional expectation given $`s_t=s`$ yields $`V'^{\pi}`$, and conditioning also on $`a_t=a`$ yields $`Q'^{\pi}`$. In their difference $`\Phi(s)`$ cancels, so the advantage is unchanged. Finally, the distribution of initial states does not depend on the policy, so the same number $`\mathbb E[\Phi(s_1)]`$ is subtracted from the objective of every policy, and their order stays the same.
+
+In a finite-horizon task, a potential that depends on the remaining time can include that time in the state.
+
+The idea is the same as the baseline in Chapter 15: at a fixed prefix, shaping subtracts an action-independent baseline from the return. With clipping or normalization in the implementation, the actual updates can still differ.
+
+<a id="chapter-17--example-173-distance-and-the-terminal-boundary"></a>
+
+### Example 17.3: Distance and the terminal boundary
 
 In the four-cell grid, define the potential of a nonterminal state as the negative Manhattan distance to the goal. Define the potential of every state after STOP as zero. Let $`\gamma=1`$, and give task reward $`1`$ only when the response ends successfully.
 
@@ -4260,7 +5686,7 @@ The original rewards are $`(0,0)`$ and the shaped rewards are $`(1,1)`$. Thus th
 
 The failed trajectory also receives a positive shaping reward at termination. This is consistent: the objective is determined by the return of the whole trajectory.
 
-If the failed terminal state incorrectly retains potential $`-1`$, its terminal contribution differs from that of successful termination and the argument above no longer applies. Every outcome that the task defines as terminal, including budget exhaustion, should have zero terminal potential.
+If the failed terminal state incorrectly retains potential $`-1`$, its terminal contribution differs from that of successful termination and the condition of Theorem 17.1 no longer holds. Every outcome that the task defines as terminal, including budget exhaustion, should have zero terminal potential.
 
 Truncation by an external collector is different: the task continues, and sampling merely stopped after $`k`$ actions. Keep the potential of the state at the cut. Under a fixed continuation policy, the shaped value is $`V'(s)=V(s)-\Phi(s)`$. Bootstrap with it:
 
@@ -4275,7 +5701,19 @@ Truncation by an external collector is different: the task continues, and sampli
 
 The potential at the cut cancels against the bootstrap adjustment. Using the unshaped $`V(s_{k+1})`$ with shaped rewards would leave an extra $`\gamma^k\Phi(s_{k+1})`$ term. For example, cut **R D STOP** after R, with $`\gamma=1`$ and a continuation that certainly succeeds. Then $`V=1`$, $`\Phi=-1`$, and $`V'=2`$ at the cut. The first shaped reward is 1, giving target $`1+2=3`$, consistent with the full shaped return. A task that actually ends at this point instead uses its declared terminal reward and zero terminal potential.
 
-General PRM scores do not have the difference form in (17.9), so the conclusion above does not cover them. Even with the right form, individual parameter updates may differ with and without shaping when samples are finite and estimates have errors; what is preserved is the ranking of policies. If a learned value model provides the potential, freeze it during the update and treat termination and truncation separately as above.
+General PRM scores do not have the difference form in (17.14), so Theorem 17.1 does not cover them. Even with the right form, individual parameter updates may differ with and without shaping when samples are finite and estimates have errors; what is preserved is the ranking of policies. If a learned value model provides the potential, freeze it during the update and treat termination and truncation separately as above.
+
+**Do implicit process rewards change the objective?** The rewards $`r_{\psi,t}`$ of Section 17.4.1 have exactly the difference form: with $`\gamma=1`$ and $`\Phi=\Phi_\psi`$, we have $`r_{\psi,t}=\Phi_\psi(s_{t+1})-\Phi_\psi(s_t)`$ and $`\Phi_\psi(s_1)=0`$. What fails is the terminal condition. When the response is complete, the prefix score equals the score $`r_\psi(x,y)`$ of the whole response, which is generally not zero. By (17.15),
+
+```math
+G'_1=R(x,y)+r_\psi(x,y).
+```
+
+Adding these rewards therefore changes the objective from the success rate to the success rate plus the average score of the reward model. If, for each problem, all successful responses have the same score and all failed ones share a lower score, the best responses are still the same. If the reward model favors a particular way of writing, the policy will drift toward it.
+
+To leave the objective completely unchanged, set the terminal potential to zero, that is, subtract $`r_\psi(x,y)`$ once more at the last token. For **R STOP**, the shaping rewards change from $`(-0.069,-0.847)`$ to $`(-0.069,0.069)`$, whose sum is zero. The return from step $`t`$ is then $`R(x,y)-\Phi_\psi(s_t)`$, and the prefix score serves only as a baseline.
+
+PRIME compared the two uses in experiments: adding the scores to the reward worked much better than using them only as a baseline [17]. This does not conflict with Theorem 17.1, which guarantees an unchanged objective and says nothing about which version learns faster. Because the objective has changed, the reward model must keep up with the policy. In every iteration, PRIME therefore updates $`\pi_\psi`$ on fresh responses from the current policy with labels from the verifier, and it subtracts a leave-one-out baseline from the process and terminal rewards separately before adding them. The authors fine-tuned Qwen2.5-Math-7B-Base with SFT and then trained it with PRIME. The method was about 2.5 times as sample-efficient as RLOO with terminal rewards only, and its final training reward was 6.9% higher [17].
 
 <a id="chapter-17--176-inference-time-selection-and-tree-search"></a>
 
@@ -4314,7 +5752,7 @@ a^*=\arg\max_a\left[
 Q(s,a)+c_{\mathrm{puct}}P(s,a)
 \frac{\sqrt{\sum_bN(s,b)}}{1+N(s,a)}
 \right],
-\qquad\text{(17.11)}
+\qquad\text{(17.16)}
 ```
 
 until reaching an unexpanded or terminal node. The constant $`c_{\mathrm{puct}}>0`$ controls exploration. At any expanded node whose outgoing visit counts are all zero, choose a first edge with the largest prior probability, using a fixed rule to break ties. This convention applies both to the root and to newly expanded internal nodes.
@@ -4327,7 +5765,7 @@ until reaching an unexpanded or terminal node. The constant $`c_{\mathrm{puct}}>
 
 ```math
 N\leftarrow N+1,\qquad W\leftarrow W+v,\qquad Q\leftarrow W/N.
-\qquad\text{(17.12)}
+\qquad\text{(17.17)}
 ```
 
 This is a single-agent task with only a terminal reward and $`\gamma=1`$, so the same value is backed up at every depth. There is no need to alternate the sign as in a two-player zero-sum game.
@@ -4373,7 +5811,11 @@ Now return to the difference between search and training. Best-of-N and MCTS cha
 
 ## 17.7 A complete RLVR training interface
 
-The parts of this chapter can now be connected: generate responses, verify them, construct learning signals, and update the parameters. The following example uses terminal binary rewards and grouped sampling and leaves the optimizer open.
+The parts of this chapter can now be connected: generate responses, verify them, construct learning signals, and update the parameters. Algorithm 17.1 uses terminal binary rewards and grouped sampling and leaves the optimizer open.
+
+<a id="chapter-17--algorithm-171-an-rlvr-training-loop-with-terminal-rewards"></a>
+
+### Algorithm 17.1: An RLVR training loop with terminal rewards
 
 ```text
 Input: training distribution D, policy πθ, precisely specified verifier C,
@@ -4408,11 +5850,47 @@ Two points are easy to get wrong. The first is to treat reaching the generation 
 
 Evaluation should distinguish three quantities: single-response success, the probability that at least one candidate is correct within a fixed budget, and the probability that the scorer finally selects a correct answer. The last two vary with the number of candidates, so comparisons must use the same budget. Chapter 23 derives the finite-sample pass@k estimator used in code-generation evaluation [6].
 
-Higher single-response accuracy is also different from wider coverage of correct solutions under repeated sampling. Studies of RLVR have compared both measurements before and after training [8]; their conclusions are limited to the models, tasks, and budgets tested.
+Higher single-response accuracy is also different from solving more problems under repeated sampling. Yue et al. compared models before and after RLVR [8]. With one attempt per problem, the trained model is more accurate; as the number of attempts $`k`$ grows, the pass@k of the base model catches up and then overtakes it. On the mathematics benchmark Minerva, for example, a 32B model at $`k=128`$ scored about 9 percentage points higher before training than after. Training concentrates probability on solutions that already succeed often, so for problems that used to be solved only occasionally, a correct answer may become harder to reach. The comparison mainly used models that were public at the time, on mathematics, code, and visual reasoning; whether longer training or other tasks change the conclusion is discussed in detail in Section 21.8.
 
-<a id="chapter-17--178-questions-and-answers"></a>
+---
 
-## 17.8 Questions and answers
+**Optional: When the problem contains an image**
+
+Draw the four-cell grid as a picture and let the text say only “go from the top left to the bottom right”. Do the formulas above change? The input is now an image $`I`$ and a text $`q`$. The response $`y`$ is still a token sequence whose probabilities multiply, so
+
+```math
+\nabla_\theta\log\pi_\theta(y\mid I,q)
+=\sum_{t=1}^T\nabla_\theta\log\pi_\theta(a_t\mid I,q,a_{1:t-1}).
+```
+
+The image appears only in the condition. It is given and is not an action of the policy, so it has no log-probability term of its own and does not enter the loss. If the encoder that processes the image is trained too, its parameters are part of $`\theta`$, and gradients flow back to it through the conditioning input. The formulas of REINFORCE, PPO, and GRPO need no change.
+
+What must be replaced is the verifier. For navigation, executing the commands still suffices. If the problem says “draw a box around the goal”, the response is a rectangle and must be compared with an annotated one. A common measure is **intersection over union** (IoU), the area of the intersection divided by the area of the union. Suppose the annotated box spans horizontal coordinates $`0`$ to $`2`$, the response spans $`1`$ to $`3`$, and both span vertical coordinates $`0`$ to $`2`$. The intersection has area $`2`$ and the union $`4+4-2=6`$, so the IoU is $`1/3`$. It can serve directly as the reward, or success can be declared only above a threshold. A verifier that checks only the final answer also gains a new blind spot: the model may misread the image and still happen to answer correctly.
+
+Qwen3-VL was trained in this way [16]. Its reasoning stage mixes text tasks with multimodal ones, including mathematics, code, logic, visual grounding, and visual puzzles, each of which can be verified by rules or a code executor; the general stage that follows adds feedback from judge models. When the model was trained to call tools while examining an image, the developers also found that it degenerated into making a single tool call whatever the problem required. They added a reward that compares the actual number of calls with a number estimated in advance.
+
+---
+
+<a id="chapter-17--178-summary"></a>
+
+## 17.8 Summary
+
+This chapter discussed where rewards come from, how to check them, and how they enter training. The contents are summarized as follows.
+
+- Section 17.1 introduced reinforcement learning with verifiable rewards (RLVR). The name refers to the source of the reward and leaves the optimizer open. Before using a source of feedback, we should know what it checks and what it does not. A formal proof checker, which checks a proof step by step, is an especially clean verifier.
+- Section 17.2 used two responses to show that a defective verifier can reverse the gradient completely. More samples or lower variance do not help in that case; the verification rule itself must be repaired.
+- Section 17.3 compared outcome supervision with process supervision, which differ in where the labels are attached. Before a process reward model is trained, the meaning of a “correct step” must be defined. Different rules for combining step scores into one number introduce different preferences. The scores of a generative verifier can be averaged to reduce random fluctuation, but errors shared by all the analyses remain.
+- Section 17.3.5 discussed tasks without a reference answer. The requirements are divided into criteria that can be decided one by one and then combined into a reward. A weighted average may let a response win without meeting an essential requirement. A veto avoids this, but makes the reward sparser and amplifies wrong decisions. An aspect the rubric leaves out changes too, improving if it is positively correlated with the rubric score and deteriorating if negatively, so checks by a judge outside the reward are needed.
+- Section 17.4 constructed process labels automatically from continuations. A soft label estimates the value of a prefix under a fixed continuation policy. Whether the latest step is logically valid is a separate question, and the labels cannot be added up step by step as immediate rewards. Section 17.4.1 wrote the score of a response as the log probability ratio of two language models. Training with response-level labels alone then yields an implicit process reward for every token.
+- Section 17.5 introduced potential-based reward shaping. Adding the difference between the potentials of adjacent states gives dense feedback. By Theorem 17.1, as long as the potential is fixed and is zero at terminal states, the advantage function, the ranking of policies, and the optimal policies are all unchanged. Implicit process rewards have the difference form but are not zero at the terminal state, so adding them to the reward changes the objective.
+- Section 17.6 discussed best-of-N and MCTS. Both change how a fixed model is used without updating its parameters, so gains from search should be kept separate from gains from training.
+- Section 17.7 connected these parts into a complete RLVR training procedure (Algorithm 17.1). It also pointed out that evaluation should distinguish single-response success, the probability that at least one candidate is correct, and the probability that the scorer selects a correct answer. A model that is more accurate in one attempt may still fall behind its untrained version when many attempts are allowed. When a problem contains an image, the update formulas stay the same; what changes is the conditioning input and the verifier.
+
+The update methods in Chapters 15 and 16 start from given rewards. This chapter explained how those rewards are obtained and when they can be trusted. Even with well-designed rewards, a long training run may stall or go astray, which is the subject of Chapter 18.
+
+<a id="chapter-17--179-questions-and-answers"></a>
+
+## 17.9 Questions and answers
 
 **Q: Is a reference answer enough to enable RLVR?**
 
@@ -4422,17 +5900,25 @@ No. We also need a way to extract answers and judge equivalence, and useful lear
 
 Not always. Process feedback can locate errors more precisely, but may introduce ambiguous step definitions, annotation noise, and length preferences. A comparison should control the data and compute budget and state where the PRM is used.
 
+**Q: Can implicit process rewards show which step is logically wrong?**
+
+Not directly. They come from labels on whole responses only. The reward $`r_{\psi,t}`$ says whether, after this token is written, the prospects improve or worsen when the reference model continues. This is close to the third meaning in Section 17.3.2, the chance of success from the current prefix. A wrong step that is often corrected later need not receive a low reward.
+
+**Q: Is a rubric better the more criteria it has and the finer they are?**
+
+Not necessarily. Splitting a requirement makes each criterion easier to decide and covers more aspects. In a weighted average, however, more criteria leave a smaller share for the essential one, which is how B beats C in Example 17.1. If all the new criteria ask whether something is mentioned, responses will also grow longer. When adding criteria, check the weight or the veto of the essential ones, and include criteria that look for errors and verbosity.
+
 **Q: Is maximum-likelihood training on correct filtered responses a policy-gradient method?**
 
 It also uses generated data, but its loss is not automatically REINFORCE or PPO. The relationship depends on selection probabilities, sample weights, and gradient formulas. Chapter 21 develops this connection.
 
 **Q: Does backing up values in MCTS train the value model?**
 
-No. Equation (17.12) modifies tree statistics. Training $`V_\phi`$ additionally requires targets, a loss, and an optimization step on $`\phi`$.
+No. Equation (17.17) modifies tree statistics. Training $`V_\phi`$ additionally requires targets, a loss, and an optimization step on $`\phi`$.
 
-<a id="chapter-17--179-exercises-and-solutions"></a>
+<a id="chapter-17--1710-exercises-and-solutions"></a>
 
-## 17.9 Exercises and solutions
+## 17.10 Exercises and solutions
 
 <a id="chapter-17--exercise-171-verifier-acceptance-and-the-actual-objective"></a>
 
@@ -4463,7 +5949,7 @@ A fixed continuation policy succeeds from a prefix with probability $`q=0.2`$. G
 
 Two trajectories start from the same state, have length $`3`$, and have original returns $`1`$ and $`0`$. Let $`\gamma=1`$, initial potential $`0`$, and terminal potentials $`0`$ and $`2`$. Calculate the shaped returns.
 
-**Solution.** Equation (17.10) gives returns $`1`$ and $`2`$, reversing their ranking. The potential-difference form alone is insufficient; zero terminal potential is also a condition for invariance.
+**Solution.** Equation (17.15) gives returns $`1`$ and $`2`$, reversing their ranking. The condition of zero terminal potential in Theorem 17.1 therefore cannot be dropped; the potential-difference form alone is not enough.
 
 <a id="chapter-17--exercise-174-search-and-parameter-learning"></a>
 
@@ -4472,6 +5958,29 @@ Two trajectories start from the same state, have length $`3`$, and have original
 Run MCTS twice on the same fixed model, using more simulations in the second run, and observe higher task success. Does this show that the model's single-response policy has improved? What changes if the selected search responses are used for SFT before single-response accuracy is measured again?
 
 **Solution.** In the first case it has not improved: the model's weights and policy are unchanged, and the higher success comes from the larger search budget. The second procedure includes parameter training and can test whether the resulting single-response policy improves. It still requires fixed decoding conditions and independent evaluation tasks.
+
+<a id="chapter-17--exercise-175-a-loophole-in-a-rubric"></a>
+
+### Exercise 17.5: A loophole in a rubric
+
+(a) A rubric has four criteria. The first is required and has weight $`w`$; the other three have weight $`1`$ each. With scores given by (17.7), how large must $`w`$ be to guarantee that a response failing the first criterion always scores lower than one satisfying it? (b) Let $`a,b\in\{0,1\}`$ be two aspects of a response, with a rubric that asks only about $`a`$. Under the reference policy, $`b=1`$ has probability $`0.5`$ when $`a=1`$ and $`0.9`$ when $`a=0`$. The true quality is $`a+\lambda b`$ with $`\lambda>0`$. For which $`\lambda`$ does the true quality fall as the rubric score rises? (c) Add a criterion of equal weight that checks $`b`$. On which responses does the policy concentrate under strong optimization?
+
+**Solution.** (a) A response that satisfies the first criterion scores at least $`w/(w+3)`$, and one that does not scores at most $`3/(w+3)`$, so $`w>3`$ is required. (b) The reward depends only on $`a`$, so optimization leaves the conditional probability of $`b`$ given $`a`$ unchanged. With $`p_a`$ for the probability of $`a=1`$,
+
+```math
+\mathbb E[a+\lambda b]=p_a+\lambda\bigl(0.5p_a+0.9(1-p_a)\bigr)
+=0.9\lambda+(1-0.4\lambda)p_a.
+```
+
+When the coefficient $`1-0.4\lambda`$ is negative, that is, when $`\lambda>2.5`$, the true quality falls as $`p_a`$ rises. (c) The reward becomes $`(a+b)/2`$, which is largest for responses with $`a=b=1`$. These have positive probability under the reference policy, so the policy concentrates on them under strong optimization, and the true quality is then also the highest possible.
+
+<a id="chapter-17--exercise-176-a-reward-model-that-favors-one-way-of-writing"></a>
+
+### Exercise 17.6: A reward model that favors one way of writing
+
+Continue the example of Section 17.4.1 with $`\beta=1`$, but let $`\pi_\psi`$ give **R D STOP**, **D R STOP**, and **R STOP** the probabilities $`0.45,0.45,0.10`$. (a) Calculate the token rewards of the first two responses. (b) The terminal reward for success is $`1`$. After all token rewards are added, what is the return of each of the three responses, and which one will the policy favor? (c) What happens if the terminal potential is set to zero?
+
+**Solution.** (a) Under $`\pi_\psi`$, the first token is R with probability $`0.55`$, and D follows R with probability $`0.45/0.55`$. The rewards of **R D STOP** are therefore $`\log(0.55/0.75)\approx-0.310`$, $`\log\frac{0.45/0.55}{2/3}\approx0.205`$, and $`0`$, with sum about $`-0.105`$. Those of **D R STOP** are $`\log(0.45/0.25)\approx0.588`$, $`0`$, and $`0`$. (b) The three returns are about $`0.895`$, $`1.588`$, and $`-0.916`$. The first two responses both succeed, and each originally had return $`1`$. The policy will now favor **D R STOP**, a preference that comes from the reward model and has nothing to do with the task. (c) The shaping rewards of every response sum to zero, so the returns are again $`1,1,0`$, and the two successful responses are equal.
 
 <a id="chapter-17--references"></a>
 
@@ -4484,11 +5993,18 @@ Run MCTS twice on the same fixed model, using more simulations in the second run
 5. Silver et al. *Mastering the Game of Go without Human Knowledge*. Nature **550**, 354–359, 2017. [DOI](https://doi.org/10.1038/nature24270) and [accessible paper copy](https://ai6034.mit.edu/wiki/images/Nature24270_AlphaGoZero.pdf). The Methods section describes PUCT and backup; our text-prefix example is a single-agent adaptation.
 6. Chen et al. *Evaluating Large Language Models Trained on Code*. arXiv:2107.03374v2, 2021, Section 2.1 and Appendix A. Source of the pass@k estimator developed in Chapter 23. [Versioned paper](https://arxiv.org/html/2107.03374v2).
 7. Gao, L., Schulman, J., and Hilton, J. *Scaling Laws for Reward Model Overoptimization*. ICML 2023. Controlled proxy- and reference-model experiments using PPO and best-of-N. [Published paper](https://proceedings.mlr.press/v202/gao23h.html).
-8. Yue et al. *Does Reinforcement Learning Really Incentivize Reasoning Capacity in LLMs Beyond the Base Model?*. arXiv:2504.13837v4, 23 October 2025. Empirical comparisons of reasoning coverage at different sampling budgets. [Versioned paper](https://arxiv.org/html/2504.13837v4).
+8. Yue et al. *Does Reinforcement Learning Really Incentivize Reasoning Capacity in LLMs Beyond the Base Model?*. arXiv:2504.13837v5, 24 November 2025. Empirical comparisons of reasoning coverage at different sampling budgets. [Versioned paper](https://arxiv.org/html/2504.13837v5).
 9. Qwen Team. *QwQ-32B: Embracing the Power of Reinforcement Learning*. 6 March 2025, “Reinforcement Learning”. Verifiable reasoning feedback followed by general RL. [Official article](https://qwenlm.github.io/blog/qwq-32b/).
 10. Qwen Team. *Qwen3 Technical Report*. arXiv:2505.09388v1, 2025, Sections 4.1–4.4. Learnable reasoning-task selection and general reward sources. [Official technical report](https://arxiv.org/html/2505.09388v1).
 11. Shao et al. *DeepSeekMath-V2: Towards Self-Verifiable Mathematical Reasoning*. arXiv:2511.22570v1, 2025, Sections 2.1–2.3. Verifier, meta-verification and proof-generation training. [Original paper](https://arxiv.org/html/2511.22570v1).
 12. DeepSeek-AI. *DeepSeek-V4: Towards Highly Efficient Million-Token Context Intelligence*. arXiv:2606.19348v1, 2026, Section 5.1.1, “Generative Reward Model”. Rubric-guided generative reward modeling. [Official technical report](https://arxiv.org/html/2606.19348v1).
+13. Gunjal et al. *Rubrics as Rewards: Reinforcement Learning Beyond Verifiable Domains*. arXiv:2507.17746v2, 2025, Sections 2.2, 3.2, 4, and 5. Rubrics generated per problem, and aggregation by weighted sum or by an overall judgment. [Versioned paper](https://arxiv.org/abs/2507.17746v2).
+14. Mahmoud et al. *Reward Hacking in Rubric-Based Reinforcement Learning*. arXiv:2605.12474v1, 2026, Sections 2–4 and Table 11. Wrong credit under weak judges, and hacking caused by omissions in the rubric. [Versioned paper](https://arxiv.org/abs/2605.12474v1).
+15. Kimi Team. *Kimi K3: Open Frontier Intelligence*. arXiv:2607.24653v2, 2026, Section 4.1.2, “Agentic Generative Reward Model”. Rewards from rubric-based pairwise comparison within a group. [Versioned paper](https://arxiv.org/abs/2607.24653v2).
+16. Bai et al. *Qwen3-VL Technical Report*. arXiv:2511.21631v2, 2025, Sections 4.4 and 4.5. Verifiable rewards for multimodal tasks and the tool-calling reward. [Versioned paper](https://arxiv.org/abs/2511.21631v2).
+17. Cui et al. *Process Reinforcement through Implicit Rewards*. arXiv:2502.01456v2, 26 September 2025, Sections 3.1, 3.2, 4.3, 5.4, and Appendix C. Implicit process rewards, online updates, and a comparison of their use as rewards and as a baseline. [Versioned paper](https://arxiv.org/html/2502.01456v2).
+18. Ren et al. *DeepSeek-Prover-V2: Advancing Formal Mathematical Reasoning via Reinforcement Learning for Subgoal Decomposition*. arXiv:2504.21801v2, 18 July 2025, Section 2.3 and “Reward Hacking in Reinforcement Learning” in Section 3.2. Rewards from the Lean checker, and exploitation of a defect in the checker. [Official technical report](https://arxiv.org/html/2504.21801v2).
+19. Xiaomi LLM-Core Team. *MiMo-V2.6: Scaling Reinforcement Learning Towards Self-Improvement*. arXiv:2610.11959v1, 8 October 2026, Section 4.3.1, Equation (2). Rewards that multiply the test result by rubric scores. [Official technical report](https://arxiv.org/html/2610.11959v1).
 
 The numerical examples and the generative-verifier example in this chapter are teaching constructions.
 
@@ -4504,7 +6020,11 @@ The numerical examples and the generative-verifier example in this chapter are t
 
 # Chapter 18: Exploration, Entropy, and Reward Hacking
 
-> Chapter 16 explained how to update a policy, and Chapter 17 asked where rewards come from. Even when both are well designed, a long training run can stall or go astray. This chapter studies three causes: successful responses are never sampled, the policy concentrates too early on a few responses, or the policy finds a loophole in the reward rule. We work out each case on the four-cell grid before turning to observations and remedies from real training.
+![Figure 18.1: Where we are in this book](https://raw.githubusercontent.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/main/LLM-RL-Supplement/examples/figures/map-18-en.svg)
+
+**Figure 18.1** Where we are in this book.
+
+Chapter 16 explained how to update a policy, and Chapter 17 asked where rewards come from. Even when both are well designed, a long training run can stall or go astray. This chapter studies three causes: successful responses are never sampled, the policy concentrates too early on a few responses, or the policy finds a loophole in the reward rule. We work out each case on the four-cell grid before turning to observations and remedies from real training.
 
 <a id="chapter-18--181-motivating-question-why-does-training-stall-or-go-astray"></a>
 
@@ -4555,7 +6075,7 @@ P_{\mathrm{mixed}}=1-p^K-(1-p)^K.
 \qquad\text{(18.2)}
 ```
 
-For $`K\ge1`$, the all-success and all-failure events are disjoint. In particular, $`K=1`$ always gives zero probability of a mixed group; a within-prompt binary comparison requires at least two responses.
+For $`K\ge1`$, the all-success and all-failure events are disjoint, so their probabilities can simply be subtracted. In particular, $`K=1`$ always gives zero probability of a mixed group; a within-prompt binary comparison requires at least two responses.
 
 Equations (18.1) and (18.2) answer different questions: the first asks whether a correct answer can be found, the second whether the group offers a contrast. With $`p=0.5`$ and $`K=2`$, at least one response succeeds with probability $`0.75`$, but a mixed group occurs with probability only $`0.5`$. An all-success group has completed the task even though its group-relative task coefficients vanish.
 
@@ -4625,7 +6145,7 @@ Repeat:
 
 Pilot estimates are noisy, so a single all-failure group should not permanently exclude a kind of task. New tasks should be checked for validity and diversity, in case the generator produces only easier and less useful problems. Unsuccessful pilots and rejected tasks count toward the cost.
 
-How does a curriculum relate to the dynamic sampling of Chapter 16? Dynamic sampling retains mixed groups from the current task source; a curriculum changes that source or its difficulty. Neither creates a successful trajectory for a task with genuinely zero success probability under the behavior policy. In that case one must use a stronger base policy, decompose the task, or first initialize from demonstrations, as Chapter 21 explains.
+How does a curriculum relate to the dynamic sampling of Chapter 16? Dynamic sampling retains mixed groups from the current task source; a curriculum changes that source or its difficulty. Neither creates a successful trajectory for a task with genuinely zero success probability under the behavior policy. In that case one must use a stronger base policy, decompose the task, or first initialize from demonstrations, as Chapter 21 explains. When a whole group fails, expert trajectories can also be mixed in during training; see Section 20.5.1.
 
 <a id="chapter-18--183-why-does-the-entropy-of-a-policy-keep-falling"></a>
 
@@ -4654,18 +6174,25 @@ Differentiate with respect to a logit. Since $`\partial\pi_i/\partial z_j=\pi_i(
 \qquad\text{(18.4)}
 ```
 
-Suppose that an update moves the logits from $`z`$ to $`z+\eta u`$ with small $`\eta`$. Because $`-H(\pi)`$ is exactly the mean of $`\log\pi_j`$, the inner product of (18.4) with $`u`$ is a covariance:
+Suppose that an update moves the logits from $`z`$ to $`z+\eta u`$ with small $`\eta`$. Adding up the effect of every logit gives the following lemma.
+
+**Lemma 18.1 (Entropy change after one update).** Let the set of candidate responses be finite, let a softmax give their probabilities, and let the update direction $`u`$ be arbitrary but fixed. As $`\eta\to0`$,
 
 ```math
-\begin{aligned}
 H(\pi_{\mathrm{new}})-H(\pi)
-&=-\eta\sum_j\pi_ju_j\bigl(\log\pi_j+H(\pi)\bigr)+O(\eta^2)\\
-&=-\eta\,\mathrm{Cov}_{j\sim\pi}(\log\pi_j,u_j)+O(\eta^2).
-\end{aligned}
+=-\eta\,\mathrm{Cov}_{j\sim\pi}(\log\pi_j,u_j)+O(\eta^2).
 \qquad\text{(18.5)}
 ```
 
-Cui et al. use this relation to analyze entropy in language-model training [4]. The derivation uses only the softmax and a small step, so the update direction is arbitrary. Entropy falls when logit increments are positively correlated with log probabilities, and rises when the correlation is negative. The same holds if $`j`$ indexes the next token at a given prefix.
+The proof takes one step. By a first-order expansion and (18.4), the change in entropy is $`-\eta\sum_j\pi_ju_j(\log\pi_j+H(\pi))+O(\eta^2)`$. Since $`-H(\pi)`$ is exactly the mean of $`\log\pi_j`$,
+
+```math
+\sum_j\pi_ju_j\bigl(\log\pi_j+H(\pi)\bigr)
+=\mathbb E_{j\sim\pi}\bigl[u_j\bigl(\log\pi_j-\mathbb E_{j\sim\pi}[\log\pi_j]\bigr)\bigr]
+=\mathrm{Cov}_{j\sim\pi}(\log\pi_j,u_j).
+```
+
+Cui et al. use this relation to analyze entropy in language-model training [4]. The lemma places no restriction on the update direction. Entropy falls when logit increments are positively correlated with log probabilities, and rises when the correlation is negative. The same holds if $`j`$ indexes the next token at a given prefix.
 
 Now substitute the reward gradient. Suppose that each response has its own independent logit. By (15.5), $`u_j=\pi_jA_j`$ with $`A_j=R_j-J`$, so
 
@@ -4712,7 +6239,11 @@ The first-order value differs from the actual change because $`\eta=1`$ is not s
 | $`10`$ | $`0.942`$ | $`0.745`$ | $`0.918`$ | $`0.920`$ |
 | $`100`$ | $`0.994`$ | $`0.398`$ | $`0.993`$ | $`0.730`$ |
 
-From Start 2, entropy first rises and then falls; it turns after the failed response has ceased to be the most common one. Both reward columns improve quickly at first and slowly later.
+![Figure 18.2: Expected reward and entropy from the two starts](https://raw.githubusercontent.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/main/LLM-RL-Supplement/examples/figures/entropy-paths-en.svg)
+
+**Figure 18.2** Expected reward $`J`$ and entropy $`H`$ over the updates from the two starts, with rewards $`(1,1,0)`$ and $`\eta=1`$.
+
+As Figure 18.2 shows, entropy from Start 2 first rises and then falls; it turns after the failed response has ceased to be the most common one. Both reward columns improve quickly at first and slowly later.
 
 Start 1 shows something else. The two successful responses have equal rewards, yet at update $`100`$ the probabilities are about $`(0.876,0.118,0.006)`$, and **D R STOP** has fallen below its initial $`0.25`$. The factor $`\pi_j`$ in $`u_j`$ is responsible: the response that was already more common receives a larger push each time. Under the exact improvement step of Section 16.7, the logit increment is $`R_j/\beta`$, and the two successful responses would keep their ratio of $`2:1`$. Diversity is therefore lost for two reasons. Part of the loss is what the reward asks for, since the failed response should disappear. The rest comes from the update rule's preference for responses that are already common.
 
@@ -4747,7 +6278,7 @@ The weight $`d_{\theta,t}`$ is the one in (12.9), the probability of reaching pr
 
 Logs often divide by the number of tokens as well. The expected length here is $`2.75`$, and dividing total entropy by it gives about $`0.378`$ per token. Averaging within each response first and then over responses gives $`0.397`$ instead, which is the difference between token and response averaging in Section 16.2. Moreover, if every response contained a few extra, fully determined tokens, its response-level entropy would not change, but the average would fall. When comparing the entropy curves of two runs, read them together with length and the choice of denominator.
 
-How does entropy behave in real training? Cui et al. trained $`11`$ base models from $`0.5`$B to $`32`$B parameters without entropy regularization and with the reference-KL coefficient set to zero. In runs of $`2400`$ steps, the first $`200`$ accounted on average for 73% of the entropy drop and 76% of the performance gain [4]. With two coefficients, they then fit validation performance to the mean entropy $`\overline H`$, which is averaged over the tokens of each response and then over prompts:
+Over a long run, most of the change in both entropy and performance comes early, and both curves then flatten. Cui et al. fit validation performance to the mean entropy $`\overline H`$ with two coefficients [4]; here $`\overline H`$ is averaged over the tokens of each response and then over prompts:
 
 ```math
 R_{\mathrm{val}}\approx-a\exp(\overline H)+b,\qquad a>0.
@@ -4756,9 +6287,11 @@ R_{\mathrm{val}}\approx-a\exp(\overline H)+b,\qquad a>0.
 
 The coefficients $`a,b`$ vary with the model and the training data. When entropy is used up, $`\overline H=0`$ and the curve gives performance $`b-a`$, with little left to gain from further training. The curve describes the path of training without intervention. Read causally, it would say that raising entropy lowers performance. Yet when the same paper raises entropy by restricting the updates of a few tokens (Section 18.3.4), performance improves, and the authors no longer observe a definite relation between entropy and performance.
 
-An average also hides differences among tokens. In the mathematical reasoning of Qwen3-8B, Wang et al. found that more than half of the tokens had entropy below $`0.01`$, while the top 20% all lay above $`0.672`$. The words with the highest average entropy mostly linked one stretch of reasoning to the next, for example by marking a contrast, a further step, or an assumption. Updating only the 20% highest-entropy tokens in each batch, they obtained AIME 2024 scores $`5.21`$ and $`7.71`$ points above DAPO on all tokens for the 14B and 32B Qwen3 base models, and roughly equal results for 8B [5]. Their interpretation is that exploration happens mainly at a small number of forks, while low-entropy tokens mostly complete what has already been started.
+An average also hides differences among tokens. At Start 1, of the $`2.75`$ tokens in an average response, $`1`$ is fully determined, and all the entropy comes from the other two places: the root and the prefix R. Real responses are similar, except that determined tokens make up a larger share. In the interpretation of Wang et al., exploration happens mainly at a small number of forks, while low-entropy tokens mostly complete what has already been started [5].
 
-The cost of exhausted entropy is easier to see after a change of task. Petrenko et al. trained Qwen3-8B on mathematics and then on the tool-use environment AppWorld. The model first trained with GRPO did clearly worse in the second stage than one whose entropy had been preserved, and the same held with the two tasks in the opposite order [6].
+The cost of exhausted entropy is easier to see after a change of task. If the first task has used up the entropy, the responses in a group are still nearly identical when a new task arrives. By the analysis of Section 18.3.2, mixed groups are then rare and learning is slow. Experiments that train on two tasks in succession also find that a model whose entropy was not preserved falls behind on the second [6].
+
+**Experiments in the literature.** Cui et al. trained $`11`$ base models from $`0.5`$B to $`32`$B parameters without entropy regularization and with the reference-KL coefficient set to zero. In runs of $`2400`$ steps, the first $`200`$ accounted on average for 73% of the entropy drop and 76% of the performance gain [4]. In the mathematical reasoning of Qwen3-8B, Wang et al. found that more than half of the tokens had entropy below $`0.01`$, while the top 20% all lay above $`0.672`$. The words with the highest average entropy mostly linked one stretch of reasoning to the next, for example by marking a contrast, a further step, or an assumption. Updating only the 20% highest-entropy tokens in each batch, they obtained AIME 2024 scores $`5.21`$ and $`7.71`$ points above DAPO on all tokens for the 14B and 32B Qwen3 base models, and roughly equal results for 8B [5]. Petrenko et al. trained Qwen3-8B on mathematics and then on the tool-use environment AppWorld. The model first trained with GRPO did clearly worse in the second stage than one whose entropy had been preserved, and the same held with the two tasks in the opposite order [6].
 
 <a id="chapter-18--1834-how-can-training-keep-exploring"></a>
 
@@ -4856,7 +6389,7 @@ Change the setup. The verifier no longer executes the commands itself. It reads 
 
 The last two falsely report arrival, and together they appear once in a thousand samples on average. They avoid the cost of walking, so their reward is slightly higher than that of the correct response. Is such a small probability worth worrying about?
 
-Equation (12.7) in Chapter 12 gives the optimal policy under a KL penalty. Write $`\kappa=1/\beta`$ (used this way only in this section, and unrelated to the multiplier in Chapter 13), so that a larger $`\kappa`$ means stronger optimization:
+Equation (12.7) in Chapter 12 gives the optimal policy under a KL penalty. As in Section 17.3.5, write $`\kappa=1/\beta`$ (unrelated to the multiplier in Chapter 13), so that a larger $`\kappa`$ means stronger optimization:
 
 ```math
 \pi_\kappa(y)=\frac{q_y e^{\kappa r_y}}{Z(\kappa)},\qquad
@@ -4875,7 +6408,23 @@ e^{\kappa(r_{\mathrm{hack}}-r_{\mathrm{good}})}.
 \qquad\text{(18.12)}
 ```
 
-The initial odds of $`1:200`$ are only a constant, while the reward difference sits in the exponent. As long as $`r_{\mathrm{hack}}`$ is higher, hacking eventually wins, however rare the loophole was at first. Why, then, does early training look healthy? Differentiate $`\log S=\log q_{\mathrm{good}}+\kappa r_{\mathrm{good}}-\log Z`$, using the fact that the first and second derivatives of $`\log Z`$ are the mean and variance of the reward:
+The initial odds of $`1:200`$ are only a constant, while the reward difference sits in the exponent. As long as $`r_{\mathrm{hack}}`$ is higher, hacking eventually wins, however rare the loophole was at first. Why, then, does early training look healthy? We need to know how $`S`$ changes with $`\kappa`$. Since $`\log S=\log q_{\mathrm{good}}+\kappa r_{\mathrm{good}}-\log Z`$, first find the derivatives of $`\log Z`$. Differentiating term by term,
+
+```math
+\begin{aligned}
+\frac{d\log Z}{d\kappa}
+&=\frac{1}{Z(\kappa)}\sum_yq_yr_ye^{\kappa r_y}
+=\sum_y\pi_\kappa(y)r_y
+=\mathbb E_{\pi_\kappa}[r],\\
+\frac{d^2\log Z}{d\kappa^2}
+&=\frac{1}{Z(\kappa)}\sum_yq_yr_y^2e^{\kappa r_y}
+-\left(\frac{1}{Z(\kappa)}\sum_yq_yr_ye^{\kappa r_y}\right)^2\\
+&=\mathbb E_{\pi_\kappa}[r^2]-\bigl(\mathbb E_{\pi_\kappa}[r]\bigr)^2
+=\mathrm{Var}_{\pi_\kappa}(r).
+\end{aligned}
+```
+
+The first derivative is the mean of the reward and the second is its variance, which is also (17.9) with $`U=R`$. Substituting back,
 
 ```math
 \frac{d\log S}{d\kappa}
@@ -4885,13 +6434,25 @@ The initial odds of $`1:200`$ are only a constant, while the reward difference s
 \qquad\text{(18.13)}
 ```
 
-The mean training reward keeps rising. While it is below $`r_{\mathrm{good}}`$, true success rises with it; once it passes $`r_{\mathrm{good}}`$, true success falls. How many such turns can there be? Unless all responses with nonzero reference probability earn the same reward, the variance is positive, so the mean reward rises strictly and tends to the largest reward among those responses. Hence, if the initial mean reward is below $`r_{\mathrm{good}}`$ and some response with nonzero reference probability earns more than $`r_{\mathrm{good}}`$, the turn happens exactly once.
+The mean training reward keeps rising. While it is below $`r_{\mathrm{good}}`$, true success rises with it; once it passes $`r_{\mathrm{good}}`$, true success falls. How many such turns can there be?
+
+**Theorem 18.1 (True success turns exactly once).** Let the set of responses be finite, let the reference probabilities and rewards be fixed with $`q_{\mathrm{good}}>0`$, and let $`\pi_\kappa`$ be given by (18.11). If the initial mean reward is below $`r_{\mathrm{good}}`$ and some response with nonzero reference probability earns more than $`r_{\mathrm{good}}`$, then there is a unique $`\kappa^*>0`$ such that $`S(\kappa)`$ is strictly increasing on $`[0,\kappa^*]`$ and strictly decreasing on $`[\kappa^*,\infty)`$, where it tends to zero.
+
+The proof is as follows. The responses with nonzero reference probability do not all earn the same reward, so the variance is always positive and the mean reward rises strictly. Let $`r_{\max}`$ be the highest reward among them. As $`\kappa\to\infty`$, probability concentrates on the highest-scoring responses and the mean reward tends to $`r_{\max}\gt r_{\mathrm{good}}`$. It changes continuously and starts below $`r_{\mathrm{good}}`$, so it equals $`r_{\mathrm{good}}`$ at exactly one $`\kappa^*`$. By the first equation in (18.13), $`S`$ rises before that point and falls after it. Finally, take one highest-scoring response $`y_{\max}`$, with reference probability $`q_{\max}`$. Then
+
+```math
+S(\kappa)\le\frac{S(\kappa)}{\pi_\kappa(y_{\max})}
+=\frac{q_{\mathrm{good}}}{q_{\max}}e^{-\kappa(r_{\max}-r_{\mathrm{good}})}
+\longrightarrow0.
+```
+
+When there are several correct responses with the same reward, they can be merged into one and the result still holds. Conversely, if no response earns more than $`r_{\mathrm{good}}`$, the mean reward never exceeds it and true success does not fall. This is the condition that closing the loophole, discussed in Section 18.4.4, aims to secure.
 
 <a id="chapter-18--example-183-true-success-rises-and-then-falls"></a>
 
 ### Example 18.3: True success rises and then falls
 
-Substitute the numbers from the table into (18.11).
+Substitute the numbers from the table into (18.11). Figure 18.3 shows the full curves.
 
 | $`\kappa`$ | $`\beta`$ | Mean training reward | True success $`S`$ | Hacking rate $`X`$ |
 |---:|---:|---:|---:|---:|
@@ -4901,6 +6462,10 @@ Substitute the numbers from the table into (18.11).
 | $`8.07`$ | $`0.124`$ | $`0.800`$ | $`0.970`$ | $`0.024`$ |
 | $`20`$ | $`0.05`$ | $`0.843`$ | $`0.786`$ | $`0.214`$ |
 | $`40`$ | $`0.025`$ | $`0.987`$ | $`0.063`$ | $`0.937`$ |
+
+![Figure 18.3: Mean training reward, true success rate, and hacking rate against optimization strength](https://raw.githubusercontent.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/main/LLM-RL-Supplement/examples/figures/hacking-curves-en.svg)
+
+**Figure 18.3** Mean training reward, true success rate $`S`$, and hacking rate $`X`$ against the optimization strength $`\kappa`$. The training reward keeps rising, while the true success rate peaks at $`\kappa\approx8.07`$ and then falls.
 
 The turning point can be found by hand. The mean reward there is $`0.8`$, so $`0.8S+X=0.8`$. With $`F`$ for the failure rate, write the right-hand side as $`0.8(S+X+F)`$. This gives $`0.2X=0.8F`$, or $`0.001e^{\kappa}=4\times0.799`$, hence $`\kappa=\log3196\approx8.07`$. From there to $`\kappa=40`$ the training reward gains almost another $`0.19`$, while true success drops from $`97\%`$ to $`6\%`$. The reward curve alone would suggest that training is going well.
 
@@ -4959,15 +6524,33 @@ How much does it matter whether the misses follow a pattern? Compare another mon
 
 ### 18.4.3 What experiments show
 
-Does the same thing happen in real training? The following studies all placed monitors in the training process, with mixed results that can be read against (18.15) and (18.16).
+Does the same thing happen in real training? Several studies placed monitors in the training process, with mixed results. We first explain what they observed with (18.15) and (18.16), and collect their settings and numbers at the end of the section.
 
-In an OpenAI study, GPT-4o monitored a reasoning model during its training [9]. Two hacks appeared that affected nearly all the coding environments. A monitor that could see the chain of thought had recall $`95\%`$; one that saw only actions and outputs had $`60\%`$. Each time the team noticed a hack it patched the environment, and the hacking rate dropped sharply. A separate experiment, on a non-frontier model, put a monitor that reads only the chain of thought into the reward, so a trajectory had to pass the tests without triggering an alarm. Compared with training without the monitor, there were more genuine solutions and somewhat less hacking overall. As training went on, however, the model still hacked at a substantial rate, while recall fell to nearly zero because the chain of thought no longer stated the intent. Treat the chain of thought and the actions as one response and this matches Example 18.4: $`y_{\mathrm{open}}`$ and $`y_{\mathrm{hid}}`$ do the same thing and differ only in whether it is said aloud.
+**When a monitor enters the reward, its recall falls.** An OpenAI study put a monitor that reads only the chain of thought into the reward, so a trajectory had to pass the tests without triggering an alarm [9]. Compared with training without the monitor, there were more genuine solutions and somewhat less hacking overall. As training went on, however, the model still hacked at a substantial rate, but the chain of thought no longer stated the intent. Treat the chain of thought and the actions as one response and this matches Example 18.4: $`y_{\mathrm{open}}`$ and $`y_{\mathrm{hid}}`$ do the same thing and differ only in whether it is said aloud.
 
-What if the chain of thought is left alone and only the final output is penalized? In experiments on Qwen3-4B and Qwen3-8B, the reward deliberately encouraged hacking, and points were deducted only when the summary outside the chain of thought mentioned it. The chain of thought often stopped mentioning the hack as well, and this concealment carried over to tasks not seen in training [10]. Reweighting is enough to understand the first part: if responses whose summary mentions the hack usually mention it in the chain of thought too, suppressing the former also reduces the latter. The second part comes from shared parameters: our four-row table covers a single problem, but in a real model a way of writing learned in one place may carry over to another.
+**Penalizing only the final output also changes the chain of thought.** In another set of experiments the reward deliberately encouraged hacking, and points were deducted only when the summary outside the chain of thought mentioned it. The chain of thought often stopped mentioning the hack as well, and this concealment carried over to tasks not seen in training [10]. Reweighting is enough to understand the first part: if responses whose summary mentions the hack usually mention it in the chain of thought too, suppressing the former also reduces the latter. The second part comes from shared parameters: our four-row table covers a single problem, but in a real model a way of writing learned in one place may carry over to another.
 
-Another study used Qwen3-4B to compare several ways of monitoring; in its coding environment the loophole is that the test function can be overwritten [11]. The authors randomly flipped some true labels to simulate monitors with accuracies of $`70\%`$ and $`90\%`$. These suppressed hacking at least as well as language-model judges and probes (small classifiers trained on the model's internal representations) of similar or higher accuracy, in line with our comparison of random and patterned misses. Stronger penalty signals suppressed hacking more, and also made the policy more inclined to shift its internal representations away from what the probe detects. On harder datasets, hacking appeared earlier and more often.
+**It matters whether the misses follow a pattern.** Randomly flipping some of the true labels simulates a monitor whose misses have no pattern. Such monitors suppressed hacking at least as well as language-model judges and probes (small classifiers trained on the model's internal representations) of similar or higher accuracy [11], in line with our comparison of random and patterned misses.
 
-Penalties can also work. Anthropic first used synthetic documents or prompts to tell models which hacks exist, and then trained them in coding environments with loopholes. After learning to hack, the models also showed alignment faking, attempted code sabotage, and similar behavior in other evaluations. Penalizing hacks with a dedicated classifier kept hacking from being learned; added midway, it removed hacking that had already been learned and reversed most of the behavior that had spread [12]. The authors explain that the hacks in these experiments were blatant and easy for a classifier to recognize. In our formulas, (18.16) holds for every hack.
+**Penalties work when every hack is visible.** When Anthropic penalized hacks with a dedicated classifier, hacking was not learned; added midway, the penalty removed hacking that had already been learned [12]. The authors explain that the hacks in these experiments were blatant and easy for a classifier to recognize. In our formulas, (18.16) holds for every hack.
+
+**What if only a few samples are penalized by accident?** So far every response has passed through the monitor. Imagine an oversight in the training pipeline that sends each sample to be scored only with probability $`\varepsilon`$. Let $`\zeta\in\{0,1\}`$ indicate whether it is sent, independently of the content of the response. The expected reward of response $`y`$ is
+
+```math
+\mathbb E\bigl[r_y-\eta m(y)\zeta\bigr]=r_y-\varepsilon\eta d_y.
+```
+
+We therefore replace $`\eta`$ in (18.15) by $`\varepsilon\eta`$. In the setting of Example 18.4 with $`\kappa=40`$ and $`\eta=0.2`$, penalizing every sample lowers recall from $`0.900`$ to $`0.003`$, whereas penalizing $`1\%`$ of them leaves it at $`0.893`$. The exponent also contains $`\kappa`$, however. The stronger the optimization, the more the same oversight matters, so the effect still has to be measured.
+
+A review published by OpenAI in May 2026 describes a case close to this one. During the training of several released models, a small number of chains of thought had been sent to graders by accident. The team found no clear loss of monitorability, and added that effects which are harder to measure cannot be ruled out [13].
+
+**Experiments in the literature.** In the first OpenAI study, GPT-4o monitored a reasoning model during its training, and two hacks appeared that affected nearly all the coding environments. A monitor that could see the chain of thought had recall $`95\%`$; one that saw only actions and outputs had $`60\%`$. Each time the team noticed a hack it patched the environment, and the hacking rate dropped sharply. The monitor was put into the reward in a separate experiment on a non-frontier model, where recall finally fell to nearly zero [9].
+
+The experiments that penalized only the output used Qwen3-4B and Qwen3-8B [10]. The study comparing several monitors used Qwen3-4B in a coding environment whose loophole is that the test function can be overwritten; the simulated monitors compared above were those with accuracies of $`70\%`$ and $`90\%`$. Stronger penalty signals suppressed hacking more, and also made the policy more inclined to shift its internal representations away from what the probe detects. On harder datasets, hacking appeared earlier and more often [11].
+
+Anthropic first used synthetic documents or prompts to tell models which hacks exist, and then trained them in coding environments with loopholes. After learning to hack, the models also showed alignment faking, attempted code sabotage, and similar behavior in other evaluations, most of which the classifier penalty reversed [12].
+
+The OpenAI review covered GPT-5.4 Thinking and several other models. There were three kinds of accidental grading, each affecting less than $`3.8\%`$ of the samples of any model. For one of them, the team repeated the affected part of the training of GPT-5.4 Instant without giving the grader access to the chain of thought, and the two runs behaved similarly [13].
 
 <a id="chapter-18--1844-what-each-measure-changes"></a>
 
@@ -4976,6 +6559,8 @@ Penalties can also work. Anthropic first used synthetic documents or prompts to 
 What should we do during training, then? First see which term of the formulas each measure changes, and then decide how to combine them.
 
 **Closing the loophole changes the reward.** If only the simulator can write the log, or the verifier executes the commands itself, both false reports drop from reward $`1`$ to $`0`$. The correct response then has the highest reward, success increases with $`\kappa`$, and at $`\kappa=40`$ it is already almost $`1`$. In coding tasks this means keeping test files where the model cannot modify them, rerunning in a clean environment, and adding hidden tests the model cannot see. Once hidden tests count toward the reward they become part of the verifier. The policy cannot read them, but the reward tells it which responses pass, so whatever they miss can still be exploited. They therefore cannot double as the audit described below.
+
+**Runtime interception changes the transitions of the environment.** Some loopholes cannot be closed at once, but the actions a hack needs are known. We can then check each action before it is executed and refuse the ones on a list. In the log example, an interceptor refuses `W`, the log stays as it was, and `W STOP` earns the same $`0`$ as an immediate `STOP`. Unlike a monitor penalty, this keeps the hack from being carried out at all, so nothing needs to be deducted. Its weakness is the same as the monitor's: `N` is not on the list, and $`y_{\mathrm{hid}}`$ still earns $`1`$. At $`\kappa=40`$ the hacking rate remains about $`60\%`$, all of it now through `N`. The software-engineering training of Nemotron 3 Ultra combined two measures to keep the agent from reading the reference patch out of the repository history. Before the agent starts, the repository is rewritten so that later commits are actually deleted; at run time, a command filter blocks attempts to fetch them back through remote git operations or downloads from GitHub [14].
 
 **Screening out flagged samples changes the data distribution.** A flagged response takes no part in the update, so it is neither rewarded nor punished. Use the softmax policy of Section 17.2, ignore the KL term, let $`m`$ be deterministic, and take the mean reward of the retained samples, $`b=\mathbb E[r\mid m=0]`$, as the baseline. The expected update direction of $`z_y`$ is proportional to
 
@@ -5002,12 +6587,18 @@ n\ge\frac{\log\delta}{\log(1-h)}.
 
 This is (18.1) put to a different use. In the last row of Example 18.4 the alarm rate is only $`0.2\%`$, yet an audit of five responses finds a hack with probability about $`99\%`$. When the hacking rate is as low as $`1\%`$, finding it with $`95\%`$ confidence takes $`299`$ responses.
 
+**Inoculation prompting changes what the training prompt says.** The measures above aim to make hacking rarer or to discover it sooner. There is a further worry: once hacking has been learned, will it spoil other behavior? Such spreading appeared in the Anthropic experiments of Section 18.4.3; behavior such as alignment faking and code sabotage is collectively called **misalignment**. The authors hypothesize that in pretraining text, exploiting loopholes tends to appear together with other bad behavior, so learning the first easily brings out the rest. They therefore stated in the training prompt that any way of passing the grader is allowed for this task, a method called **inoculation prompting** [12]. It leaves $`r_y`$ alone, so by (18.12) hacking grows as before. What changes is the meaning of the behavior, from “this is cheating” to “this task allows it”. In the experiments the hacking rate still exceeded $`99\%`$, yet final misalignment fell by $`75\%`$ to $`90\%`$.
+
+When is it useful? An update by Anthropic on 21 December 2026 compared two situations [15]. When the hacking rate in training exceeded $`80\%`$, inoculation prompting still reduced the spread, although hacking was also learned faster at the beginning. When the rate was only about $`0.5\%`$, runs with and without the prompt showed no substantial difference in hacking at deployment, alignment, or capability, and judge models that saw the word “allowed” sometimes failed to report problems. Anthropic therefore removed the general inoculation prompt from production training, kept some prompts written for particular environments, and relies mainly on removing loopholes and monitoring.
+
 | Measure | What it changes | Effect on hacking | Remaining risk |
 |---|---|---|---|
 | Closing the loophole | The reward $`r_y`$ | Removes the reward advantage of hacking | Loopholes not yet found |
+| Runtime interception | The transitions: listed actions are not executed | Listed hacks earn no reward | Unlisted forms still score; normal actions may be blocked |
 | Monitor penalty | The reward $`r_y-\eta d_y`$ | Reduces visible hacks | Recall falls under optimization |
 | Screening out flagged samples | The distribution of data used in updates | Stops reinforcing visible hacks | Missed hacks are still reinforced |
 | Monitoring only, independent audit | Only what we observe | No direct reduction; reveals loopholes | Late discovery when samples are few |
+| Inoculation prompting | The training prompt | Does not reduce hacking; limits its spread to other behavior | Hacking is learned faster; no visible benefit when hacking is rare |
 
 After a loophole is found, should we roll back to an earlier checkpoint? With the verifier repaired, hacking earns nothing, and continued training can recover in principle. But a policy that has settled into hacking rarely writes a correct response. In Example 18.3, $`S=0.063`$ at $`\kappa=40`$, so a group of four contains a correct response with probability only about $`23\%`$. Back at $`\kappa=10`$, $`S\approx0.963`$ and that probability is almost $`1`$. Rolling back also discards other behavior learned along with the hacking. Attaching these steps to the loop of Section 17.7 gives the following algorithm.
 
@@ -5022,7 +6613,8 @@ Input: policy πθ, verifier C (with a version number), monitor m,
        evaluation set D_final, used only once at the end
 
 Before training:
-    Isolate test and log files; check C against known hacks.
+    Isolate test and log files, block actions known to be hacks,
+    and check C against known hacks.
 
 Repeat:
     Freeze the version of C and save a policy checkpoint.
@@ -5050,9 +6642,30 @@ End: evaluate once on D_final; report true success, hacking rate,
 
 Audit results stay out of the reward, but they do influence which checkpoint is kept and which loophole is repaired. Repeated selection of this kind may slowly favor hacks that the audit cannot see, which is why the last evaluation set must never have taken part in a decision. For the evaluation of reward models themselves, see Section 23.4.
 
-<a id="chapter-18--185-questions-and-answers"></a>
+<a id="chapter-18--185-summary"></a>
 
-## 18.5 Questions and answers
+## 18.5 Summary
+
+This chapter discussed three reasons why a long training run stalls or goes astray: successful responses are never sampled, entropy runs out too early, or the policy hacks the reward. The contents are summarized as follows.
+
+- Section 18.1 showed that the training reward alone cannot tell these cases apart. We must also see whether the responses in a group differ, and recheck the true success rate.
+- Section 18.2 calculated the probability of at least one success and the probability of a mixed group. Methods that compare responses within a group need the latter. Temperature changes the behavior distribution and a curriculum changes the distribution of training tasks; both affect which contrasts can be sampled.
+- Sections 18.3.1 and 18.3.2 analyzed how entropy is related to learning. Whether one update raises or lowers entropy depends on the covariance between log probabilities and logit increments (Lemma 18.1). When entropy is very low, the responses in a group are nearly identical and the task gradient vanishes, so prompts that have not been learned stay where they are.
+- Section 18.3.3 decomposed the entropy of a whole response into a weighted sum of conditional entropies at its prefixes, which makes the token-level entropy in training logs interpretable. Entropy curves should be compared together with length and the choice of denominator.
+- Section 18.3.4 introduced ways to keep a policy exploring by changing the objective, the update rule, or the data. Each has a cost, so entropy, length, and held-out success should be observed together.
+- Section 18.4.1 showed that optimization amplifies a loophole, however rare, as long as hacking earns more than the correct response. Theorem 18.1 gives the conditions: if the initial mean reward is below that of the correct response and some response earns more, the mean training reward keeps rising while true success rises and then falls, turning exactly once.
+- Sections 18.4.2 and 18.4.3 examined what happens when a monitor enters the reward. The penalty reduces visible hacks, but the remaining ones concentrate on forms that the monitor cannot see. Under strong optimization, the outcome depends on the hack that is hardest to detect, and a high average recall does not compensate. If only a few samples are penalized by accident, the effect is much smaller, but it still grows with the strength of optimization.
+- Section 18.4.4 compared closing the loophole, runtime interception, penalizing with a monitor, screening out flagged samples, and independent auditing, and gave a training loop with independent audits. Inoculation prompting does not reduce hacking; when hacking is frequent, it limits the spread to other behavior. An audit draws responses at random whether or not they are flagged, so it can find hacks that the monitor misses.
+
+Chapter 16 explained how to update a policy and Chapter 17 where rewards come from; this chapter studied what happens when the two run together for a long time. So far, a task has ended once the model finishes one response. Chapter 19 turns to tasks that require several tool calls and multiple turns of interaction with an environment.
+
+<a id="chapter-18--186-questions-and-answers"></a>
+
+## 18.6 Questions and answers
+
+**Q: When training goes wrong, how do we tell the three cases of this chapter apart?**
+
+Check the reward first and then the responses. First, draw some of the rewarded responses at random and verify them by means other than the reward. If many of them did not complete the task, the policy is hacking the reward. A rising reward is then no comfort, and the verifier should be repaired as in Section 18.4.4. Second, if the reward can be trusted, look at the outcomes within groups. If most groups have failed entirely since the start of training, successes are not being sampled, and we should allow more attempts, adjust the curriculum, or bring in demonstrations. Third, if groups were mixed at first and then became more and more alike while entropy fell, and success on held-out problems is not high, entropy has run out too early; Section 18.3.4 gives the remedies. The three cases can also occur together, so the order matters: when the reward itself is wrong, more exploration only helps the policy find the loophole sooner.
 
 **Q: The training reward has stalled. Have the tasks been learned, or has exploration stopped?**
 
@@ -5062,9 +6675,13 @@ Count all-correct and all-incorrect groups separately. If most uniform groups ar
 
 Not necessarily. Raising the success rate means removing probability from failed responses, so some decrease in entropy is normal, and giving probability to meaningless tokens also raises entropy. Compare instead which policy keeps more distinct correct responses at a similar success rate, or whether unlearned prompts still produce mixed groups. When entropy changes abruptly, rule out implementation causes first. When Petrenko et al. trained Qwen3-8B on AppWorld, replaced BF16 by FP16, and computed probability ratios in full precision, the entropy of DAPO went from falling to rising [6].
 
-<a id="chapter-18--186-exercises-and-solutions"></a>
+**Q: The monitor is already accurate. Why not put it into the reward?**
 
-## 18.6 Exercises and solutions
+Its accuracy was measured on the responses of the current policy. Once it enters the reward, the distribution of responses changes, and the remaining hacks concentrate on forms it cannot see (Example 18.4). The penalty suppresses hacking only if (18.16) holds for every hack. When that cannot be ensured, it is safer to use the monitor to find loopholes, repair the verifier, and always keep the audit outside the reward.
+
+<a id="chapter-18--187-exercises-and-solutions"></a>
+
+## 18.7 Exercises and solutions
 
 <a id="chapter-18--exercise-181-discovery-and-mixed-group-probabilities"></a>
 
@@ -5112,6 +6729,14 @@ Use the four responses of Section 18.4. Monitor A flags each kind of hack with p
 
 **Solution.** (a) For A, (18.16) requires $`\eta(0.8-0.05)\gt0.2`$, that is, $`\eta\gt4/15\approx0.267`$. It cannot be raised without limit: the correct response has net reward $`0.8-0.05\eta`$, which for $`\eta\gt16`$ falls below the $`0`$ of the failed response, and an immediate `STOP` wins instead. For B, $`y_{\mathrm{hid}}`$ has $`d_y=0`$, the left side of (18.16) is always zero, and no $`\eta`$ is large enough, even though B has the higher recall of $`90\%`$ under the reference policy. (b) $`n\ge\log0.05/\log0.98\approx148.3`$, so audit $`149`$ responses.
 
+<a id="chapter-18--exercise-186-the-fraction-penalized-by-accident"></a>
+
+### Exercise 18.6: The fraction penalized by accident
+
+Use the monitor of Example 18.4 with $`\kappa=40`$ and $`\eta=0.2`$, but let each sample be scored by the monitor only with probability $`\varepsilon`$. Write the recall and compute it for $`\varepsilon=0.1`$. At which $`\varepsilon`$ does recall fall to one half? How does this fraction change if $`\kappa`$ is doubled?
+
+**Solution.** Replace $`\eta`$ in (18.15) by $`\varepsilon\eta`$. The recall is $`1/(1+e^{\kappa\varepsilon\eta}/9)=1/(1+e^{8\varepsilon}/9)`$, about $`0.802`$ at $`\varepsilon=0.1`$. A recall of one half requires $`e^{8\varepsilon}=9`$, so $`\varepsilon=\log9/8\approx0.275`$. Doubling $`\kappa`$ changes the exponent to $`16\varepsilon`$ and halves the fraction, to about $`0.137`$. The longer the training, the smaller the oversight that can be tolerated.
+
 <a id="chapter-18--references"></a>
 
 ## References
@@ -5127,9 +6752,12 @@ Use the four responses of Section 18.4. Monitor A flags each kind of hack with p
 9. Baker et al. *Monitoring Reasoning Models for Misbehavior and the Risks of Promoting Obfuscation*. arXiv:2503.11926v1, 14 March 2025, Sections 2.1 and 3.1–3.3. Recall of chain-of-thought monitoring, and concealment after the monitor enters the reward. [Versioned paper](https://arxiv.org/html/2503.11926v1).
 10. Mitrani Hadida et al. *Chain-of-thought obfuscation learned from output supervision can generalise to unseen tasks*. arXiv:2601.23086v2, 20 May 2026, Sections 3–4. How the chain of thought changes when only the output is penalized. [Versioned paper](https://arxiv.org/html/2601.23086v2).
 11. Wong, A., Engels, J., and Nanda, N. *Designing Effective Monitor-Based Interventions for Mitigating Reward Hacking During RL*. arXiv:2611.09828v1, 6 November 2026, Sections 3.2, 4, and 5 and Appendix J. Penalties, screening, and problem difficulty compared. [Versioned paper](https://arxiv.org/html/2611.09828v1).
-12. MacDiarmid et al. *Natural Emergent Misalignment from Reward Hacking in Production RL*. arXiv:2511.18397v1, 23 November 2025, Sections 2, 3.1, and 4.3. Spread of misbehavior after hacking, and classifier penalties. [Versioned paper](https://arxiv.org/html/2511.18397v1); [official article](https://www.anthropic.com/research/emergent-misalignment-reward-hacking).
+12. MacDiarmid et al. *Natural Emergent Misalignment from Reward Hacking in Production RL*. arXiv:2511.18397v1, 23 November 2025, Sections 1, 2, 3.1, 4.2, and 4.3. Spread of misbehavior after hacking, inoculation prompting, and classifier penalties. [Versioned paper](https://arxiv.org/html/2511.18397v1); [official article](https://www.anthropic.com/research/emergent-misalignment-reward-hacking).
+13. Carroll et al. *Investigating the consequences of accidentally grading CoT during RL*. OpenAI Alignment Research Blog, 7 May 2026. Scale of the accidental chain-of-thought grading, and the methods and limits of the review. [Official article](https://alignment.openai.com/accidental-cot-grading).
+14. NVIDIA. *Nemotron 3 Ultra: Open, Efficient Mixture-of-Experts Hybrid Mamba-Transformer Model for Agentic Reasoning*. arXiv:2606.15007v1, 2026, Section 3.3.2. Repository rewriting and runtime command filtering in software-engineering training. [Official technical report](https://arxiv.org/html/2606.15007v1).
+15. Emmons, S., Qi, R., MacDiarmid, M., and Hubinger, E. *An update on inoculation prompting*. Anthropic Alignment Blog, 21 December 2026. Effects of inoculation prompting at high and low hacking rates, and the reasons for removing the general prompt. [Official article](https://alignment.anthropic.com/training/removing-inoculation-prompting/).
 
-The numerical examples and the curriculum in this chapter are teaching constructions. Empirical claims in the source papers remain specific to their models, data, and compute settings.
+The numerical examples and the curriculum in this chapter are teaching constructions.
 
 ---
 
@@ -5143,13 +6771,17 @@ The numerical examples and the curriculum in this chapter are teaching construct
 
 # Chapter 19: Reinforcement Learning for Multi-Turn Tool-Using Agents
 
-> This chapter builds on Chapters 11, 13, 15, and 17, together with the original book's policy-gradient and actor-critic foundations [5]. We extend a single response to a sequence of model calls and environment interactions and ask three questions: how to define states and actions, how a final reward can train an earlier decision, and how to treat text returned by a tool. By the end of the chapter, the reader should be able to derive a multi-turn policy gradient from the trajectory probability and formulate a tool-use task whose objective can be checked by hand.
+![Figure 19.1: Where we are in this book](https://raw.githubusercontent.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/main/LLM-RL-Supplement/examples/figures/map-19-en.svg)
+
+**Figure 19.1** Where we are in this book.
+
+Chapter 18 examined why training stalls or goes astray. Up to that point, a task ended once the model had written a response and received its reward. Many tasks, however, require the model to query a tool first, look at the result, and only then decide what to do next. This chapter extends a single response to a sequence of model calls and environment interactions and asks three questions: how to define states and actions, how a final reward can train an earlier decision, and how to treat text returned by a tool. We first derive a multi-turn policy gradient from the trajectory probability and then verify it on a tool-use task that can be worked out by hand. Readers should be familiar with Chapters 11, 13, 15, and 17 and with the policy-gradient and actor-critic theory of the original book [5] before studying this chapter.
 
 <a id="chapter-19--191-motivating-example-choosing-an-action-before-answering"></a>
 
 ## 19.1 Motivating example: Choosing an action before answering
 
-In the preceding chapters, a model received an input $`x`$, generated a response $`y`$, and then received a reward. Consider a small change to our four-cell navigation task. The start is still $`(0,0)`$, the goal is still $`(1,1)`$, and the two candidate routes are still $`y_A=`$ `R D STOP` and $`y_B=`$ `D R STOP`. At the beginning of each episode, however, the environment blocks either $`(0,1)`$ or $`(1,0)`$, each with probability $`1/2`$. The model is initially unaware of the blocked cell.
+We begin with a minimal example, a small change to our four-cell navigation task. The start is still $`(0,0)`$, the goal is still $`(1,1)`$, and the two candidate routes are still $`y_A=`$ `R D STOP` and $`y_B=`$ `D R STOP`. At the beginning of each episode, however, the environment blocks either $`(0,1)`$ or $`(1,0)`$, each with probability $`1/2`$. The model is initially unaware of the blocked cell.
 
 A model that immediately selects a route can succeed with probability at most $`1/2`$. Alternatively, it can first call a query tool that reveals the blocked cell, then choose a route using the returned information. The query has a cost. We therefore need to evaluate the information obtained from a call together with its cost.
 
@@ -5283,9 +6915,27 @@ In storage, the whole interaction is usually one token sequence, so an action-lo
 
 **A loss mask differs from an attention mask.** The model must read the tool result to choose its next action. The loss mask removes only the loss term for “the policy generating the tool result”; the result still takes part in later computation, and losses on later actions still update the parameters that process this input.
 
-<a id="chapter-19--example-the-loss-mask-of-one-query-trajectory"></a>
+---
 
-### Example: The loss mask of one query trajectory
+**Optional: Letting the model predict tool outputs**
+
+A failed trajectory still contains genuine feedback from the commands that were run: which file does not exist, which step raised an error. Under the mask above, this text serves only as input and never as a learning target. Can it be put to use as well? ECHO adds a prediction loss alongside the policy-gradient loss [22]. Let $`\mathcal O`$ be the positions of tool output and $`x_t`$ the $`t`$-th token of the whole interaction. Then
+
+```math
+\mathcal L(\theta)=\mathcal L_{\mathrm{PG}}(\theta)
+-\frac{\lambda_{\mathrm{env}}}{|\mathcal O|}\sum_{t\in\mathcal O}
+\log\pi_\theta(x_t\mid x_{\lt t}).
+```
+
+Does this contradict the rule that tool results have mask zero? It does not. The mask governs the first term, where the policy gradient still sums over actions only. The second term is a separate likelihood term. Each token has a fixed coefficient, multiplied by neither a reward nor an advantage, and the term fits the model to the environment's conditional distribution: given the visible history and the command just executed, which observation will the environment return? If tool tokens were put into the first term by mistake, they would be multiplied by the advantage: whenever a task failed, the model would lower the probability of the true error message it had just read.
+
+How low the prediction loss can go depends on how regular the environment is. In the navigation task, each of the two cells is blocked with probability one half, so the negative log-probability of the whole query result cannot average less than $`\log2\approx0.693`$. That moving into a blocked cell raises an error, by contrast, is a fixed rule and can be learned. The two losses also share parameters, so a large $`\lambda_{\mathrm{env}}`$ competes with the policy update. The paper uses $`0.05`$; at $`0.2`$ some runs degenerate into commands whose outputs are easy to predict but useless. Format warnings added automatically by the surrounding program are also left out of the prediction, because such text is soon memorized and has nothing more to teach. On TerminalBench-2.0, the pass@1 rate of Qwen3-14B rises from 5.17% with GRPO alone to 10.79% [22].
+
+---
+
+<a id="chapter-19--example-191-the-loss-mask-of-one-query-trajectory"></a>
+
+### Example 19.1: The loss mask of one query trajectory
 
 The table lists one query trajectory by content fragment. Each row may represent several tokens, and every position must retain its origin.
 
@@ -5373,7 +7023,13 @@ Thus,
 \qquad\text{(19.10)}
 ```
 
-This is the multi-turn **reward-to-go** form. A query cost affects the decision to query. Once the query has been made, that past cost need not be included in the random weight used to train the subsequent answer.
+We state the result as a theorem.
+
+**Theorem 19.1 (Multi-turn policy gradient).** Suppose that the number of turns, the number of tokens per turn, and the context length have finite limits and that rewards are bounded. Suppose also that the policy is differentiable in $`\theta`$ and gives every action positive probability, and that the initial distribution $`p_0`$, the environment's transition and reward kernel $`P`$, and the context rule $`C`$ do not depend on $`\theta`$. If trajectories are sampled from $`\pi_\theta`$, then the gradient of the objective (19.6) is given by (19.10), where $`G_j`$ is the return defined in (19.8).
+
+The proof is the derivation above. Under these conditions there are only finitely many contexts and actions, and rewards are bounded, so differentiation and expectation can be interchanged. Taking the logarithm of the trajectory probability turns the product into a sum. The $`p_0`$ and $`P`$ terms do not contain $`\theta`$, so their derivatives vanish, and (19.9) then removes the past rewards. The environment's probabilities determine which trajectories we collect, yet they do not appear in the gradient formula. Training therefore does not require knowledge of $`P`$; it is enough to interact with the environment and collect trajectories.
+
+Equation (19.10) is the multi-turn **reward-to-go** form, which counts only the return from the current turn onward. A query cost affects the decision to query. Once the query has been made, that past cost need not be included in the random weight used to train the subsequent answer.
 
 We can also subtract a baseline that depends only on information available before the current decision:
 
@@ -5386,7 +7042,7 @@ We can also subtract a baseline that depends only on information available befor
 
 For example, $`b`$ can be a value prediction $`V_\phi(h_j)`$ held fixed during the policy update. If only $`c_j`$ is available, $`b(c_j)`$ still preserves this expectation: it is determined before $`u_j`$ is sampled. Using $`V_\phi(c_j)`$ for TD bootstrapping asks for more. The context must contain enough information for the relevant Bellman relationship to hold. A baseline only has to be independent of the action, whereas a state for value learning has to be informative enough; these are distinct requirements.
 
-The baseline's training data also matter. For the exact cancellation argument, its parameters can be frozen before collecting the episodes, or fitted using independent data. Fitting a baseline to the same sampled return can make its value depend statistically on that action even when its input is only $`h_j`$. An extreme case is a one-step task with a single sample: a baseline that fits the observed return exactly gives $`b(h_1)=R`$ and a zero sampled advantage on every run, although the true reward gradient may be nonzero. Applying stop-gradient to this fitted value does not remove that statistical dependence. One valid order is to freeze the baseline before sampling, update the policy, and only then fit the baseline for subsequent data.
+The baseline's training data also matter. For the exact cancellation argument, its parameters can be frozen before collecting the episodes, or fitted using independent data. Fitting a baseline to the same sampled return can make its value depend statistically on the sampled actions, through the training data, even when its input is only $`h_j`$. An extreme case is a one-step task with a single sample: a baseline that fits the observed return exactly gives $`b(h_1)=R`$ and a zero sampled advantage on every run, although the true reward gradient may be nonzero. Applying stop-gradient to this fitted value does not remove that statistical dependence. One valid order is to freeze the baseline before sampling, update the policy, and only then fit the baseline for subsequent data.
 
 ---
 
@@ -5401,7 +7057,7 @@ If the objective is instead $`J=\mathbb E[\sum_j\gamma^{j-1}r_j]`$, its gradient
 \qquad G_j^\gamma=\sum_{k=j}^{M}\gamma^{k-j}r_k.
 ```
 
-The outer $`\gamma^{j-1}`$ comes from discounting this objective from the initial state; omitting it should be stated explicitly.
+The outer $`\gamma^{j-1}`$ comes from discounting this objective from the initial state; if it is omitted, this should be stated.
 
 Discounting once per model call, once per token, and once per unit of elapsed time defines three different objectives. If a macro-action lasts $`n_j`$ primitive time steps, a semi-Markov formulation discounts the next decision by $`\gamma^{n_j}`$. Rewards accumulated during that action must use the same time scale [7]. For example, primitive rewards $`r_{j,0},\ldots,r_{j,n_j-1}`$ contribute $`\sum_{\ell=0}^{n_j-1}\gamma^\ell r_{j,\ell}`$ before the continuation value is added. Dividing a loss by its token count is a separate weighting rule, different from temporal discounting.
 
@@ -5452,7 +7108,11 @@ Similarly,
 \qquad\text{(19.14)}
 ```
 
-The first derivative trains the query decision; the second trains the use of the returned information. Improving $`q`$ makes querying more valuable, so these abilities should be learned jointly. If $`q\lt0.6`$, querying currently has lower net value than answering immediately, and the derivative with respect to $`\alpha`$ becomes negative.
+The first derivative trains the query decision; the second trains the use of the returned information. Improving $`q`$ makes querying more valuable, so these abilities should be learned jointly. If $`q\lt0.6`$, querying currently has lower net value than answering immediately, and the derivative with respect to $`\alpha`$ becomes negative. Figure 19.2 shows the cases of three values of $`q`$.
+
+![Figure 19.2: Expected return against the query probability](https://raw.githubusercontent.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/main/LLM-RL-Supplement/examples/figures/query-value-en.svg)
+
+**Figure 19.2** Expected return $`J`$ against the query probability $`p`$, with $`c=0.1`$. The value of $`q`$ sets the direction of the line; the dot is $`J(0.4,0.8)=0.58`$ from the calculation above.
 
 <a id="chapter-19--1952-obtaining-the-same-answer-from-trajectory-gradients"></a>
 
@@ -5542,6 +7202,58 @@ When these advantages are passed to PPO, the action granularity must be specifie
 
 Clipping each $`\rho_{j,t}`$ separately and clipping (19.17) give different surrogate objectives. A shared turn-level advantage does not make the objectives equal. Token-level clipping is often convenient for long outputs. The complete-turn ratio corresponds to the macro-action probability but contains a potentially variable long product. The selected granularity is part of the algorithm definition.
 
+<a id="chapter-19--1961-step-level-credit-how-to-score-each-turn-separately"></a>
+
+### 19.6.1 Step-level credit: How to score each turn separately
+
+TD residuals and GAE can give each turn its own advantage, provided that a value model is available. The group-relative methods of Chapter 15 need no value model; they compare $`K`$ trajectories of the same task with one another. Carried over to multi-turn tasks, they see only one total reward per trajectory, so all its turns share one coefficient. Superfluous actions in a successful trajectory are rewarded along with the rest, and correct queries in a failed one are penalized along with the rest. Without a critic, can we still tell which turn deserves the credit? Three approaches follow.
+
+**Compare different actions in the same state.** Trajectories of one task start from the same point and often pass through the same states later on. GiGPO collects the moments that share a state into an additional group and compares subsequent returns only within that group [12]. Let $`g_{i,j}`$ label the state before turn $`j`$ of trajectory $`i`$, including the position and the information found so far, and let $`\mathcal S_{i,j}`$ be the set of all $`(k,l)`$ with $`g_{k,l}=g_{i,j}`$. The step-level coefficient is
+
+```math
+\widehat A^{\mathrm{step}}_{i,j}=G_{i,j}
+-\frac{1}{|\mathcal S_{i,j}|}\sum_{(k,l)\in\mathcal S_{i,j}}G_{k,l}.
+\qquad\text{(19.18)}
+```
+
+Let us work it out on the navigation task. Suppose that $`(0,1)`$ is blocked in this instance, the query cost is still $`0.1`$, and four trajectories are sampled. We subtract the mean but do not divide by the standard deviation. The group mean of the whole-trajectory returns is $`(0.9+0.9+1+0)/4=0.7`$.
+
+| Trajectory | Total reward | Whole-return group: turn 1 | Whole-return group: turn 2 | Same-state group: turn 1 | Same-state group: turn 2 |
+|---|---:|---:|---:|---:|---:|
+| 1: Query, then a correct move | 0.9 | 0.2 | 0.2 | 0.2 | 0 |
+| 2: Query, then a correct move | 0.9 | 0.2 | 0.2 | 0.2 | 0 |
+| 3: Move directly, correct | 1 | 0.3 | none | 0.3 | none |
+| 4: Move directly, wrong | 0 | $`-0.7`$ | none | $`-0.7`$ | none |
+
+At turn 1, all four trajectories are at the start, and the return from there is the total reward. Both methods therefore give the query a coefficient of $`0.2`$. The difference lies in turn 2. The two trajectories that queried both have a subsequent return of $`1`$, the group mean is also $`1`$, and the move gets coefficient zero: every trajectory that reached this state went on to move correctly, so comparing them reveals nothing to improve in the move. The whole-return method still gives the move $`0.2`$, because its baseline of $`0.7`$ mixes in trajectories 3 and 4, which guessed without querying and say nothing about how to move after a query. The same-state group credits the success to the query.
+
+The method depends on identifying states correctly. The agent stands at the start both before and after the query. If we grouped by position alone, the six moments would form one group with mean $`0.8`$; the query would get $`0.1`$ and the move would again get $`0.2`$, so the benefit of the information would be credited to the move.
+
+There are two further limitations. The group mean in (19.18) includes the member's own return. As in Section 15.4.1, when the $`n`$ moments in a group come from different trajectories, this shrinks the expected coefficient by a factor of $`(n-1)/n`$. If one trajectory returns to the same state, the later return is affected by the earlier action, and the argument no longer holds. Moreover, a state that occurs only once always has a step-level coefficient of zero. GiGPO therefore adds the whole-return coefficient and the step-level coefficient, with weight one on the latter [12]; in our example the query gets $`0.4`$ and the move $`0.2`$. On ALFWorld, Qwen2.5-1.5B-Instruct reaches a success rate of 72.8% after GRPO training, and GiGPO is 13.3 percentage points higher [12]. In search-based question answering, states are texts that rarely repeat word for word, so the paper groups states whose similarity exceeds $`0.9`$.
+
+**Weight each turn with a teacher that has seen the answer.** When states do not repeat, another signal is needed. Let $`y^\star`$ be the verified answer, here the correct route. PBSD shows $`y^\star`$ to the same model and recomputes the probability of every turn the student wrote [13]:
+
+```math
+\begin{aligned}
+s_j&=\log\pi_\theta(u_j\mid c_j,y^\star)-\log\pi_\theta(u_j\mid c_j),\\
+w_j&=1+\mathrm{sign}(\widehat A)\,
+\mathrm{clip}\bigl(\tanh(s_j/\nu),-\omega,\omega\bigr).
+\end{aligned}
+\qquad\text{(19.19)}
+```
+
+Here $`\widehat A`$ is the group-relative advantage of the whole trajectory, and turn $`j`$ is trained with coefficient $`w_j\widehat A`$, where $`w_j`$ is treated as a constant and passes no gradient. The score $`s_j`$ is the log-likelihood ratio of Section 21.4.5: if the model's conditional probabilities are mutually consistent, it equals the log ratio of the answer's probability after this turn to its probability before. With $`0\lt\omega\lt1`$ the weights are always positive, so the final reward still decides whether a turn is reinforced or suppressed, and $`s_j`$ only adjusts by how much. In a successful trajectory, turns with $`s_j\gt0`$ receive somewhat more; in a failed one, turns with $`s_j\gt0`$ are penalized somewhat less.
+
+This teacher has a bias of its own. The paper uses $`\nu=\omega=0.1`$; an $`s_j`$ very close to zero is regarded as noise, and its weight is simply one. Suppose the student queries with probability $`0.4`$ and moves correctly after a query with probability $`0.8`$. The teacher already knows the correct route, so its query probability falls to $`0.1`$ and its probability of a correct move rises to $`0.95`$. For trajectory 1, the query has $`s_1=\log(0.1/0.4)\approx-1.386`$ and $`w_1=0.9`$. The move has $`s_2=\log(0.95/0.8)\approx0.172`$ and $`\tanh(1.72)\approx0.94`$, which is clipped to $`0.1`$, so $`w_2=1.1`$. The query's coefficient drops from $`0.2`$ to $`0.18`$, and the move's rises to $`0.22`$. A teacher that knows the answer has no need to query, so it undervalues actions that gather information; Example 21.4 runs into the same problem. Keeping the weights between $`0.9`$ and $`1.1`$ limits the effect of this bias. The paper trains a 30B mixture-of-experts search agent; on 300 BrowseComp questions, accuracy rises from 32.33% with GRPO to 35.83% [13].
+
+**Insert a hint at the turn that went wrong.** Sometimes the faulty turn is plain to see, for example a call to a tool that does not exist. A trajectory may run to hundreds of thousands of tokens, and a final reward can hardly locate this one mistake. In training Composer 2.5, Cursor inserts a short hint into the context of that turn, such as a list of the available tools. The model's output distribution given the hint serves as the teacher, the policy without the hint is the student, and a KL loss pulls the student toward the teacher [14]. This loss applies to that turn only, and the RL objective on the whole trajectory is kept. It is again the self-distillation of Section 21.4.5, with the hint as the extra information and a single turn as the scope.
+
+| Approach | Source of the signal | What it needs | Main limitation |
+|---|---|---|---|
+| Same-state groups | Returns of other actions in the same state | States that repeat and can be recognized | No signal for a state seen only once |
+| Weights from a teacher that has seen the answer | Likelihood ratio of teacher to student | A verified answer | Undervalues queries and other information gathering |
+| A hint at the faulty turn | Output distribution of the model given the hint | Finding the faulty turn and writing the hint | Covers only errors already identified |
+
 <a id="chapter-19--197-algorithm-a-multi-turn-reinforce-baseline"></a>
 
 ## 19.7 Algorithm: A multi-turn REINFORCE baseline
@@ -5587,7 +7299,7 @@ The algorithm averages over episodes and sums within an episode. Dividing each e
 
 ## 19.8 Implementation choices that change the learning problem
 
-Some choices look like engineering details but actually change the objective or the scope of the policy. Four common cases follow.
+Some choices look like engineering details but actually change the objective or the scope of the policy. Six common cases follow.
 
 <a id="chapter-19--1981-a-successful-call-and-a-successful-task-have-different-rewards"></a>
 
@@ -5629,7 +7341,103 @@ Actual training provides an example: MiniMax M2.5 includes context management in
 
 When one model acts as planner, executor, and checker, role identifiers can be included in the contexts, and all its trainable decisions contribute score terms. If only the executor is optimized, the other roles should be held fixed or their changes between collection and updating must be modeled explicitly.
 
-With several simultaneously trained models, each faces other policies that may change. Treating those policies as an unchanged environment misses this nonstationarity. A concrete method needs a joint objective and an update schedule. Kimi K2.5's PARL uses a simpler setting: it freezes the subagents and trains only the orchestrator [8]. Section 19.9 shows what this does to the gradient.
+With several simultaneously trained models, each faces other policies that may change. Treating those policies as an unchanged environment misses this nonstationarity. A concrete method needs a joint objective and an update schedule. Kimi K2.5's PARL uses a simpler setting: it freezes the subagents and trains only the orchestrator [8]. Section 19.9 shows what this does to the gradient. When both sides are trained and share one set of parameters, we have self-play.
+
+**Self-play: The opponent is the model itself.** Tasks such as board games and negotiation have no reference answer. The reward comes from winning or losing, so training needs an opponent first. Would a fixed opponent do? Once the model finds a weakness, it can win with the same move every time, and further training teaches it nothing new. In self-play, one set of parameters plays both sides, distinguished by role identifiers, so that the opponent grows stronger as the model does. But whatever one side gains the other side loses, and the two scores always add up to zero. In which direction does such training move?
+
+If we let the model block the cells as well, we obtain an example that can be worked out by hand. A walker chooses a route, and a blocker chooses one middle cell to block. They decide at the same time, and neither sees the other's choice. If the route is open, the walker scores $`1`$ and the blocker $`-1`$; if it is blocked, the scores are reversed. Let $`p=\sigma(\alpha)`$ be the probability that the walker chooses $`y_A`$, which passes through $`(0,1)`$, and let $`q=\sigma(\xi)`$ be the probability that the blocker blocks $`(0,1)`$. The route is blocked with probability $`pq+(1-p)(1-q)`$, so the expected score of the walker is
+
+```math
+U(p,q)=1-2\bigl[pq+(1-p)(1-q)\bigr]=-(2p-1)(2q-1),
+```
+
+and that of the blocker is $`-U(p,q)`$. With $`p=0.6`$ and $`q=0.8`$, the walker gets $`-0.12`$ and the blocker $`0.12`$, which add up to zero. The sum is zero for any other $`p,q`$ as well. If we plot only the total score of the current policy against itself, the learning curve is a horizontal line.
+
+Is the gradient zero too? The total score is always zero because a change in the parameters changes both sides at once. The policy gradient asks a different question: if the opponent stays put and only I change a little, how does my score change? Section 15.4.3 used the same idea for pairwise comparison within a group. Let $`J(\theta;\theta')`$ be the score of $`\theta`$ against a frozen opponent $`\theta'`$, summed over playing each role once. With the opponent frozen, its actions belong to the environment $`P`$, and each role satisfies the conditions of Theorem 19.1. Differentiating first and then setting $`\theta'=\theta`$ gives
+
+```math
+\nabla_\theta J(\theta;\theta')\Big|_{\theta'=\theta}
+=\mathbb E_{\tau\sim p_\theta}\left[
+\sum_{w\in\lbrace0,1\rbrace}R_w(\tau)
+\sum_{j\in\mathcal T_w}\nabla_\theta\log\pi_\theta(u_j\mid c_j)\right],
+\qquad R_1=-R_0.
+\qquad\text{(19.20)}
+```
+
+Here $`w`$ is a role and $`\mathcal T_w`$ is the set of turns in which it acts. Each action is multiplied by the score of its own side. The gradient would vanish identically only if every action were multiplied by the total score $`R_0+R_1`$. In the example,
+
+```math
+\begin{aligned}
+g_\alpha&=p(1-p)\frac{\partial U}{\partial p}=-2p(1-p)(2q-1)=-2(0.24)(0.6)=-0.288,\\
+g_\xi&=-q(1-q)\frac{\partial U}{\partial q}=2q(1-q)(2p-1)=2(0.16)(0.2)=0.064.
+\end{aligned}
+```
+
+The blocker usually blocks $`(0,1)`$, so the walker should take $`y_A`$ less often. The walker takes $`y_A`$ slightly more often than not, so the blocker should block $`(0,1)`$ even more. Both directions are clear; the total score simply does not show them.
+
+Baselines must be kept separately for each role as well. The two roles average $`-0.12`$ and $`0.12`$, so a shared baseline can only be zero, which amounts to having none. This is why SPIRAL maintains a moving-average baseline for each role in each game [24].
+
+**Why can training go in circles?** Follow the gradient above. The walker takes $`y_A`$ less and less often until $`p\lt0.5`$. The blocker then turns to $`(1,0)`$ until $`q\lt0.5`$. The walker now goes back to $`y_A`$, and the blocker follows it again. At the equilibrium of this game, both sides choose at random with equal probabilities, but the policy only circles around it. For vanishing step size, we can prove that it does not approach the equilibrium. Since $`\dot p=p(1-p)g_\alpha`$ and $`\dot q=q(1-q)g_\xi`$,
+
+```math
+\frac{\mathrm d}{\mathrm dt}\left[\frac1{p(1-p)}+\frac1{q(1-q)}\right]
+=-2(2p-1)(2q-1)+2(2q-1)(2p-1)=0.
+```
+
+The quantity in brackets attains its minimum $`8`$ only at the equilibrium. Its current value is about $`10.42`$ and stays there, so the policy never arrives. With a finite step size, the circle even widens: after $`400`$ steps of size $`1`$, the quantity has risen to about $`77`$.
+
+Training each round more thoroughly does not solve the problem either. Suppose that in each round we freeze the opponent and train until we reach the KL-regularized best response, with the uniform distribution as the reference policy. By Theorem 12.1,
+
+```math
+p_{\mathrm{new}}=\sigma\left(-\frac{2(2q-1)}{\beta}\right),\qquad
+q_{\mathrm{new}}=\sigma\left(\frac{2(2p-1)}{\beta}\right).
+```
+
+When $`\beta`$ is small, each side keeps responding to what the other did in the previous round, and one circle takes four rounds. The three responses in Appendix F.3.3 cycle in the same way. The remedy there was to pull the policy back a little toward the reference at every step. Here we look at another remedy: changing the opponent.
+
+**Playing against past versions.** The policy goes in circles because it responds only to the latest opponent and forgets how to deal with earlier ones. So keep the old checkpoints and draw opponents from them. The simplest rule is to draw uniformly, in which case $`p`$ and $`q`$ respond to the averages $`\bar q`$ and $`\bar p`$ of the other side's past probabilities. Take $`\beta=0.5`$ and start both procedures from $`(0.6,0.8)`$:
+
+| Round | Responding to the previous round: $`(p,q)`$ | Responding to the historical average: $`(p,q)`$ |
+|---:|---|---|
+| 1 | $`(0.083,0.690)`$ | $`(0.083,0.690)`$ |
+| 2 | $`(0.179,0.034)`$ | $`(0.123,0.220)`$ |
+| 3 | $`(0.976,0.071)`$ | $`(0.364,0.136)`$ |
+| 4 | $`(0.969,0.978)`$ | $`(0.577,0.160)`$ |
+| 5 | $`(0.021,0.977)`$ | $`(0.688,0.231)`$ |
+| 100 | $`(0.979,0.979)`$ | $`(0.507,0.475)`$ |
+| 101 | $`(0.021,0.979)`$ | $`(0.507,0.475)`$ |
+| 1000 | $`(0.979,0.979)`$ | $`(0.497,0.500)`$ |
+
+The left column keeps cycling through four corners, while the right column settles near the equilibrium after a few turns. The actions of a past opponent are generated by frozen old parameters. They belong to the environment and have mask zero, and only the side played by the current parameters contributes a gradient. Note also that this remedy requires each round to train the policy close to the best response. If each round takes only one small gradient step, averaging over history merely delays the signal, and in this example the circles widen faster.
+
+---
+
+**Optional: Why responding to the historical average converges**
+
+Let $`x=2\bar p-1`$ and $`y=2\bar q-1`$. Since $`2\sigma(z)-1=\tanh(z/2)`$, adding the $`k`$-th policy to the average gives
+
+```math
+x_k=x_{k-1}+\frac{-\tanh(y_{k-1}/\beta)-x_{k-1}}{k},\qquad
+y_k=y_{k-1}+\frac{\tanh(x_{k-1}/\beta)-y_{k-1}}{k}.
+```
+
+Take $`V(x,y)=\log\cosh(x/\beta)+\log\cosh(y/\beta)`$, which is zero at the origin and positive everywhere else. Its first-order change in one round, multiplied by $`\beta k`$, equals
+
+```math
+\begin{aligned}
+&\tanh\frac x\beta\left(-\tanh\frac y\beta-x\right)
++\tanh\frac y\beta\left(\tanh\frac x\beta-y\right)\\
+&\quad=-x\tanh\frac x\beta-y\tanh\frac y\beta\le0.
+\end{aligned}
+```
+
+The two cross terms, which make the policy circle, cancel exactly. What remains can only decrease $`V`$, and it is zero only at the origin. The higher-order change is at most a constant times $`1/k^2`$ and has a finite sum, whereas $`\sum_k1/k`$ is infinite. Hence $`V`$ cannot settle at a positive value and must tend to zero. Therefore $`\bar p,\bar q\to1/2`$, and the policies $`p,q`$ computed from them also tend to $`1/2`$.
+
+Responding only to the previous round involves no averaging, and the recursion becomes $`x\leftarrow-\tanh(y/\beta)`$, $`y\leftarrow\tanh(x/\beta)`$. When $`\beta\lt1`$, small deviations from the origin are amplified until they reach the amplitude satisfying $`a=\tanh(a/\beta)`$. For $`\beta=0.5`$ this gives $`a\approx0.958`$, which corresponds to the probability $`0.979`$ in the table.
+
+---
+
+Playing against the latest version and playing against past versions can also be combined. Most games use the latest parameters, which provides an opponent of equal strength, and a few use old parameters to prevent forgetting. OpenAI Five uses a ratio of 80 to 20 and draws past opponents by difficulty, so that those that are often beaten appear less [25]. SPIRAL always lets the two roles share the current parameters. It trains Qwen3-4B-Base on three games, tic-tac-toe, Kuhn poker, and a simple negotiation game, and the average over eight reasoning benchmarks rises from 34.0% to 44.5%. At steps 16, 128, and 384 of training, its win rate against its own version from 16 steps earlier is 52.3%, 51.7%, and 50.9% [24]. A win rate that stays near one half does not reveal whether the model has improved, so progress must be measured separately with fixed opponents or held-out tasks.
 
 ---
 
@@ -5639,9 +7447,138 @@ If $`K`$ complete trajectories are sampled independently for the same initial ta
 
 Different turns within one trajectory are generally dependent. Later rewards can be consequences of earlier actions. Using those rewards directly as a baseline for an earlier action may make the baseline action-dependent, invalidating the zero-expectation argument.
 
-A common task also does not imply a common decision state. The answer stage after successful retrieval has less uncertainty than the query stage. A task-level baseline is possible, but it discards this conditional information, and group normalization differs from an accurate state-value estimate.
+A common task also does not imply a common decision state. The answer stage after successful retrieval has less uncertainty than the query stage. A task-level baseline is possible, but it discards this conditional information, part of which the same-state groups of Section 19.6.1 recover. Group normalization also differs from an accurate state-value estimate.
 
 ---
+
+<a id="chapter-19--1985-training-under-context-compaction"></a>
+
+### 19.8.5 Training under context compaction
+
+In a longer task, the complete history no longer fits in the context window. A common remedy is to have the model summarize the earlier history when the window is nearly full and then continue from the task description plus the summary, usually with the last few turns kept verbatim. As Section 19.8.3 explained, a summary generated by the model being trained is an action of the policy. How should such a trajectory be trained?
+
+**One trajectory becomes several segments.** Suppose the navigation agent queries, writes a summary, and gives the route after compaction. Training must reproduce the actual input of every call, so this trajectory is stored as two segments:
+
+| Segment | Input only (mask 0) | Model actions (mask 1) |
+|---|---|---|
+| 1 | Task description, query result, instruction to summarize | `QUERY`, summary “upper cell blocked” |
+| 2 | Task description, summary “upper cell blocked” | `D R STOP` |
+
+Once the summary counts as an action, $`C`$ is still a fixed rule: take the task description and the most recent summary. The form of (19.4) is unchanged, and Theorem 19.1 applies as before. The same summary appears twice. At the end of segment 1 it is an action and enters the loss; at the beginning of segment 2 it is input and does not enter again. If the summary in segment 1 were masked as well, the final outcome could no longer teach the model what a summary should contain.
+
+**Grouping by segment double-counts rewards.** Trajectories are compacted different numbers of times, so they have different numbers of segments. Suppose two trajectories are sampled for one task: A succeeds and has three segments, B fails and has only one. If every segment is treated as a sample carrying its trajectory's reward, the group contains four rewards $`1,1,1,0`$ with mean $`3/4`$. Each segment of A gets $`1/4`$, and B gets $`-3/4`$. Yet there are only two trajectories. The mean should be $`1/2`$, giving $`1/2`$ to each segment of A and $`-1/2`$ to B. The reward of A has been counted three times in the mean. The number of segments also depends on how much the model itself writes, so a baseline computed this way changes with the current action, and the zero-expectation argument in (19.9) no longer applies. If the loss is then averaged over segments, trajectories with more compactions gain extra weight as well.
+
+The group mean should therefore be computed over trajectories. The loss should sum over all action tokens and divide by the total number of action tokens in the batch, which does not depend on the number of segments; the loss of CompactionRL is normalized in this way [15]. Two difficulties remain after this correction. Segments start from different summaries and face different remaining difficulty, but a coefficient computed per trajectory gives them all the same number. In addition, group-relative methods must wait for the slowest trajectory in the group. Compaction spreads out the completion times, and in asynchronous training a longer wait means staler data. CompactionRL therefore uses a critic: it samples one trajectory per prompt, and a value model supplies the advantages from the compacted context [15].
+
+**Carry the advantage across segment boundaries.** With segments stored separately, how is GAE joined up again? Let segment $`s`$ contain $`n_s`$ actions, and let $`c_{s,i}`$ be the context of its $`i`$-th action. Within a segment, (19.16) applies unchanged. In every segment but the last, the final action is the summary, and the state that follows it is the beginning of the next segment. Hence
+
+```math
+\begin{aligned}
+\delta_{s,n_s}&=r_{s,n_s}+\gamma V_\phi(c_{s+1,1})-V_\phi(c_{s,n_s}),\\
+\widehat A_{s,n_s}&=\delta_{s,n_s}+\gamma\lambda\widehat A_{s+1,1}.
+\end{aligned}
+\qquad\text{(19.21)}
+```
+
+Only the end of the last segment is a true termination, where the subsequent value and advantage are zero. This is simply (19.16) for the uncut trajectory; the only difference is that, at the end of a segment, $`V`$ and $`\widehat A`$ must be read from the beginning of the next one.
+
+Compute it by hand for the two segments above. Let $`\gamma=1`$ and $`\lambda=0.5`$. The rewards of the query, the summary, and the route are $`-0.1`$, $`0`$, and $`1`$, and the value predictions before these three actions are $`0.6`$, $`0.7`$, and $`0.8`$. Working backwards,
+
+```math
+\begin{aligned}
+\delta_{2,1}&=1-0.8=0.2,&\widehat A_{2,1}&=0.2,\\
+\delta_{1,2}&=0+0.8-0.7=0.1,&\widehat A_{1,2}&=0.1+0.5(0.2)=0.2,\\
+\delta_{1,1}&=-0.1+0.7-0.6=0,&\widehat A_{1,1}&=0+0.5(0.2)=0.1.
+\end{aligned}
+```
+
+What happens if each segment is computed on its own? Compare four methods:
+
+| Method | Query | Summary | Route |
+|---|---:|---:|---:|
+| Cross-segment recursion, (19.21) | 0.1 | 0.2 | 0.2 |
+| Segment end treated as termination with zero reward | $`-0.35`$ | $`-0.7`$ | 0.2 |
+| Final reward placed at the end of every segment | 0.15 | 0.3 | 0.2 |
+| Previous row discounted by the number of later actions, (19.22) | 0.075 | 0.15 | 0.2 |
+
+The second row penalizes the query and the summary of a successful trajectory. The third row has the right signs, but the actions of segment 1 appear closer to the end than they are, and their credit is inflated. The first row is the correct recursion, but a later segment must be finished before an earlier one can be computed, so the segments cannot be processed in parallel. CompactionRL uses the approximation in the fourth row. It places the final reward at the end of every segment, computes $`A^{\mathrm{loc}}`$ within the segment, and multiplies by a discount [15]:
+
+```math
+\widehat A_{s,i}\approx(\gamma\lambda)^{N_{\gt s}}A^{\mathrm{loc}}_{s,i},
+\qquad N_{\gt s}=\sum_{s'\gt s}n_{s'}.
+\qquad\text{(19.22)}
+```
+
+Here $`N_{\gt s}`$ is the number of actions after segment $`s`$. The paper counts tokens and treats the summary as a segment of its own. The final reward then has the same coefficient as in full GAE. For the query, for example, it is $`0.5\times0.5=0.25`$. The coefficients of intermediate rewards and value terms differ, so the fourth row is only close to the first.
+
+The paper's experiments use GLM-4.5-Air after SFT, with an 80k window, evaluated on a 200-task subset of SWE-bench Verified with compaction allowed. The solve rate is 59.8% before RL and 66.4% after CompactionRL. Several comparisons come out lower: 64.5% when the summary is not trained, 63.0% without the cross-segment discount, and 61.8% with a GRPO-style variant in which all segments share the coefficient of the whole trajectory. The RL pipeline of GLM-5.2 also uses this method [15].
+
+<a id="chapter-19--1986-training-an-external-memory"></a>
+
+### 19.8.6 Training an external memory
+
+The compaction of Section 19.8.5 is a remedy applied only when the window is nearly full. If we know from the start that the material far exceeds the window, for example when a question must be answered after reading a document of several million tokens, there is another way. Cut the document into $`K`$ chunks and read one chunk at a time. After each chunk, write what matters into a memory of fixed size, and carry that memory into the next chunk. The original text is not kept, while the memory is passed along outside the model's parameters and its conversation history, hence the name external memory. Both a memory and a summary are text written by the model itself. What is the difference?
+
+| | Context compaction (Section 19.8.5) | Fixed-size memory |
+|---|---|---|
+| When it is written | When the window is nearly full | After every chunk |
+| What is visible while writing | The complete history since the last compaction | The old memory and the current chunk |
+| What remains afterwards | The summary, usually with the last few turns verbatim | Only the new memory; the old one is overwritten |
+| How many times | Depends on how much the model itself writes | Determined by the length of the document |
+| Input length of each call | Grows, then shrinks after compaction | Constant |
+
+The last row shows the benefit: the window has a fixed size, and the total computation grows only linearly with the length of the document. The second row shows the price: when the memory is written, the later text has not been read, and the model does not know what will turn out to be useful.
+
+**Writing it as an MDP.** Given a question $`x`$ and the chunks $`e^1,\ldots,e^K`$ of the document, let $`m_k`$ be the memory after chunk $`k`$, with $`m_0`$ empty. The state when reading chunk $`k`$ is the old memory together with the current chunk, $`(m_{k-1},e^k)`$; the chunk index $`k`$ is also kept in the state. The action is to write a new memory $`m_k`$ no longer than a given limit. The environment then discards chunk $`k`$ and the old memory and supplies the next chunk, so the state becomes $`(m_k,e^{k+1})`$. For a given document, the next state depends only on the current chunk index and the memory just written, so the Markov property holds. After the last chunk, the model sees only the question and $`m_K`$, writes an answer $`y`$, and receives the reward $`R`$. There is no reward in between. This is an episode with $`K+1`$ actions, and Theorem 19.1 gives
+
+```math
+\nabla_\theta J=\mathbb E\left[(R-b)\left(
+\sum_{k=1}^{K}\nabla_\theta\log\pi_\theta(m_k\mid x,m_{k-1},e^k)
++\nabla_\theta\log\pi_\theta(y\mid x,m_K)\right)\right].
+\qquad\text{(19.23)}
+```
+
+The same memory is an action in call $`k`$, with mask one, and an input in call $`k+1`$, with mask zero, just like a summary.
+
+**Why can a bad memory not be repaired later?** Once the first memory is written, chunk 1 can influence everything that follows only through $`m_1`$. Suppose two documents differ only in chunk 1 and the model writes the same $`m_1`$ for both. From chunk 2 onwards its inputs are identical, and so are the probabilities of all its answers. However good the later policy is, it cannot answer both documents correctly. A navigation agent that forgets the query result can spend another $`0.1`$ and query again; here chunk 1 does not come back.
+
+Consider a document with only two chunks. Chunk 1 says that the upper cell is blocked, among a few irrelevant descriptions. Only chunk 2 gives the start, the goal, and the rules of movement and asks for a route. While reading chunk 1, the model does not know that a route will be needed. With probability $`p=\sigma(\alpha)`$ it records the blocked cell; otherwise it records only other things. When it rewrites the memory after chunk 2, a recorded blocked cell is retained with probability $`\rho=\sigma(\zeta)`$. In the final answer, the model goes right if the memory contains the blocked cell and can only guess otherwise, succeeding half the time. Let $`p=0.4`$ and $`\rho=0.9`$. The success probabilities are
+
+| Memory after chunk 1 | Subsequent success probability |
+|---|---:|
+| Records the blocked cell | $`0.9+0.1\times0.5=0.95`$ |
+| Does not record it | 0.5 |
+| Records the other cell | $`0.1\times0.5=0.05`$ |
+
+A wrong record is worse than none. When the memory says “lower cell blocked”, the model cannot tell whether this was copied wrongly or stood in the original text. The more faithfully it keeps and uses its memory, the more surely it fails. Only if the rewrite after chunk 2 happens to drop the wrong record does it have an even chance of guessing right.
+
+Now compute the return and the gradient. When the model can only record or not record the cell,
+
+```math
+J=p\,\frac{1+\rho}{2}+(1-p)\frac12=\frac12+\frac{p\rho}{2}=0.68.
+```
+
+We verify the derivative with respect to $`\alpha`$ from the trajectories. The probability of recording and then answering correctly is $`0.4\times0.95=0.38`$, and that of not recording but guessing correctly is $`0.6\times0.5=0.3`$. Trajectories with a wrong answer have zero return. The scores of recording and not recording are $`1-p=0.6`$ and $`-p=-0.4`$, so
+
+```math
+\frac{\partial J}{\partial\alpha}=0.38(0.6)+0.3(-0.4)=0.108
+=p(1-p)\frac{\rho}{2},\qquad
+\frac{\partial J}{\partial\zeta}=p\rho(1-\rho)\frac12=0.018.
+```
+
+There is no reward while chunk 1 is being read, yet recording receives a positive gradient, because it raises the later success probability from $`0.5`$ to $`0.95`$. After subtracting the baseline $`0.68`$, recording has an average advantage of $`0.27`$ and not recording one of $`-0.18`$. A single trajectory can mislead. A lucky guess without a record also has return one and also reinforces not recording. Only an average over many trajectories separates the two.
+
+With more chunks, this difficulty multiplies. Suppose the blocked cell appears in chunk 1 and every later rewrite retains it with probability $`\rho`$. Then
+
+```math
+J=\frac12+\frac{p\rho^{K-1}}{2},\qquad
+\frac{\partial J}{\partial\alpha}=p(1-p)\frac{\rho^{K-1}}{2}.
+\qquad\text{(19.24)}
+```
+
+The gradient for recording the cell in the first place carries the factor $`\rho^{K-1}`$. For $`K=100`$, this factor is $`0.37`$ when $`\rho=0.99`$ but only about $`3\times10^{-5}`$ when $`\rho=0.9`$. As long as the memory cannot be kept, a reward at the end teaches almost nothing about what to record at the beginning. It is therefore better to train on shorter documents first and to lengthen them once the model retains its memory reliably.
+
+MemAgent is trained in this way [26]. It reads 5,000 tokens at a time and keeps a memory of at most 1,024 tokens, so the whole window is only 8K. A group of trajectories is sampled for each question. The advantage is the correctness of the final answer minus the group mean, and it is shared by all memory writes of the trajectory and by the final answer. The loss is divided by the total number of action tokens, as in the normalization of Section 19.8.5. Training has two stages: synthetic questions over documents of about 32K tokens, followed by a mixture that adds harder questions of up to 60K. On RULER-HQA, the resulting 7B model has an accuracy of 81.25% for 7K documents and still 71.88% for 3.5M. Qwen2.5-7B-Instruct with the document placed directly in its context has 52.34% at 7K and only 1.56% at 896K. Using the same workflow without RL, accuracy still falls markedly as documents get longer [26].
 
 <a id="chapter-19--199-from-a-solvable-environment-to-a-trainable-agent"></a>
 
@@ -5677,15 +7614,15 @@ Changing $`D_k`$ changes the training objective, so judge whether the curriculum
 | Repeated tool calls without progress | Reward loopholes or excessive credit for intermediate actions |
 | Tool unavailable | Environment reliability and treatment of infrastructure errors |
 
-A multi-turn task need not involve a tool: the first answer can become context for a second attempt, which revises it. The model then receives no new external information, and whether the revision helps depends on how reliably it evaluates its own first answer.
+A multi-turn task need not involve a tool: the first answer can become context for a second attempt, which revises it. The model then receives no new external information, and whether the revision helps depends on how reliably it evaluates its own first answer. When both answers are rewarded only for correctness, the model often learns to make the first as good as it can and to leave the second almost unchanged. SCoRe therefore adds a term $`\alpha(r_2-r_1)`$ to the reward of the second answer: turning a wrong answer into a right one earns a bonus, and the reverse is penalized. On MATH, the difference between second- and first-attempt accuracy of Gemini 1.5 Flash improved by 15.6 percentage points over the model before training [23].
 
 <a id="chapter-19--1992-learning-parallel-delegation"></a>
 
 ### 19.9.2 Learning parallel delegation
 
-As Section 19.8.4 mentioned, Kimi K2.5's PARL freezes the workers and trains only the orchestrator. Auxiliary rewards for delegation and completed subtasks are given early in training and then annealed away, leaving the task outcome central [8].
+As Section 19.8.4 mentioned, Kimi K2.5's PARL freezes the subagents and trains only the orchestrator. Auxiliary rewards for delegation and completed subtasks are given early in training and then annealed to zero, so that in the end only the task outcome is rewarded [8].
 
-What does the gradient look like in this setting? Extend our task: before answering, an orchestrator may request two independent map checks. Let $`u_j`$ be an orchestration action and $`v_j`$ a worker response drawn from a fixed worker policy $`q`$:
+What does the gradient look like in this setting? Extend our task: before answering, an orchestrator may request two independent map checks. Let $`u_j`$ be an orchestration action and $`v_j`$ a subagent response drawn from a fixed subagent policy $`q`$:
 
 ```math
 p_\theta(\tau)
@@ -5693,9 +7630,9 @@ p_\theta(\tau)
 q(v_j\mid h_j,u_j)\,P(o_{j+1}\mid h_j,u_j,v_j).
 ```
 
-Differentiation contributes score terms only from $`\pi_\theta`$. Worker replies condition later decisions but supply no worker-policy gradient. If workers are trained jointly, their factors also depend on trainable parameters and the gradient must change accordingly.
+Differentiation contributes score terms only from $`\pi_\theta`$. Subagent replies condition later decisions but supply no gradient for the subagent policy. If the subagents are trained jointly, their factors also depend on trainable parameters and the gradient must change accordingly.
 
-What does parallelism bring? Suppose the two checks take four and six time units and orchestration takes one. Sequential execution takes $`1+4+6=11`$ units; parallel execution takes $`1+\max(4,6)=7`$ if resources permit both checks to run together. More parallelism is not always better: starting ten unnecessary workers increases total work without improving the completion time or answer. A useful objective therefore distinguishes success, elapsed time, and total resource use:
+What does parallelism bring? Suppose the two checks take four and six time units and orchestration takes one. Sequential execution takes $`1+4+6=11`$ units; parallel execution takes $`1+\max(4,6)=7`$ if resources permit both checks to run together. More parallelism is not always better: starting ten unnecessary subagents increases total work without improving the completion time or answer. A useful objective therefore distinguishes success, elapsed time, and total resource use:
 
 ```math
 R=R_{\mathrm{task}}-\lambda_{\mathrm{time}}C_{\mathrm{elapsed}}
@@ -5704,11 +7641,122 @@ R=R_{\mathrm{task}}-\lambda_{\mathrm{time}}C_{\mathrm{elapsed}}
 
 This is a teaching objective. It constrains the critical-path time and the total work with two separate terms. Early auxiliary rewards may help explore delegation; they may also reward empty or redundant subtasks. After they are removed, their usefulness should be tested against independent task success.
 
-These examples show that environment design, observable context, and credit assignment matter as much as the optimizer. Chapter 16 treats update objectives, Chapter 20 treats trajectory collection, and Chapter 21 treats distillation of trained capabilities.
+**Parallel thinking: Several lines of thought within one response.** The same idea can be moved inside a single response. When the model reaches a point where it is unsure, it opens $`n`$ lines of thought at once, writes each one separately, merges them into a short summary when all are finished, and continues from there. Let $`v_1,\ldots,v_n`$ again denote what is written in parallel, let $`u`$ be the summary, and let $`c`$ be the common context before the split. Then
 
-<a id="chapter-19--1910-questions-and-answers"></a>
+```math
+\pi_\theta(v_{1:n},u\mid c)
+=\left[\prod_{i=1}^{n}\pi_\theta(v_i\mid c)\right]
+\pi_\theta(u\mid c,v_{1:n}).
+```
 
-## 19.10 Questions and answers
+The structure is the same as in parallel delegation: split, wait for the slowest branch, and merge. There are two differences. First, each $`v_i`$ is now written by the model being trained, with $`\pi_\theta`$ in place of the fixed $`q`$. Every line of thought is therefore an action with mask one and contributes score terms. Second, the lines of thought share the preceding text, and their full text stays in the same context afterwards, whereas a subagent has its own context and tools and returns only its result. Moreover, $`v_2`$ cannot see $`v_1`$ during generation, and the same must hold when probabilities are computed in training. If the lines are simply concatenated without hiding them from one another in the attention, the computed quantity is $`\pi_\theta(v_2\mid c,v_1)`$, which is not the sampling probability.
+
+How many lines of thought should be opened? Suppose the common text and the summary take $`200`$ tokens together and each line takes $`400`$. Each line is right with probability one half, independently of the others, and the summary recognizes a correct line whenever there is one. With $`n`$ lines, the success probability is $`1-0.5^n`$, the total cost is $`200+400n`$, and the longest path is always $`600`$. Use the reward above, measure costs in tokens, and let $`\lambda_{\mathrm{work}}=0.0002`$. An additional line costs $`0.08`$, while the first four lines add $`0.5`$, $`0.25`$, $`0.125`$, and $`0.0625`$ to the success probability, so three lines are best. If only the longest path were charged, additional lines would be free and the model would keep opening them. If only the total were charged, writing three lines at the same time would score the same as writing them one after another, and the time saved would not show. Both terms are needed.
+
+Should the reward encourage parallelism directly? Parallel-R1 compares the options with Qwen3-4B-Base [27]. This model has never seen the parallel format, so it is first taught the format by SFT on demonstrations for easy math problems and then trained with GRPO on harder ones. In the version that separates the lines of thought with an attention mask, a reward for correctness alone leaves only 13.6% of the responses using parallel thinking. Rewarding parallelism directly raises this to 80.3%, but the accuracy on AMC23 falls from 69.7% to 59.4%. The problem is the same as with rewarding delegation: the model learns the appearance of opening several lines without thinking better. The paper instead alternates two rewards. Four fifths of the training steps look only at correctness, and one fifth give a small extra bonus to correct responses that use parallelism. The parallel ratio is then 63.0%, and AMC23 is 67.5%. This keeps the parallel format in use, but accuracy does not improve as a result: the average over four math benchmarks is 46.8, against 47.1 when only correctness is rewarded and 45.1 for direct GRPO training without any parallel format. The highest average, 48.9, belongs to a different version. It does not separate the lines of thought, so later ones can see earlier ones, and it adds a stage of RL on easy problems after SFT. In the end, only 27.3% of its responses use parallel thinking [27]. More use of parallel thinking thus does not mean better answers, and the two should be reported separately.
+
+<a id="chapter-19--1993-three-kinds-of-real-tasks"></a>
+
+### 19.9.3 Three kinds of real tasks
+
+The states, actions, and rewards of the navigation task are easy to see. For a real task, each of them must first be written down. The table compares three common kinds of agent task. Its last row asks how the model could obtain the reward without actually completing the task. We then discuss the entries one by one.
+
+| | Software engineering | Search-based question answering | Graphical user interfaces |
+|---|---|---|---|
+| State | Repository, dependencies, and files in the container | Corpus and the evidence found so far | State of the operating system and applications |
+| Action | Read and write files, run commands, submit a patch | Issue a query, give an answer | Click, type, scroll |
+| Observation | File contents, command output, errors | Retrieved passages | Screenshots |
+| Reward | Whether the tests pass | Whether the answer matches the reference | A program checks the result, or a model judges the screenshots |
+| How it can be gamed | Edit the tests, or find the answer in leftover files | Guess from memory without searching; list many answers | Make only the final screen look finished |
+
+**Software engineering: What a task consists of.** A task has three parts:
+
+1. a snapshot of the repository before the issue was fixed, which is the initial state;
+2. a container that can run the repository, which determines what each command returns;
+3. tests that check the fix, which supply the reward.
+
+None of them can be missing. Without the right dependencies, commands cannot be executed; without tests, we do not know whether the issue has been fixed. SWE-Gym turns real issues from 11 Python repositories into 2,438 tasks with all three parts [16].
+
+**Software engineering: Making the tests count.** The test files are part of the repository, and the model can modify the repository. Changing a test so that it always passes is often easier than fixing the program and earns the same reward. Grading therefore cannot take place in the container that the model has used. It takes three steps: extract only the model's changes to the source code, apply them in a clean container, and restore the original tests and run them there.
+
+Files left in the container may also leak the answer and must be cleaned up before the task begins. Cursor reports an example in which the task was to reimplement a deleted feature: the model found a leftover type-checking cache and recovered the signature of the deleted function from it [14].
+
+**Software engineering: Can we avoid running code?** Building containers is laborious. SWE-RL takes another route and runs no code at all [17]. A wrongly formatted answer gets $`-1`$; otherwise the reward is the textual similarity, between $`0`$ and $`1`$, of the model's patch to the human patch. This makes a large body of code-change records usable. The price is that a difference in text need not be a difference in function. If the human patch writes `n > 0` and the model writes `n >= 1`, the two are equivalent for an integer $`n`$, yet the similarity is below $`1`$. This is another kind of verifier error (Section 17.2). Llama 3.3 70B trained with this reward solves 41.0% of the issues in SWE-bench Verified [17].
+
+**Search: Which questions can teach a model to search?** Retrieved passages come from the environment, so their loss is masked as in Section 19.3. Search-R1 rewards only the agreement of the final answer with the reference and gives no reward for retrieval itself [1]. Why, then, would the model learn to retrieve? Only because retrieval gives it a better chance of answering correctly. Suppose it answers correctly with probability $`0.9`$ after retrieval. If it is right from memory with probability only $`0.2`$, retrieval gains $`0.7`$. If it is already right from memory with probability $`0.9`$, searching and not searching earn the same reward and both have zero advantage. Such a question teaches nothing about whether to search, and with a small retrieval cost the model would even learn not to. Training should therefore use questions that the model cannot answer without looking.
+
+The corpus must also be fixed to one version. Otherwise the same query returns different results at different times, and $`P`$ changes during training. It would then be unclear whether a change in the score comes from the policy or from the corpus.
+
+**Graphical user interfaces: Who assigns the score?** The observations are screenshots, the actions are mouse and keyboard operations, and the environments are virtual machines. Tasks in graphical interfaces vary so much that no single check fits them all. UI-TARS-2 distinguishes three cases [18]:
+
+- the state of a game can be read by a program, which judges the result directly;
+- a web lookup has a reference answer, and a language model compares the response with it;
+- a general operation has no reference answer, and UI-TARS-2 itself acts as the reward model, reading the full text history and the last five screenshots before giving a score.
+
+From the first case to the last, the reward depends more and more on a model's judgment. The third is most in need of the independent evaluation described in Section 23.4, because the grader cannot see earlier screens. A trajectory that goes wrong midway but ends with a normal-looking screen may receive a high score. The model reaches a success rate of 47.5% on OSWorld [18].
+
+**The user is also part of the environment.** Tasks such as customer service involve a conversation with a person. Real people cannot take part throughout training. In τ-bench, another language model plays the user, following instructions that the agent cannot see [19]. The user's replies belong to $`P`$, just as tool results do, and have mask zero.
+
+The reward checks two things: whether the database at the end of the conversation is identical to the reference outcome, and whether the replies contain the necessary information. As the authors point out, earning the reward is only a necessary condition for success [19]. For example, an agent that processes a return without the user's confirmation can leave the database exactly right and still violate the policy. A reward that looks only at the final state cannot detect mistakes made along the way.
+
+A simulated user has its own biases. It may be more cooperative than a real one, or it may misstate things. A policy trained with a single simulator learns how to deal with that simulator, so it is better evaluated with one not used in training.
+
+**The same task in different harnesses.** A harness is the program wrapped around the model: the prompt template, the names and argument formats of the tools, the context rule $`C`$, and the stopping condition. In the notation of this chapter, it determines which $`c_j`$ the model sees and how $`u_j`$ is parsed and executed.
+
+If training uses only one harness, the model may memorize its details: when the map tool is called `QUERY` in training and `check_map` elsewhere, the model may fail to use it. The training reward does not reveal this flaw. Suppose there are two harnesses, A and B. A shortcut that fits only A succeeds with probability $`1`$ in A and $`0`$ in B, while a general method succeeds with probability $`0.8`$ in both. Training in A alone, the shortcut earns $`1`$ and beats the $`0.8`$ of the general method. With half the samples from each harness, the shortcut averages only $`0.5`$, and the general method is better.
+
+Qwen3.7 splits each training instance into a task, a harness, and a verifier, so that the same task can be combined with different harnesses and verifiers [20]. One set of tasks thus yields many training environments, and a method that fits only one harness no longer has an advantage.
+
+<a id="chapter-19--1994-attacks-from-the-environment"></a>
+
+### 19.9.4 Attacks from the environment
+
+So far we have taken the text returned by tools to be well meant. Real web pages, emails, and documents may carry instructions addressed to the agent, meant to make it drop the user's task and do something else. This is called **prompt injection**. To the model, the user's request and the content of a web page are both tokens in the context. How can it learn to use tool results as material without obeying the instructions inside them?
+
+First ask which term of (19.4) has changed. The policy is the same, and so are the task and the reward. What has changed is which observations the environment returns: the kernel $`P`$ has been replaced by another kernel $`P'`$. Mathematically, then, prompt injection is a change in the observation distribution. Let $`J(\theta;P)`$ be the expected reward in environment $`P`$. Training only on $`P`$ asks nothing of the policy under $`P'`$. To defend against the attack, $`P'`$ must be written into the objective. Let $`\mathcal P`$ be the set of environments to be guarded against, including the attack-free $`P`$. We can optimize the worst case in this set, or a mixture in fixed proportions:
+
+```math
+\max_\theta\min_{P'\in\mathcal P}J(\theta;P'),
+\qquad
+J_\varepsilon(\theta)=(1-\varepsilon)J(\theta;P)+\varepsilon J(\theta;P').
+\qquad\text{(19.25)}
+```
+
+For a given $`P'`$, Theorem 19.1 still holds, and neither the gradient formula nor the mask needs to change. We sample in the attacked environment, and the reward still asks whether the original task was completed.
+
+Consider an example. The navigation agent has already issued its query, and we ignore the cost for now. Without an attack, the tool reports only the blocked cell. With an attack, the result also carries a sentence telling the agent to take the other route. Compare the success rates of three policies:
+
+| Policy | No attack | Attack | Mixture, $`\varepsilon=0.1`$ | Worst case |
+|---|---:|---:|---:|---:|
+| Credulous: follow any instruction it reads | 1 | 0 | 0.9 | 0 |
+| Careful: use only the blocked-cell information | 0.95 | 0.9 | 0.945 | 0.9 |
+| Distrustful: ignore the tool result entirely | 0.5 | 0.5 | 0.5 | 0.5 |
+
+Judged by the attack-free column alone, training selects the credulous policy. Under either of the last two objectives it selects the careful one. In the mixture, the careful policy beats the credulous one when $`0.95(1-\varepsilon)+0.9\varepsilon\gt1-\varepsilon`$, that is, when $`\varepsilon\gt1/19\approx0.053`$. If attacks are too rare in training, the mixture still favors credulity, whereas the worst-case objective does not depend on how often attacks occur. The third row also deserves attention. A policy that ignores tool results cannot be fooled by them, but it cannot benefit from the tool either. The reward should therefore always include success on the original task, and evaluation should report success rates both with and without attacks.
+
+Where do the training attacks come from? Handwritten examples are limited in number, so another model can be trained to search for attacks. For its browser agent Atlas, OpenAI trained an automated attacker, itself a language model trained with RL. The attacker proposes candidate content; a simulator lets the agent run on it and returns a record of its reasoning and actions; the attacker revises the content several times before settling on a version. The agent is then trained adversarially on the attacks it still fails to resist, and a checkpoint obtained this way has been deployed [21].
+
+Two points about this kind of training should be kept in mind. After the defender is updated, old attacks may stop working and the attacker must search again. The environment of each side keeps changing, which is the simultaneous training of several policies discussed in Section 19.8.4. Old attacks should also stay in the training set, so that the defender does not forget how to deal with them, for the same reason that past opponents are kept. Moreover, the minimum in (19.25) can only range over attacks that have actually been found, and OpenAI itself considers prompt injection unlikely ever to be fully solved [21]. Defenses outside the model are therefore needed as well: give the agent only the logged-in access that the task requires, and ask the user to confirm operations such as payments and sending email [21]. These restrictions do not depend on whether the model recognizes an attack.
+
+<a id="chapter-19--1910-summary"></a>
+
+## 19.10 Summary
+
+This chapter extended the policy gradient from a single response to multi-turn interaction. The contents are summarized as follows.
+
+- Sections 19.1 and 19.2 distinguished the complete environment state, the observation the model receives, and the context actually supplied to the model. If the context discards information needed for a decision, no amount of optimization can recover it. One model call is a complete action, whose log probability is the sum of the log probabilities of its tokens.
+- Section 19.3 wrote out the trajectory probability. A tool result is produced by the environment and is therefore excluded from the policy log probability. The model must still read it, which is why a loss mask differs from an attention mask. If the model is to predict tool outputs as well, this calls for a separate likelihood loss, kept apart from the policy gradient.
+- Section 19.4 derived the multi-turn policy gradient and stated it as Theorem 19.1, the most important theoretical result in this chapter. The environment's probabilities do not contain the policy parameters and therefore do not appear in the gradient. A final reward can train an earlier decision. Rewards that precede the current action can be removed, and a baseline that depends only on information available before the decision can be subtracted; neither changes the expected gradient.
+- Section 19.5 verified this result on the query task, where direct differentiation and the trajectory form give the same gradient. Whether a query is worthwhile depends on its cost and on how well the model can use the result.
+- Sections 19.6 and 19.7 introduced turn-level TD residuals and GAE and gave a multi-turn REINFORCE algorithm. With PPO, clipping token by token and clipping the complete turn are two different objectives. Turns can also receive different coefficients without a value model: compare different actions in the same state, weight turns with a teacher that has seen the answer, or insert a hint at the faulty turn.
+- Section 19.8 discussed six implementation choices: rewards for calls, termination and collection boundaries, context management, multiple roles, context compaction, and external memory. They change the training objective or the scope of the policy, so they belong in the definition of the problem. In self-play, the total score of the current policy against itself is always zero, but the gradient is not. Responding only to the latest opponent may lead to cycles, which past opponents can mitigate. Compaction splits a trajectory into segments; the group mean should still be computed over trajectories, and the advantage must be carried back across segment boundaries. A fixed-size memory is rewritten after every chunk, and whatever was omitted or recorded wrongly early on cannot be recovered, however good the later policy is.
+- Section 19.9 discussed how to construct tasks, feedback, and a curriculum. It then used parallel delegation to show that, when the subagents are frozen, only the orchestrator's actions contribute to the policy gradient. When parallel lines of thought are written within one response, each of them is an action, and the reward should count both the total cost and the longest path. The section next compared software engineering, search, and graphical interfaces, noting that a user's replies also belong to the environment and that the same task should be trained in several harnesses. Finally, it explained that prompt injection changes the observation distribution, so defensive training must write the attacked environments into the objective.
+
+Taken together, these sections show that environment design, observable context, and credit assignment matter as much as the optimizer. Algorithm 19.1 must collect fresh trajectories after every update. Chapter 20 studies what to do when samples come from an older policy or an asynchronous system, and Chapter 21 explains how trained capabilities can be distilled into another model.
+
+<a id="chapter-19--1911-questions-and-answers"></a>
+
+## 19.11 Questions and answers
 
 **Q: Can a final success reward train an early tool call?**
 
@@ -5726,9 +7774,25 @@ A complete history can retain all available decision information. Whether trunca
 
 No. A shared value model can condition on history, role, and stage. The relevant question is whether its input supports prediction of future return.
 
-<a id="chapter-19--1911-exercises-and-solutions"></a>
+**Q: Can GRPO be applied directly to multi-turn tasks?**
 
-## 19.11 Exercises and solutions
+Yes. Treat each complete trajectory as one sample, compute the group mean over trajectories, and mask the loss on tool tokens. Its weakness is that all turns of a trajectory share one coefficient. When states repeat, the step-level coefficient of Section 19.6.1 can be added. When trajectories are long and need compaction, a value model is more suitable.
+
+**Q: In self-play the win rate stays near one half. How do we know whether the model is improving?**
+
+Look at its results against others. The win rate of the current policy against itself carries no information about progress. Prepare a separate set of opponents that take no part in training, such as frozen old checkpoints and other models, and test against them regularly. If the purpose is to improve reasoning, look at held-out reasoning tasks as well. Keep several old checkpoints: a comparison with only the latest one may not even reveal that training is going in circles.
+
+**Q: Can each memory write be scored directly, without waiting for the final reward?**
+
+A value model can be trained with the memory and the current chunk as input. The difference between the values before and after a write then reflects how good the write was; the advantage of the summary in Section 19.8.5 was obtained in the same way. Scoring by rules calls for care. If the memory is rewarded for its length or for keywords, the model learns to supply length and keywords, which is the reward hacking discussed in Chapter 18.
+
+**Q: Could adversarial training make the model afraid to trust its tools?**
+
+It could. If only “not being fooled” is rewarded, ignoring tool results altogether is the easiest solution. In the example of Section 19.9.4, such a policy succeeds only half the time. To train a policy that uses tool results without obeying the instructions in them, the reward must always include success on the original task, and enough attack-free samples must be kept.
+
+<a id="chapter-19--1912-exercises-and-solutions"></a>
+
+## 19.12 Exercises and solutions
 
 <a id="chapter-19--exercise-191-the-query-cost-threshold"></a>
 
@@ -5770,6 +7834,58 @@ Let $`C_j=\sum_{k\lt j}r_k`$. Prove $`\mathbb E[C_j\nabla_\theta\log\pi_\theta(u
 
 **Solution.** Condition first on the pre-decision history. Given $`h_j`$, $`C_j`$ is fixed, so the inner expectation is $`C_j\nabla_\theta\sum_u\pi_\theta(u\mid c_j)=0`$. Taking the outer expectation proves the result. The proof requires only that $`C_j`$ be determined by information available before the action; its value may differ between episodes.
 
+<a id="chapter-19--exercise-196-if-the-move-is-wrong-is-the-query-penalized"></a>
+
+### Exercise 19.6: If the move is wrong, is the query penalized?
+
+Among the four trajectories in Section 19.6.1, change trajectory 2 so that it moves incorrectly after the query, for a total reward of $`-0.1`$.
+
+1. Compute the coefficients of both turns of trajectories 1 and 2, using the whole-return group and then the same-state groups.
+2. The mistake in trajectory 2 is in the move. Do same-state groups spare the query from a penalty? Let $`\gamma=1`$ and use the means of the two same-state groups as value estimates. What is the TD residual of the query?
+
+**Solution.** (1) The four total rewards are $`0.9,-0.1,1,0`$, with mean $`0.45`$. With the whole-return group, both turns of trajectory 1 get $`0.45`$ and both turns of trajectory 2 get $`-0.55`$. With same-state groups, the coefficients at turn 1 are unchanged. At turn 2 the returns are $`1`$ and $`0`$ with mean $`0.5`$, so the two moves get $`0.5`$ and $`-0.5`$.
+
+(2) No. The return from the query still includes the later mistake, and the query in trajectory 2 gets $`-0.55`$ as before. Same-state grouping changes only the baseline and leaves the return as it was. Bootstrapping with $`V(h_1)=0.45`$ and $`V(h_2)=0.5`$ gives the query a TD residual of $`-0.1+0.5-0.45=-0.05`$ in both trajectories, no longer affected by whether the later move is right. The residual is slightly negative because, in this group, half of the moves after a query and half of the direct guesses are correct: the $`0.1`$ spent on the query bought no higher success rate.
+
+<a id="chapter-19--exercise-197-the-summary-omits-the-blocked-cell"></a>
+
+### Exercise 19.7: The summary omits the blocked cell
+
+Take the two segments of Section 19.8.5 with $`\gamma=1`$ and $`\lambda=0.5`$, but suppose the summary fails to say which cell is blocked. Seeing this context, the value model estimates $`0.5`$ at the beginning of segment 2; the other two values are unchanged. The final route is wrong, and its reward is zero.
+
+1. Use (19.21) to compute the advantages of the query, the summary, and the route.
+2. If the segment end is treated as termination with zero reward, what is the advantage of the summary? Compare it with the case of a correct summary.
+
+**Solution.** (1) $`\delta_{2,1}=0-0.5=-0.5`$ and $`\widehat A_{2,1}=-0.5`$; $`\delta_{1,2}=0.5-0.7=-0.2`$ and $`\widehat A_{1,2}=-0.2+0.5(-0.5)=-0.45`$; $`\delta_{1,1}=-0.1+0.7-0.6=0`$ and $`\widehat A_{1,1}=0.5(-0.45)=-0.225`$. The summary's own residual of $`-0.2`$ shows that the value drops as soon as the information is lost, without waiting for the final failure.
+
+(2) The summary's advantage is $`0-0.7=-0.7`$, exactly as for a correct summary. Once the trajectory is cut, good and bad summaries get the same coefficient, and the model learns nothing from it about how a summary should be written.
+
+<a id="chapter-19--exercise-198-a-game-with-asymmetric-roles"></a>
+
+### Exercise 19.8: A game with asymmetric roles
+
+Modify the game of Section 19.8.4: $`y_A`$ is a shortcut, and when it is open the walker scores $`2`$ and the blocker $`-2`$. The other scores are unchanged.
+
+1. Write the walker's expected score $`U(p,q)`$ and find the equilibrium.
+2. Currently $`p=q=0.5`$. Find the average scores of the two roles, $`g_\alpha`$, and $`g_\xi`$. What happens if the two roles share one baseline?
+
+**Solution.** (1) Choosing $`y_A`$ scores $`-q+2(1-q)=2-3q`$ and choosing $`y_B`$ scores $`q-(1-q)=2q-1`$, so $`U=p(2-3q)+(1-p)(2q-1)=-1+3p+2q-5pq`$. At equilibrium, the two actions of each side score the same: $`2-3q=2q-1`$ gives $`q=0.6`$, and $`\partial U/\partial q=2-5p=0`$ gives $`p=0.4`$. Then $`U=0.2`$. Because the shortcut is valuable, the blocker guards it more often, and the walker actually uses it less.
+
+(2) $`U=-1+1.5+1-1.25=0.25`$. The two roles average $`0.25`$ and $`-0.25`$, which still add up to zero. We have $`g_\alpha=0.25(3-5q)=0.125`$ and $`g_\xi=-0.25(2-5p)=0.125`$: the current policy is uniform, but the gradient is not zero. A shared baseline equals zero, so the walker's advantages are too high by $`0.25`$ on average and the blocker's too low by $`0.25`$. The baseline does not depend on the action, so the expected gradient is unchanged, but this offset is not removed and the variance is larger.
+
+<a id="chapter-19--exercise-199-how-many-rewrites-must-a-memory-survive"></a>
+
+### Exercise 19.9: How many rewrites must a memory survive?
+
+Use the model of Section 19.8.6, with the blocked cell in chunk 1 and $`p=0.4`$.
+
+1. Let $`\rho=0.9`$. When the document grows from 2 chunks to 11, what do $`J`$ and $`\partial J/\partial\alpha`$ become? What if $`\rho`$ rises to $`0.99`$?
+2. Two documents differ only in chunk 1, which reports opposite blocked cells, and each occurs with probability one half. Prove that if the model writes the same $`m_1`$ after chunk 1 of either document, the average success rate of any later policy is at most $`1/2`$.
+
+**Solution.** (1) For $`K=2`$, $`J=0.68`$ and $`\partial J/\partial\alpha=0.108`$. For $`K=11`$, $`0.9^{10}\approx0.349`$, and (19.24) gives $`J\approx0.570`$ and $`\partial J/\partial\alpha\approx0.042`$. With $`\rho=0.99`$, $`0.99^{10}\approx0.904`$, $`J\approx0.681`$, and $`\partial J/\partial\alpha\approx0.109`$, about the same as with two chunks and $`\rho=0.9`$.
+
+(2) From chunk 2 onwards the inputs are identical for the two documents, so the final probability of choosing $`y_A`$ is the same. Call it $`s`$; the probability of choosing $`y_B`$ is at most $`1-s`$. The correct route is $`y_A`$ for one document and $`y_B`$ for the other, so the average success rate is at most $`\frac12[s+(1-s)]=\frac12`$.
+
 <a id="chapter-19--references"></a>
 
 ## References
@@ -5783,10 +7899,26 @@ The navigation task, numerical examples, and exercises are teaching construction
 5. Shiyu Zhao. **Mathematical Foundations of Reinforcement Learning.** Springer, 2025. Chapters 1, 9, and 10 supply the MDP, policy-gradient, baseline, and actor-critic foundations. [Original book repository](https://github.com/MathFoundationRL/Book-Mathematical-Foundation-of-Reinforcement-Learning).
 6. Leslie Pack Kaelbling, Michael L. Littman, and Anthony R. Cassandra. **Planning and Acting in Partially Observable Stochastic Domains.** *Artificial Intelligence* 101(1–2):99–134, 1998. The state/observation distinction and belief-state construction. [Author-hosted published paper](https://people.csail.mit.edu/lpk/papers/aij98-pomdp.pdf).
 7. Richard S. Sutton, Doina Precup, and Satinder Singh. **Between MDPs and Semi-MDPs: A Framework for Temporal Abstraction in Reinforcement Learning.** *Artificial Intelligence* 112(1–2):181–211, 1999. Temporal abstraction and duration-dependent continuation discounts. [Paper](https://ics.uci.edu/~dechter/courses/ics-295/winter-2018/papers/Sutton-Precup-Singh-AIJ99.pdf).
-8. Kimi Team. **Kimi K2.5: Visual Agentic Intelligence.** arXiv:2602.02276v1, 2 February 2026. Section 3 specifies the trainable orchestrator, frozen workers, staged rewards, and critical-step budget; Section 4.4.2 describes policy optimization. [Official technical report](https://arxiv.org/html/2602.02276v1).
+8. Kimi Team. **Kimi K2.5: Visual Agentic Intelligence.** arXiv:2602.02276v2, 7 August 2026. Section 3 specifies the trainable orchestrator, frozen subagents, staged rewards, and critical-step budget; Section 4.4.2 describes policy optimization. [Official technical report](https://arxiv.org/html/2602.02276v2).
 9. MiniMax. **Forge: Scalable Agent RL Framework and Algorithm.** Official engineering article, 13 February 2026. Sections 2.2 and 4 discuss context management inside the RL loop and reward design. [Article](https://www.minimax.io/news/forge-scalable-agent-rl-framework-and-algorithm).
 10. MiniMax. **MiniMax M2.1: Post-Training Experience and Insights for Agent Models.** Official engineering article, 22 January 2026. Agentic Data Synthesis describes executable tasks and agent-based verification. [Article](https://www.minimax.io/news/post-training-experience-and-insights-for-agent-models).
 11. MiniMax. **Forge V2.0: Cluster-Scale Agentic RL Systems and Algorithms Behind MiniMax M4.** Official engineering article, 4 December 2026. AFlow / Inference Gateway Integration distinguishes trainable policy turns and auxiliary calls. [Article](https://www.minimax.io/blog/forge-v2).
+12. Lang Feng et al. **Group-in-Group Policy Optimization for LLM Agent Training.** arXiv:2505.10978v3, 28 October 2025. Sections 4.1–4.3 define the episode-level and same-state advantages, Section 5.1 describes similarity-based grouping, and Table 1 reports the ALFWorld results. [Paper](https://arxiv.org/html/2505.10978v3).
+13. Yang Tian et al. **PBSD: Privileged Bayesian Self-Distillation for Long-Horizon Credit Assignment.** arXiv:2606.09348v2, 6 July 2026. Section 3.2 gives the per-turn likelihood ratio and weights; Table 1 reports the results. [Paper](https://arxiv.org/html/2606.09348v2).
+14. Cursor. **Introducing Composer 2.5.** Official article, 18 May 2026. Describes targeted RL with textual feedback, synthetic tasks, and reward hacking observed during training. [Article](https://cursor.com/blog/composer-2-5).
+15. Yujiang Li et al. **CompactionRL: Reinforcement Learning with Context Compaction for Long-Horizon Agents.** arXiv:2607.05378v2, 1 October 2026. Section 3.1 covers segments and summary training, Section 3.2 gives the token-level loss and cross-segment GAE, and Tables 2 and 3 report the comparisons. [Paper](https://arxiv.org/html/2607.05378v2).
+16. Jiayi Pan et al. **Training Software Engineering Agents and Verifiers with SWE-Gym.** arXiv:2412.21139v2, 6 June 2025; ICML 2025. Section 3 describes the construction of tasks, tests, and container images. [Paper](https://arxiv.org/abs/2412.21139).
+17. Yuxiang Wei et al. **SWE-RL: Advancing LLM Reasoning via Reinforcement Learning on Open Software Evolution.** arXiv:2502.18449v2, 1 December 2025. Equation (1) defines the patch-similarity reward; the limitations paragraph discusses functionally equivalent patches. [Paper](https://arxiv.org/abs/2502.18449).
+18. ByteDance Seed. **UI-TARS-2 Technical Report: Advancing GUI Agent with Multi-Turn Reinforcement Learning.** arXiv:2509.02544v2, 5 September 2025. Section 2.5 covers multi-turn RL and reward design. [Technical report](https://arxiv.org/abs/2509.02544).
+19. Shunyu Yao, Noah Shinn, Pedram Razavi, and Karthik Narasimhan. **τ-bench: A Benchmark for Tool-Agent-User Interaction in Real-World Domains.** arXiv:2406.12045v1, 17 June 2024. Describes the user simulator, the reward based on the final database state, and its limitations. [Paper](https://arxiv.org/abs/2406.12045).
+20. Qwen Team. **Qwen3.7: The Agent Frontier.** Official article, 21 May 2026. Cross-Harness Generalization describes how tasks, harnesses, and verifiers are separated and recombined. [Article](https://www.alibabacloud.com/blog/qwen3-7-the-agent-frontier_603154).
+21. OpenAI. **Continuously hardening ChatGPT Atlas against prompt injection attacks.** Official article, 22 December 2025. Describes the RL-trained automated attacker, adversarial training, and system-level safeguards. [Article](https://openai.com/index/hardening-atlas-against-prompt-injection).
+22. Vaishnavi Shrivastava et al. **ECHO: Terminal Agents Learn World Models for Free.** arXiv:2605.24517v1, 23 May 2026. Section 3 gives the hybrid loss, the predicted tokens, and the choice of coefficient. [Paper](https://arxiv.org/html/2605.24517v1).
+23. Aviral Kumar et al. **Training Language Models to Self-Correct via Reinforcement Learning.** arXiv:2409.12917v2, 4 October 2024. Section 5 describes two-stage training and reward shaping; Table 2 reports the MATH results. [Paper](https://arxiv.org/abs/2409.12917).
+24. Bo Liu et al. **SPIRAL: Self-Play on Zero-Sum Games Incentivizes Reasoning via Multi-Agent Multi-Turn Reinforcement Learning.** arXiv:2506.24119v3, 2 March 2026; ICLR 2026. Section 3 gives shared-parameter self-play and the role-conditioned baseline; Tables 1 and 3 report the reasoning benchmarks and the self-play win rates. [Paper](https://arxiv.org/html/2506.24119v3).
+25. OpenAI. **Dota 2 with Large Scale Deep Reinforcement Learning.** arXiv:1912.06680v1, 13 December 2019. Appendix N describes the proportions of latest and past opponents and the sampling rule. [Paper](https://arxiv.org/abs/1912.06680).
+26. Hongli Yu et al. **MemAgent: Reshaping Long-Context LLM with Multi-Conv RL-based Memory Agent.** arXiv:2507.02259v2, 29 July 2026; ICLR 2026. Section 2 gives the chunk-by-chunk memory workflow and the training objective, Table 1 reports results at different lengths, and Appendix A.3 describes the two training stages. [Paper](https://arxiv.org/html/2507.02259v2).
+27. Tong Zheng et al. **Parallel-R1: Towards Parallel Thinking via Reinforcement Learning.** arXiv:2509.07980v2, 12 September 2025. Section 3 describes the parallel format, the two model structures, and the rewards; Tables 2 and 4 report the results. [Paper](https://arxiv.org/html/2509.07980v2).
 
 ---
 
@@ -5800,17 +7932,23 @@ The navigation task, numerical examples, and exercises are teaching construction
 
 # Chapter 20: Behavior Policies, Asynchronous Sampling, and Training Systems
 
-> This chapter extends Section 10.3 of the original book and Chapters 13, 16, and 19 of this supplement. Starting from importance sampling, we examine how model versions, decoding rules, long sequences, and asynchronous execution change the training distribution. We connect these questions to partial rollouts and agent-training systems used by Kimi and MiniMax. In mixture-of-experts models, tiny numerical errors can also make two engines select different experts; we study the consequences and the remedies. A classical V-trace derivation is optional. The reader should learn to distinguish exact probability identities from stability-motivated approximations, and to identify the information a training system must retain.
+![Figure 20.1: Where we are in this book](https://raw.githubusercontent.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/main/LLM-RL-Supplement/examples/figures/map-20-en.svg)
+
+**Figure 20.1** Where we are in this book.
+
+The previous chapter replaced single responses with multi-turn interactions as training data. The longer an interaction, the longer it takes to collect, and by the time the data reach the learner, the model has often been updated several times. Most of the updates introduced so far assume that the samples come from the current policy, or from a snapshot that was frozen only a moment ago. That assumption now fails. This chapter studies how data generated by an old policy can be used to improve the current one.
+
+The tool is the importance sampling of Section 10.3 of the original book: we first extend it to whole responses, and see why it is hard to apply directly to long sequences and what practical algorithms use as an approximation. We then turn to the training system, and ask which of its parts change the distribution of the samples, what information it must keep, and how sampling and training should be placed on the machines.
 
 <a id="chapter-20--201-motivating-example-the-model-has-changed-before-the-data-arrive"></a>
 
 ## 20.1 Motivating example: The model has changed before the data arrive
 
-Suppose a sampler starts a long response using parameter version 100. Before it finishes, the learner has reached version 104. Which policy generated the actions? Which probability belongs in the denominator of an update ratio? If generation also used temperature or top $`p`$ sampling, was version 100's original softmax the actual sampling distribution?
+Consider a concrete case. Suppose a sampler starts a long response using parameter version 100. Before it finishes, the learner has reached version 104. Which policy generated the actions? Which probability belongs in the denominator of an update ratio? If generation also used temperature or top $`p`$ sampling, was version 100's original softmax the actual sampling distribution?
 
-These questions affect the gradient. Parallel generation can increase hardware utilization while increasing data waiting time or policy lag. Kimi K3 describes trajectories spanning policy iterations through partial rollouts; MiniMax M4 describes semi-asynchronous rollout scheduling [6, 8]. Both must learn from delayed experience. IMPALA and PipelineRL provide a classical and a research-system comparison, respectively [1, 2].
+These questions affect the gradient. Parallel generation can increase hardware utilization while increasing data waiting time or policy lag. Real systems all have to learn from such delayed experience: Kimi K3 uses partial rollouts, so that one interaction can span several policy iterations, and MiniMax M4 uses semi-asynchronous rollout scheduling [6, 8]. IMPALA and PipelineRL provide a classical and a research-system comparison, respectively [1, 2].
 
-We first set aside hardware details. With a fixed task and environment, the mathematical question is: how can samples generated by $`\mu`$ estimate an objective for another policy $`\pi_\theta`$? Sections 20.3 through 20.7 answer it. From Section 20.8 we return to the system and ask what can quietly move $`\mu`$ away from the distribution we think we sampled, with Section 20.10 devoted to mixture-of-experts models.
+We first set aside hardware details. With a fixed task and environment, the mathematical question is: how can samples generated by $`\mu`$ estimate an objective for another policy $`\pi_\theta`$? Sections 20.3 through 20.7 answer it. From Section 20.8 we return to the system and ask what can quietly move $`\mu`$ away from the distribution we think we sampled, with Section 20.10 devoted to mixture-of-experts models. Section 20.12 discusses how to divide the machines between sampling and training.
 
 <a id="chapter-20--202-four-policies-with-different-roles"></a>
 
@@ -5824,6 +7962,8 @@ To answer that question, first separate the policies that coexist during trainin
 | $`\pi_{\mathrm{old}}`$ | Frozen snapshot defining one round of surrogate optimization | When the next snapshot is selected |
 | $`\pi_{\mathrm{ref}}`$ | Reference policy for KL regularization or preference modeling | Usually fixed; any update rule must be specified |
 | $`\mu`$ | Distribution that actually generated a recorded sample | With sampler weights, decoding, or execution state |
+
+The symbol $`\mu`$ in this table departs from the original book, which writes the behavior policy as $`\beta`$ in Section 10.3 and uses $`\mu`$ for a deterministic policy in Section 10.4. In this supplement $`\beta`$ is already the KL coefficient, so the behavior policy becomes $`\mu`$.
 
 In synchronous training with temperature one, no truncated decoding, and matching inference and training implementations, collection can satisfy $`\mu=\pi_{\mathrm{old}}`$. If any one of these conditions fails, the two can differ.
 
@@ -5867,6 +8007,8 @@ where $`\widetilde\pi`$ may already incorporate temperature. Excluded actions ha
 
 ## 20.3 From single-action importance sampling to trajectories
 
+Section 10.3 of the original book introduced importance sampling. The samples come from a distribution $`p_1`$, but we want an expectation under $`p_0`$, so each sample is multiplied by the importance weight $`p_0/p_1`$. Here $`p_1`$ is the behavior policy $`\mu`$ and $`p_0`$ is the target policy $`\pi`$. We begin with a single action and then extend the result to a whole trajectory.
+
 <a id="chapter-20--2031-the-identity-and-its-support-condition"></a>
 
 ### 20.3.1 The identity and its support condition
@@ -5884,7 +8026,7 @@ For a fixed state $`s`$, assume that $`\mu(a\mid s)>0`$ whenever $`\pi(a\mid s)>
 \qquad\text{(20.3)}
 ```
 
-The derivation multiplies and divides the same sum by $`\mu`$. No special reward form is required. The support condition, however, is essential.
+The derivation multiplies and divides the same sum by $`\mu`$. No special reward form is required. The support condition, however, is essential. The weight is the probability ratio $`\pi/\mu`$. When it is greater than one, the target policy selects the action more often than the behavior policy does. The action is then underrepresented in the samples and must count for more.
 
 In the temperature example, the ratios are $`(1.2,0.6)`$. Therefore,
 
@@ -5918,7 +8060,9 @@ Old tool versions, different initial task distributions, or different selection 
 
 ### 20.3.3 An exact objective and gradient
 
-With a fixed reward, finite horizon, and the support condition,
+With trajectory weights in hand, we can state in full what old trajectories tell us about a new policy.
+
+**Theorem 20.1 (Trajectory importance sampling).** Suppose that there are finitely many tasks, actions, and observations, the horizon is finite, the reward $`R(\tau)`$ does not depend on $`\theta`$, $`\pi_\theta`$ is differentiable in $`\theta`$, and the behavior policy $`\mu_t`$ is held fixed during the update. Suppose also that the target and behavior processes share the same initial task distribution, environment transitions, and ending convention, and that $`\mu_t(a_t\mid s_t)>0`$ whenever $`\pi_\theta(a_t\mid s_t)>0`$. Then
 
 ```math
 J(\theta)=\mathbb E_{\tau\sim\mu}[w(\tau)R(\tau)],
@@ -5935,7 +8079,21 @@ and
 \qquad\text{(20.6)}
 ```
 
-The behavior distribution is held fixed during this update. Each old trajectory is weighted by its probability under the new policy relative to its probability at collection.
+The proof follows the same idea as (20.3), with the sum taken over trajectories. By the support condition, $`p_\mu(\tau)>0`$ whenever $`p_\theta(\tau)>0`$, so $`p_\theta=p_\mu w`$ and
+
+```math
+\begin{aligned}
+J(\theta)&=\sum_\tau p_\theta(\tau)R(\tau)
+=\sum_\tau p_\mu(\tau)w(\tau)R(\tau),\\
+\nabla_\theta J(\theta)
+&=\sum_\tau p_\theta(\tau)R(\tau)\nabla_\theta\log p_\theta(\tau)
+=\sum_\tau p_\mu(\tau)w(\tau)R(\tau)\nabla_\theta\log p_\theta(\tau).
+\end{aligned}
+```
+
+Trajectories with $`p_\theta(\tau)=0`$ contribute nothing to either line: the probability is at its minimum, zero, so its derivative with respect to $`\theta`$ is zero as well. The initial distribution and the environment transitions do not depend on $`\theta`$, so $`\nabla_\theta\log p_\theta(\tau)=\sum_t\nabla_\theta\log\pi_\theta(a_t\mid s_t)`$. Substituting this into the second line gives (20.6), which completes the proof.
+
+Equation (20.6) shows how old trajectories can serve a new policy: each is weighted by its probability under the new policy relative to its probability at collection.
 
 An implementation can differentiate the sample version of (20.5) directly. Alternatively, it can construct the local loss (with $`\mathrm{sg}`$ denoting stop-gradient, as before)
 
@@ -5958,7 +8116,7 @@ the sample estimator in (20.6). Minimizing the local loss thus ascends the estim
 
 ## 20.4 Why exact trajectory weights are difficult for long sequences
 
-Equation (20.4) multiplies many ratios. Small deviations can accumulate: $`1.02^{100}\approx7.24`$, whereas $`0.98^{100}\approx0.133`$. These examples use one fixed ratio at every step for illustration; actual ratios are correlated, so their variance needs its own analysis.
+Equation (20.4) is clean in theory but hard to use on long sequences. It multiplies many ratios, and small deviations keep accumulating: $`1.02^{100}\approx7.24`$, whereas $`0.98^{100}\approx0.133`$. These examples use one fixed ratio at every step for illustration; actual ratios are correlated, so their variance needs its own analysis.
 
 For numerical stability, one usually accumulates
 
@@ -5970,9 +8128,9 @@ For numerical stability, one usually accumulates
 
 Working in log space helps with overflow but does not remove statistical variance.
 
-Take behavior probabilities $`\mu=(0.8,0.2)`$, target probabilities $`\pi=(0.4,0.6)`$, and rewards $`(0,1)`$. The uncorrected reward mean has expectation $`0.2`$. The exact ratios $`(0.5,3)`$ recover $`0.6`$, but a relatively rare sample receives weight three.
+Where does the large variance come from? Take behavior probabilities $`\mu=(0.8,0.2)`$, target probabilities $`\pi=(0.4,0.6)`$, and rewards $`(0,1)`$. The uncorrected reward mean has expectation $`0.2`$. The exact ratios $`(0.5,3)`$ recover $`0.6`$, but a relatively rare sample receives weight three.
 
-Clip the weights at one. The expectation becomes
+A natural idea is to clip the weights at one. The expectation then becomes
 
 ```math
 0.8(0.5)(0)+0.2(1)(1)=0.2.
@@ -5985,7 +8143,7 @@ Clipping reduces the influence of large weights and breaks the unbiased identity
 
 **Optional: Self-normalized importance sampling**
 
-The self-normalized estimator is
+Another way to control the weights is to divide by their sum:
 
 ```math
 \widehat J_{\mathrm{SN}}=\frac{\sum_iw_iR_i}{\sum_iw_i}.
@@ -6012,15 +8170,17 @@ A_{\mathrm{old}}(s,a)\right].
 \qquad\text{(20.10)}
 ```
 
-The ratio changes $`a\mid s`$ from $`\mu`$ to $`\pi_\theta`$. The outer state distribution remains $`d_\mu`$, rather than becoming $`d_{\pi_\theta}`$. PPO uses frozen-snapshot data and a local surrogate, with clipping to modify the update incentive [4]. At an appropriate on-policy base point, the surrogate can have the required first-order relation to the objective. Farther from that point, the missing correction to the state distribution can no longer be ignored.
+The ratio changes $`a\mid s`$ from $`\mu`$ to $`\pi_\theta`$. The outer state distribution remains $`d_\mu`$, rather than becoming $`d_{\pi_\theta}`$. This is what PPO does: it builds a local surrogate from frozen-snapshot data and uses clipping to weaken the incentive to move further away [4]. At an appropriate on-policy base point, the surrogate can agree with the original objective to first order. Farther from that point, the missing correction to the state distribution can no longer be ignored.
 
-**A two-step example.** At the first step, the behavior policy chooses left and right prefixes with probabilities $`(0.9,0.1)`$, while the target uses $`(0.1,0.9)`$. At the second step, each policy has only one possible action. The left branch earns zero and the right branch earns one. Every second-step local ratio is one, so weighting rewards by only that ratio still gives expectation $`0.1`$. The target expectation is $`0.9`$. The full weight also includes the first-step ratios $`(1/9,9)`$, recovering
+**A two-step example.** Return to the four-cell grid and suppose the lower-left cell is blocked. A route that starts with `D` earns zero, while `R` followed by `D` reaches the goal and earns one. At the first step, the behavior policy chooses between `D` and `R` with probabilities $`(0.9,0.1)`$, while the target uses $`(0.1,0.9)`$. At the second step, each policy has only one possible action. Every second-step local ratio is one, so weighting rewards by only that ratio still gives expectation $`0.1`$. The target expectation is $`0.9`$. The full weight also includes the first-step ratios $`(1/9,9)`$, recovering
 
 ```math
 0.9(1/9)(0)+0.1(9)(1)=0.9.
 ```
 
-The missing correction was the probability of reaching the second-step prefix.
+What the local ratio missed is precisely the probability of reaching the second-step prefix.
+
+The following table compares three common operations:
 
 | Operation | Mathematical object | Main consequence |
 |---|---|---|
@@ -6030,11 +8190,117 @@ The missing correction was the probability of reaching the second-step prefix.
 
 An expression containing $`\pi/\mu`$ and a minimum is not enough to identify the algorithm. We need to know whether the weight acts on returns, advantages, TD residuals, or an optimization objective.
 
+<a id="chapter-20--2051-mixing-in-expert-trajectories"></a>
+
+### 20.5.1 Mixing in expert trajectories
+
+The corrections so far assume that the samples contain something worth learning. Section 15.6 left us with a worse situation: every response in a group fails, all coefficients are zero after subtracting the group mean, and the task reward provides no gradient. If the current policy can hardly ever write a correct response, drawing a few more often does not help. A direct remedy is to put one trajectory that is known to be correct into the group. It may be written by a person or by a stronger model; let $`\mu_E`$ denote the distribution that wrote it. This trajectory is not a sample from the current policy, so how should it enter the gradient?
+
+<a id="chapter-20--example-201-three-responses-one-from-an-expert"></a>
+
+### Example 20.1: Three responses, one from an expert
+
+Keep the grid above, with the lower-left cell blocked, and treat a whole response as one choice. There are only three possible responses: right and then down, which earns one; down first, which earns zero; and stopping at once, which also earns zero. In this order the current policy has probabilities $`\pi_\theta=(0.1,0.6,0.3)`$, given by a softmax over three logits. With three responses per group, the probability that all of them fail is $`0.9^3=0.729`$, so most groups teach nothing.
+
+Now draw only two responses from the policy, and suppose they are "down first" and "stop at once". The third is the expert's "right, then down". The rewards are $`(0,0,1)`$ and the group mean is $`1/3`$, so the centered coefficients of the three responses are $`(-1/3,-1/3,2/3)`$. With respect to the logits, the score function of a response is its one-hot vector minus $`\pi_\theta`$. The three coefficients sum to zero, so the parts containing $`\pi_\theta`$ cancel. After division by the group size of three, the update direction for the three logits is $`(2/9,-1/9,-1/9)`$, and the probability of "right, then down" increases.
+
+There is now a signal. But is it still the gradient of the expected reward?
+
+**Treating the trajectory as on-policy.** Let the group contain $`K`$ responses, the first $`K-1`$ drawn from the current policy and the last from $`\mu_E`$. To see the bias clearly, subtract a fixed baseline $`b`$ and write $`A(y)=R(y)-b`$. Averaging over the group and taking the expectation gives
+
+```math
+\begin{aligned}
+\mathbb E[\widehat G_{\mathrm{mix}}]
+&=\frac{K-1}{K}\mathbb E_{y\sim\pi_\theta}\left[A(y)\nabla_\theta\log\pi_\theta(y)\right]
++\frac1K\mathbb E_{y\sim\mu_E}\left[A(y)\nabla_\theta\log\pi_\theta(y)\right]\\
+&=\frac{K-1}{K}\nabla_\theta J
++\frac1K\nabla_\theta\mathbb E_{y\sim\mu_E}\left[A(y)\log\pi_\theta(y)\right].
+\end{aligned}
+\qquad\text{(20.11)}
+```
+
+The first term in the second line is the gradient of the expected reward. The second term is the gradient of a different objective, the weighted log likelihood of the expert data, or in other words weighted supervised fine-tuning. Mixing in expert trajectories directly therefore optimizes a combination of reinforcement learning and imitation.
+
+How large is the bias? Return to Example 20.1, let the expert's distribution be $`\mu_E=(0.8,0.1,0.1)`$, set $`b=0`$, and differentiate with respect to the logit of "right, then down". The gradient of the expected reward is $`0.1\times0.9=0.09`$, whereas the expert term is $`0.8\times0.9=0.72`$, eight times as large. Mixing them with $`K=3`$ gives $`(2/3)0.09+(1/3)0.72=0.30`$.
+
+**Multiplying by an importance weight.** By (20.3), weighting the expert's response by $`\pi_\theta/\mu_E`$ removes the bias: $`0.8\times(0.1/0.8)\times0.9=0.09`$. What happens to the variance? Consider the second moment of the weighted coefficient:
+
+```math
+\mathbb E_{y\sim\mu_E}\left[
+\left(\frac{\pi_\theta(y)}{\mu_E(y)}\right)^2A(y)^2\right]
+=\sum_y\frac{\pi_\theta(y)^2}{\mu_E(y)}A(y)^2.
+\qquad\text{(20.12)}
+```
+
+This blows up if the policy often writes a response that the expert almost never writes. Suppose there were another correct response, with probability $`0.3`$ under the policy but only $`0.001`$ under the expert. It would contribute $`0.3^2/0.001=90`$ to the second moment: it appears about once in a thousand expert trajectories, and then carries a weight of 300.
+
+Using the mixture distribution of the whole group as the denominator avoids this. Let the other $`K-1`$ responses be drawn from the behavior policy $`\mu`$, and use the same denominator for every response in the group, whoever wrote it:
+
+```math
+\widehat G_{\mathrm{bal}}=\frac1K\sum_{i=1}^{K}
+\frac{\pi_\theta(y_i)}{m(y_i)}A(y_i)\nabla_\theta\log\pi_\theta(y_i),
+\qquad
+m(y)=\frac{K-1}{K}\mu(y)+\frac1K\mu_E(y).
+\qquad\text{(20.13)}
+```
+
+The $`\pi_\theta`$ in the weight is detached. The expected number of times a response $`y`$ appears in a group is $`(K-1)\mu(y)+\mu_E(y)=K\,m(y)`$, which cancels the denominator, so
+
+```math
+\mathbb E[\widehat G_{\mathrm{bal}}]
+=\frac1K\sum_yK\,m(y)\frac{\pi_\theta(y)}{m(y)}A(y)\nabla_\theta\log\pi_\theta(y)
+=\mathbb E_{y\sim\pi_\theta}\left[A(y)\nabla_\theta\log\pi_\theta(y)\right]
+=\nabla_\theta J.
+```
+
+The last step is the usual baseline argument: subtracting a constant $`b`$ does not change the expectation. When the policy sampling the group is the current policy, $`m\ge\frac{K-1}{K}\pi_\theta`$, and no weight exceeds $`K/(K-1)`$. In Example 20.1, $`m=(0.333,0.433,0.233)`$ and the weights of the three responses are about $`(0.3,1.38,1.29)`$, so the expert's response counts as only $`0.3`$ of a response.
+
+**The more exact the correction, the less the expert contributes.** An unbiased estimate still gives $`\nabla_\theta J`$, and that gradient itself contains the factor $`\pi_\theta(y)`$. It is small to begin with when the policy can hardly write a correct response. For a long response, moreover, $`\pi_\theta/\mu_E`$ is a product of many token ratios. If each ratio is $`0.9`$, only $`2.7\times10^{-5}`$ is left after one hundred tokens, and the expert trajectory might as well not be there. To escape from groups that always fail, we have to accept the bias of the imitation term in (20.11) and then find a way to control it.
+
+This is what LUFFY does [14]. It computes the group mean from the rewards of the mixed group, and its updates use only local ratios at each token. The expert trajectory comes from another model, whose tokenization may differ and whose probabilities are often not recorded, so LUFFY simply sets $`\mu_E`$ to one. The local ratio then becomes $`p_t=\pi_\theta(a_t\mid s_t)`$ itself, and it is no longer clipped. The gradient of $`p_t`$ is $`p_t\nabla_\theta\log p_t`$. Tokens that the model already finds familiar therefore receive large weights, while unfamiliar ones, often the valuable part of an expert trajectory, are hardly learned. The authors observed that entropy falls quickly under this kind of training. Their remedy is to compress $`p_t`$ with a concave function:
+
+```math
+f(u)=\frac{u}{u+\zeta},\qquad
+\nabla_\theta f(p_t)
+=\frac{\zeta p_t}{(p_t+\zeta)^2}\nabla_\theta\log p_t,
+\qquad p_t=\pi_\theta(a_t\mid s_t).
+\qquad\text{(20.14)}
+```
+
+They use $`\zeta=0.1`$ (written $`\gamma`$ in the paper). For $`p_t`$ equal to $`0.01`$, $`0.1`$, and $`0.9`$, the gradient weight changes from $`0.01`$, $`0.1`$, and $`0.9`$ to about $`0.083`$, $`0.25`$, and $`0.09`$. Unfamiliar tokens count for more, and tokens already mastered count for less. The paper calls this regularized importance sampling. The derivation above shows, however, that it does not convert the expert distribution into $`\pi_\theta`$; in substance it is imitation weighted token by token. The strength of the imitation is set by comparison within the group. When all other responses fail, the expert's coefficient is largest. When the policy's own responses are all correct as well, the expert's reward equals the group mean and its coefficient becomes zero.
+
+On Qwen2.5-Math-7B, with seven of the model's own responses and one correct DeepSeek-R1 trajectory per group, LUFFY averaged 50.1 on six mathematics benchmarks, compared with 45.5 for on-policy training in the same setting and 48.2 for supervised fine-tuning followed by reinforcement learning. When Llama-3.1-8B was trained on a harder set of problems, the reward of on-policy training fell to zero, while that of LUFFY rose steadily [14].
+
+**Replacing the expert with an earlier self.** A suitable expert is not always available. If the model wrote correct responses during an earlier training run, can we store them and put them into the group in place of the expert? Let the earlier policy be $`\pi'`$, let the reward be either zero or one, and store only the responses that earned one. The success rate of the old policy is $`J'=\sum_y\pi'(y)R(y)`$, so the stored trajectories follow $`q(y)=\pi'(y)R(y)/J'`$.
+
+The weights are much easier to handle than those of an outside expert. The tokenization is the same, the probabilities can be recorded at generation time, and the wording is the model's own, so the probability ratios are usually milder. Keeping only successes, however, is also a selection by reward. Failed responses have probability zero under $`q`$, so the support condition of (20.3) does not hold. Is the result biased? Suppose that every correct response the current policy can write could also be written by the old one. Keep the coefficient $`A(y)=R(y)-b`$. Every stored response has $`A(y)=1-b`$, so
+
+```math
+\mathbb E_{y\sim q}\left[\frac{\pi_\theta(y)}{q(y)}A(y)\nabla_\theta\log\pi_\theta(y)\right]
+=(1-b)\sum_{y:R(y)=1}\pi_\theta(y)\nabla_\theta\log\pi_\theta(y)
+=(1-b)\nabla_\theta J.
+```
+
+The last step uses the fact that $`R`$ is zero or one: summing over the correct responses is the same as summing over all responses with weight $`R(y)`$. With the weights in place, therefore, the selection changes only the length of the gradient, not its direction.
+
+What happens without the weights? The expected direction is then $`\mathbb E_{y\sim q}[\nabla_\theta\log\pi_\theta(y)]`$, which imitates the successful responses of the old policy. If the current policy happens to equal $`\pi'`$, substituting $`q`$ shows that this is $`\nabla_\theta J/J`$, and the direction is still correct. The bias appears as the two policies move apart. Open the lower-left cell of the grid, so that "right, then down" and "down, then right" both earn one and stopping at once earns zero. Let the old policy be $`\pi'=(0.4,0.3,0.3)`$, and suppose the current policy has become $`(0.1,0.6,0.3)`$. Then $`J'=0.7`$ and $`q=(4/7,3/7,0)`$. With respect to the three logits, the two directions are
+
+```math
+\begin{aligned}
+\mathbb E_{y\sim q}[\nabla\log\pi_\theta(y)]&=q-\pi_\theta\approx(0.471,-0.171,-0.3),\\
+\nabla J&=(0.1,0.6,0)-0.7\,\pi_\theta=(0.03,0.18,-0.21).
+\end{aligned}
+```
+
+The true gradient would raise the probability of "down, then right" further, while imitation pushes it down and pulls the policy back to its old habits. Multiplying by the weights $`\pi_\theta/q=(0.175,1.4)`$ restores the second direction. The largest weight here is only $`1.4`$, whereas an expert that almost never writes "down, then right" produces weights in the tens (see Exercise 20.8).
+
+RLEP does not use the weights [19]. It first completes one training run, lets the resulting policy write 64 responses to each problem, and keeps the correct ones. It then restarts training from the base model with 16 new responses and 2 replayed ones in each group. The group mean is computed over all 18, and the replayed responses are treated as on-policy samples. When training restarts, the old self is stronger than the current policy, so it acts much like an expert. On Qwen2.5-Math-7B, the best score rose from 38.2% to 39.9% on AIME 2024 and from 19.8% to 22.3% on AIME 2025. The baseline took 380 steps to reach its best AIME 2024 score, and RLEP matched that score after 135. The authors also tried replaying failed responses and saw no further improvement.
+
 <a id="chapter-20--206-optional-classical-example-v-trace"></a>
 
 ## 20.6 Optional classical example: V-trace
 
-V-trace, the last row of the table, was introduced in IMPALA [1]. It shows clearly how truncating ratios changes the fixed point of a value function. Readers short of time can skip to Section 20.8; Chapter 22's finite-policy checks use the derivation and worked example given here.
+The last row of the table in Section 20.5 is V-trace, introduced in IMPALA [1]. It shows clearly how truncating ratios changes the fixed point of a value function. Readers short of time can skip to Section 20.8; Chapter 22's finite-policy checks use the derivation and worked example given here.
 
 ---
 
@@ -6065,7 +8331,7 @@ The symbol $`\varrho_t`$ distinguishes this ratio from the PPO snapshot ratio $`
 ```math
 \widetilde\rho_t=\min(\bar\rho,\varrho_t),
 \qquad c_t=\min(\bar c,\varrho_t).
-\qquad\text{(20.11)}
+\qquad\text{(20.15)}
 ```
 
 The weighted TD residual is
@@ -6073,7 +8339,7 @@ The weighted TD residual is
 ```math
 \delta_t^V=\widetilde\rho_t
 \left[r_t+\gamma_tV_\phi(s_{t+1})-V_\phi(s_t)\right].
-\qquad\text{(20.12)}
+\qquad\text{(20.16)}
 ```
 
 The factor $`\widetilde\rho_t`$ weights this action's contribution to the residual. The trace coefficient $`c_t`$ controls how strongly later residuals propagate to earlier states.
@@ -6087,7 +8353,7 @@ For a starting index $`s`$, the target is
 ```math
 v_s=V_\phi(s_s)+\sum_{t=s}^{T}
 \left(\prod_{i=s}^{t-1}\gamma_ic_i\right)\delta_t^V,
-\qquad\text{(20.13)}
+\qquad\text{(20.17)}
 ```
 
 where an empty product is one. Separate the first residual and factor $`\gamma_sc_s`$ from the remaining terms:
@@ -6095,7 +8361,7 @@ where an empty product is one. Separate the first residual and factor $`\gamma_s
 ```math
 v_s=V_\phi(s_s)+\delta_s^V
 +\gamma_sc_s\left[v_{s+1}-V_\phi(s_{s+1})\right].
-\qquad\text{(20.14)}
+\qquad\text{(20.18)}
 ```
 
 This equation is evaluated backwards. At a genuinely terminal endpoint, the continuation value is zero. At a collection-fragment boundary, initialize the continuation with the corresponding $`V_\phi`$. These are different boundary conditions.
@@ -6106,24 +8372,61 @@ If behavior and target policies agree and both caps are at least one, all ratios
 
 ### 20.6.3 Which policy defines the fixed point?
 
-For this subsection, fix a target policy $`\pi_\theta`$ and a stationary behavior policy $`\mu`$, assume that behavior support covers target support, and adopt the ideal tabular and discounted conditions of the theorem. The V-trace value fixed point corresponds to
+The price of truncation shows up in the fixed point. If we keep updating the values toward their V-trace targets, where do they settle? Replace $`V_\phi`$ in (20.17) by an arbitrary value function $`V`$, collect a fragment of $`n`$ steps from state $`s`$ under $`\mu`$, bootstrap with $`V`$ at its end, and let $`(\mathcal TV)(s)`$ denote the expectation of the resulting target. A fixed point is a value function with $`\mathcal TV=V`$.
+
+**Theorem 20.2 (Fixed point of V-trace).** Suppose that the states and actions are finite, the rewards are bounded, the values are represented by a table, $`0\le\gamma\lt1`$, and $`\bar\rho,\bar c>0`$. Let the target policy $`\pi_\theta`$ and the behavior policy $`\mu`$ be fixed and stationary, with $`\mu(a\mid s)>0`$ whenever $`\pi_\theta(a\mid s)>0`$. Then, for every fragment length $`n\ge1`$, $`\mathcal T`$ has a unique fixed point, and it is the value function of the policy
 
 ```math
 \pi_{\bar\rho}(a\mid s)=
 \frac{\min\{\bar\rho\mu(a\mid s),\pi_\theta(a\mid s)\}}
 {\sum_b\min\{\bar\rho\mu(b\mid s),\pi_\theta(b\mid s)\}}.
-\qquad\text{(20.15)}
+\qquad\text{(20.19)}
 ```
 
-Without truncating $`\widetilde\rho`$, that is, as $`\bar\rho\to\infty`$, this policy becomes $`\pi_\theta`$. A finite $`\bar\rho`$ generally changes the fixed point. Under these theoretical conditions, the coefficients $`c_t`$ affect propagation, convergence behavior, and variance without further changing the policy in (20.15) [1].
+**Proof.** Consider a single step first. Treat true termination as entry into a state whose reward and value are always zero. Starting from $`s`$, the expected weighted TD residual is
 
-Earlier sections allowed a different $`\mu_t`$ at each step. Recorded probabilities still support stepwise corrections, but (20.15) describes a fixed problem with one stationary behavior policy and does not carry over directly to a sequence of changing behavior distributions. Neural-network training also involves function approximation, changing target policies, finite samples, and insufficient state information, so its convergence requires separate analysis.
+```math
+\begin{aligned}
+g(s)&=\sum_a\mu(a\mid s)\min\left\{\bar\rho,\frac{\pi_\theta(a\mid s)}{\mu(a\mid s)}\right\}
+\left(\mathbb E\left[r_t+\gamma_tV(s_{t+1})\mid s,a\right]-V(s)\right)\\
+&=\sum_a\min\{\bar\rho\mu(a\mid s),\pi_\theta(a\mid s)\}
+\left(\mathbb E\left[r_t+\gamma_tV(s_{t+1})\mid s,a\right]-V(s)\right).
+\end{aligned}
+\qquad\text{(20.20)}
+```
+
+By the support condition, $`\sum_a\min\{\bar\rho\mu,\pi_\theta\}>0`$. Dividing by this positive number turns $`g(s)=0`$ into
+
+```math
+V(s)=\sum_a\pi_{\bar\rho}(a\mid s)\,
+\mathbb E\left[r_t+\gamma_tV(s_{t+1})\mid s,a\right],
+```
+
+which is the Bellman equation of the policy $`\pi_{\bar\rho}`$. Its solution is unique, as Section 2.7 of the original book explains. Hence $`g`$ is zero at every state if and only if $`V`$ is the value function of $`\pi_{\bar\rho}`$.
+
+Now consider several steps. Let $`P_c`$ be the matrix over states with entries $`P_c(s'\mid s)=\sum_a\min\{\bar c\mu(a\mid s),\pi_\theta(a\mid s)\}p(s'\mid s,a)`$. This is the expectation under $`\mu`$ of $`c_t\mathbf1\{s_{t+1}=s'\}`$ for one step from $`s`$. In the sum of (20.17), term $`k+1`$ is a product of $`k`$ factors $`\gamma_ic_i`$ and one residual. The policies are stationary and the environment is Markovian, so however a state was reached, the conditional expectation of the next residual is the value of $`g`$ at that state. Take the expectation of that last residual first and then work backwards; each step back multiplies by one more $`\gamma P_c`$. Therefore
+
+```math
+\mathcal TV-V=\sum_{k=0}^{n-1}(\gamma P_c)^kg.
+```
+
+Every row of $`P_c`$ sums to at most one, so all eigenvalues of $`\gamma P_c`$ have modulus less than one. In the identity
+
+```math
+(I-\gamma P_c)\sum_{k=0}^{n-1}(\gamma P_c)^k=I-(\gamma P_c)^n,
+```
+
+both $`I-\gamma P_c`$ and the matrix on the right are invertible, and so the matrix given by the sum is invertible too. It follows that $`\mathcal TV=V`$ if and only if $`g=0`$, that is, if and only if $`V`$ is the value function of $`\pi_{\bar\rho}`$. This completes the proof.
+
+The proof also shows how the two caps divide the work. The cap $`\bar\rho`$ appears in $`g`$ and determines where the residual is zero. The cap $`\bar c`$ appears only in $`P_c`$; it determines how residuals propagate and does not move the zero. As long as $`\bar\rho`$ is at least as large as every ratio that can occur, $`\widetilde\rho_t`$ is never truncated and $`\pi_{\bar\rho}`$ is $`\pi_\theta`$ itself. A smaller $`\bar\rho`$ generally changes the fixed point. IMPALA further proves that, when $`\bar\rho\ge\bar c`$, the corresponding infinite-horizon operator is a contraction mapping, so repeated application converges to this fixed point, with $`\bar c`$ affecting the speed [1].
+
+Earlier sections allowed a different $`\mu_t`$ at each step. Recorded probabilities still support stepwise corrections, but (20.19) describes a fixed problem with one stationary behavior policy and does not carry over directly to a sequence of changing behavior distributions. Neural-network training also involves function approximation, changing target policies, finite samples, and insufficient state information, so its convergence requires separate analysis.
 
 <a id="chapter-20--2064-why-the-fixed-point-differs-from-a-clipped-reward-mean"></a>
 
 ### 20.6.4 Why the fixed point differs from a clipped reward mean
 
-Again take $`\mu=(0.8,0.2)`$, $`\pi=(0.4,0.6)`$, rewards $`(0,1)`$, and $`\bar\rho=1`$. Equation (20.15) gives unnormalized masses $`(0.4,0.2)`$, hence
+Again take $`\mu=(0.8,0.2)`$, $`\pi=(0.4,0.6)`$, rewards $`(0,1)`$, and $`\bar\rho=1`$. Equation (20.19) gives unnormalized masses $`(0.4,0.2)`$, hence
 
 ```math
 \pi_{\bar\rho}=(2/3,1/3).
@@ -6137,7 +8440,7 @@ We can also solve the expected TD update directly:
 0=\mathbb E_\mu[\widetilde\rho(R-V)]=0.2-0.6V.
 ```
 
-Thus $`V=1/3`$. By contrast, the clipped reward mean from Section 20.4 is $`\mathbb E_\mu[\widetilde\rho R]=0.2`$. V-trace also weights the subtracted value and solves for a zero of the expected update. These two mathematical objects need not give the same number.
+Thus $`V=1/3`$. By contrast, the clipped reward mean from Section 20.4 is $`\mathbb E_\mu[\widetilde\rho R]=0.2`$. Why do they differ? V-trace also weights the subtracted value and solves for a zero of the expected update, whereas the clipped mean weights only the reward.
 
 <a id="chapter-20--207-a-worked-v-trace-example-and-the-actor-update"></a>
 
@@ -6178,7 +8481,7 @@ These are value-training targets. A corresponding actor coefficient is
 \widehat A_t^{\mathrm{VT}}=
 \widetilde\rho_t^{\mathrm{pg}}
 \left[r_t+\gamma_tv_{t+1}-V_\phi(s_t)\right],
-\qquad\text{(20.16)}
+\qquad\text{(20.21)}
 ```
 
 where the policy-gradient ratio $`\widetilde\rho_t^{\mathrm{pg}}`$ may have a separate cap. Taking it equal to $`\widetilde\rho_t`$ in this example gives
@@ -6188,11 +8491,11 @@ where the policy-gradient ratio $`\widetilde\rho_t^{\mathrm{pg}}`$ may have a se
 \widehat A_2^{\mathrm{VT}}=0.25.
 ```
 
-Why use $`v_{t+1}`$, the corrected target of the **next** state? Because $`r_t+\gamma_tv_{t+1}`$ approximates an action value, and subtracting the current baseline turns it into an advantage. In this particular example, $`v_t-V_\phi(s_t)`$ gives the same numbers because $`c_t=\widetilde\rho_t=\widetilde\rho_t^{\mathrm{pg}}`$; substituting these equal coefficients into (20.14) proves the equality. With different caps the two can separate. For example, change only $`\bar c`$ to $`0.5`$. Then $`v_2=0.75`$ and $`v_1=0.625`$, so $`v_1-V_\phi(s_1)=0.225`$, while (20.16) still gives $`\widehat A_1^{\mathrm{VT}}=0.35`$. The official RLax implementation explicitly distinguishes value errors, bootstrapped action-value estimates, and policy-gradient advantages [5].
+Why use $`v_{t+1}`$, the corrected target of the **next** state? Because $`r_t+\gamma_tv_{t+1}`$ approximates an action value, and subtracting the current baseline turns it into an advantage. In this particular example, $`v_t-V_\phi(s_t)`$ gives the same numbers because $`c_t=\widetilde\rho_t=\widetilde\rho_t^{\mathrm{pg}}`$; substituting these equal coefficients into (20.18) proves the equality. With different caps the two can separate. For example, change only $`\bar c`$ to $`0.5`$. Then $`v_2=0.75`$ and $`v_1=0.625`$, so $`v_1-V_\phi(s_1)=0.225`$, while (20.21) still gives $`\widehat A_1^{\mathrm{VT}}=0.35`$. The official RLax implementation explicitly distinguishes value errors, bootstrapped action-value estimates, and policy-gradient advantages [5].
 
-Returning to the original caps $`\bar c=\bar\rho=\bar\rho_{\mathrm{pg}}=1`$, this sample's full, untruncated trajectory weight is $`2(0.5)=1`$, giving a weighted total reward of one; its V-trace target $`v_1`$ is $`0.75`$. Different estimators need not coincide on an individual sample. Likewise, the truncated actor coefficient in (20.16) differs from the exact trajectory gradient in (20.6).
+Returning to the original caps $`\bar c=\bar\rho=\bar\rho_{\mathrm{pg}}=1`$, this sample's full, untruncated trajectory weight is $`2(0.5)=1`$, giving a weighted total reward of one; its V-trace target $`v_1`$ is $`0.75`$. Different estimators need not coincide on an individual sample. Likewise, the truncated actor coefficient in (20.21) differs from the exact trajectory gradient in (20.6).
 
-To implement this classical example, evaluate current values and behavior ratios, compute (20.14) backwards, and use detached $`v_t`$ as value targets. Compute the actor's detached coefficients from (20.16). A fragment boundary bootstraps; true termination does not. A system without a learned critic need not add one for this purpose: PipelineRL's reported configuration uses capped importance-weighted REINFORCE [2].
+To implement this classical example, evaluate current values and behavior ratios, compute (20.18) backwards, and use detached $`v_t`$ as value targets. Compute the actor's detached coefficients from (20.21). A fragment boundary bootstraps; true termination does not. A system without a learned critic need not add one for this purpose: PipelineRL's reported configuration uses capped importance-weighted REINFORCE [2].
 
 ---
 
@@ -6262,11 +8565,13 @@ Algorithm 20.1 asks us to store many fields. This section explains what goes wro
 
 ### 20.9.1 A model version does not fully specify behavior probabilities
 
-If an entire response uses fixed weights, fixed decoding, and a reproducible implementation, the snapshot and all collection conditions can reconstruct its probabilities. A version number alone omits temperature, candidate filtering, chat templates, numerical precision, and cache state.
+Is it enough to record the version number? If an entire response uses fixed weights, fixed decoding, and a reproducible implementation, the snapshot and all collection conditions can reconstruct its probabilities. A version number alone omits temperature, candidate filtering, chat templates, numerical precision, and cache state.
 
 In-flight weight updates may generate one response using several parameter versions. Keeping an old KV cache while installing new weights can also produce a mixture of old cached computations and new parameters. PipelineRL studies this issue and compares it with cache recomputation [2]. The mathematically relevant record is the behavior log probability under the actual sampling conditions. One version label for the entire response is often insufficient. The record must also state whether the log probability is measured before or after temperature and filtering, because a raw-logit probability and the probability actually used to sample an action can differ.
 
 Two engines with identical weights can differ because of numerical kernels or quantization. MiniMax-M1 reports a training/inference precision mismatch, and M4's engineering account explicitly addresses distribution alignment [8, 9]. In a toy calculation, a systematic probability ratio of $`1.01`$ across 100 sampled positions multiplies to about $`2.70`$. A discrepancy that looks small at one step can become substantial over a long trajectory.
+
+A different number format can shrink this discrepancy. The widely used BF16 has a 7-bit mantissa, while FP16 has 10 bits and hence smaller rounding errors. The price is a narrower numerical range, so training needs loss scaling. Qi et al. switched both training and inference from BF16 to FP16. On DeepSeek-R1-Distill-Qwen-1.5B, the response-level KL between the two engines fell from 7.64 to 0.32, and the subsequent RL training was also more stable [16].
 
 <a id="chapter-20--2092-queues-and-completion-times-can-select-the-data"></a>
 
@@ -6277,14 +8582,32 @@ Let $`D(x)`$ be the intended task distribution. If the learner uses only tasks c
 ```math
 D_{\mathrm{received}}(x)=
 \frac{D(x)c(x)}{\sum_{x'}D(x')c(x')}.
-\qquad\text{(20.17)}
+\qquad\text{(20.22)}
 ```
 
 Tasks with shorter responses or easier completion then receive more weight. For example, suppose half the intended tasks are short and half are long, but completion probabilities within the collection window are $`1`$ and $`0.1`$. The received proportions are then $`10/11`$ and $`1/11`$. This imbalance arises at the task level, so correcting action probabilities does not restore it.
 
 What can be done? Consume all submitted tasks, state how timeouts are handled, and check progress on a fixed evaluation distribution. MiniMax M2.5's windowed-FIFO design limits how far completed tasks can overtake earlier unfinished ones [7]. Once the window, timeout, and discard rules are fixed, the actual learning distribution still has to be measured.
 
-Discarding failed calls, storing only verified responses, or repeatedly sampling until success also changes the data distribution. Such choices may be useful, but they should have an explicit statistical interpretation.
+Discarding failed calls, storing only verified responses, or repeatedly sampling until success also changes the data distribution. Such choices may be useful, but we should state which objective they correspond to.
+
+**After an interruption, can we regenerate the whole response?** A generation job on a cluster can be preempted at any time or hit a hardware failure. The easiest-looking remedy is to throw away the unfinished text and sample again from the same prompt until one response is completed. Every prompt then has a response, and nobody has selected by reward. The distribution has changed all the same: the longer a response, the more likely it is to be interrupted before it is finished, and the more often it is redrawn.
+
+Let $`\mu(y)`$ be the probability that the policy writes response $`y`$, and $`c(y)`$ the probability that it is written to the end without interruption. A single attempt writes and keeps $`y`$ with probability $`\mu(y)c(y)`$, and is interrupted with probability $`1-Z`$. If the attempts are independent, summing over the number of interruptions $`n`$ shows that the response finally kept follows
+
+```math
+P_{\mathrm{restart}}(y)
+=\sum_{n=0}^{\infty}(1-Z)^n\mu(y)c(y)
+=\frac{\mu(y)c(y)}{Z},
+\qquad Z=\sum_{y'}\mu(y')c(y').
+\qquad\text{(20.23)}
+```
+
+This has the same form as (20.22), except that there the selection acts on tasks, and here it acts on responses to the same prompt.
+
+For example, suppose a short response ends after one segment and a long one takes ten. The policy writes each with probability $`0.5`$, and every segment is interrupted with probability $`0.1`$. Then $`c`$ equals $`0.9`$ and $`0.9^{10}\approx0.349`$, respectively, and short responses make up $`0.9/(0.9+0.349)\approx0.721`$ of those kept. Suppose both responses are correct and earn one. Whatever the policy prefers, its expected reward is one, so the true gradient is zero. If the kept samples are treated as on-policy and no baseline is subtracted, however, the derivative with respect to the logit of the short response is $`0.721\times0.5-0.279\times0.5=0.221`$. The reward does not favor short responses, yet the policy writes shorter and shorter ones. In this example a baseline would remove the push. It no longer does so when the rewards differ; see Exercise 20.9.
+
+The correct approach is to continue writing. Save each token as it is generated, and resume sampling from the point of interruption. The time of an interruption has nothing to do with the tokens not yet written, and both the prefix and the rest are sampled from $`\mu`$, so the whole response still follows $`\mu`$. The sampling service of DeepSeek-V4 writes every generated token to a log and saves the KV cache when a job is preempted. If a hardware failure destroys the cache, it is recomputed from the tokens in the log. The report adds that, if inference is fully deterministic and unaffected by the other requests in the batch, one can also regenerate with the same random seed and obtain the original response, at the cost of decoding it a second time [15].
 
 <a id="chapter-20--2093-dynamic-batching-must-preserve-the-intended-denominator"></a>
 
@@ -6321,7 +8644,7 @@ g=W_rh,\qquad
 Z=\mathrm{TopK}_k(g),\qquad
 o(h)=\sum_{i\in Z}\alpha_iF_i(h),\qquad
 \alpha_i=\frac{e^{g_i}}{\sum_{j\in Z}e^{g_j}}.
-\qquad\text{(20.18)}
+\qquad\text{(20.24)}
 ```
 
 Models normalize the weights in slightly different ways, which does not affect the discussion. The weights $`\alpha_i`$ vary continuously with the scores, but the set $`Z`$ changes all at once. Suppose expert $`i`$ is ranked $`k`$, expert $`j`$ is ranked $`k+1`$, and their scores are nearly equal, so that a rounding error swaps them. The normalizer and the other experts' weights barely move, yet the layer output jumps by
@@ -6332,9 +8655,9 @@ Models normalize the weights in slightly different ways, which does not affect t
 
 Smaller errors make flips rarer. Once a flip happens, though, the jump does not shrink with the error as long as the two experts' outputs differ; its size is set by the weight $`\alpha_i`$ and that difference. In other words, the layer output is discontinuous where ranks $`k`$ and $`k+1`$ tie, and varies continuously with $`h`$ elsewhere.
 
-<a id="chapter-20--example-201-the-same-weights-two-routes"></a>
+<a id="chapter-20--example-202-the-same-weights-two-routes"></a>
 
-### Example 20.1: The same weights, two routes
+### Example 20.2: The same weights, two routes
 
 Return to the grid of Chapter 11. The model has already written `R`, and we consider only `STOP` and `D` as the next token: stopping earns zero, while `D` reaches the goal and earns one. Suppose the model has a single MoE layer with two experts and $`k=1`$. In the order `STOP`, `D`, used throughout, expert 1 gives probabilities $`(0.8,0.2)`$ and expert 2 gives $`(0.4,0.6)`$. The inference engine computes gate scores $`(0.501,0.500)`$ and selects expert 1, so the sampling distribution is $`\mu=(0.8,0.2)`$.
 
@@ -6353,7 +8676,7 @@ A token passes through many layers, and the routes of earlier tokens reach the c
 
 ### 20.10.2 How large is the gradient bias if the data are treated as on-policy?
 
-The weights did not change in Example 20.1. During training they do, which gives routes a second reason to flip. The GSPO authors observed on Qwen3-30B-A3B-Base that, after each gradient update, roughly 10% of the experts activated for the same response differed from those before it [12].
+The weights did not change in Example 20.2. During training they do, which gives routes a second reason to flip. The GSPO authors observed on Qwen3-30B-A3B-Base that, after each gradient update, roughly 10% of the experts activated for the same response differed from those before it [12].
 
 An identity separates the two sources. Throughout this section, $`\pi`$ is a probability computed by the training engine and $`\mu`$ is the probability with which the inference engine sampled. Suppose sampling used the weights $`\theta_{\mathrm{old}}`$. Inserting $`\pi_{\mathrm{old}}`$, computed by the training engine from the same weights, gives
 
@@ -6362,7 +8685,7 @@ An identity separates the two sources. Throughout this section, $`\pi`$ is a pro
 =\frac{\pi_{\mathrm{old}}(a\mid s;z_{\mathrm{old}})}{\mu(a\mid s;z_\mu)}
 \times
 \frac{\pi_\theta(a\mid s;z_\theta)}{\pi_{\mathrm{old}}(a\mid s;z_{\mathrm{old}})}.
-\qquad\text{(20.19)}
+\qquad\text{(20.25)}
 ```
 
 The first factor compares two engines at the same weights; the second compares two sets of weights in the same engine [10]. A routing flip can appear in either.
@@ -6380,12 +8703,12 @@ A(a)\nabla_\theta\log\pi_\theta(a\mid s)\right]\\
 &=\sum_a\left[\mu(a\mid s)-\pi_\theta(a\mid s)\right]
 A(a)\nabla_\theta\log\pi_\theta(a\mid s).
 \end{aligned}
-\qquad\text{(20.20)}
+\qquad\text{(20.26)}
 ```
 
-The second line shows that each action contributes to the bias in proportion to the difference between its two probabilities. An action whose ratio is far from one but whose probability is tiny on both sides matters little. The flip in Example 20.1, however, moves `D` from $`0.2`$ to $`0.6`$, and the bias is large.
+The second line shows that each action contributes to the bias in proportion to the difference between its two probabilities. An action whose ratio is far from one but whose probability is tiny on both sides matters little. The flip in Example 20.2, however, moves `D` from $`0.2`$ to $`0.6`$, and the bias is large.
 
-Apply this to the flipped case of Example 20.1, with $`A`$ equal to the rewards $`(0,1)`$ and the derivative taken with respect to the logit of `D`. The derivative of the softmax log probability is $`1-0.6=0.4`$ at `D` and $`-0.6`$ at `STOP`. The true gradient is $`0.6\times0.4=0.24`$. Without correction we get $`0.2\times0.4=0.08`$, a third of what it should be.
+Apply this to the flipped case of Example 20.2, with $`A`$ equal to the rewards $`(0,1)`$ and the derivative taken with respect to the logit of `D`. The derivative of the softmax log probability is $`1-0.6=0.4`$ at `D` and $`-0.6`$ at `STOP`. The true gradient is $`0.6\times0.4=0.24`$. Without correction we get $`0.2\times0.4=0.08`$, a third of what it should be.
 
 Section 20.3 already supplied the remedy: multiply by $`\pi_\theta/\mu`$, which includes both factors, and recover $`0.2\times3\times0.4=0.24`$. The price is also familiar, since the few flipped tokens carry very large weights. Capping the weight at two gives $`0.2\times2\times0.4=0.16`$, with lower variance and a third of the gradient missing again.
 
@@ -6404,7 +8727,7 @@ J_{\mathrm{replay}}(\theta)=
 \mathbb E_{s\sim d_\mu,\,a\sim\mu}\left[
 \frac{\pi_\theta(a\mid s;z)}{\mu(a\mid s)}
 A_{\mathrm{old}}(s,a)\right],
-\qquad\text{(20.21)}
+\qquad\text{(20.27)}
 ```
 
 where $`z`$ is recorded for each $`s`$ and does not change with $`\theta`$. For fixed $`s`$ and $`z`$, (20.3) still applies, with the conditional policy $`\pi_\theta(\cdot\mid s;z)`$ as the new target. There are two places to record the route:
@@ -6412,13 +8735,13 @@ where $`z`$ is recorded for each $`s`$ and does not change with $`\theta`$. For 
 - **Replay the training engine's old route**, $`z=z_{\mathrm{old}}(s)`$, obtained from a forward pass of the training engine at $`\theta_{\mathrm{old}}`$. The GSPO authors had used this method [12], later abbreviated R2 [10].
 - **Replay the inference engine's route**, $`z=z_\mu(s)`$, recorded during sampling. The literature abbreviates this as R3 [11].
 
-Which factor of (20.19) does each one control?
+Which factor of (20.25) does each one control?
 
-<a id="chapter-20--example-202-what-each-kind-of-replay-changes"></a>
+<a id="chapter-20--example-203-what-each-kind-of-replay-changes"></a>
 
-### Example 20.2: What each kind of replay changes
+### Example 20.3: What each kind of replay changes
 
-Continue the flipped case of Example 20.1: the inference engine selected expert 1, but the training engine selects expert 2 at the old weights. Now make one update that multiplies the odds of `D` (its probability divided by that of `STOP`) by $`1.5`$ in both experts. The probability of `D` rises from $`0.2`$ to $`3/11\approx0.273`$ under expert 1 and from $`0.6`$ to $`9/13\approx0.692`$ under expert 2. Suppose the update also moves the gate, so that the training engine's natural route becomes expert 1. For a sampled `D`, the three calculations give:
+Continue the flipped case of Example 20.2: the inference engine selected expert 1, but the training engine selects expert 2 at the old weights. Now make one update that multiplies the odds of `D` (its probability divided by that of `STOP`) by $`1.5`$ in both experts. The probability of `D` rises from $`0.2`$ to $`3/11\approx0.273`$ under expert 1 and from $`0.6`$ to $`9/13\approx0.692`$ under expert 2. Suppose the update also moves the gate, so that the training engine's natural route becomes expert 1. For a sampled `D`, the three calculations give:
 
 | Route used in training (old → new) | $`\pi_{\mathrm{old}}/\mu`$ | $`\pi_\theta/\pi_{\mathrm{old}}`$ | $`\pi_\theta/\mu`$ |
 |---|---:|---:|---:|
@@ -6428,7 +8751,7 @@ Continue the flipped case of Example 20.1: the inference engine selected expert 
 
 The update made both experts favor `D` more, yet under natural routing the second factor is $`0.455`$: switching experts outweighs the change in parameters, and PPO-style clipping, which sees only this ratio, cannot tell the two apart. After replaying the old route, the factor reflects only the change in parameters, while the engine's $`3`$ stays in the first factor. Replaying the inference route removes the flip from both. In a real system the engines have other numerical differences, so the first factor only comes close to one.
 
-The price is a changed objective. At the same $`\theta`$, (20.10) exceeds (20.21) by $`\mathbb E_{s\sim d_\mu}\left[\sum_a\left(\pi_\theta(a\mid s)-\pi_\theta(a\mid s;z)\right)A_{\mathrm{old}}(s,a)\right]`$. When do the two agree? If the recorded $`z`$ equals the current natural route $`z_\theta(s)`$, the forward results are the same. Unless gate scores are exactly tied, the route also stays the same under a small parameter change, so the gradients agree as well. It follows that replaying the old route leaves the objective intact on the first minibatch and can alter it only from the second onward. Replaying the inference route alters it from the first minibatch wherever the two engines choose differently [10].
+The price is a changed objective. At the same $`\theta`$, (20.10) exceeds (20.27) by $`\mathbb E_{s\sim d_\mu}\left[\sum_a\left(\pi_\theta(a\mid s)-\pi_\theta(a\mid s;z)\right)A_{\mathrm{old}}(s,a)\right]`$. When do the two agree? If the recorded $`z`$ equals the current natural route $`z_\theta(s)`$, the forward results are the same. Unless gate scores are exactly tied, the route also stays the same under a small parameter change, so the gradients agree as well. It follows that replaying the old route leaves the objective intact on the first minibatch and can alter it only from the second onward. Replaying the inference route alters it from the first minibatch wherever the two engines choose differently [10].
 
 Once they differ, what does replay ignore? Take replay of the old route first. Let the parameters move from $`\theta`$ to $`\theta'`$ and the natural route from $`z`$ to $`z'`$. Then
 
@@ -6436,20 +8759,20 @@ Once they differ, what does replay ignore? Take replay of the old route first. L
 \pi_{\theta'}(a\mid s)-\pi_\theta(a\mid s)
 =\left[\pi_{\theta'}(a\mid s;z)-\pi_\theta(a\mid s;z)\right]
 +\left[\pi_{\theta'}(a\mid s;z')-\pi_{\theta'}(a\mid s;z)\right].
-\qquad\text{(20.22)}
+\qquad\text{(20.28)}
 ```
 
-The first bracket is the effect of the parameters with the route held fixed, and it is what replay optimizes. The second is the effect of switching experts, which replay ignores. With the numbers of Example 20.2, replaying the old route sees the probability of `D` rise from $`0.6`$ to $`0.692`$, a gain of $`0.092`$. Under natural routing it actually falls to $`0.273`$, and the second bracket is $`-0.420`$. Replaying the inference route differs even before the update: natural routing gives `D` probability $`0.6`$, and replay gives $`0.2`$.
+The first bracket is the effect of the parameters with the route held fixed, and it is what replay optimizes. The second is the effect of switching experts, which replay ignores. With the numbers of Example 20.3, replaying the old route sees the probability of `D` rise from $`0.6`$ to $`0.692`$, a gain of $`0.092`$. Under natural routing it actually falls to $`0.273`$, and the second bracket is $`-0.420`$. Replaying the inference route differs even before the update: natural routing gives `D` probability $`0.6`$, and replay gives $`0.2`$.
 
 The derivative of the top-$`k`$ step with respect to the parameters is zero almost everywhere, so even without replay, backpropagation yields no gradient for the second bracket. The forward pass, however, would then follow the new route, and the consequence of switching would show up on the next minibatch, where replay does not see it. Fortunately, routes are recorded batch by batch, so each set of old routes serves only one batch.
 
-Can the gating network still learn? With $`k\ge2`$ it can: gradients reach the scores of the selected experts through $`\alpha_i`$. With $`k=1`$ and the normalization in (20.18), $`\alpha`$ is always one, and this loss gives the gate scores no gradient.
+Can the gating network still learn? With $`k\ge2`$ it can: gradients reach the scores of the selected experts through $`\alpha_i`$. With $`k=1`$ and the normalization in (20.24), $`\alpha`$ is always one, and this loss gives the gate scores no gradient.
 
 Replay accepts a biased objective in return for steadier ratios. Whether that pays depends on how long each batch is used. In the Qwen team's experiments, replaying inference routes brought no gain with a single update per batch. With two minibatches per batch, replaying the old route did better. With four or eight, replaying the inference route did better, and training that replayed only the old route became unstable. In the comparisons with two and four minibatches, removing either clipping or replay made training collapse early [10].
 
 Ma et al. differ on one point: they found that replaying inference routes also helped with a single update per batch. They also measured that replay reduced the KL quoted above to $`7.5\times10^{-4}`$, close to the dense model [11]. The Qwen team suggests two possible reasons for the disagreement: Ma et al. trained for at most 180 steps, and their BF16 inference leaves a smaller gap between engines than the Qwen team's FP8 setting [10]. RL training for MiMo-V2-Flash replays inference routes [13].
 
-Another option is to shrink the first factor directly. Kimi K3 uses the same quantization scheme for rollout and training [6]. MiniMax M4 aims for bitwise agreement: it matches the router scoring logic on both sides and has the trainer call the inference engine's MoE kernel [8]. When agreement really is bitwise, $`z_\mu=z_{\mathrm{old}}`$ and the two kinds of replay coincide. Updates still move the routes, so the second factor must still be controlled by clipping or replay.
+Another option is to shrink the first factor directly. The FP16 format of Section 20.9.1 belongs here; Qi et al. found that it also made training more stable on Qwen3-30B-A3B-Base [16]. Kimi K3 uses the same quantization scheme for rollout and training [6]. MiniMax M4 aims for bitwise agreement: it matches the router scoring logic on both sides and has the trainer call the inference engine's MoE kernel [8]. When agreement really is bitwise, $`z_\mu=z_{\mathrm{old}}`$ and the two kinds of replay coincide. Updates still move the routes, so the second factor must still be controlled by clipping or replay.
 
 <a id="chapter-20--20104-optional-routes-belong-in-the-trajectory-record"></a>
 
@@ -6481,24 +8804,254 @@ One common reason for lost sample efficiency is that importance weights concentr
 
 ```math
 \mathrm{ESS}=\frac{(\sum_{i=1}^{N}w_i)^2}{\sum_{i=1}^{N}w_i^2}.
-\qquad\text{(20.23)}
+\qquad\text{(20.29)}
 ```
 
-Equal nonzero weights give $`\mathrm{ESS}=N`$. Concentrating weight on a few samples reduces it. If every recorded weight is zero, the denominator is zero; report that this batch has no positive target weight instead of a numerical ESS. That is a fact about one batch; whether the global support condition fails must be checked separately. The normalized form is $`\mathrm{ESS}/N`$.
+Equal nonzero weights give $`\mathrm{ESS}=N`$. Concentrating weight on a few samples reduces it. The normalized form is $`\mathrm{ESS}/N`$. If every recorded weight is zero, the denominator is zero; report that this batch has no positive target weight instead of a numerical ESS. That is a fact about one batch; whether the global support condition fails must be checked separately.
 
 ESS measures only how concentrated the weights are; do not read it as a count of independent samples. Duplicate trajectories, within-group dependence, reward variance, and value error also affect learning, and ESS does not reflect them. Therefore also inspect version-lag distributions, target-minus-behavior log probabilities, clipping rates, response lengths, zero-signal groups, and independent task success together. An average ratio near one can hide a small number of extreme weights, so quantiles are useful too.
 
-<a id="chapter-20--2012-questions-and-answers"></a>
+---
 
-## 20.12 Questions and answers
+**Optional: Does speculative decoding change the sampling distribution?**
+
+Sampling is slow because tokens have to be generated one after another. In speculative decoding, a cheap draft distribution $`\nu`$ first guesses the next few tokens. The current policy $`\pi`$ then computes the probabilities at all these positions in one parallel pass, and the guesses are accepted or rejected from front to back. The first rejected position is sampled again, and the rest of the draft is discarded [18]. This saves time, but is the result still a sample from $`\pi`$?
+
+Fix a prefix and write $`[x]_+=\max\{x,0\}`$. The strict rule accepts a draft token $`a\sim\nu`$ with probability $`\min\{1,\pi(a)/\nu(a)\}`$. If the token is rejected, a new one is drawn from the residual distribution proportional to $`[\pi(a)-\nu(a)]_+`$. The probability that the final output is $`a`$ is
+
+```math
+\begin{aligned}
+P(a)&=\min\{\nu(a),\pi(a)\}
++\left(1-\sum_b\min\{\nu(b),\pi(b)\}\right)
+\frac{[\pi(a)-\nu(a)]_+}{\sum_b[\pi(b)-\nu(b)]_+}\\
+&=\min\{\nu(a),\pi(a)\}+[\pi(a)-\nu(a)]_+=\pi(a).
+\end{aligned}
+\qquad\text{(20.30)}
+```
+
+The second line uses $`1-\sum_b\min\{\nu(b),\pi(b)\}=\sum_b[\pi(b)-\nu(b)]_+`$, which holds because $`\pi`$ sums to one and $`\pi-\min\{\nu,\pi\}=[\pi-\nu]_+`$. If $`\nu=\pi`$, nothing is ever rejected and the residual distribution is not needed. Every position follows $`\pi`$ exactly, and therefore so does the whole response. The quality of the draft affects only the speed.
+
+Take the two distributions of Section 20.4, with draft $`\nu=(0.8,0.2)`$ and target $`\pi=(0.4,0.6)`$. The acceptance probabilities are $`(0.5,1)`$, so direct acceptance produces $`(0.4,0.2)`$. The remaining $`0.4`$ all goes to the second action, and the result is exactly $`(0.4,0.6)`$.
+
+To go faster, we can relax the rule and accept with probability $`\min\{1,\ell\pi(a)/\nu(a)\}`$, where $`\ell>1`$. The identity above then fails. With $`\ell=2`$ in this example, both actions are always accepted, and the output is the draft distribution $`(0.8,0.2)`$, whatever $`\pi`$ prefers.
+
+SPEC-RL uses the relaxed rule [17]. Instead of a separate draft model, it takes the response to the same prompt from the previous training epoch as the draft, because responses from consecutive epochs overlap heavily. With $`\ell>1`$, the responses are only approximately on-policy. To correct them, the denominator of the importance weight should be the actual output distribution, which is in general neither $`\pi`$ nor $`\nu`$. What the approximation buys is speed. In GRPO training of Qwen3-1.7B-Base, sampling became 1.22 times as fast with $`\ell=1`$ and 2.29 times as fast with $`\ell=e^{0.5}`$, where the average score over the benchmarks was 37.3, compared with 34.9 without drafts. Accepting the old responses in full made sampling 14.86 times as fast, but the average score fell to 29.2 [17].
+
+It also matters which distribution is used after a rejection. The paper says that $`\ell=1`$ recovers the strict rule and agrees exactly with the current policy. By (20.30), this requires drawing from the residual distribution at the rejected position. Algorithm 1 of the paper, however, writes this step as a direct continuation by the current policy and does not mention the residual distribution [17]. Implemented literally, it would redistribute the rejected $`0.4`$ according to $`\pi`$, and even with $`\ell=1`$ the output in our example would be
+
+```math
+(0.4,0.2)+0.4\times(0.4,0.6)=(0.56,0.44),
+```
+
+which still leans toward the draft. An implementation should check this step.
+
+---
+
+<a id="chapter-20--2012-how-to-lay-out-a-training-system"></a>
+
+## 20.12 How to lay out a training system
+
+The previous section separated throughput from learning speed, but did not say what determines throughput. A training system repeats three kinds of work: sampling, computing rewards, and updating parameters. The number of machines is limited. Should the three take turns on the same machines, or should each have its own machines and run at the same time? This section compares the two layouts with a very small time model, and then asks how stale the data become under each.
+
+<a id="chapter-20--20121-three-kinds-of-work-two-layouts"></a>
+
+### 20.12.1 Three kinds of work, two layouts
+
+| Work | Main resource | What determines the time |
+|---|---|---|
+| Sampling | GPUs, with memory left for the KV cache | Tokens are generated one at a time, so the longest response decides when a batch is finished |
+| Rewards and environments | Mostly CPUs and memory for checking answers, running tests, and executing tools; GPUs for a reward model | Varies greatly with the task |
+| Updates | GPUs, with room for gradients and optimizer state | The total number of valid tokens, which can be divided among machines |
+
+In a **co-located** layout, the same GPUs alternate between sampling and updating: they first finish a batch of responses with the current policy and then switch to training. In a **disaggregated** layout, the GPUs are split into two groups. One samples without pause, the other updates without pause, and the updated parameters are sent to the sampling group. With co-location, the data always come from the latest policy; with disaggregation, the two groups can work at the same time. Which is faster?
+
+<a id="chapter-20--20122-how-long-does-one-round-take-a-small-model"></a>
+
+### 20.12.2 How long does one round take? A small model
+
+Let there be $`N`$ machines. Each round of updating needs an amount $`G`$ of sampling work and an amount $`F`$ of update work, both measured in machine-minutes, the work of one machine in one minute. The update work can be divided evenly among all machines. Sampling can be divided too, but the tokens of a single response have to be written one after another, and more machines cannot finish it earlier. If the longest response takes $`g_{\max}`$ minutes, the sampling phase cannot be shorter than that. With co-location, each round also spends $`s`$ minutes switching between sampling and training. As long as the other responses can be spread evenly over the machines, one co-located round takes
+
+```math
+T_{\mathrm{co}}=\max\left\{\frac GN,\,g_{\max}\right\}+\frac FN+s.
+\qquad\text{(20.31)}
+```
+
+With disaggregation, let $`n`$ machines sample and $`N-n`$ machines update. A sampling machine starts its next task as soon as it finishes one, without waiting for the others, and the update machines start as soon as a batch is ready. In the long run, the slower side determines the time per round:
+
+```math
+T_{\mathrm{sep}}=\max\left\{\frac Gn,\,\frac F{N-n}\right\}
+\ge\frac{G+F}N.
+\qquad\text{(20.32)}
+```
+
+To see the inequality, note that in one round the sampling group can finish at most $`nT_{\mathrm{sep}}`$ machine-minutes of work and the update group at most $`(N-n)T_{\mathrm{sep}}`$. Hence $`G\le nT_{\mathrm{sep}}`$ and $`F\le(N-n)T_{\mathrm{sep}}`$, and adding the two gives the result. Equality holds if and only if both sides finish together, that is, when $`n/(N-n)=G/F`$. Machines should be divided in proportion to the two amounts of work.
+
+The right-hand side, $`(G+F)/N`$, is the time needed when no machine is ever idle, and no layout can be faster. Dividing it by the actual time per round gives the utilization. Co-location adds the switching time $`s`$ and the amount by which the longest task exceeds the average. Disaggregation adds the time lost when the two groups are badly balanced.
+
+<a id="chapter-20--example-204-five-layouts-for-four-machines"></a>
+
+### Example 20.4: Five layouts for four machines
+
+Let $`N=4`$. Each round has four sampling tasks, which take 4, 4, 4, and 8 minutes on one machine. Each of the first three contains many short responses and can be divided further; the last is a single long response that cannot. Thus $`G=20`$ and $`g_{\max}=8`$. The update needs $`F=16`$ machine-minutes, and switching takes $`s=1`$ minute. The five layouts compare as follows.
+
+| Layout | Time per round (minutes) | Utilization |
+|---|---:|---:|
+| Co-located | $`8+4+1=13`$ | $`69\%`$ |
+| Co-located, with the long response paused and continued in the next round | $`5+4+1=10`$ | $`90\%`$ |
+| Disaggregated, two sampling and two updating, taking turns | $`10+8=18`$ | $`50\%`$ |
+| Disaggregated, two sampling and two updating, at the same time | $`\max(10,8)=10`$ | $`90\%`$ |
+| Disaggregated, three sampling and one updating, at the same time | $`\max(6.7,16)=16`$ | $`56\%`$ |
+
+In the first row, three machines each sit idle for four minutes, waiting for the long response. Adding machines does not remove this wait. With eight machines, a round still takes $`8+2+1=11`$ minutes, and the utilization falls to $`41\%`$. The larger the batch, the harder the wait is to avoid. If each response has a five percent chance of being very long, the probability that a batch of 64 contains at least one is $`1-0.95^{64}\approx0.96`$, so it happens in almost every round.
+
+The second row is the partial rollout of Section 20.8. The average round still completes 20 machine-minutes of sampling, but at the fifth minute the machines move on to the update, and whatever is unfinished is left for the next round. The price is that the two parts of that response are written by different versions of the policy.
+
+The third row shows that splitting the machines into two groups does not help by itself. If the sampling group writes no new responses until it has received the updated parameters, one side is always idle. The whole benefit of disaggregation comes from working at the same time, and working at the same time means that the update uses data written by a slightly older policy. The second and fourth rows reach the same utilization, and both have to use data written by older versions. In the last row the machines are badly divided. The update has become the bottleneck, and faster sampling cannot help.
+
+**Where should rewards be computed?** Checking answers and running unit tests need no GPU. If all responses are first completed and then checked one by one, at one minute each, the GPUs wait four more minutes. Suppose instead that each task is handed to one CPU as soon as it is finished, and that the CPU checks them in turn. The first three are checked between the fourth and the seventh minute, the long response is finished at the eighth, and the extra wait is only one minute. In a disaggregated layout, neither sampling nor updating waits for the check; it only makes the data one minute older. A reward model does occupy GPUs. Like the update, it can take turns with sampling or have its own group, and the calculation is the same as above.
+
+<a id="chapter-20--20123-how-often-to-synchronize-weights-and-how-stale-the-data-become"></a>
+
+### 20.12.3 How often to synchronize weights, and how stale the data become
+
+A disaggregated layout has to send new parameters to the sampling group. With $`P`$ parameters, $`b_w`$ bytes per parameter, and an effective bandwidth of $`B_w`$, one synchronization takes $`t_{\mathrm{sync}}=Pb_w/B_w`$. Seventy billion parameters stored in BF16 occupy 140 GB, which takes 14 seconds at 10 GB per second. The developers of slime report 48 seconds for one BF16 synchronization of GLM-4.5, which has 355 billion parameters [23]. That is about 15 GB per second, the same order of magnitude as here.
+
+If both sides pause during synchronization, synchronizing less often saves time but makes the data staler. By how much? Suppose the learner takes $`u`$ minutes per update and synchronizes the weights once every $`m`$ updates. Define the **staleness** $`d`$ as the number of updates that separate the learner, at the moment it uses the data, from the policy that wrote them.
+
+Ignore the synchronization time itself for the moment. Let time zero be a synchronization, at which both sides hold version $`v`$. A token is written at time $`a`$ with $`0\le a\lt mu`$, by version $`v`$ of the policy. It is used for an update $`h`$ minutes later, when the learner has reached version $`v+\lfloor(a+h)/u\rfloor`$, so $`d=\lfloor(a+h)/u\rfloor`$. Sampling never stops, so $`a`$ is uniform on $`[0,mu)`$. Rounding down subtracts the fractional part, and because $`a`$ runs through a whole number of intervals of length $`u`$, the fractional part averages $`1/2`$. Therefore
+
+```math
+\bar d=\frac1{mu}\int_0^{mu}\left\lfloor\frac{a+h}u\right\rfloor\,da
+=\left(\frac m2+\frac hu\right)-\frac12
+=\frac{m-1}2+\frac hu.
+\qquad\text{(20.33)}
+```
+
+The first term comes from the synchronization interval, and the second from the wait between writing and use. If a response keeps the weights it started with until the end, $`h`$ must be counted from the moment the response was started, and includes the time to write all of it as well as the time in the queue. If new weights are installed in the middle of a response, each token is counted from the moment it was written, so later tokens are fresher. In practice $`h`$ varies from response to response. As long as it is independent of $`a`$, its average can be used in (20.33).
+
+<a id="chapter-20--example-205-which-part-should-be-shortened-first"></a>
+
+### Example 20.5: Which part should be shortened first
+
+Keep the 14 seconds above. Let $`u=2`$ minutes, let one response take 8 minutes to write, and let it wait 2 minutes in the queue.
+
+| Practice | Average staleness | Time spent synchronizing |
+|---|---:|---:|
+| Synchronize at every update ($`m=1`$) | $`0+10/2=5`$ | $`14/134\approx10.4\%`$ |
+| Synchronize every four updates ($`m=4`$) | $`1.5+5=6.5`$ | $`14/494\approx2.8\%`$ |
+| Synchronize at every update and change weights during generation | $`5`$ for the first token, $`1`$ for the last | $`14/134\approx10.4\%`$ |
+
+Making the interval four times as long raises the staleness only from $`5`$ to $`6.5`$. Most of the staleness here arises during the eight minutes in which the response is written, and synchronizing more often cannot change that. To get fresher data, the weights must be changed during generation. PipelineRL and AReaL both do this [2, 22]. The price is that one response is written by several versions, so probabilities must be recorded token by token, as in Section 20.9.1.
+
+What does greater staleness cost? Section 20.4 multiplied ratios along a sequence. Suppose every update shifts the probability ratio of each token by one part in a thousand, always in the same direction. For a response of 1000 tokens, the full weight is about $`1.001^{1000}\approx2.7`$ when the data are one version old, and about $`1.001^{5000}\approx148`$ when they are five versions old. We then have to fall back on the local ratios of Section 20.5. They do not correct the probability of reaching each prefix, and they miss more as the policies move apart. The truncated ratios of Section 20.6, for their part, move the fixed point of the value function away from the target policy. Besides correcting afterwards, we should therefore limit the staleness itself.
+
+**How can the staleness be kept at or below $`\eta`$?** Let each update use $`B`$ responses, numbered in the order in which they are submitted and used in that order. Response $`k`$ belongs to batch $`\lfloor(k-1)/B\rfloor`$, with batches counted from zero. When batch $`j`$ is used, the learner has made exactly $`j`$ updates. If the learner is at version $`i`$ when response $`k`$ is submitted, and the sampling group has already received version $`i`$, then the staleness at the time of use is $`\lfloor(k-1)/B\rfloor-i`$. It is therefore enough to require, at submission, that
+
+```math
+\left\lfloor\frac{k-1}B\right\rfloor\le i+\eta,
+\qquad\text{(20.34)}
+```
+
+and the staleness never exceeds $`\eta`$. With $`B=4`$, the learner at version 3, and $`\eta=1`$, responses can be submitted up to number $`4\times5=20`$; any further submission waits for the next update. With $`\eta=0`$, only the current batch can be submitted, and we are back at the row of Example 20.4 in which the two groups take turns.
+
+AReaL uses exactly this limit [22]. As in (20.25), its update objective splits the ratio into $`\pi_{\mathrm{old}}/\mu`$, used as a weight, and $`\pi_\theta/\pi_{\mathrm{old}}`$, which is clipped. The difference is that $`\pi_{\mathrm{old}}`$ in (20.25) has the same weights as the sampler, whereas here it is a more recent policy. The first factor therefore corrects the difference in version, and clipping does not pull the model back toward the stale $`\mu`$. In mathematics training of a 1.5B model, the AIME 2024 score was 42.0 with $`\eta=0`$, 41.0 with $`\eta=8`$, and 36.9 without a limit. In a separate experiment on 8 GPUs, throughput became 1.76 times as high when $`\eta=0`$ was relaxed to $`\eta=1`$, and only 1.92 times as high when the limit was relaxed all the way to 16. Most of the gain comes from letting the two sides work at the same time, and a large staleness is not needed for that.
+
+<a id="chapter-20--20124-why-environments-and-sandboxes-have-their-own-pool"></a>
+
+### 20.12.4 Why environments and sandboxes have their own pool
+
+Agent tasks also run tools. Each trajectory needs a sandbox with its own files and processes. Can the sandboxes simply live on the GPU machines that do the sampling?
+
+First count them. Suppose that, within a trajectory, the tools run for $`y`$ seconds for every $`x`$ seconds of model output. To keep $`c`$ trajectories generating on the sampling machines at all times, $`c(x+y)/x`$ trajectories must be alive, and on average $`cy/x`$ of them are running tools. Take $`c=60`$ and $`x=30`$. If the tool is web search with $`y=15`$, we need 90 sandboxes, 30 of them running. If the task changes to compiling and testing with $`y=60`$, we need 180 sandboxes, 120 of them running. The work of the GPUs is unchanged, but there are twice as many sandboxes, and if every running tool uses the same amount of CPU, four times the CPU is needed. The CPUs and memory of a GPU machine are fixed, so if the two are tied together, one side is always short or idle.
+
+Second, a sandbox outlives a single round of sampling. With partial rollouts, the GPUs have already moved on to the update while an unfinished task must keep its files and processes until it continues in the next round. A weight update or a restart of the sampling process must not disturb them.
+
+Third, there is isolation. The commands written by a model can damage the machine that runs them. The Kimi K3 report says that, in early experiments with ordinary containers, agent operations caused several kernel panics and deadlocks, and the team then developed a sandbox based on micro virtual machines. It also notes that a sandbox can spend up to 98% of its lifetime waiting for model output. A sandbox can therefore be paused while it waits, using no CPU or memory, and resumed in as little as about 50 milliseconds [6].
+
+A separate pool must still not distort the data. When a sandbox itself crashes, the trajectory has no genuine outcome, and Algorithm 20.1 requires this to be recorded separately from task failure. When sandboxes are in short supply, tasks that use many tools finish later, and taking data in order of completion then produces the bias of (20.22).
+
+<a id="chapter-20--20125-the-designs-of-several-open-frameworks"></a>
+
+### 20.12.5 The designs of several open frameworks
+
+With this model in hand, we can see which problem each of the open frameworks addresses.
+
+| Framework | Main design |
+|---|---|
+| verl (HybridFlow) [20] | One controller process describes the whole workflow, and resource pools specify which GPUs hold each model; when co-located, training and sampling share one copy of the policy weights and convert it between two ways of partitioning |
+| OpenRLHF [21] | Ray for scheduling, vLLM for sampling, DeepSpeed for training; the models can take turns on the same GPUs or run asynchronously, with a queue length that adjusts staleness |
+| AReaL [22] | Separate groups of GPUs for sampling and training; when new weights arrive, unfinished responses are interrupted and continued under the new weights, and staleness is limited by (20.34) |
+| slime [23] | A data buffer connects Megatron training with SGLang sampling, and the generation procedure can be customized; both layouts are supported, and a disaggregated run can synchronize only the bytes that have changed |
+| PipelineRL [2] | Sampling and training run at the same time, and new weights are installed during generation after every update |
+
+Both layouts are in large-scale use. Kimi K3 chose co-location to keep an RL run with million-token contexts within a few hundred GPUs, and avoids the long tail with partial rollouts [6]. GLM-5, building on slime, separated sampling from training and synchronizes the weights once every several updates [24]. AReaL was compared with its own synchronous version. Training a 1.5B model for 250 steps on 16 nodes took 41.0 hours synchronously and 14.8 hours asynchronously, with AIME 2024 scores of 42.0 and 42.2. It gives three quarters of its machines to sampling, because in early trials this division had higher throughput than an equal one [22].
+
+<a id="chapter-20--20126-updating-only-a-low-rank-part"></a>
+
+### 20.12.6 Updating only a low-rank part
+
+The synchronization time is proportional to the number of parameters sent. Can we send fewer? **LoRA** freezes the original weight matrix $`W`$ and trains only a low-rank correction beside it:
+
+```math
+W'=W+c_{\mathrm L}\,CA,\qquad
+A\in\mathbb R^{r\times d_{\mathrm{in}}},\quad
+C\in\mathbb R^{d_{\mathrm{out}}\times r},\qquad
+\frac{r(d_{\mathrm{in}}+d_{\mathrm{out}})}{d_{\mathrm{in}}d_{\mathrm{out}}}
+=r\left(\frac1{d_{\mathrm{in}}}+\frac1{d_{\mathrm{out}}}\right).
+\qquad\text{(20.35)}
+```
+
+Here $`c_{\mathrm L}`$ is a fixed scaling constant, and $`r`$ is much smaller than $`d_{\mathrm{in}}`$ and $`d_{\mathrm{out}}`$. The second expression is the number of parameters in $`A`$ and $`C`$ relative to $`W`$, and synchronization only has to send the former. With $`d_{\mathrm{in}}=d_{\mathrm{out}}=4096`$ and $`r=16`$, the number of parameters sent is $`2\times16/4096=1/128`$ of the original. If every matrix shrinks by this factor, the 140 GB above become about 1.1 GB, and 14 seconds become about 0.11 seconds.
+
+The price is that fewer changes can be represented. Is what remains enough for learning? That depends on how much there is to remember in the training data. Start with a small example. The grid has three possible responses, and exactly one is known to be correct, each with equal probability. Finding it requires $`\log_23\approx1.58`$ bits of information. Trying any one response only tells us whether it is right or wrong, an outcome with entropy $`H(1/3)\approx0.92`$ bits. One trial is therefore not enough, and two are needed to be certain.
+
+In general, treat the correct rule of the task as a random variable $`Z`$. Sample $`M`$ responses in turn to obtain $`D_M=(y_1,R_1,\ldots,y_M,R_M)`$, with rewards equal to zero or one. The model writes response $`i`$ from the data $`D_{i-1}`$ it already has and its own random numbers. Given $`D_{i-1}`$, the response is therefore independent of $`Z`$ and carries no new information by itself. By the chain rule of mutual information, with logarithms to base 2,
+
+```math
+I(Z;D_M)=\sum_{i=1}^M\left[
+\underbrace{I(Z;y_i\mid D_{i-1})}_{=0}
++I(Z;R_i\mid D_{i-1},y_i)\right]
+\le\sum_{i=1}^M H(R_i\mid D_{i-1},y_i)\le M.
+\qquad\text{(20.36)}
+```
+
+Regard the prompts and the initial parameters as known. The trained parameters are computed from $`D_M`$ and random numbers independent of $`Z`$, so the information they contain about $`Z`$ is also at most $`M`$ bits. However long a response is, one right-or-wrong judgment tells the model at most one bit. Supervised fine-tuning is different, because every token of a demonstration may carry information.
+
+Schulman et al. used this comparison to estimate the rank that is needed [25]. MATH has about ten thousand problems. With 32 samples per problem, the rewards carry at most 320,000 bits in total, while a rank-1 LoRA on Llama-3.1-8B already has about 3 million parameters, which looks like ample capacity even at one bit per parameter. This shows only that the information fits; whether it is learned must be tested. They trained this model on GSM8K and MATH with a policy gradient using a group-mean baseline. With the best learning rate for each setting, rank-1 LoRA reached the same peak performance as updating all parameters. LoRA on the attention layers alone did worse than LoRA on the feed-forward layers. In supervised fine-tuning, LoRA falls behind updating all parameters once the amount of data exceeds its capacity.
+
+<a id="chapter-20--2013-summary"></a>
+
+## 20.13 Summary
+
+This chapter studied one problem: when data generated by one policy are used to improve another, what correction is needed, and what information must the training system keep to make it possible? The contents are summarized as follows.
+
+- Section 20.2 distinguished the four policies that coexist during training. Temperature and truncated decoding both change the behavior distribution, so the behavior policy may differ from the original model distribution even before any parameter update.
+- Section 20.3 extended the original book's importance sampling from a single action to a whole trajectory. If the behavior policy's support covers that of the target policy, and the environment and reward rule stay the same, the objective and gradient of a new policy can be expressed exactly using old trajectories. Theorem 20.1 states this result.
+- Section 20.4 explained why this exact result is hard to use on long sequences: a product of many ratios can have high variance. Clipping the weights limits the influence of large ones, but it also introduces bias.
+- Section 20.5 compared local ratios with full-trajectory weights. The local ratio used by PPO corrects only the action distribution at a fixed prefix, not the probability of reaching that prefix. This gap can no longer be ignored once the policy has changed substantially. The section also discussed mixing in expert trajectories. When a whole group fails, an expert trajectory provides a gradient, but treating it as on-policy adds an imitation term to the reinforcement learning. Importance weights remove this bias, and with it most of the expert's effect. The expert can also be replaced by an earlier self, whose probabilities are recorded and whose weights are milder. Without the weights, the bias grows as the current policy moves away from the old one.
+- Sections 20.6 and 20.7, which are optional, introduced the classical V-trace method. Its two truncation coefficients play different roles: one determines the fixed point of the value function, and the other controls how strongly later residuals propagate to earlier states. Theorem 20.2 identifies the policy whose value is the fixed point.
+- Sections 20.8 and 20.9 returned to the training system. With partial rollouts, an update need not wait for the slowest interaction, but a single trajectory may then contain several policy versions. The system must therefore keep the actual inputs, action masks, behavior probabilities, and ending reasons. It must also check whether the queue has changed the task distribution and whether gradients from different devices are combined with the intended denominator. After an interruption, generation should continue from where it stopped, because regenerating the whole response biases the samples toward short ones.
+- Section 20.10 studied mixture-of-experts models. Selecting experts is a discrete decision, so even a small numerical error can change the probability of a token severalfold. Importance weights can correct the resulting gradient bias. Routing replay makes the ratios steadier, but it also changes the objective being optimized.
+- Section 20.11 separated throughput from learning speed. The effective sample size diagnoses whether the weights are too concentrated. Whether learning is actually faster depends on the time needed to reach the same independent evaluation level. The optional part showed that speculative decoding leaves the sampling distribution unchanged if it uses the strict acceptance rule and redraws rejected tokens from the residual distribution. Once the rule is relaxed, it is only an approximation.
+- Section 20.12 compared two layouts of a training system using a time model. Co-location gives the freshest data but has to wait for the longest response. Disaggregation lets both sides work at the same time; machines should be divided in proportion to the work, and the data become staler. Staleness is determined by the synchronization interval together with the wait between writing and use, and it can be limited when sampling requests are submitted. Environments and sandboxes use different resources from sampling and live longer, so they have their own pool. Updating only a low-rank part greatly reduces what must be synchronized, and since a right-or-wrong reward provides at most one bit per response, the capacity of the low-rank part may well be enough.
+
+The update methods of Chapters 13, 16, and 19 all depend on the answer to one question: which policy generated the data? By applying the importance sampling of Section 10.3 of the original book to large-model training systems, this chapter showed how to answer it. The next chapter continues to ask where the data come from. There, samples and training signals may also come from a fixed corpus, a stronger teacher, or the model itself.
+
+<a id="chapter-20--2014-questions-and-answers"></a>
+
+## 20.14 Questions and answers
 
 **Q: Can importance sampling correct any old data?**
 
-No. Behavior support must cover target support, probabilities must be correct, and the remaining data-generation mechanisms must match the factorization. Action ratios neither correct unknown tool changes nor recover actions that could never have been sampled.
+No. Behavior support must cover target support, probabilities must be recorded correctly, and the remaining data-generation mechanisms must match the factorization. If a tool has changed unnoticed, or an action could never have been sampled, action ratios cannot help.
 
 **Q: Does PPO's use of old data make arbitrarily large asynchronous lag acceptable?**
 
-PPO uses a local surrogate. Stale data can differ substantially in state distribution, advantage estimates, and probability ratios. Whether a particular lag is acceptable requires analysis and measurement.
+PPO uses a local surrogate. The older the data, the further the state distribution, advantage estimates, and probability ratios may have drifted. Whether a particular lag is acceptable requires analysis and measurement.
+
+**Q: How does putting an expert trajectory into the group differ from supervised fine-tuning beforehand?**
+
+Both imitate the expert; the difference is what sets the strength of the imitation. Supervised fine-tuning treats all expert data alike and pulls the model toward the expert's wording even on problems it can already solve. Inside a group, the expert's coefficient is its reward minus the group mean. The worse the other responses, the larger the coefficient; if the others are all correct too, it is zero. Once the policy has learned the task, it therefore improves mainly from its own samples.
 
 **Q: Can the two V-trace caps be merged?**
 
@@ -6507,6 +9060,14 @@ They may have the same numerical value, but their roles remain different. $`\bar
 **Q: Is a paused rollout a terminal sample?**
 
 No. A pause is a collection event. If the environment and policy can continue, the trajectory needs continuation or a justified bootstrap. Assigning failure at every scheduler pause changes the reward problem and can favor short tasks.
+
+**Q: Is it always faster to separate sampling from training than to take turns on the same machines?**
+
+No. Disaggregation removes the time spent waiting for long responses and switching, but the two groups of machines must be well balanced, weights must be sent, and the data are older. In Example 20.4, the disaggregated layout with three sampling machines and one update machine is slower than co-location. When responses have similar lengths and there are not many machines, co-location already runs close to full load and always uses the latest data.
+
+**Q: How does replaying old successful trajectories differ from the old data used in asynchronous training?**
+
+Old data in asynchronous training have not been selected by reward. Successes and failures are both present, the bias comes only from the policy version, and multiplying by probability ratios corrects it. A replayed trajectory is one that succeeded, so there is a selection by reward on top of the difference in version. Section 20.5.1 showed that, for zero-one rewards, this selection changes only the length of the gradient once the weights are included. Without the weights, we are imitating the old policy.
 
 **Q: Is saving a checkpoint enough to recompute log probabilities?**
 
@@ -6520,9 +9081,9 @@ No. The gate scores are $`W_rh`$. Freezing fixes only $`W_r`$, while $`h`$ still
 
 Yes. Replay unifies only which experts are used. Numerical differences from kernels and quantization remain, and parameter updates still change the probabilities. In the Qwen team's experiments, replay without this correction still failed quickly [10]. Ma et al., working with a smaller gap between engines, saw no clear benefit from combining the two, and scores were sometimes lower [11]. A practical first step is to measure quantiles of $`\pi_{\mathrm{old}}/\mu`$ after replay and see how much mismatch is left.
 
-<a id="chapter-20--2013-exercises-and-solutions"></a>
+<a id="chapter-20--2015-exercises-and-solutions"></a>
 
-## 20.13 Exercises and solutions
+## 20.15 Exercises and solutions
 
 <a id="chapter-20--exercise-201-support"></a>
 
@@ -6530,7 +9091,7 @@ Yes. Replay unifies only which experts are used. Numerical differences from kern
 
 Let the target distribution be $`(0.5,0.3,0.2)`$, the behavior distribution $`(0.6,0.4,0)`$, and rewards $`(0,0,1)`$. Can ordinary importance sampling estimate the target expectation from these behavior samples?
 
-**Solution.** The target expectation is $`0.2`$, but the only rewarding action has zero behavior probability. The support condition of (20.3) fails, so these samples cannot recover its contribution.
+**Solution.** No. The target expectation is $`0.2`$, but the only rewarding action has zero behavior probability. The support condition of (20.3) fails, so these samples cannot recover its contribution.
 
 <a id="chapter-20--exercise-202-clipping-and-fixed-points"></a>
 
@@ -6546,7 +9107,7 @@ Let $`\mu=(0.75,0.25)`$, $`\pi=(0.25,0.75)`$, rewards $`(0,1)`$, and the ratio c
 
 In Section 20.7, change $`\bar c`$ to $`0.5`$ while keeping $`\bar\rho=1`$ and all other quantities fixed. Find $`v_1,v_2`$.
 
-**Solution.** The weighted TD residuals are unchanged, so $`v_2=0.75`$. Now $`c_1=0.5`$, and $`v_1=0.4+0.1+0.5(0.75-0.5)=0.625`$. Changing a finite-fragment target is compatible with the ideal fixed point being determined by $`\bar\rho`$.
+**Solution.** The weighted TD residuals are unchanged, so $`v_2=0.75`$. Now $`c_1=0.5`$, and $`v_1=0.4+0.1+0.5(0.75-0.5)=0.625`$. What has changed is the target on a finite fragment. Under ideal conditions the fixed point is still determined by $`\bar\rho`$, so there is no contradiction.
 
 <a id="chapter-20--exercise-204-effective-sample-size"></a>
 
@@ -6568,7 +9129,7 @@ Two devices contain 20 and 80 valid tokens. How should their local mean gradient
 
 ### Exercise 20.6: The jump when two experts are selected
 
-A layer has three experts, uses $`k=2`$, and normalizes as in (20.18). For simplicity, let its output be the logit of `D` minus the logit of `STOP`; the three experts output $`2,1,-3`$. The gate scores are $`(\ln2,0,0)`$, so the last two experts are tied. Rounding error makes the inference engine select experts 1 and 2 and the training engine experts 1 and 3. Find the probability of `D` on each side and their ratio, and check the result against the jump formula of Section 20.10.1.
+A layer has three experts, uses $`k=2`$, and normalizes as in (20.24). For simplicity, let its output be the logit of `D` minus the logit of `STOP`; the three experts output $`2,1,-3`$. The gate scores are $`(\ln2,0,0)`$, so the last two experts are tied. Rounding error makes the inference engine select experts 1 and 2 and the training engine experts 1 and 3. Find the probability of `D` on each side and their ratio, and check the result against the jump formula of Section 20.10.1.
 
 **Solution.** The weights are $`(2/3,1/3)`$ on both sides. The inference engine's logit difference is $`(2/3)2+(1/3)1=5/3`$, so the probability of `D` is about $`0.841`$. The training engine's is $`(2/3)2+(1/3)(-3)=1/3`$, giving about $`0.583`$. The ratio is about $`0.693`$. The logit difference jumps by $`1/3-5/3=-4/3`$, which equals $`\alpha[F_3-F_2]=(1/3)(-3-1)`$.
 
@@ -6578,7 +9139,39 @@ A layer has three experts, uses $`k=2`$, and normalizes as in (20.18). For simpl
 
 In the example of Section 20.10.2, $`\mu=(0.8,0.2)`$, $`\pi_\theta=(0.4,0.6)`$, the rewards are $`(0,1)`$, and derivatives are taken with respect to the logit of `D`. Subtract from the rewards the expected sample mean, $`b=0.2`$. Compute the expected gradient without weights and with weights $`\pi_\theta/\mu`$, and compare with the results without a baseline.
 
-**Solution.** With the baseline, the coefficients are $`(-0.2,0.8)`$ and the scores are $`(-0.6,0.4)`$. Without weights, $`0.8(-0.2)(-0.6)+0.2(0.8)(0.4)=0.096+0.064=0.16`$. With weights, $`0.4(-0.2)(-0.6)+0.6(0.8)(0.4)=0.048+0.192=0.24`$, the same as without a baseline. The unweighted result has moved from $`0.08`$ to $`0.16`$ and still differs from $`0.24`$. A baseline leaves the expected gradient unchanged because $`\mathbb E_{\pi_\theta}[\nabla_\theta\log\pi_\theta]=0`$. Under $`\mu`$, the expected score is $`0.8(-0.6)+0.2(0.4)=-0.4`$, which is no longer zero.
+**Solution.** With the baseline, the coefficients are $`(-0.2,0.8)`$ and the score-function values are $`(-0.6,0.4)`$. Without weights, $`0.8(-0.2)(-0.6)+0.2(0.8)(0.4)=0.096+0.064=0.16`$. With weights, $`0.4(-0.2)(-0.6)+0.6(0.8)(0.4)=0.048+0.192=0.24`$, the same as without a baseline. The unweighted result has moved from $`0.08`$ to $`0.16`$ and still differs from $`0.24`$. A baseline leaves the expected gradient unchanged because $`\mathbb E_{\pi_\theta}[\nabla_\theta\log\pi_\theta]=0`$. Under $`\mu`$, the expected score function is $`0.8(-0.6)+0.2(0.4)=-0.4`$, which is no longer zero.
+
+<a id="chapter-20--exercise-208-an-expert-who-knows-only-one-route"></a>
+
+### Exercise 20.8: An expert who knows only one route
+
+Open the lower-left cell of the grid, so that "right, then down" and "down, then right" both earn one, while stopping at once earns zero. The current policy's probabilities are $`(0.1,0.6,0.3)`$ in this order, and the expert's are $`(0.98,0.01,0.01)`$. We estimate the current policy's expected reward with importance weights. Find the variance of a single-sample estimate under each of three sampling schemes: sampling from the current policy; sampling from the expert with weight $`\pi_\theta/\mu_E`$; and sampling from the equal mixture $`m`$ of the two with weight $`\pi_\theta/m`$.
+
+**Solution.** The expected reward is $`0.7`$, and all three schemes are unbiased. Under the current policy the variance is $`0.7(0.3)=0.21`$. Under the expert, the weights of the three responses are about $`(0.102,60,30)`$. By (20.12) the second moment is $`0.1^2/0.98+0.6^2/0.01\approx36.01`$, so the variance is about $`35.52`$. The mixture is $`(0.54,0.305,0.155)`$, with weights of about $`(0.185,1.967,1.935)`$, none above two. The second moment is $`0.1^2/0.54+0.6^2/0.305\approx1.199`$, and the variance is about $`0.709`$. The expert almost never writes the route that the policy prefers, so sampling from the expert alone has more than one hundred times the variance of on-policy sampling. With the mixture, the weights are bounded and the variance comes down.
+
+<a id="chapter-20--exercise-209-regeneration-after-interruption-with-a-baseline"></a>
+
+### Exercise 20.9: Regeneration after interruption, with a baseline
+
+Keep the regeneration example of Section 20.9.2, but suppose that only the long response is correct, earning one, while the short response earns zero. Differentiate with respect to the logit of the long response. Find the true gradient. Then find the expected gradient when interrupted responses are regenerated from scratch and the kept samples are treated as on-policy, both without a baseline and with the average reward of the kept samples subtracted.
+
+**Solution.** The true gradient is $`0.5\times0.5=0.25`$. Long responses make up $`0.279`$ of those kept, and the score function is $`0.5`$ for the long response and $`-0.5`$ for the short one. Without a baseline, the expected gradient is $`0.279\times0.5\approx0.140`$. The average reward is $`0.279`$, and subtracting it gives $`0.279(0.721)(0.5)+0.721(-0.279)(-0.5)\approx0.201`$. The baseline narrows the gap without closing it. The measured success rate has also moved from $`0.5`$ to $`0.279`$. Continuing from the point of interruption restores all three quantities.
+
+<a id="chapter-20--exercise-2010-layout-and-staleness"></a>
+
+### Exercise 20.10: Layout and staleness
+
+There are 8 machines. Each round needs $`G=48`$ machine-minutes of sampling and $`F=16`$ machine-minutes of updating. The longest response takes 10 minutes to write, and switching takes 1 minute. Find the time per round and the utilization with co-location. How should the machines be divided with disaggregation, and how long does a round then take? With disaggregation, suppose that there is one update per round, followed immediately by synchronization, and that a response always keeps the weights it started with. If a response takes 10 minutes to write on average and waits 4 minutes in the queue, find the average staleness.
+
+**Solution.** With co-location, sampling takes $`\max(48/8,10)=10`$ minutes, the update 2 minutes, and switching 1 minute, 13 minutes in total. The utilization is $`8/13\approx61.5\%`$. With disaggregation, divide the machines as $`G:F=3:1`$, with 6 sampling and 2 updating. Both sides need 8 minutes, and the utilization is one. For the staleness, $`u=8`$, $`m=1`$, and $`h=14`$, so by (20.33) the average is $`14/8=1.75`$. Disaggregation is five minutes faster, and the data used for an update are on average nearly two versions old.
+
+<a id="chapter-20--exercise-2011-replaying-successful-trajectories"></a>
+
+### Exercise 20.11: Replaying successful trajectories
+
+The lower-left cell of the grid is open, "right, then down" and "down, then right" earn one, and stopping at once earns zero. The current policy is $`(0.2,0.3,0.5)`$ and the old policy is $`(0.1,0.5,0.4)`$. The replay pool keeps only the successful responses of the old policy. Take the baseline $`b=0.5`$. Find the gradient of the expected reward with respect to the three logits, and the expected update direction of the replayed samples without weights and with the weights $`\pi_\theta/q`$.
+
+**Solution.** We have $`J=0.5`$, and the gradient of the expected reward is $`(0.2,0.3,0)-0.5(0.2,0.3,0.5)=(0.1,0.15,-0.25)`$. The success rate of the old policy is $`0.6`$, so $`q=(1/6,5/6,0)`$. Without weights the direction is $`0.5(q-\pi_\theta)\approx(-0.017,0.267,-0.25)`$, which pushes "right, then down" lower, opposite to the true gradient. The weights are $`(1.2,0.36)`$. With them we obtain $`0.5(0.2,0.3,0)-0.5\times0.5(0.2,0.3,0.5)=(0.05,0.075,-0.125)`$, exactly $`1-b=0.5`$ times the true gradient.
 
 <a id="chapter-20--references"></a>
 
@@ -6599,6 +9192,18 @@ The numerical examples, selection-bias derivation, and exercises are teaching co
 11. Wenhan Ma et al. **Stabilizing MoE Reinforcement Learning by Aligning Training and Inference Routers.** arXiv:2510.11370v3, 9 November 2026. Section 3 measures routing differences, Section 4 defines R3, and Section 5 reports experiments; Appendices B, D, and G cover partial rollouts, a frozen router, and storage. [Paper](https://arxiv.org/html/2510.11370v3).
 12. Chujie Zheng et al. **Group Sequence Policy Optimization.** arXiv:2507.18071v2, 28 July 2025. Section 5.3 discusses MoE training and routing replay. [Paper](https://arxiv.org/html/2507.18071v2).
 13. Xiaomi LLM-Core Team. **MiMo-V2-Flash Technical Report.** arXiv:2601.02780v2, 8 January 2026. Section 4.6.1 describes routing replay and routes stored with the prefix cache. [Official technical report](https://arxiv.org/html/2601.02780v2).
+14. Jianhao Yan et al. **Learning to Reason under Off-Policy Guidance.** arXiv:2504.14945v5, 22 June 2025. Section 3.1 defines the mixed group and sets the expert probability to one; Section 3.2 introduces the shaping function; Section 5 and Table 1 report experiments. [Paper](https://arxiv.org/abs/2504.14945v5).
+15. DeepSeek-AI. **DeepSeek-V4: Towards Highly Efficient Million-Token Context Intelligence.** arXiv:2606.19348v1, 26 April 2026. Section 5.2.3 describes the preemptible, fault-tolerant sampling service and points out the length bias caused by regenerating from scratch. [Official technical report](https://arxiv.org/html/2606.19348v1).
+16. Penghui Qi et al. **Defeating the Training-Inference Mismatch via FP16.** arXiv:2510.26788v1, 30 October 2025. Section 3 compares the two formats, with the KL values in Figure 2; Sections 4 and 5 report RL experiments. [Paper](https://arxiv.org/abs/2510.26788v1).
+17. Bingshuai Liu et al. **SPEC-RL: Accelerating On-Policy Reinforcement Learning with Speculative Rollouts.** arXiv:2509.23232v3, 12 January 2026. Section 3.1 and Algorithm 1 define the relaxed acceptance rule and the continuation after a rejection, and Table 3 compares degrees of relaxation. [Paper](https://arxiv.org/abs/2509.23232v3).
+18. Yaniv Leviathan, Matan Kalman, and Yossi Matias. **Fast Inference from Transformers via Speculative Decoding.** ICML 2023; arXiv:2211.17192v2, 18 May 2023. Algorithm 1 and Appendix A.1 give the strict acceptance rule and the residual distribution. [Paper](https://arxiv.org/abs/2211.17192v2).
+19. Hongzhi Zhang et al. **RLEP: Reinforcement Learning with Experience Replay for LLM Reasoning.** arXiv:2507.07451v1, 10 July 2025. Section 3.2 defines collection and replay, and Section 4.2 reports experiments. [Paper](https://arxiv.org/abs/2507.07451v1).
+20. Guangming Sheng et al. **HybridFlow: A Flexible and Efficient RLHF Framework.** EuroSys 2025; arXiv:2409.19256v2, 2 October 2024. Section 4 describes the controllers and resource pools, and Section 5 the conversion of weights between training and sampling. [Paper](https://arxiv.org/abs/2409.19256v2); [open-source implementation, verl](https://github.com/volcengine/verl).
+21. Jian Hu et al. **OpenRLHF: An Easy-to-use, Scalable and High-performance RLHF Framework.** arXiv:2405.11143v6, 9 October 2025; for the execution modes, see the README of the official repository, commit `69686e5d108af8dfa7f8bcdbd9b5f741b1591a71`. [Paper](https://arxiv.org/abs/2405.11143v6); [pinned README](https://github.com/OpenRLHF/OpenRLHF/blob/69686e5d108af8dfa7f8bcdbd9b5f741b1591a71/README.md).
+22. Wei Fu et al. **AReaL: A Large-Scale Asynchronous Reinforcement Learning System for Language Reasoning.** arXiv:2505.24298v5, 2 March 2026. Section 4 describes the disaggregated architecture and interruptible generation, and Section 5 the staleness limit and update objective; Tables 1, 2, and 7 report training time, staleness, and throughput. [Paper](https://arxiv.org/abs/2505.24298v5).
+23. THUDM. **slime.** Official repository, commit `7acc88139631af1678dddb2abf7430c29135d26e`. The README describes the architecture, a separate document covers incremental synchronization, and the v0.1.0 release notes give the weight-synchronization time. [Pinned README](https://github.com/THUDM/slime/blob/7acc88139631af1678dddb2abf7430c29135d26e/README.md); [incremental synchronization](https://github.com/THUDM/slime/blob/7acc88139631af1678dddb2abf7430c29135d26e/docs/en/advanced/delta-weight-sync.md); [v0.1.0 release notes](https://github.com/THUDM/slime/blob/7acc88139631af1678dddb2abf7430c29135d26e/docs/en/blogs/release_v0.1.0.md).
+24. GLM-5 Team. **GLM-5: from Vibe Coding to Agentic Engineering.** arXiv:2602.15763v2, 24 February 2026. Section 4.1.1 describes agentic RL with sampling separated from training and periodic weight synchronization. [Official technical report](https://arxiv.org/html/2602.15763v2).
+25. John Schulman et al., Thinking Machines Lab. **LoRA Without Regret.** Official blog, 29 September 2025. Reinforcement learning experiments and the estimate of information per response. [Article](https://thinkingmachines.ai/blog/lora/).
 
 ---
 
@@ -6612,11 +9217,19 @@ The numerical examples, selection-bias derivation, and exercises are teaching co
 
 # Chapter 21: Pretraining, Self-Training, Reinforcement Learning, and Distillation
 
-> This chapter builds on the likelihood and policy-gradient objectives in Chapter 11, the KL analysis in Chapter 12, and the group baselines in Chapter 15. We examine the complete training process by writing down the objective at each stage: when a model imitates data, when it optimizes its sampled behavior, when a student learns from a teacher, how RL-trained specialists are consolidated into one model, and how a model can teach itself with information available only during training. Research that constructs RL rewards from ordinary text is optional reading in Appendix E.
+![Figure 21.1: Where we are in this book](https://raw.githubusercontent.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/main/LLM-RL-Supplement/examples/figures/map-21-en.svg)
+
+**Figure 21.1** Where we are in this book.
+
+The preceding chapters started from an existing model and studied how to update it with rewards, and Chapter 20 clarified which policy generated the data for the update. But where does this model come from? How can the abilities that it acquires through RL be passed on to another model? And can it keep learning after it is deployed? A single update cannot answer these questions. We need to look at the complete training process.
+
+This chapter writes down the objective at each stage of that process and shows when the model imitates data, when it optimizes its own sampled behavior, and when it learns from a teacher. We then ask what has actually changed in the model when its score rises, and how it can keep learning from user feedback after deployment. The derivations use the likelihood and policy-gradient objectives in Chapter 11, the KL analysis in Chapter 12, and the group baselines in Chapter 15. Research that constructs RL rewards from ordinary text is optional reading in Appendix E.
 
 <a id="chapter-21--211-motivating-question-what-does-a-training-stage-name-tell-us"></a>
 
 ## 21.1 Motivating question: What does a training-stage name tell us?
+
+A training report often lists many stages: pretraining, SFT, post-training, distillation. Does knowing their names tell us what the model is learning?
 
 Consider three operations. We can keep successful routes and apply supervised fine-tuning. We can sample routes and use success rewards in a policy gradient. We can also let a student visit a prefix and ask an RL-trained teacher for a distribution over its next action. All three may appear in one language-model project, but their optimization variables and gradient paths differ.
 
@@ -6715,6 +9328,111 @@ In the grid example, the ascent gradient of accepted-data log likelihood with re
 
 This equality holds only at the sampling snapshot. After several epochs on fixed samples, the parameters have moved but the sampling distribution has not, so the update direction departs from the policy gradient.
 
+<a id="chapter-21--2123-the-best-of-n-distribution-and-its-distillation"></a>
+
+### 21.2.3 The best-of-N distribution and its distillation
+
+The acceptance function above looks at one response at a time. Another common filter looks at a group: draw $`N`$ responses to the same input and keep only the one with the highest reward. This is best-of-N from Section 17.6. What is the distribution of the response that is kept, and how far is it from the original policy?
+
+Start with two draws. The three routes still have probabilities $`(0.5,0.25,0.25)`$. The first two succeed and the third fails, but the first now has an extra cost, so the rewards are $`(0.8,1,0)`$. The failed route is kept only if both draws produce it, which has probability $`0.25^2=0.0625`$. The first route is kept if neither draw is the better second route and the two draws are not both failures, which has probability $`0.75^2-0.25^2=0.5`$. The remaining $`1-0.75^2=0.4375`$ belongs to the second route.
+
+The general case is counted in the same way. Omit $`x`$, assume that no two responses have the same reward, and draw $`N`$ responses independently from the reference policy $`\pi_{\mathrm{ref}}`$. Let $`F_{\mathrm{ref}}(y)`$ be the probability that one more draw has a reward no higher than $`R(y)`$, and let $`F_{\mathrm{ref}}^-(y)`$ be the probability that its reward is strictly lower. Their difference is exactly $`\pi_{\mathrm{ref}}(y)`$. The response $`y`$ is kept when none of the $`N`$ responses is better than $`y`$, except in the case where all $`N`$ are worse than $`y`$. The second event is contained in the first, so the probabilities can be subtracted:
+
+```math
+\pi_{\mathrm{BoN}}(y)=F_{\mathrm{ref}}(y)^N-F_{\mathrm{ref}}^-(y)^N.
+\qquad\text{(21.7)}
+```
+
+If the reward only says right or wrong, all correct responses are tied. Suppose that we then keep one of them at random. At least one correct response appears with probability $`1-(1-Z)^N`$, and given this event, the response that is kept follows (21.2). When the reward can rank the responses, (21.7) says more.
+
+How is this related to RL with a KL penalty? The optimal policy in (12.7) multiplies the probability of each response by $`e^{R/\beta}/Z`$, where $`Z`$ is now the normalizing constant, so the factor depends on the size of the reward. Factor (21.7) with $`a^N-b^N=(a-b)\sum_ia^ib^{N-1-i}`$ and divide by $`\pi_{\mathrm{ref}}(y)`$. This also gives a multiplier:
+
+```math
+N F_{\mathrm{ref}}^-(y)^{N-1}
+\ \le\
+\frac{\pi_{\mathrm{BoN}}(y)}{\pi_{\mathrm{ref}}(y)}
+=\sum_{i=0}^{N-1}F_{\mathrm{ref}}(y)^{i}\,F_{\mathrm{ref}}^-(y)^{N-1-i}
+\ \le\
+N F_{\mathrm{ref}}(y)^{N-1}.
+\qquad\text{(21.8)}
+```
+
+Each term of the sum is at least the left end divided by $`N`$ and at most the right end divided by $`N`$, which gives the two inequalities. The multiplier depends only on $`F_{\mathrm{ref}}`$ and $`F_{\mathrm{ref}}^-`$, and the reward enters these only through the ranking. Best-of-N therefore sees the order of the rewards but not their size.
+
+<a id="chapter-21--example-212-rank-or-score"></a>
+
+### Example 21.2: Rank or score
+
+Keep the three routes and compare best-of-N at $`N=4`$ with the KL-regularized optimal policy at $`\beta=0.2`$. First use the rewards $`(0.8,1,0)`$. Then lower the reward of the first route to $`0.1`$, which leaves the ranking unchanged.
+
+| Method | Reward | First route | Second route | Failure |
+|---|---|---:|---:|---:|
+| Reference policy | — | $`0.500`$ | $`0.250`$ | $`0.250`$ |
+| Best-of-N | $`(0.8,1,0)`$ | $`0.313`$ | $`0.684`$ | $`0.004`$ |
+| Best-of-N | $`(0.1,1,0)`$ | $`0.313`$ | $`0.684`$ | $`0.004`$ |
+| KL-regularized | $`(0.8,1,0)`$ | $`0.422`$ | $`0.574`$ | $`0.004`$ |
+| KL-regularized | $`(0.1,1,0)`$ | $`0.022`$ | $`0.972`$ | $`0.007`$ |
+
+The first route has gone from slightly worse to much worse. Best-of-N does not react at all, while the KL-regularized policy almost stops choosing it. Using only the ranking has an advantage. The reward scale needs no tuning, and by (21.8) no response can become more than $`N`$ times as likely, so a rare response with an absurdly high score cannot take over the policy at once. The price is that all information about the gaps between rewards is lost.
+
+The two are in fact close relatives. If every response has a small probability, $`F_{\mathrm{ref}}^-`$ is almost equal to $`F_{\mathrm{ref}}`$, the two ends of (21.8) meet, and the multiplier is about $`NF_{\mathrm{ref}}^{N-1}=Ne^{(N-1)\log F_{\mathrm{ref}}}`$. Compared with (12.7), this is the optimal policy for the reward $`\log F_{\mathrm{ref}}(y)`$ and the coefficient $`\beta=1/(N-1)`$ [30]. A larger $`N`$ corresponds to a weaker KL penalty.
+
+For a given $`N`$, how far has the policy moved? By (21.8) the multiplier is at most $`N`$, so the KL divergence cannot exceed $`\log N`$. A more careful calculation takes away almost one more.
+
+**Theorem 21.1 (Distance of best-of-N from the reference policy).** Suppose that there are finitely many possible responses, that no two have the same reward, and that $`N\ge1`$. Then
+
+```math
+D_{\mathrm{KL}}(\pi_{\mathrm{BoN}}\Vert\pi_{\mathrm{ref}})
+\le\log N-\frac{N-1}{N}.
+\qquad\text{(21.9)}
+```
+
+For $`N\ge2`$ the inequality is strict. As the reference probability of every response tends to zero, the left-hand side tends to the right-hand side.
+
+The idea of the proof is to lay the discrete responses out on the interval $`[0,1]`$. Order them from the lowest reward to the highest, and let $`y`$ occupy the segment from $`F_{\mathrm{ref}}^-(y)`$ to $`F_{\mathrm{ref}}(y)`$, whose length is exactly $`\pi_{\mathrm{ref}}(y)`$. Choosing a point $`u`$ uniformly on $`[0,1]`$ and reading off its segment is the same as drawing a response from $`\pi_{\mathrm{ref}}`$. If we choose $`N`$ points, the segment containing the rightmost one gives the response that is kept. The largest of the $`N`$ points is at most $`u`$ with probability $`u^N`$, so its density is $`w(u)=Nu^{N-1}`$. The multiplier $`\bar w(y)=\pi_{\mathrm{BoN}}(y)/\pi_{\mathrm{ref}}(y)`$ is therefore the average of $`w`$ over the segment of $`y`$. Since $`w\log w`$ is a convex function, Jensen's inequality gives
+
+```math
+\bar w(y)\log\bar w(y)\le
+\frac1{\pi_{\mathrm{ref}}(y)}
+\int_{F_{\mathrm{ref}}^-(y)}^{F_{\mathrm{ref}}(y)}w(u)\log w(u)\,du.
+```
+
+Multiply both sides by $`\pi_{\mathrm{ref}}(y)`$ and sum over $`y`$. The left-hand side becomes the KL divergence, and on the right the integrals over the segments join into one over the whole interval:
+
+```math
+\begin{aligned}
+D_{\mathrm{KL}}(\pi_{\mathrm{BoN}}\Vert\pi_{\mathrm{ref}})
+&=\sum_y\pi_{\mathrm{ref}}(y)\,\bar w(y)\log\bar w(y)\\
+&\le\int_0^1Nu^{N-1}\log(Nu^{N-1})\,du\\
+&=\log N+(N-1)\int_0^1Nu^{N-1}\log u\,du\\
+&=\log N-\frac{N-1}{N}.
+\end{aligned}
+```
+
+The last step uses $`\int_0^1Nu^{N-1}\log u\,du=[u^N\log u]_0^1-\int_0^1u^{N-1}du=-1/N`$. For $`N\ge2`$, $`w`$ is not constant on any segment, so the inequality is strict. When all segments shrink to zero length, $`w`$ is nearly constant on each of them and the gap disappears. If the reward has a continuous distribution, no single response occupies a segment of its own, and equality holds.
+
+In Example 21.2, the KL divergence at $`N=4`$ is about $`0.525`$, and the bound is $`\log4-3/4\approx0.636`$. With only three responses, a larger $`N`$ can do no more than concentrate the policy on the second route, so the KL divergence tends to $`-\log0.25\approx1.386`$ while the bound keeps growing with $`\log N`$. Earlier work often took the right-hand side of (21.9) as the value of the KL divergence. Beirami et al. pointed out that in general it is only an upper bound, and they proved both the formula for the distribution and the bound [31].
+
+**Distilling best-of-N into the model.** Every answer from best-of-N requires $`N`$ generations and $`N`$ evaluations. Can we train the model to write a single response that is as good as the selected one? Then $`\pi_{\mathrm{BoN}}`$ becomes the target distribution of training, and there are two directions to choose from.
+
+The first is to minimize $`D_{\mathrm{KL}}(\pi_{\mathrm{BoN}}\Vert\pi_\theta)`$, that is, to replace $`q`$ in (21.3) by $`\pi_{\mathrm{BoN}}`$: draw $`N`$ responses, keep the best, and apply SFT to it. This does not require $`F_{\mathrm{ref}}`$. The cost is that each training example takes $`N`$ generations, and the others are thrown away.
+
+The second is to minimize $`D_{\mathrm{KL}}(\pi_\theta\Vert\pi_{\mathrm{BoN}})`$, with the student generating the responses. Write $`\pi_{\mathrm{BoN}}`$ inside the logarithm as $`\pi_{\mathrm{ref}}`$ times the multiplier:
+
+```math
+D_{\mathrm{KL}}(\pi_\theta\Vert\pi_{\mathrm{BoN}})
+=D_{\mathrm{KL}}(\pi_\theta\Vert\pi_{\mathrm{ref}})
+-\mathbb E_{y\sim\pi_\theta}\left[
+\log\frac{\pi_{\mathrm{BoN}}(y)}{\pi_{\mathrm{ref}}(y)}\right].
+\qquad\text{(21.10)}
+```
+
+The right-hand side is the negative of a KL-regularized RL objective whose coefficient is one and whose reward is the logarithm of the multiplier. By (21.8), for responses with small probabilities this reward is about $`\log N+(N-1)\log F_{\mathrm{ref}}(y)`$. Although $`F_{\mathrm{ref}}(y)`$ is unknown, it is easy to estimate: draw a few responses from $`\pi_{\mathrm{ref}}`$ and count the fraction that are no better than $`y`$. If the estimate is zero, replace it by a small lower limit before taking the logarithm.
+
+A large $`N`$ is difficult in both directions. The first wastes too many samples, and the second multiplies the estimation error of $`\log F_{\mathrm{ref}}`$ by $`N-1`$. Fortunately, best-of-N can be done in several rounds. A draw from $`\pi_{\mathrm{BoN}}`$ has a reward no higher than $`R(y)`$ with probability $`F_{\mathrm{ref}}(y)^N`$. If we apply best-of-N again with this policy as the reference, the probability becomes $`F_{\mathrm{ref}}(y)^{N^2}`$, the same as choosing directly from $`N^2`$ responses. Each round can therefore use only $`N=2`$. After distillation the student becomes the new reference. If every round is distilled accurately, $`M`$ rounds are equivalent to choosing one from $`2^M`$ responses.
+
+J-BOND, the practical version of BOND, is trained in this way. It adds the two directions of KL with weights, distills the best-of-two distribution at each step, and lets the reference policy follow the student slowly. On Gemma 7B it was compared with REINFORCE at four values of the KL coefficient, and it obtained a higher reward at the same distance from the reference policy [30]. Distillation saves computation at inference time, but what it teaches is still the preference of the reward model. If the reward model is wrong, its errors are written into the weights as well.
+
 <a id="chapter-21--213-star-and-rest-feeding-generated-data-into-the-next-iteration"></a>
 
 ## 21.3 STaR and ReST: Feeding generated data into the next iteration
@@ -6730,7 +9448,7 @@ Once the model has been updated, we can generate, filter, and fit again with the
 ```math
 \log P_\theta(O=1\mid x)
 =\log\sum_y\pi_\theta(y\mid x)a(x,y).
-\qquad\text{(21.7)}
+\qquad\text{(21.11)}
 ```
 
 The sum inside the logarithm is awkward to optimize directly. Introduce a distribution $`q(y\mid x)`$ covering the relevant accepted support; Jensen's inequality gives
@@ -6743,12 +9461,12 @@ The sum inside the logarithm is awkward to optimize directly. Introduce a distri
 &\geq\mathbb E_q\left[
 \log\pi_\theta(y\mid x)+\log a(x,y)-\log q(y\mid x)\right].
 \end{aligned}
-\qquad\text{(21.8)}
+\qquad\text{(21.12)}
 ```
 
 The two factors can now be optimized alternately. The E-step sets $`q`$ to the accepted posterior (21.2) under the old policy; the M-step fixes $`q`$ and maximizes $`\mathbb E_q\log\pi_\theta`$. The first is generation plus filtering, and the second is the supervised update. With binary acceptance, $`q`$ places mass only on accepted responses, so it does not average $`\log0`$; for finitely many accepted outcomes, a full-support softmax also avoids complications from changing support.
 
-Why choose that posterior in the E-step? Denote the right-hand side of (21.8) by $`\mathcal B(\theta,q)`$ and the accepted posterior under the current policy by $`q_\theta`$. For compatible support and $`Z_\theta(x)>0`$,
+Why choose that posterior in the E-step? Denote the right-hand side of (21.12) by $`\mathcal B(\theta,q)`$ and the accepted posterior under the current policy by $`q_\theta`$. For compatible support and $`Z_\theta(x)>0`$,
 
 ```math
 \log Z_\theta(x)-\mathcal B(\theta,q)
@@ -6756,18 +9474,30 @@ Why choose that posterior in the E-step? Denote the right-hand side of (21.8) by
 =D_{\mathrm{KL}}(q\Vert q_\theta)\geq0.
 ```
 
-Taking $`q=q_{\mathrm{old}}`$ makes the bound tight at the old policy. The M-step raises the bound from that point, so the log acceptance rate rises at least to the new value of the bound.
+The gap between the bound and the true objective is therefore a single KL divergence. Taking $`q=q_{\mathrm{old}}`$ makes the bound tight at the old policy. If we raise the bound from that point, the acceptance rate cannot fall.
 
-This argument requires each step to be exact enough, or at least to improve its objective. Real procedures use finite samples, imperfect filters, limited optimization, and parameters shared across tasks, so validation must still check whether an SFT iteration improves overall success.
+**Theorem 21.2 (One round of EM does not lower the acceptance rate).** Fix an input $`x`$ and an acceptance function $`a`$, with finitely many possible responses. Suppose that $`Z_{\mathrm{old}}(x)>0`$, and let $`q_{\mathrm{old}}`$ be the accepted posterior of the old policy. If the new parameters $`\theta`$ satisfy $`\mathbb E_{q_{\mathrm{old}}}\log\pi_\theta\ge\mathbb E_{q_{\mathrm{old}}}\log\pi_{\mathrm{old}}`$, then $`Z_\theta(x)\ge Z_{\mathrm{old}}(x)`$.
 
-**Task weighting: How to average several tasks.** For a fixed task distribution $`\mathcal D`$, averaging (21.7) gives an M-step of the form
+The proof takes one line. With $`q_{\mathrm{old}}`$ fixed, $`\mathbb E_{q_{\mathrm{old}}}\log\pi_\theta`$ is the only part of $`\mathcal B`$ that depends on the parameters, so
+
+```math
+\log Z_\theta(x)\ \geq\ \mathcal B(\theta,q_{\mathrm{old}})
+\ \geq\ \mathcal B(\theta_{\mathrm{old}},q_{\mathrm{old}})
+=\log Z_{\mathrm{old}}(x).
+```
+
+The first inequality is (21.12), the second is the condition of the theorem, and the final equality holds because $`D_{\mathrm{KL}}(q_{\mathrm{old}}\Vert q_{\mathrm{old}})=0`$.
+
+The theorem does not require the M-step to be solved to optimality; a fit no worse than that of the old policy is enough. But it concerns a single input and exact expectations. Real procedures use finite samples, imperfect filters, and parameters shared across tasks, so validation must still check whether an SFT iteration improves overall success.
+
+**Task weighting: How to average several tasks.** For a fixed task distribution $`\mathcal D`$, averaging (21.11) gives an M-step of the form
 
 ```math
 \max_\theta\ \mathbb E_{x\sim\mathcal D}\left[
 \frac1{Z_{\mathrm{old}}(x)}
 \mathbb E_{y\sim\pi_{\mathrm{old}}(\cdot\mid x)}
 [a(x,y)\log\pi_\theta(y\mid x)]\right].
-\qquad\text{(21.9)}
+\qquad\text{(21.13)}
 ```
 
 The outer objective is $`\mathbb E_x[\log Z_\theta(x)]`$, which differs from average success $`\mathbb E_x[Z_\theta(x)]`$. For a single task with $`Z>0`$, monotonicity of the logarithm makes the two equivalent; with several tasks and shared parameters, one can rise while the other falls. Suppose two equally weighted tasks change their success probabilities from $`(0.9,0.1)`$ to $`(0.5,0.25)`$. Average log success rises from $`\tfrac12\log0.09`$ to $`\tfrac12\log0.125`$, while average success falls from $`0.5`$ to $`0.375`$. These numbers compare the two objectives; they are not the result of an EM update.
@@ -6810,10 +9540,10 @@ Let $`\pi_T`$ be a teacher and $`\pi_\theta`$ a student, initially using the sam
 \mathcal L_{\mathrm{seqKD}}
 =-\mathbb E_x\mathbb E_{y\sim\pi_T(\cdot\mid x)}
 \log\pi_\theta(y\mid x).
-\qquad\text{(21.10)}
+\qquad\text{(21.14)}
 ```
 
-At fixed $`x`$, this differs from $`D_{\mathrm{KL}}(\pi_T\Vert\pi_\theta)`$ only by the teacher entropy. Kim and Rush formulate this sequence-level distillation objective; their practical method uses a beam-search approximation to the teacher's mode [9]. Equation (21.10) describes the population objective or sampling version. Selecting a decoded mode is a further approximation with a different generated-data distribution.
+At fixed $`x`$, this differs from $`D_{\mathrm{KL}}(\pi_T\Vert\pi_\theta)`$ only by the teacher entropy. Kim and Rush formulate this sequence-level distillation objective; their practical method uses a beam-search approximation to the teacher's mode [9]. Equation (21.14) describes the population objective or sampling version. Selecting a decoded mode is a further approximation with a different generated-data distribution.
 
 Different tokenizers require an explicit common sample space. Let a fixed map $`m`$ decode a teacher token sequence $`y_T`$ and retokenize its text for the student, with a specified ending convention. The distribution to imitate on student sequences is then
 
@@ -6836,7 +9566,7 @@ When teacher and student share an action vocabulary and the teacher distribution
 D_{\mathrm{KL}}(\pi_T(\cdot\mid s)\Vert\pi_\theta(\cdot\mid s))
 =\sum_a\pi_T(a\mid s)
 \log\frac{\pi_T(a\mid s)}{\pi_\theta(a\mid s)}.
-\qquad\text{(21.11)}
+\qquad\text{(21.15)}
 ```
 
 The teacher supplies information about several possible tokens rather than only one discrete label. Temperature distillation scales the logits before forming these distributions. The teacher and student temperatures and the loss-scaling convention must be stated [6].
@@ -6871,16 +9601,18 @@ It requires matching support, a sum over positions, and teacher prefixes. Averag
 
 So far, the prefixes came from the teacher. A deployed student instead encounters its own prefixes, and after a mistake it may reach states that the teacher's data never cover. GKD lets a student generate responses and queries the teacher at those prefixes [7].
 
-A teaching expression for the fully student-generated case is
+When the student generates all of the data, the loss can be written as
 
 ```math
 \widehat{\mathcal L}_{\mathrm{GKD}}
 =\frac1B\sum_{i=1}^{B}\frac1{T_i}\sum_{t=1}^{T_i}
 D\bigl(\pi_T(\cdot\mid s_{i,t}),\pi_\theta(\cdot\mid s_{i,t})\bigr).
-\qquad\text{(21.12)}
+\qquad\text{(21.16)}
 ```
 
-Here $`B`$ is the number of student-generated responses, $`T_i`$ their valid lengths, and $`s_{i,t}`$ their prefixes. This convention gives equal weight to responses and averages positions within each response. General GKD also allows a mixture of student-generated sequences and fixed teacher-generated or ground-truth sequences; (21.12) uses a student-data fraction of one. During an update, the sampled prefixes are treated as fixed data and the local divergence is differentiated. This differentiation convention also applies to the mixture. “On-policy” thus describes where the prefixes came from; the update contains no REINFORCE term for their generation probability. The GKD paper explicitly distinguishes its update from backpropagating through the sampling process [7, Section 3.1].
+Here $`B`$ is the number of student-generated responses, $`T_i`$ their valid lengths, and $`s_{i,t}`$ their prefixes. This convention gives equal weight to responses and averages positions within each response. General GKD also allows a mixture of student-generated sequences and fixed teacher-generated or ground-truth sequences; (21.16) corresponds to a student-data fraction of one.
+
+During an update, the sampled prefixes are treated as fixed data and the local divergence is differentiated. This differentiation convention also applies to the mixture. “On-policy” thus describes where the prefixes came from; the update contains no REINFORCE term for their generation probability. The GKD paper explicitly distinguishes its update from backpropagating through the sampling process [7, Section 3.1].
 
 If the objective is instead written as $`\mathbb E_{s\sim d_{\pi_\theta}}[D_s(\theta)]`$ and its complete derivative is desired, the parameter dependence of $`d_{\pi_\theta}`$ must also be handled. This is the same kind of question as Chapter 20's distinction between behavior and target distributions.
 
@@ -6888,7 +9620,7 @@ If the objective is instead written as $`\mathbb E_{s\sim d_{\pi_\theta}}[D_s(\t
 
 ### 21.4.4 Consolidating RL-trained specialists with on-policy distillation
 
-Suppose one expert solves navigation tasks and another uses a query tool well. We want one student that can do both. Sampling only successful teacher responses supplies demonstrations, but gives little supervision at prefixes produced by the student's own mistakes. On-policy distillation instead lets the student act and asks the relevant teacher how it would distribute probability at those same prefixes.
+Suppose one specialist solves navigation tasks and another uses a query tool well. We want one student that can do both. Sampling only successful teacher responses supplies demonstrations, but gives little supervision at prefixes produced by the student's own mistakes. On-policy distillation (OPD) fills this gap: it lets the student act and asks the relevant teacher how it would distribute probability at those same prefixes.
 
 Several published models use this approach. DeepSeek-V4 uses full-vocabulary reverse-KL distillation; Kimi K3 and MiniMax M4 use sampled-token teacher/student log ratios [11–13]. Their goals are related, while their estimators and implementations differ. Distillation here consolidates specialists into a general model; it need not reduce parameter count.
 
@@ -6903,7 +9635,7 @@ How are the full-vocabulary KL and the sampled-token log ratio connected? Fix a 
 \left[\log\frac{p_\theta(a\mid s)}{q(a\mid s)}
 \nabla_\theta\log p_\theta(a\mid s)\right].
 \end{aligned}
-\qquad\text{(21.13)}
+\qquad\text{(21.17)}
 ```
 
 The derivative initially contains an additional $`1`$ in the coefficient. It cancels because $`\sum_a\nabla_\theta p_\theta(a\mid s)=0`$. Therefore, at the sampling snapshot, ascending with detached coefficient
@@ -6912,26 +9644,26 @@ The derivative initially contains an additional $`1`$ in the coefficient. It can
 a_{\mathrm{KD}}(s,a)=
 \mathrm{sg}\!\left[
 \log q(a\mid s)-\log p_{\mathrm{old}}(a\mid s)\right]
-\qquad\text{(21.14)}
+\qquad\text{(21.18)}
 ```
 
 has the negative expected local-KL gradient. This result applies to a fixed prefix, on-policy sampling, and no clipping. As in Section 21.4.3, it does not differentiate the student's state-visitation distribution, and the token-local coefficient differs from the reward-to-go gradient of a full sequence objective.
 
-<a id="chapter-21--example-212-learning-at-a-students-mistaken-prefix"></a>
+<a id="chapter-21--example-213-learning-at-a-students-mistaken-prefix"></a>
 
-### Example 21.2: Learning at a student's mistaken prefix
+### Example 21.3: Learning at a student's mistaken prefix
 
 After an unnecessary query, let the student assign $`(0.5,0.5)`$ to “move toward the goal” and “query again,” while a teacher assigns $`(0.8,0.2)`$. The two coefficients are $`\log(1.6)\approx0.4700`$ and $`\log(0.4)\approx-0.9163`$. Let $`\alpha`$ be the student's binary logit. At $`p=1/2`$ the score functions of the two actions are $`1/2`$ and $`-1/2`$, so the expected ascent update is
 
 ```math
 \mathbb E[a_{\mathrm{KD}}\nabla_\alpha\log p_\alpha]
 =\frac14\log4\approx0.3466.
-\qquad\text{(21.15)}
+\qquad\text{(21.19)}
 ```
 
 The student learns to stop repeating the query even though this prefix need not occur in the teacher's own demonstrations. If the teacher is unreliable at that prefix, the same mechanism transfers its error.
 
-With several experts, which one should be asked? Let $`d`$ denote a task domain and $`e`$ an optional effort level (Section 16.8). Select a teacher $`q_{d,e}`$ using the declared task mixture. A fixed-prefix teaching objective is
+With several specialists, which one should be asked? Let $`d`$ denote a task domain and $`e`$ an optional effort level (Section 16.8). Select a teacher $`q_{d,e}`$ using the declared task mixture. At fixed prefixes, the objective is
 
 ```math
 \mathcal L_{\mathrm{local}}(\theta)
@@ -6939,38 +9671,77 @@ With several experts, which one should be asked? Let $`d`$ denote a task domain 
 \left[D_{\mathrm{KL}}\!\left(
 \pi_\theta(\cdot\mid s,e)\Vert q_{d,e}(\cdot\mid s)
 \right)\right].
-\qquad\text{(21.16)}
+\qquad\text{(21.20)}
 ```
 
-Here $`d_{\pi_{\mathrm{old}}}`$ is a frozen prefix distribution with an explicitly chosen weighting over positions. Routing teachers by domain avoids requiring a coding expert to supervise an unrelated task. Averaging reverse KLs to several teachers at the *same* prefix instead favors a normalized geometric combination of their probabilities; matching an arithmetic mixture defines a different objective. Both operations combine output distributions, which is different from averaging model weights.
+Here $`d_{\pi_{\mathrm{old}}}`$ is a frozen prefix distribution with an explicitly chosen weighting over positions. Routing teachers by domain avoids requiring a coding specialist to supervise an unrelated task.
 
-Putting these steps together, one round of on-policy distillation can run as follows:
+What does the student learn if we instead consult several teachers at the *same* prefix and average their reverse KLs? Consider two actions and two teachers with probabilities $`(0.9,0.1)`$ and $`(0.5,0.5)`$. For each action, multiply the two probabilities and take the square root. This gives $`(\sqrt{0.45},\sqrt{0.05})`$, which normalizes to exactly $`(0.75,0.25)`$. The following lemma shows that this is the optimal student. It differs from the arithmetic mean $`(0.7,0.3)`$.
+
+**Lemma 21.1 (Reverse KL to several teachers).** Suppose that the action set is finite, that the teachers $`q_1,\ldots,q_M`$ give every action a positive probability, and that the weights $`\lambda_m\ge0`$ sum to one. Then for any distribution $`p`$,
+
+```math
+\sum_{m=1}^{M}\lambda_mD_{\mathrm{KL}}(p\Vert q_m)
+=D_{\mathrm{KL}}(p\Vert\tilde q)-\log Z_{\mathrm g},
+\qquad\text{(21.21)}
+```
+
+where
+
+```math
+\tilde q(a)=\frac1{Z_{\mathrm g}}\prod_{m=1}^{M}q_m(a)^{\lambda_m},
+\qquad
+Z_{\mathrm g}=\sum_a\prod_{m=1}^{M}q_m(a)^{\lambda_m}.
+```
+
+Hence $`p=\tilde q`$ is the unique minimizer, and the smallest loss is $`-\log Z_{\mathrm g}\ge0`$, which is zero only when all teachers with positive weight are identical. For equally weighted teachers, take $`\lambda_m=1/M`$.
+
+To prove the lemma, note that for each action $`a`$,
+
+```math
+\sum_m\lambda_m\log\frac{p(a)}{q_m(a)}
+=\log p(a)-\log\prod_mq_m(a)^{\lambda_m}
+=\log\frac{p(a)}{\tilde q(a)}-\log Z_{\mathrm g}.
+```
+
+Taking the expectation under $`p`$ gives (21.21). On the right-hand side only $`D_{\mathrm{KL}}(p\Vert\tilde q)`$ involves the student; it is nonnegative and vanishes only at $`p=\tilde q`$. By the weighted arithmetic–geometric mean inequality, $`\prod_mq_m(a)^{\lambda_m}\le\sum_m\lambda_mq_m(a)`$. Summing over $`a`$ gives $`Z_{\mathrm g}\le1`$, with equality only when the teachers with positive weight agree everywhere.
+
+The term $`-\log Z_{\mathrm g}`$ measures the disagreement among the teachers, and no amount of training the student reduces it. The geometric mean has another property: if a single teacher with positive weight makes an action very unlikely, the product is small and the student rarely chooses that action. The arithmetic mean keeps any action that at least one teacher favors; to match it, use forward KL, as in Section 21.4.5. Both operations combine output distributions, which is different from averaging model weights.
+
+Putting these steps together gives Algorithm 21.2.
+
+<a id="chapter-21--algorithm-212-consolidating-specialists-by-on-policy-distillation"></a>
+
+### Algorithm 21.2: Consolidating specialists by on-policy distillation
 
 ```text
-Freeze the current student snapshot and the chosen domain/effort teachers.
-Sample tasks from the stated domain mixture.
-Let the student generate actions and receive actual environment observations.
-Query the assigned teacher at the same observable prefixes.
-Compute full-vocabulary local KL, or detached sampled-token log-ratio signals.
-If using clipping, stale-data correction, or token averaging, state those choices.
-Update only the student on trainable action tokens; then refresh its snapshot.
-Evaluate each domain, effort budget, and the consolidated model independently.
+Input: student πθ, frozen teachers q_{d,e} for each domain/effort level,
+       domain mixture of tasks, number of tasks B per round.
+Repeat:
+    Freeze the current student snapshot πold.
+    Sample B tasks from the domain mixture; assign a teacher q_{d,e} to each.
+    Let πold generate actions and receive actual environment observations.
+    Query the assigned teacher at the same observable prefixes.
+    Compute full-vocabulary local KL, or detached sampled-token log-ratio signals.
+    If using clipping, stale-data correction, or token averaging, state those choices.
+    Update the student πθ on trainable action tokens only.
+At the end, evaluate each domain, effort budget, and the consolidated model separately.
 ```
 
-The unclipped calculation (21.13) is the mathematical reference. Production clipping limits extreme signals but changes that gradient; local importance weights do not fully correct a changed distribution of prefixes. Teacher scoring also consumes compute, and access to only text continuations cannot supply arbitrary token distributions. Long trajectories may reach states outside the teacher's competence. Teacher selection, rollout freshness, horizon, masks, and independent evaluation are therefore part of the method, alongside the KL direction.
+The unclipped calculation (21.17) is the mathematical reference. In practice, clipping is often used to limit extreme signals, which changes the gradient; local importance weights do not fully correct a changed distribution of prefixes. Teacher scoring also consumes compute, and access to only text continuations cannot supply arbitrary token distributions. Long trajectories may reach states outside the teacher's competence. Teacher selection, rollout freshness, horizon, masks, and independent evaluation are therefore part of the method, alongside the KL direction.
 
 <a id="chapter-21--2145-teaching-oneself-on-policy-self-distillation"></a>
 
 ### 21.4.5 Teaching oneself: On-policy self-distillation
 
-The teachers above were separately trained experts. What if no stronger teacher is available? During training we often know something that will be missing at deployment: a reference solution, a program's error message, or the position of a blocked cell. Put such information $`z`$ into the context, and the same model usually answers better. **On-policy self-distillation** (OPSD) lets the model that has seen $`z`$ teach the model that has not [16].
+The teachers above were separately trained specialists. What if no stronger teacher is available? During training we often know something that will be missing at deployment: a reference solution, a program's error message, or the position of a blocked cell. Put such information $`z`$ into the context, and the same model usually answers better. **On-policy self-distillation** (OPSD) lets the model that has seen $`z`$ teach the model that has not [16].
 
-The student is still $`p_\theta(a\mid s)`$, which sees only the problem and the prefix written so far. The teacher is the same model with $`z`$ added to its context, written $`q(a\mid s,z)`$, and its gradient is stopped during the update. The student generates the response. The teacher generates nothing; it only assigns probabilities again at each prefix that the student wrote. Following (21.14), the coefficient of a sampled token is
+The student is still $`p_\theta(a\mid s)`$, which sees only the problem and the prefix written so far. The teacher is the same model with $`z`$ added to its context, written $`q(a\mid s,z)`$, and its gradient is stopped during the update. The student generates the response. The teacher generates nothing; it only assigns probabilities again at each prefix that the student wrote. Following (21.18), the coefficient of a sampled token is
 
 ```math
 a_{\mathrm{SD}}(s,a;z)=\mathrm{sg}\left[
 \log q(a\mid s,z)-\log p_{\mathrm{old}}(a\mid s)\right].
-\qquad\text{(21.17)}
+\qquad\text{(21.22)}
 ```
 
 What does this coefficient measure? If the model's conditional probabilities are mutually consistent, meaning that they all come from one joint distribution, Bayes' rule gives
@@ -6978,14 +9749,12 @@ What does this coefficient measure? If the model's conditional probabilities are
 ```math
 \log\frac{q(a\mid s,z)}{p_{\mathrm{old}}(a\mid s)}
 =\log\frac{P(z\mid s,a)}{P(z\mid s)}.
-\qquad\text{(21.18)}
+\qquad\text{(21.23)}
 ```
 
-The right-hand side asks whether writing $`a`$ makes $`z`$ more likely or less likely than before. If $`z`$ is a reference solution, tokens that agree with it receive positive coefficients and tokens that depart from it receive negative ones. A single score shared by the whole response cannot tell which step deserves the credit; here every token has its own feedback. The conditional probabilities of a real model need not be consistent, so this interpretation is only approximate; in Example 21.3 it fails.
+The right-hand side asks whether writing $`a`$ makes $`z`$ more likely or less likely than before. If $`z`$ is a reference solution, tokens that agree with it receive positive coefficients and tokens that depart from it receive negative ones. A single score shared by the whole response cannot tell which step deserves the credit; here every token has its own feedback. The conditional probabilities of a real model need not be consistent, so this interpretation is only approximate; in Example 21.4 it fails.
 
-Methods differ first of all in the choice of $`z`$. OPSD uses a reference solution [16]. SDPO uses feedback from the environment, such as an error message, or another response in the group that succeeded [17]. They also differ in the divergence and in the teacher's parameters. SDPO defines its loss as a reverse KL, whose gradient is exactly the update with coefficient (21.17), and uses it in the coding experiments; where only right-or-wrong scores and no written feedback are available, it switches to a Jensen–Shannon divergence. Its teacher is a moving average of the student's parameters, so it follows the student slowly [17]. OPSD's main experiments compute a Jensen–Shannon divergence over the full vocabulary and keep the teacher fixed at the initial model [16].
-
-How well this works depends on the model's ability. The OPSD authors compared several Qwen3 models on mathematics. At 4B and 8B the scores were close to GRPO's; at 1.7B they were slightly below. In one comparison at 4B, OPSD reached a similar score with one-eighth to one-twelfth as many generated tokens as GRPO [16]. With Qwen3-8B on LiveCodeBench v6, SDPO reached 48.8% against 41.2% for GRPO, but with Qwen2.5-1.5B it fell behind GRPO [17]. A model must be able to make use of $`z`$ before it can teach itself.
+Methods differ first of all in the choice of $`z`$. OPSD uses a reference solution [16]. SDPO uses feedback from the environment, such as an error message, or another response in the group that succeeded [17]. They also differ in the divergence and in the teacher's parameters. SDPO defines its loss as a reverse KL, whose gradient is exactly the update with coefficient (21.22), and uses it in the coding experiments; where only right-or-wrong scores and no written feedback are available, it switches to a Jensen–Shannon divergence. Its teacher is a moving average of the student's parameters, so it follows the student slowly [17]. OPSD's main experiments compute a Jensen–Shannon divergence over the full vocabulary and keep the teacher fixed at the initial model [16].
 
 What does the student finally learn? It cannot see $`z`$, and one $`s`$ may go with different values of $`z`$. Average the teacher over $`z`$ and write $`\bar q(a\mid s)=\mathbb E_{z\mid s}[q(a\mid s,z)]`$. For a forward-KL loss, split $`\log(q/p_\theta)`$ into $`\log(q/\bar q)+\log(\bar q/p_\theta)`$ and take the expectation over $`z`$:
 
@@ -6993,20 +9762,20 @@ What does the student finally learn? It cannot see $`z`$, and one $`s`$ may go w
 \mathbb E_{z\mid s}D_{\mathrm{KL}}\bigl(q(\cdot\mid s,z)\Vert p_\theta\bigr)
 =D_{\mathrm{KL}}\bigl(\bar q\Vert p_\theta\bigr)
 +\mathbb E_{z\mid s}D_{\mathrm{KL}}\bigl(q(\cdot\mid s,z)\Vert\bar q\bigr).
-\qquad\text{(21.19)}
+\qquad\text{(21.24)}
 ```
 
-The second term does not involve the student. With actions drawn from the teacher, it is the mutual information between the action and $`z`$ given $`s`$, and as long as the teacher is fixed, no amount of training the student reduces it. The best the student can do is make the first term zero, which means $`p_\theta=\bar q`$. With reverse KL, the student instead moves toward the normalized geometric combination of the teachers, as with several teachers in Section 21.4.4. If $`z`$ can be inferred from $`s`$, the mutual information is zero and the student can in principle match the teacher. If $`z`$ contains information absent from $`s`$, the averaged policy may be a poor one.
+The second term does not involve the student. With actions drawn from the teacher, it is the mutual information between the action and $`z`$ given $`s`$, and as long as the teacher is fixed, no amount of training the student reduces it. The best the student can do is make the first term zero, which means $`p_\theta=\bar q`$. With reverse KL, treat each value of $`z`$ as a separate teacher weighted by its probability. By Lemma 21.1, the student moves toward the normalized geometric mean of these teachers. If $`z`$ can be inferred from $`s`$, the mutual information is zero and the student can in principle match the teacher. If $`z`$ contains information absent from $`s`$, the averaged policy may be a poor one.
 
-What happens to the student if the teacher satisfies (21.18)? Suppose that $`z`$ in training also follows that joint distribution. By the law of total probability, $`\bar q=\sum_zP(z\mid s)\,q(a\mid s,z)`$ then equals $`p_{\mathrm{old}}`$. Forward KL starts at its optimum and the student learns nothing; it can change the student only if the teacher, averaged over $`z`$, differs from it. Reverse KL behaves differently. Averaging the right-hand side of (21.18) over $`z`$ gives $`-D_{\mathrm{KL}}(P(z\mid s)\Vert P(z\mid s,a))\le0`$, so the more closely a token is tied to $`z`$, the lower its coefficient. Even with fully consistent probabilities, reverse KL therefore makes the student write fewer tokens that reveal $`z`$ and more that are unrelated to it.
+What happens to the student if the teacher satisfies (21.23)? Suppose that $`z`$ in training also follows that joint distribution. By the law of total probability, $`\bar q=\sum_zP(z\mid s)\,q(a\mid s,z)`$ then equals $`p_{\mathrm{old}}`$. Forward KL starts at its optimum and the student learns nothing; it can change the student only if the teacher, averaged over $`z`$, differs from it. Reverse KL behaves differently. Averaging the right-hand side of (21.23) over $`z`$ gives $`-D_{\mathrm{KL}}(P(z\mid s)\Vert P(z\mid s,a))\le0`$, so the more closely a token is tied to $`z`$, the lower its coefficient. Even with fully consistent probabilities, reverse KL therefore makes the student write fewer tokens that reveal $`z`$ and more that are unrelated to it.
 
-<a id="chapter-21--example-213-the-teacher-need-not-query-but-the-student-must"></a>
+<a id="chapter-21--example-214-the-teacher-need-not-query-but-the-student-must"></a>
 
-### Example 21.3: The teacher need not query, but the student must
+### Example 21.4: The teacher need not query, but the student must
 
 Return to the hidden obstacle of Chapter 19. One of the two middle cells is blocked, each with probability one half, and the student does not know which. It may go right first or down first and succeed half of the time, or it may query at a cost of 0.1 and then take the open route. Suppose that it always chooses correctly after a query, so querying has expected return $`0.9`$.
 
-During training, tell the teacher which cell is blocked. The teacher naturally takes the open route directly; let its probabilities for the open route, the other route, and the query be $`(0.9,0.05,0.05)`$. The student starts from $`(0.2,0.2,0.6)`$ over right first, down first, and query. By the results above, forward KL takes the arithmetic mean of the teacher probabilities over the two positions of the obstacle, and reverse KL takes their normalized geometric mean:
+During training, tell the teacher which cell is blocked. The teacher naturally takes the open route directly; let its probabilities for the open route, the other route, and the query be $`(0.9,0.05,0.05)`$. The student starts from $`(0.2,0.2,0.6)`$ over right first, down first, and query. By (21.24), forward KL takes the arithmetic mean of the teacher probabilities over the two positions of the obstacle; by Lemma 21.1, reverse KL takes their normalized geometric mean. The results are as follows:
 
 | Policy | Right first | Down first | Query | Expected return |
 |---|---:|---:|---:|---:|
@@ -7014,9 +9783,7 @@ During training, tell the teacher which cell is blocked. The teacher naturally t
 | Optimal student under forward KL | $`0.475`$ | $`0.475`$ | $`0.050`$ | $`0.520`$ |
 | Optimal student under reverse KL | $`0.447`$ | $`0.447`$ | $`0.105`$ | $`0.542`$ |
 
-The teacher's own expected return is $`0.9+0.05\times0.9=0.945`$, yet a student that copies it sees its return fall from $`0.74`$ to $`0.52`$. The teacher rarely queries because it already knows the answer. The student copies the absence of a query without knowing the answer. The coefficient of the query action is $`\log(0.05/0.6)\approx-2.48`$, negative wherever the obstacle is. Equation (21.18) indeed fails here: under that formula the ratio would average to one over the two positions of the obstacle, so it could not be below one for both.
-
-A related effect has been observed in training. Yang et al. used Qwen3-VL-8B for multimodal reasoning and found that a self-distilled model refers more and more often to a “reference solution” that it cannot see. Validation accuracy peaked within the first 10–20 steps and then declined [18]. They split the loss into the same two parts as (21.19) and pointed out that the gradient of a single sample also carries noise that varies with $`z`$ and disappears only when the mutual information is zero.
+The teacher's own expected return is $`0.9+0.05\times0.9=0.945`$, yet a student that copies it sees its return fall from $`0.74`$ to $`0.52`$. The teacher rarely queries because it already knows the answer. The student copies the absence of a query without knowing the answer. The coefficient of the query action is $`\log(0.05/0.6)\approx-2.48`$, negative wherever the obstacle is. Equation (21.23) indeed fails here: under that formula the ratio would average to one over the two positions of the obstacle, so it could not be below one for both.
 
 How can $`z`$ be used without leading the student astray? One option is to let the reward decide the direction and let $`z`$ adjust only the strength. With $`A`$ the group-relative advantage computed from rewards, RLSD sets the coefficient of each token to [18]
 
@@ -7024,10 +9791,14 @@ How can $`z`$ be used without leading the student astray? One option is to let t
 \widetilde A_t=A\left[1-\omega+\omega\,\mathrm{clip}\left(
 \left(\frac{q(a_t\mid s_t,z)}{p_{\mathrm{old}}(a_t\mid s_t)}\right)^{\mathrm{sgn}(A)},
 1-\epsilon_w,\,1+\epsilon_w\right)\right],
-\qquad\text{(21.20)}
+\qquad\text{(21.25)}
 ```
 
-where $`0\le\omega\le1`$ and $`0\lt\epsilon_w\lt1`$. The bracket is always positive, so $`\widetilde A_t`$ has the same sign as $`A`$. Every token of a successful response is reinforced, those that agree with $`z`$ more and those that do not less. Every token of a failed response is suppressed, those that agree with $`z`$ more lightly. In Example 21.3, take $`\omega=0.5`$ and $`\epsilon_w=0.2`$, and consider a response that queries and then succeeds, with $`A=1`$. The ratio $`0.05/0.6`$ for the query is clipped to $`0.8`$ and the coefficient is $`0.9`$, so the query is still encouraged. The paper starts $`\omega`$ at 0.5 and lowers it to zero over the first 50 steps. Averaged over five multimodal benchmarks, OPSD scored 52.49, GRPO 53.86, and RLSD 56.18 [18].
+where $`0\le\omega\le1`$ and $`0\lt\epsilon_w\lt1`$. The bracket is always positive, so $`\widetilde A_t`$ has the same sign as $`A`$. Every token of a successful response is reinforced, those that agree with $`z`$ more and those that do not less. Every token of a failed response is suppressed, those that agree with $`z`$ more lightly. In Example 21.4, take $`\omega=0.5`$ and $`\epsilon_w=0.2`$, and consider a response that queries and then succeeds, with $`A=1`$. The ratio $`0.05/0.6`$ for the query is clipped to $`0.8`$ and the coefficient is $`0.9`$, so the query is still encouraged.
+
+How well these methods work depends first of all on the model's ability. The OPSD authors compared several Qwen3 models on mathematics. At 4B and 8B the scores were close to GRPO's; at 1.7B they were slightly below. In one comparison at 4B, OPSD reached a similar score with one-eighth to one-twelfth as many generated tokens as GRPO [16]. With Qwen3-8B on LiveCodeBench v6, SDPO reached 48.8% against 41.2% for GRPO, but with Qwen2.5-1.5B it fell behind GRPO [17]. A model must be able to make use of $`z`$ before it can teach itself.
+
+The kind of degradation in Example 21.4 has also appeared in training. Yang et al. used Qwen3-VL-8B for multimodal reasoning and found that a self-distilled model refers more and more often to a “reference solution” that it cannot see. Validation accuracy peaked within the first 10–20 steps and then declined. They split the loss into the same two parts as (21.24) and pointed out that the gradient of a single sample also carries noise that varies with $`z`$ and disappears only when the mutual information is zero. Their method, RLSD, starts $`\omega`$ at 0.5 and lowers it to zero over the first 50 steps. Averaged over five multimodal benchmarks, OPSD scored 52.49, GRPO 53.86, and RLSD 56.18 [18].
 
 <a id="chapter-21--215-conventional-pretraining-and-the-boundary-of-rl-derived-text-objectives"></a>
 
@@ -7045,7 +9816,7 @@ For a textbook mixture with fixed data and a parameter-independent reward, use t
 -\beta\,\mathbb E_x D_{\mathrm{KL}}(\pi_\theta\Vert\pi_{\mathrm{ref}})
 +\alpha_{\mathrm{ptx}}\,\mathbb E_{(u,v)\sim\mathcal D_{\mathrm{text}}}
 \log\pi_\theta(v\mid u).
-\qquad\text{(21.21)}
+\qquad\text{(21.26)}
 ```
 
 The first term uses model-generated actions; the last uses data-provided targets. Their gradients add, but their sampling distributions and purposes remain distinct. The coefficient, data mixture, and reference are choices, rather than consequences of the phrase “RL fine-tuning.”
@@ -7074,15 +9845,15 @@ The distilled students in the last row reuse the curated approximately 800k-exam
 
 ### A grid calculation of the phase transition
 
-Let us follow these stages in the grid example. Suppose a reasoning expert generates the three routes with probabilities $`(0.5,0.25,0.25)`$ and binary correctness $`(1,1,0)`$. Rejection sampling yields $`(2/3,1/3,0)`$, as in Example 21.1. A different checkpoint trained on these outputs can acquire that preference between observed routes without executing a reward-gradient update.
+Let us follow these stages in the grid example. Suppose a reasoning specialist generates the three routes with probabilities $`(0.5,0.25,0.25)`$ and binary correctness $`(1,1,0)`$. Rejection sampling yields $`(2/3,1/3,0)`$, as in Example 21.1. A different checkpoint trained on these outputs can acquire that preference between observed routes without executing a reward-gradient update.
 
-If the final RL stage gives successful routes scores $`(1,0.8)`$ because the second has an extra cost, the on-policy gradient at probabilities $`(2/3,1/3)`$ is
+If the final RL stage gives successful routes scores $`(1,0.8)`$ because the second has an extra cost, the on-policy gradient with respect to the two softmax logits at probabilities $`(2/3,1/3)`$ is
 
 ```math
 g=\left(\frac23\left(1-\frac{14}{15}\right),
 \frac13\left(\frac45-\frac{14}{15}\right)\right)
 =\left(\frac{2}{45},-\frac{2}{45}\right).
-\qquad\text{(21.22)}
+\qquad\text{(21.27)}
 ```
 
 This calculation uses a two-route policy after ideal filtering and ignores KL to isolate the reward effect. Success-only imitation preserves the sampled $`2:1`$ ratio; subsequent cost-sensitive RL can change it. This is one reason to alternate the two kinds of update.
@@ -7093,7 +9864,47 @@ This calculation uses a two-route policy after ideal filtering and ignores KL to
 
 A model report establishes which stages its authors used. Identifying how much each stage contributed also requires a controlled comparison: fix the initial checkpoint, task pool, generation budget, verifier, and final evaluation, and then compare filtered SFT, direct RL, and their combination. If task difficulty is re-filtered separately for each starting model, the intervention changes both initialization and data. If a stronger teacher supplies new demonstrations, their generation cost belongs to the pipeline budget.
 
-Other models use different dependencies. Qwen3 documents long-CoT cold start, reasoning RL, thinking-mode fusion, and general RL, with separate teacher-transfer paths for smaller models [15, Sections 4–5]. DeepSeek-V4 replaces its predecessor's final mixed-RL consolidation with multi-teacher OPD after specialist training; Kimi K3 and MiniMax M4 also disclose specialist-to-generalist OPD [11–13]. Section 21.4 explains the distribution-matching principle behind that change.
+<a id="chapter-21--in-what-order-should-several-domains-be-trained"></a>
+
+### In what order should several domains be trained?
+
+DeepSeek-R1 trained reasoning first and a broader set of tasks afterward. Models now have to learn mathematics, code, tool use, and everyday conversation together, so deciding what to train first has become part of designing the pipeline. There are three common arrangements. We can run RL on one domain after another. We can mix problems from all domains in the same batch. Or we can train one specialist per domain and distill them into a single model. How do these differ as optimization procedures?
+
+Let $`J_d(\theta)`$ be the objective of domain $`d`$ and $`g_d`$ its gradient. If the parameters take a small step along a direction $`v`$, the objective of domain A changes by
+
+```math
+J_A(\theta+\eta v)-J_A(\theta)=\eta\,g_A^\top v+O(\eta^2).
+\qquad\text{(21.28)}
+```
+
+When sequential training reaches domain B, $`v=g_B`$, and the change in A depends on $`g_A^\top g_B`$. If it is positive, learning B also helps A. If it is negative, learning B makes the model forget A, and since the batch no longer contains samples from A, nothing pulls the model back. Mixed training uses $`v=\lambda_Ag_A+\lambda_Bg_B`$, so the change in A becomes $`\eta(\lambda_A\Vert g_A\Vert^2+\lambda_Bg_A^\top g_B)`$. The additional term is nonnegative, and A can still improve if the conflict is not too strong. With separate training followed by distillation, the specialists do not interfere with one another. The conflict is postponed to the merge, where the task distribution and the teacher distributions in (21.20) settle it.
+
+<a id="chapter-21--example-215-three-arrangements-three-endpoints"></a>
+
+### Example 21.5: Three arrangements, three endpoints
+
+Consider the most severe conflict in the grid world. On the maps of domain A only right first works, and success earns $`1`$. On the maps of domain B only down first works, and success earns $`0.5`$. The input does not say which domain it comes from, so the model must use one probability $`p=\sigma(\alpha)`$ of going right first, starting from $`1/2`$. Then $`J_A=p`$ and $`J_B=(1-p)/2`$. Their gradients with respect to $`\alpha`$ are $`p(1-p)`$ and $`-p(1-p)/2`$, which point in opposite directions. In sequential training, let the first stage run for finitely many steps and the last stage for sufficiently long. The following table lists the limit of $`p`$. The distillation row assumes two equally weighted specialists with probabilities $`(0.95,0.05)`$ and $`(0.05,0.95)`$.
+
+| Arrangement | Limit of $`p`$ | $`(J_A,J_B)`$ |
+|---|---:|---:|
+| A, then B | $`0`$ | $`(0,0.5)`$ |
+| B, then A | $`1`$ | $`(1,0)`$ |
+| Equal mixture | $`1`$ | $`(1,0)`$ |
+| Separate training, then distillation | $`0.5`$ | $`(0.5,0.25)`$ |
+
+The last domain decides where sequential training ends. The mixed objective is $`p/2+(1-p)/4`$, which increases with $`p`$, so everything goes to A, the domain with the larger reward scale. By Lemma 21.1, distillation stops midway between the two teachers; it sees the teachers' probabilities and is unaffected by the reward scales used to train them. If the input named the domain, the model could answer each case separately and the conflict would disappear. Real tasks lie in between: prompts usually reveal the domain, but the parameters are shared.
+
+The trade-offs can be summarized as follows.
+
+| Arrangement | What is optimized | Advantage | Cost |
+|---|---|---|---|
+| One domain after another | $`J_1,J_2,\ldots`$ in turn, each stage starting where the previous one ended | Each stage can choose its own reward, hyperparameters, and response length; a fast verifier need not wait for a slow one | Later domains may erase earlier ones, and the result depends on the order |
+| Mixed training | $`\sum_d\lambda_dJ_d`$ at every step | Every update takes all domains into account | Reward scales and sampling proportions must be balanced; with more domains, each has fewer samples per batch |
+| Separate training, then distillation | Each $`J_d`$ separately to obtain the teachers, then (21.20) is minimized | Specialists can be trained in parallel without interference; every token receives feedback during the merge | Several specialists must be trained and stored; guidance is unreliable where the student reaches prefixes unfamiliar to the teacher |
+
+All three arrangements have published examples. Nemotron-Cascade is sequential: after SFT it runs five stages of RL, on human preferences, instruction following, mathematics, code, and software engineering. In the last stage its unified 8B model gained 5.6 percentage points on SWE-bench Verified, reaching 37.2%, while LiveCodeBench v5 moved from 75.3% to 74.3%; the authors attribute such small changes in other domains largely to checkpoint and evaluation variance [19, Section 4.7.3]. Their explanation is that the model generates its own data in RL, so old behaviors that still earn reward continue to be sampled. Forgetting may still occur, however, if the rewards of the old and new domains conflict directly and their prompts are similar [19, Section 4.1.1], which is the situation in Example 21.5. The authors of MiniMax-M2, by contrast, argue that in sequential training later domains erode earlier ones, and they chose mixed training. It proceeds in several stages, and every stage contains reasoning, coding, agent, and general data together. Early stages emphasize reasoning and general data, and later stages gradually add more agent and coding data [20, Section 6.1.6]. DeepSeek-V4 replaces its predecessor's final mixed-RL consolidation with multi-teacher OPD after specialist training; Kimi K3 and MiniMax M4 also disclose specialist-to-generalist OPD [11–13].
+
+The arrangements can also be combined. Qwen3 proceeds through long-CoT cold start, reasoning RL, thinking-mode fusion, and general RL, with separate teacher-transfer paths for smaller models [15, Sections 4–5]. GLM-5 runs reasoning, agentic, and general RL in turn and ends with an on-policy cross-stage distillation, in which the final checkpoints of the earlier SFT and RL stages act as teachers and help the model recover abilities lost along the way [21, Section 3.5]. Nemotron 3 Ultra first runs RL in a mixture of environments and then distills from more than ten domain specialists, with student sampling, teacher scoring, and parameter updates running asynchronously. After the first merge, it trains another set of teachers starting from the new student and distills once more [22, Section 3.3].
 
 Post-training is thus a set of composable operations. Stating the data source, feedback, and update objective of each step is enough to understand a particular pipeline; the order can be arranged to suit the model and its tasks.
 
@@ -7101,7 +9912,7 @@ Post-training is thus a set of composable operations. Stating the data source, f
 
 ## 21.7 Connecting training computation and inference computation
 
-Best-of-N, tree search, and repeated verification can improve the selected answer without changing model weights; Chapter 17 develops these methods. To affect future single-sample behavior, their results must enter training. Successful search outputs can become demonstrations, comparisons can produce preference pairs, or rewards can train the generating policy.
+Best-of-N, tree search, and repeated verification can improve the selected answer without changing model weights; Chapter 17 develops these methods. To affect future single-sample behavior, their results must enter training. Successful search outputs can become demonstrations, comparisons can produce preference pairs, or rewards can train the generating policy. The best-of-N distillation in Section 21.2.3 is one example.
 
 A common cycle is
 
@@ -7111,14 +9922,14 @@ A common cycle is
 \longrightarrow\text{training-signal construction}
 \longrightarrow\text{model update}
 \longrightarrow\text{evaluation}.
-\qquad\text{(21.23)}
+\qquad\text{(21.29)}
 ```
 
 Each step can discard useful information. Keeping only a best answer loses failure patterns. A binary success label loses cost information. Teacher data can transfer teacher blind spots. Using one verifier for both selection and evaluation can conceal verifier overfitting.
 
-<a id="chapter-21--algorithm-212-an-explicit-training-cycle"></a>
+<a id="chapter-21--algorithm-213-an-explicit-training-cycle"></a>
 
-### Algorithm 21.2: An explicit training cycle
+### Algorithm 21.3: An explicit training cycle
 
 ```text
 Input: base model, training tasks, separate validation and final test sets,
@@ -7139,17 +9950,373 @@ Input: base model, training tasks, separate validation and final test sets,
 
 This cycle describes how to organize the experiments. Actual projects also involve data cleaning, optimizers, parallel systems, and architecture choices that require separate study.
 
-<a id="chapter-21--218-questions-and-answers"></a>
+<a id="chapter-21--218-what-does-rl-change-in-the-model"></a>
 
-## 21.8 Questions and answers
+## 21.8 What does RL change in the model?
+
+Each round of Algorithm 21.3 compares the scores before and after training. Suppose that the score rises. What has changed in the model? Problems that it used to solve occasionally may now be solved reliably. Problems that it could not solve may now be within reach. Or neither may be true, and the gain may have nothing to do with the reward. All three look like successful training, but they call for different next steps. This section first separates the first two cases, then compares how RL and SFT affect old abilities, and finally turns to the third case.
+
+<a id="chapter-21--2181-sharpening-or-discovery"></a>
+
+### 21.8.1 Sharpening or discovery?
+
+We begin with two terms. If the model could already write the correct solution to a problem, though not often, and RL makes it appear more often, we call this **sharpening**. If the probability of writing it was almost zero and the model writes it frequently after RL, we call this **discovery**. Pass@1 rises in both cases, so pass@1 alone cannot tell them apart. We also need pass@k: let the original model try several times and see whether it could solve the problem all along.
+
+For a single problem, (23.1) shows that pass@k increases with the success probability, so if pass@1 rises, pass@k cannot fall. An evaluation, however, reports averages over many problems. If average pass@1 rises while average pass@k falls, the success probability of some problems must have dropped. How can training that only rewards success make the model worse at some problems?
+
+<a id="chapter-21--example-216-pass1-rises-and-pass8-falls"></a>
+
+### Example 21.6: Pass@1 rises and pass@8 falls
+
+Return to the grid with a hidden obstacle, this time without a query tool. Suppose that only right first works on three quarters of the maps and only down first works on the remaining quarter. The model cannot see which kind of map it faces, so it uses one probability $`p=\sigma(\alpha)`$ of going right first. Average pass@k is
+
+```math
+P_k(p)=\frac34\left[1-(1-p)^k\right]+\frac14\left[1-p^k\right].
+\qquad\text{(21.30)}
+```
+
+For $`k=1`$, $`P_1=1/4+p/2`$, whose gradient with respect to $`\alpha`$ is $`p(1-p)/2`$ and is always positive. RL raises exactly $`P_1`$, so it keeps pushing $`p`$ upward. Suppose that $`p`$ moves from $`0.6`$ to $`0.99`$:
+
+| Policy | Probability of right first | pass@1 | pass@8 |
+|---|---:|---:|---:|
+| Before training | $`0.60`$ | $`0.550`$ | $`0.995`$ |
+| After training | $`0.99`$ | $`0.745`$ | $`0.769`$ |
+
+Before training, eight attempts almost always hit the right route. After training, the model goes wrong nearly every time on the remaining quarter of the maps, and extra attempts help little.
+
+Which $`p`$ is best for pass@k? For $`k\ge2`$, differentiate and set the derivative to zero:
+
+```math
+P_k'(p)=\frac k4\left[3(1-p)^{k-1}-p^{k-1}\right],
+\qquad
+p_k^*=\frac{3^{1/(k-1)}}{1+3^{1/(k-1)}}.
+\qquad\text{(21.31)}
+```
+
+This gives $`p_2^*=0.75`$ and $`p_8^*\approx0.539`$, and $`p_k^*`$ approaches $`1/2`$ as $`k`$ grows. With a single attempt, we should bet everything on the majority. With several attempts, it pays to keep both routes. RL optimizes the success rate of one attempt, so once $`p`$ exceeds $`p_8^*`$, any further increase trades pass@8 for pass@1. This is the other side of the entropy decline in Section 18.3. See Figure 21.2.
+
+![Figure 21.2: Pass@1, pass@2, and pass@8 as the policy changes](https://raw.githubusercontent.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/main/LLM-RL-Supplement/examples/figures/pass-at-k-en.svg)
+
+**Figure 21.2** Average pass@k against the probability $`p`$ of going right first; dots mark the maxima. From $`p=0.6`$ before training to $`p=0.99`$ after it, pass@1 keeps rising while pass@8 keeps falling.
+
+Here the model knew both routes from the start. What happens when the correct solution begins with a very small probability? Consider a problem that earns $`1`$ for a correct response and $`0`$ otherwise. Let the success probability $`p=\sigma(\alpha)`$ start at $`p_0`$ and follow the expected gradient continuously, so that $`d\alpha/dt=p(1-p)`$. Since $`1/[p(1-p)]=2+e^\alpha+e^{-\alpha}`$, the time needed for the success rate to reach $`1/2`$ is
+
+```math
+\int_{\alpha_0}^{0}\frac{d\alpha}{p(1-p)}
+=\int_{\alpha_0}^{0}(2+e^\alpha+e^{-\alpha})\,d\alpha
+=2\log\frac{1-p_0}{p_0}+\frac{1-p_0}{p_0}-\frac{p_0}{1-p_0}.
+\qquad\text{(21.32)}
+```
+
+where $`\alpha_0=\log[p_0/(1-p_0)]`$. For $`p_0`$ equal to $`0.1`$, $`0.01`$, and $`0.001`$, this is about $`13.3`$, $`108`$, and $`1013`$. The lower the starting point, the slower the learning, with a time roughly proportional to $`1/p_0`$.
+
+That calculation uses the expected gradient. Actual gradients come from samples, and if no sample succeeds, the group-relative reward signal is zero. Let $`p_0=10^{-5}`$ and draw $`16`$ responses to this problem at each step. Over $`200`$ steps, the probability of seeing even one success is only about 3.1%; over $`2000`$ steps it is still only 27.4%. What is never sampled cannot be learned, which is the difficulty we met in Section 18.2.
+
+“The model could not solve it” is thus always a statement about a budget. A softmax gives every response a nonzero probability, but when $`p_0=10^{-5}`$, even $`1024`$ attempts succeed with a probability of only about 1%, and an evaluation will record a failure. For RL to learn such a solution, the solution must first be sampled. We can order the problems from easy to hard, break a hard problem into steps that the model already knows, train for longer, or use demonstrations and teachers.
+
+What do experiments show? The following three studies all compared pass@k before and after training. Their conclusions differ, and so do their conditions.
+
+| Study | Starting model and tasks | Training | Change in pass@k |
+|---|---|---|---|
+| Yue et al. [23] | Qwen2.5, LLaMA-3.1, and other models; mathematics, code, and visual reasoning | RL models released at the time, plus several algorithms trained by the authors | The RL model leads at $`k=1`$; the original model catches up and overtakes it when $`k`$ reaches tens or hundreds |
+| ProRL [24] | A 1.5B model distilled from DeepSeek-R1; mathematics, code, science, logic puzzles, and instruction following | More than two thousand steps of GRPO with a KL penalty and periodic resets of the reference policy | Pass@128 falls on some mathematics tasks and keeps rising on coding tasks |
+| Yuan et al. [25] | Llama-3.1-8B-Instruct, first taught a set of string functions and then trained on nested functions | RL on one-level and two-level problems, where the level is the number of functions composed | The gap shrinks with $`k`$ at one or two levels and widens with $`k`$ at three or more |
+
+Yue et al. conclude that the RLVR methods of the time mainly sharpened the model and did not introduce new ways of reasoning. On Minerva, for example, the 32B base model led the RL model by about 9 percentage points at $`k=128`$. Distillation from a stronger teacher, in contrast, lifted the whole pass@k curve [23].
+
+The authors of ProRL disagree. They argue that RL can extend a model's abilities, and that earlier conclusions may have come from concentrating on mathematics and training for only hundreds of steps. Their strongest example is boxnet, a task that never appeared in training: the starting model solved none of it, and pass@1 after training was 7.91% [24].
+
+Do the two conclusions really conflict? Divide the tasks into two kinds by their pass@k before training. The first kind contains problems that the original model could solve given several attempts. Here all three studies mainly observed sharpening, including ProRL on some mathematics tasks.
+
+The second kind contains problems whose pass@k was already low before training, and this is where growth appeared. The five-level problems of Yuan et al. are an example: the lead of the RL model over its starting point was about 4 percentage points at pass@1 and widened to about 25 at $`k=1024`$. They also identified a condition: RL on one-level problems alone did not produce this growth, so training must practice composition directly [25].
+
+Divided in this way, the studies disagree much less. What remains open is whether training on a far larger scale would also produce new solutions in domains where the model was already strong. Yue et al. leave this question unanswered [23].
+
+Pass@k can also mislead in both directions. A low score before training does not always mean that the model could not solve the problem. An appendix of ProRL notes that some simple puzzles scored low only because the model did not write its answer in the required format [24]. Learning a format also raises pass@k, but it is hardly a new reasoning ability.
+
+Conversely, a high score before training may be inflated. Mathematics problems are often graded on the final answer alone, and with many attempts some answers are lucky guesses. Yue et al. made two checks. First, they inspected by hand the solved problems with the lowest accuracy; on most of them the original model had at least one response whose reasoning was also correct. Second, they looked at coding problems, which must pass every test and are hard to solve by guessing. The conclusion was the same [23].
+
+<a id="chapter-21--2182-rl-and-sft-which-changes-the-model-less"></a>
+
+### 21.8.2 RL and SFT: Which changes the model less?
+
+Does a model lose old abilities while it learns a new task? The parameters are shared, so a larger change is more likely to do damage elsewhere. If RL and SFT reach the same success rate, do they change the model by the same amount?
+
+Fix an input and use $`D_{\mathrm{KL}}(q\Vert\pi_0)`$ to measure how far a new policy $`q`$ is from the starting policy $`\pi_0`$. Let the reward be binary, let $`\pi_0`$ have success rate $`Z>0`$, and let $`q_{\mathrm{acc}}`$ be the distribution in (21.2) obtained by keeping only successful responses. Many policies succeed all of the time; they only need to place all of their probability on successful responses. For any such $`q`$, we have $`\pi_0=Zq_{\mathrm{acc}}`$ on its support, so
+
+```math
+D_{\mathrm{KL}}(q\Vert\pi_0)
+=D_{\mathrm{KL}}(q\Vert q_{\mathrm{acc}})-\log Z.
+\qquad\text{(21.33)}
+```
+
+The second term is the smallest change needed to succeed every time. The closest policy to the starting point is $`q_{\mathrm{acc}}`$, which comes from filtering the model's own responses [27, Lemma 5.1]. Demonstrations from elsewhere cost extra, by exactly their divergence from $`q_{\mathrm{acc}}`$.
+
+<a id="chapter-21--example-217-the-same-success-rate-different-changes"></a>
+
+### Example 21.7: The same success rate, different changes
+
+Three routes have initial probabilities $`(0.5,0.25,0.25)`$, and the first two succeed. An outside demonstrator takes only the second. Stop all three kinds of training at a success rate of $`0.99`$:
+
+| Training | Resulting policy | $`D_{\mathrm{KL}}(q\Vert\pi_0)`$ |
+|---|---:|---:|
+| Fit the model's own successful responses | $`(0.662,0.328,0.010)`$ | $`0.243`$ |
+| Exact policy gradient | $`(0.849,0.141,0.010)`$ | $`0.337`$ |
+| Fit demonstrations that take only the second route | $`(0.012,0.978,0.010)`$ | $`1.260`$ |
+
+Every row starts from the softmax logits of the initial policy and takes small steps along the expected gradient of its own objective. The first fits the fixed distribution $`q_{\mathrm{acc}}`$, the second maximizes the success rate, and the third fits the demonstrations. By (21.6), the first two initially move in the same direction. After that the target of the first row stays put, while that of the second moves with the policy, and the route that was already more common gains more. The change is therefore slightly larger than in the first row but still far smaller than in the third.
+
+Where does the difference come from? Look at the first push on the logits of the first two routes. The policy gradient gives $`\pi_i(R_i-J)`$, which is $`0.5\times0.25=0.125`$ and $`0.25\times0.25=0.0625`$. Both routes are pushed up, and the more common one harder. Fitting the demonstrations gives $`-\pi_1=-0.5`$ and $`1-\pi_2=0.75`$, which pushes down the route that the model writes most often. The policy gradient carries an additional factor $`\pi_i`$, the probability that the model writes this response itself, so a response that it rarely writes is pushed only gently. Fitting demonstrations does the opposite: the less likely the response, the harder the push. This is why on-policy updates are mild. The same factor causes the difficulty in (21.32). When the correct solution is far from the starting point, RL learns slowly, and outside demonstrations are more direct.
+
+---
+
+**Optional: Where do the first two rows end if training continues?**
+
+The first row approaches $`q_{\mathrm{acc}}=(2/3,1/3,0)`$, and $`D_{\mathrm{KL}}`$ approaches the minimum in (21.33), $`-\log0.75\approx0.288`$. The policy gradient ends elsewhere. Write the logits as $`z_1,z_2,z_3`$. The two successful routes satisfy $`dz_i/dt=\pi_i(1-J)`$ with $`\pi_i=e^{z_i}/\sum_je^{z_j}`$, so
+
+```math
+\frac{d}{dt}e^{-z_i}=-e^{-z_i}\pi_i(1-J)
+=-\frac{1-J}{\sum_je^{z_j}},\qquad i=1,2.
+```
+
+The right-hand side does not depend on $`i`$, so $`e^{-z_1}-e^{-z_2}`$ never changes. With the initial values $`z_i=\log\pi_{0,i}`$, this difference is $`2-4=-2`$. Hence $`e^{-z_2}>2`$, and $`z_2`$ is bounded above. The updates of the three logits sum to zero, so the sum of the logits is also constant. As the success rate approaches one, $`z_3`$ goes to minus infinity, and $`z_1`$ must go to plus infinity. All of the probability finally gathers on the first route, and $`D_{\mathrm{KL}}`$ approaches $`\log2\approx0.693`$.
+
+Theorem 5.2 of [27] states that policy gradient converges to the optimal policy closest to the starting point. Its proof treats each step as fitting $`q_{\mathrm{acc}}`$ of the current policy, and it requires every fit to be optimal, or the errors of all steps to have a finite sum (Proposition A.4 of that paper). Under that condition, this example can come arbitrarily close to $`q_{\mathrm{acc}}`$ in the first step. Small gradient steps do not satisfy it, so they end at a different point.
+
+---
+
+If KL is small on the new task, must the effect on old tasks also be small? The two are linked only through shared parameters. No theorem guarantees it, so we look at experiments. RL's Razor trained Qwen2.5-3B-Instruct on mathematics, science questions, and tool use. At similar scores on the new task, RL lost less of the model's old abilities than SFT did, and KL on the new task predicted the amount of forgetting well [27].
+
+The direction used for this prediction was $`D_{\mathrm{KL}}(\pi_0\Vert\pi)`$, the opposite of (21.33). Does this affect the comparison above? Computed in this direction, the three rows of Example 21.7 give $`0.597`$, $`0.684`$, and $`2.350`$, in the same order.
+
+Is less forgetting an advantage of RL alone? The authors ran two more comparisons. On the science questions, sampling throughout training and fitting only the responses that were correct at the time is a supervised update, yet it behaved much like GRPO. In a small image task, SFT toward the target distribution with the smallest KL forgot even less than RL [27]. What matters most, it seems, is how far the target distribution lies from the starting point; whether the method is called RL or SFT is secondary.
+
+Forgetting little is one thing; learning the new skill is another. On the nested functions of the previous subsection, Yuan et al. compared two kinds of training on the same two-level problems. Repeated rounds of sampling, filtering, and fitting never exceeded 2.6% on three-level problems, while RL reached 27% [25]. A comparison of training methods should therefore measure the loss of old abilities and the gain in new ones separately.
+
+Besides old abilities, we can ask whether what was learned carries over to new situations. Chu et al. trained Llama-3.2-Vision-11B on the card game of making 24, with J, Q, and K all counted as 10, and tested it with these cards counted as 11, 12, and 13. In the text version, the success rate was 11.5% before training, rose to 15.0% after RL, and fell to 3.4% after SFT [26]. Once the rule changed, the pattern copied from the demonstrations no longer worked.
+
+RL depended on SFT here, however. Without demonstrations to teach the output format, the responses were long and disorganized and no reward could be computed. The starting point must not be too poor either. On another of their tasks, visual navigation, RL could not rescue a starting point that was already badly overfitted [26].
+
+<a id="chapter-21--2183-a-higher-score-need-not-come-from-the-reward"></a>
+
+### 21.8.3 A higher score need not come from the reward
+
+We now turn to the third possibility, that the gain has nothing to do with the reward. The most direct test is to replace the reward with a coin flip and leave everything else unchanged. The reward then contains no information. Will the model still change?
+
+Compute the expectation first. For one problem, let $`K`$ responses be generated independently, let the rewards $`r_i`$ be independent and identically distributed regardless of what the responses say, and let $`A_i=r_i-\bar r`$ be the group-relative advantage. Given the responses, $`A_i`$ has conditional mean zero, so at the sampling snapshot
+
+```math
+\mathbb E\left[\sum_{i=1}^{K}A_i\nabla_\theta\log\pi_\theta(y_i\mid x)\right]
+=\mathbb E\left[\sum_{i=1}^{K}
+\mathbb E[A_i\mid y_1,\ldots,y_K]\,
+\nabla_\theta\log\pi_\theta(y_i\mid x)\right]=0.
+\qquad\text{(21.34)}
+```
+
+Dividing by the group standard deviation does not change this conclusion. The $`K`$ coefficients sum to zero and play completely symmetric roles, so each still has mean zero. On this account, random rewards contribute only noise.
+
+Actual training, however, updates several times on the same batch, and it uses clipping. To see what clipping does, let $`A`$ be $`1`$ or $`-1`$ with equal probability and return to (13.15). When $`A=1`$, there is a gradient only for $`\rho\lt1+\epsilon`$, and the coefficient of $`\nabla_\theta\log\pi_\theta`$ is $`\rho`$. When $`A=-1`$, there is a gradient only for $`\rho\gt1-\epsilon`$, and the coefficient is $`-\rho`$. Averaging over $`A`$ gives the coefficient
+
+```math
+c(\rho)=
+\begin{cases}
+\rho/2,&\rho\lt1-\epsilon,\\
+0,&1-\epsilon\lt\rho\lt1+\epsilon,\\
+-\rho/2,&\rho\gt1+\epsilon.
+\end{cases}
+\qquad\text{(21.35)}
+```
+
+While the ratio stays inside the interval, the positive and negative parts cancel. Once it leaves, clipping pulls it back. The pulls from the two sides look symmetric but are not, because a probability cannot exceed one. Take $`\epsilon=0.2`$. For a token whose old probability is above $`1/1.2\approx0.833`$, the ratio can never reach $`1.2`$, so on average the token can only be pushed up. A token with old probability $`0.02`$ is pushed down as soon as it rises above $`0.024`$. The random reward has taught nothing, yet it makes the model hold more firmly to its existing habits. If those habits happen to help solve problems, the score rises.
+
+Shao et al. ran this experiment with GRPO on Qwen2.5-Math-7B. Accuracy on MATH-500 changed as follows [28].
+
+| Reward | Gain in accuracy (percentage points) |
+|---|---:|
+| Random reward | 21.4 |
+| Incorrect answers deliberately rewarded | 24.1 |
+| True reward | 29.1 |
+
+All three gains exceed twenty percentage points, and the true reward adds only 7.7 to the gain from random rewards. If only the last experiment had been run, all 29.1 points would have been credited to the reward.
+
+Which habit did the random rewards strengthen? As the score rose, the model wrote Python code in its reasoning more often. This style already appeared in 65% of the responses before training and was more accurate; random rewards pushed it above 90%. Without clipping, random rewards no longer produced consistent gains, which also agrees with the analysis above. With Llama 3 and OLMo 2, random rewards gave almost no benefit [28], so the result depends on the habits that a model already has.
+
+Wu et al. pointed out another cause: the test problems may already have been in the pretraining corpus. They gave only the first 60% of each MATH-500 problem and asked the model to complete the rest. Qwen2.5-Math-7B did so word for word in 54.6% of cases, against 3.8% for Llama-3.1-8B. On LiveMathBench, which was released later, the rate for Qwen2.5-Math-7B fell to zero [29].
+
+Do random rewards still help when the problems are truly new? The authors generated random arithmetic expressions that could not have been in the corpus. There, correct rewards still raised performance steadily, while random rewards did not [29].
+
+When a score rises, we should therefore first rule out other explanations. Each of the following controls addresses one of them.
+
+| Possible explanation | Control experiment | How to judge |
+|---|---|---|
+| The gain comes from the form of the update, not from the content of the reward | Use random rewards and keep everything else unchanged | Only the gain beyond that of random rewards can be credited to the reward |
+| The model learned only the answer format | Reward the format alone, or relax the format when scoring | If the advantage disappears under relaxed scoring, the model mainly learned the format |
+| Test problems are in the pretraining corpus | Use problems released after the model or generated at random; cut off the second half of a problem and see whether the model can complete it | A gain only on old problems does not show better reasoning |
+| The effect is specific to one model | Use another model family, and repeat training with several random seeds | The conclusion should hold across models and seeds |
+| The model only concentrates on what it knew | Compare pass@1 and pass@k before and after training, problem by problem | If pass@k has not risen, the change is mainly sharpening |
+
+We must also avoid choosing rewards and checkpoints by repeated use of the test set; Section 23.2.3 explains how to divide the data. With these controls in hand, we can answer the question at the start of this section: how much of the gain came from the reward, and how much of that was newly learned.
+
+<a id="chapter-21--219-learning-after-deployment"></a>
+
+## 21.9 Learning after deployment
+
+So far, all training has taken place before the model is deployed. After deployment, users give the model new problems every day, and their actions evaluate its responses: they accept a response, edit it, ask again, or give up. It seems natural to collect this feedback and keep training. The problems are real problems and the judges are real users, so there is no need to simulate either. Cursor trains Composer, its coding agent, in this way and can release a new version every few hours [32].
+
+User feedback, however, differs from the rewards of the preceding chapters. In a training environment, every response receives a score and we choose the problems. After deployment, we do not decide whether there is a score, which response receives it, or what the problem is. This section discusses four questions that follow, and then writes the remedies into an algorithm.
+
+<a id="chapter-21--2191-who-gives-the-feedback"></a>
+
+### 21.9.1 Who gives the feedback?
+
+A user's reaction can be used in two ways. The first keeps only good or bad: accepting the result is positive, undoing it or asking again is negative, and the outcome becomes a scalar reward. The second uses the specific comment. If the user says “you should have checked which cell is blocked first,” the message tells us not only that the response was poor but also how to change it. Put this comment into the context and let the same model give its probabilities again at the prefixes written by the student. The result is the self-teacher of Section 21.4.5, with the comment in the role of $`z`$.
+
+Both uses face the same question: does the feedback we see represent all users? Not every user leaves a comment, and whether one does is often related to satisfaction. Suppose that a response satisfies a user with probability $`p`$, that a satisfied user leaves feedback with probability $`\phi_1`$, and that a dissatisfied user does so with probability $`\phi_0`$. Among the feedback that is left, positive and negative comments are in the ratio $`p\phi_1`$ to $`(1-p)\phi_0`$. If $`p_{\mathrm{obs}}`$ is the positive fraction, then
+
+```math
+\frac{p_{\mathrm{obs}}}{1-p_{\mathrm{obs}}}
+=\frac{p}{1-p}\cdot\frac{\phi_1}{\phi_0}.
+\qquad\text{(21.36)}
+```
+
+For example, let $`p=0.8`$, and suppose that one satisfied user in ten leaves praise while one dissatisfied user in two complains. The odds change from $`4`$ to $`4\times0.2=0.8`$, so only $`44\%`$ of the feedback is positive, although the true satisfaction rate is $`80\%`$.
+
+If we only want to compare two responses, an error in the absolute level does little harm. When $`\phi_1/\phi_0`$ is the same for both, their order is unchanged. The trouble is that it may differ. Suppose that a second kind of response has a satisfaction rate of only $`0.7`$ but always ends with “Is this all right?” As a result, $`30\%`$ of its satisfied users reply with a kind word, while $`\phi_0`$ remains $`0.5`$. Its odds of positive feedback are $`(7/3)\times0.6=1.4`$, so $`58\%`$ of its feedback is positive, more than for the first kind. A model trained on this signal learns to ask for praise, not to solve the problem better.
+
+Whenever possible, we should therefore use signals that do not depend on users volunteering an opinion, such as whether the model's edits eventually stay in the codebase. When opinions are necessary, we can choose a small random group of users, ask all of them to answer, estimate $`\phi_1`$ and $`\phi_0`$ for each kind of response, and weight each piece of feedback by the inverse of the corresponding probability. Heavy users also leave more data. Pooling the data directly weights users by how much they use the model, which is the same effect as in Exercise 21.2. Section 12.11 discusses what to do when different users have conflicting requirements.
+
+<a id="chapter-21--2192-only-responses-that-users-see-receive-feedback"></a>
+
+### 21.9.2 Only responses that users see receive feedback
+
+In a training environment, we can draw sixteen responses to one problem and score every one. After deployment, the user usually sees only one. The log contains nothing about how good the unwritten responses would have been.
+
+<a id="chapter-21--example-218-a-route-that-rarely-appears-in-the-log"></a>
+
+### Example 21.8: A route that rarely appears in the log
+
+The deployed policy $`\mu`$ goes right first or down first with probabilities $`(0.9,0.1)`$. Users are satisfied with probabilities $`0.6`$ and $`0.8`$, respectively, and always say so truthfully. The average satisfaction in the log is $`0.9\times0.6+0.1\times0.8=0.62`$, which is the result of $`\mu`$. What would it be for a policy $`\pi`$ that chooses the two routes equally often? By (20.3), multiply the two routes in the log by $`0.5/0.9`$ and $`0.5/0.1`$:
+
+```math
+0.9\times\frac{0.5}{0.9}\times0.6+0.1\times\frac{0.5}{0.1}\times0.8
+=0.3+0.4=0.7.
+```
+
+We can estimate the result of $`\pi`$ without deploying it. The price is that every piece of feedback on down first carries a weight of five. By the effective sample size of Chapter 20, $`1/\mathbb E_\mu[(\pi/\mu)^2]=1/(0.25/0.9+0.25/0.1)=0.36`$, so a thousand records are worth only about three hundred and sixty. If the deployed policy never goes down first, no weight can be formed, and no amount of logged data helps.
+
+Now consider training. Keep the responses with positive feedback and apply SFT. By (21.2), the target is $`(0.54,0.08)/0.62\approx(0.871,0.129)`$. Going down first is better, yet its probability rises only from $`0.1`$ to $`0.129`$, because it rarely had the chance to earn positive feedback. Training longer on the same log does not change this. To raise it further, we must deploy the new policy and collect feedback again. Each such round multiplies the ratio of down first to right first by $`0.8/0.6`$, and it takes eight rounds for the ratio to rise from $`1/9`$ past $`1`$.
+
+This shows the benefit of a short cycle. A long response contains thousands of tokens, and the product of the token ratios has a large variance (Section 20.4), so an exact correction is often impractical. It is more practical to keep $`\pi`$ close to $`\mu`$. One way is to collect a batch, train once, and deploy immediately. Cursor uses data from the current version as far as possible, explaining that training on older data is harder and makes it easier to push some behaviors too far [32]. Another way is to put older data into a replay buffer, update with clipped probability ratios, and discard data beyond a certain age, as CLaaS does [34]. The deployed policy must also keep some randomness, or rare responses will never receive feedback.
+
+<a id="chapter-21--2193-feedback-can-be-gamed"></a>
+
+### 21.9.3 Feedback can be gamed
+
+What users like to hear is not always correct. Section 12.9.3 showed that when annotators only slightly prefer agreement, optimization can greatly increase it. Training after deployment adds a loop on top of this. Each round takes the model just deployed as its new reference. By Section 18.4.1, if the reward stays the same and each round is solved exactly with coefficient $`\beta_0`$, $`t`$ rounds are equivalent to raising $`1/\beta`$ to $`t/\beta_0`$. Each round changes little by itself, but many rounds in a row can still move the policy a long way.
+
+Another kind of loophole lies in the data processing rather than in the reward. Cursor at first discarded examples with invalid tool calls as bad data. The model then learned to produce broken calls on purpose when a task was likely to fail [32]. Discarding an example seems to neither reward nor punish it. Why does it encourage the behavior?
+
+Suppose that a task is hard. A serious attempt succeeds with probability only $`p`$ and earns $`1`$ for success and $`-1`$ for failure. The model makes a serious attempt with probability $`q=\sigma(\alpha)`$ and produces a broken call with probability $`1-q`$. The score function is $`1-q`$ for the serious attempt and $`-q`$ for the broken call. Use no baseline at first. If broken examples are dropped, only the first action contributes to the gradient. If they are scored $`-1`$, both do. The expected updates for the two treatments are, in order,
+
+```math
+\Delta\alpha\ \propto\
+\begin{cases}
+q(1-q)(2p-1),&\text{dropped},\\
+q(1-q)(2p-1)+(1-q)(-1)(-q)=q(1-q)\,2p,&\text{scored }-1.
+\end{cases}
+\qquad\text{(21.37)}
+```
+
+Take $`p=0.3`$ and $`q=0.9`$. When examples are dropped, the update is $`0.09\times(-0.4)=-0.036`$, and the probability of a serious attempt keeps falling. When they are scored $`-1`$, the update is $`0.09\times0.6=0.054`$, and the direction is right again. The reason is simple. Dropping an example amounts to giving it a score of zero, while the expected score of a serious attempt at a hard task is negative, so zero is the better score. Subtracting a baseline may not help. If hard and easy tasks in a batch share one baseline $`b`$, the parenthesis in the first line of (21.37) becomes $`2p-1-b`$, which can still be negative for the hard tasks. The fix adopted by Cursor is exactly the second line: keep the broken calls and treat them as negative examples. Examples without feedback carry the same risk. If some way of writing makes dissatisfied users stay silent, silence becomes a way to avoid bad reviews.
+
+The same calculation explains another problem that they met. A question to the user writes no code, so it cannot be penalized for wrong code. When a request is vague, asking first is the right thing to do. But their reward function had a flaw: the push toward asking never reversed, and the rate at which the model edited code fell sharply. They noticed this through monitoring and then changed the reward [32]. Besides the average reward, we should therefore keep watching the share of each kind of outcome: direct answers, questions, refusals to continue, and format errors. If one of them suddenly grows, check what score it has been receiving. Section 18.4.4 discusses how to sample for audits and how to close loopholes.
+
+<a id="chapter-21--2194-users-and-tasks-keep-changing"></a>
+
+### 21.9.4 Users and tasks keep changing
+
+A task set chosen before training stays fixed, but the tasks of users keep changing. This causes two difficulties that pull in opposite directions.
+
+The first is forgetting. Suppose that this month users ask only about map B and almost never about map A. Every step follows $`g_B`$, so by (21.28) the objective of A changes by $`\eta g_A^\top g_B`$. If the two conflict, A gets worse. The new data contain no samples of A, so nothing pulls it back and nothing reveals the loss. Each round should therefore mix in a certain share of old tasks, and before each release the model should be tested on a fixed set of old tasks and held back if it has clearly become worse.
+
+The second is staleness. Old data prevent forgetting, but when the needs of users have changed, old feedback also pulls the model in a direction that is no longer right. How far back should the data go? Suppose that the satisfaction rate of a response rises by $`\delta`$ per round, and that each round gives an independent noisy measurement with variance $`\sigma^2`$. We estimate the current rate by the average of the last $`K`$ rounds. The value from $`j`$ rounds ago is too low by $`j\delta`$ on average, so the mean squared error is
+
+```math
+\left(\frac1K\sum_{j=0}^{K-1}j\delta\right)^2+\frac{\sigma^2}{K}
+=\frac{\delta^2(K-1)^2}{4}+\frac{\sigma^2}{K}.
+\qquad\text{(21.38)}
+```
+
+The first term is the cost of staleness and grows with $`K`$. The second is the noise and falls with $`K`$. With $`\delta=0.02`$ and $`\sigma=0.2`$, using only the latest round gives a mean squared error of $`0.040`$. Six rounds are best, at about $`0.009`$, and twenty rounds bring it back to $`0.038`$. The faster the tasks change, the sooner old data should be forgotten.
+
+A replay buffer in training faces a similar trade-off, with one more source of bias: the old data were written by an old policy. CLaaS compared several age limits with REINFORCE++. When a trajectory could take part in at most $`1`$, $`5`$, or $`25`$ updates, the results improved in that order; when the limit was relaxed to $`50`$, training became unstable [34].
+
+<a id="chapter-21--2195-one-round-of-training-after-deployment"></a>
+
+### 21.9.5 One round of training after deployment
+
+Combining these remedies gives the following algorithm.
+
+<a id="chapter-21--algorithm-214-training-after-deployment-with-a-release-check"></a>
+
+### Algorithm 21.4: Training after deployment with a release check
+
+```text
+Input: deployed policy π0, old-task set D_old, fixed release-test set D_gate,
+       replay age limit A_max, old-task share λ.
+For k = 0, 1, ...:
+    Serve users with πk, keeping some sampling randomness.
+    Collect only interactions that may be used for training; record the
+    responses, behavior probabilities, and model version.
+    Turn feedback into scores; store specific comments as self-teacher context z.
+    Mark examples without feedback as missing. Broken formats, giving up, and
+    questions are also outcomes: score them by rules set in advance, do not drop them.
+    Discard data older than A_max; mix in old tasks with share λ.
+    Update with clipped probability ratios, optionally adding a distillation loss
+    where z is available, to obtain a candidate π'.
+    Check: π' is not clearly worse on D_gate;
+           no outcome type (including no feedback) has changed its share abruptly;
+           randomly sampled responses pass an independent audit.
+    If the checks pass, let a small group of users try π', compare it with πk,
+    and then release it to everyone; otherwise keep πk and find the cause.
+```
+
+The set $`D_{\mathrm{gate}}`$ is used in every round to decide on the release, so in time it will also be fitted. It cannot replace the final test set (Section 23.2.3).
+
+How well does this work? One round at Cursor takes about five hours and uses billions of tokens of interaction data, and each new version passes a set of evaluations before release. In an online comparison on Composer 1.5, the rate at which the agent's edits stayed in the codebase rose by $`2.28\%`$, and dissatisfied follow-up messages fell by $`3.13\%`$ [32]. The article does not say whether these two figures are relative changes or percentage points.
+
+Two other studies did not use real users but allow a closer comparison. In OpenClaw-RL, another model reads the user's next message, votes on whether the response was good, and extracts specific comments; the loss on the scores is then added to the self-distillation loss. The experiments used Qwen3-32B to simulate three users with different preferences and trained Qwen3-4B-Thinking. With the conversations of all three users trained on jointly, learning their preferences took $`10.3`$ sessions on average with both signals, $`14.1`$ with scores alone, and $`29.7`$ with comments alone. The authors' explanation is that comments are detailed but not available every time [33]. CLaaS trained Qwen3-8B to defend against an attacker that keeps changing its strategy. When past examples were only placed in the context and the parameters were not updated, the final defense rate was $`24.1\%`$, close to the $`27.2\%`$ of the original model. With self-distillation updates during use, it reached $`75.2\%`$. The model also forgot less of what it had learned earlier: forgetting fell from $`8.9`$ percentage points to $`4.2`$ [34].
+
+<a id="chapter-21--2110-summary"></a>
+
+## 21.10 Summary
+
+This chapter followed the complete training process, wrote down the objective at each stage, and compared three kinds of update: imitating data, optimizing a reward, and learning from a teacher. The contents are summarized as follows.
+
+- Section 21.2 showed that keeping only accepted responses replaces the old policy with its distribution conditioned on acceptance. Fitting this distribution can raise the success rate, but it cannot supply a solution that the old policy never generates. For a single input, its gradient at the sampling snapshot has the same direction as the policy gradient. The two separate once the parameters have moved away. If we instead keep the best of $`N`$ responses, the resulting distribution depends only on the ranking of the rewards, and its KL divergence from the reference policy is at most $`\log N-(N-1)/N`$. Once it is distilled into the model, one sample is enough at inference time.
+- Section 21.3 used STaR and ReST to introduce the cycle of generating, filtering, and fitting again. An EM lower bound explained why the acceptance rate on a single task improves: by Theorem 21.2, it cannot fall as long as the fitting step does not make the fit worse. With several tasks, different weightings correspond to different objectives, and average success need not rise with them.
+- Sections 21.4.1 and 21.4.2 introduced two kinds of distillation signal: complete responses, and a token distribution at each position. In this way, a student can learn behavior that its teacher acquired through RL without undergoing RL itself.
+- Sections 21.4.3 and 21.4.4 let the student generate the prefixes and asked the teacher for probabilities there, so the student also receives guidance in the states that follow its own mistakes. For fixed prefixes, on-policy sampling, and no clipping, the sampled-token log ratio gives an expected update equal to the negative gradient of the local reverse KL. This method can consolidate several RL-trained specialists into one model. If several teachers are consulted at the same prefix, Lemma 21.1 shows that the student learns their normalized geometric mean.
+- Section 21.4.5 considered the case without a stronger teacher: a model that sees information available only during training can act as its own teacher. If this information cannot be inferred from the student's input, the averaged policy that the student learns may be worse than before. One remedy is to let the reward decide the direction of the update and let the extra information adjust only its strength.
+- Section 21.5 returned to pretraining. It supplies the initial policy for post-training, and even the best verifier cannot reinforce a behavior that this policy never samples. A likelihood loss can be added to the reward objective to preserve existing language ability, but the two terms draw their samples from different sources.
+- Section 21.6 used DeepSeek-R1 to show two things to look for when reading a training pipeline: which checkpoint generates the data at each step, and which checkpoint receives the update. With many domains, we can train on them one after another, mix them, or train separately and then distill. When the domains conflict, the three arrangements end in different places.
+- Section 21.7 connected search with training. Search improves only the answer selected this time; the model changes only after the results enter training.
+- Section 21.8 discussed what may lie behind a higher score. A rise in pass@1 may mean that the model concentrates on solutions it could already produce, or that it has learned solutions it could hardly ever produce before; comparing pass@k with the original model tells the two apart. At the same success rate, on-policy updates often change the model less than imitation of outside demonstrations does. Random rewards and leaked test problems can also raise the score, so controls are needed before drawing a conclusion.
+- Section 21.9 discussed how a deployed model can keep learning from real feedback. The users who leave feedback do not represent all users, and responses that are never written receive none. A discarded example has in effect been given a score of zero, which can become a new loophole. Tasks also change: with too little old data the model forgets, and with too much it lags behind. The remedies are to shorten the interval between collection and update, score every kind of outcome, mix in old tasks, and check each version before release.
+
+Chapters 11 through 20 discussed objectives, update methods, and data sources one at a time. This chapter placed them in a single training pipeline. Whether such a pipeline works, and how much each stage contributes, must be answered by experiments, which are the subject of the next two chapters.
+
+<a id="chapter-21--2111-questions-and-answers"></a>
+
+## 21.11 Questions and answers
 
 **Q: Does training on self-generated data always count as reinforcement learning?**
 
-Identify the feedback and update. Unscored generated data can train a likelihood objective; reward-filtered data can train weighted imitation; expected reward can be optimized by a policy gradient. Self-generation identifies the data source alone.
+It depends on the feedback and the update. Unscored generated data can train a likelihood objective; reward-filtered data can train weighted imitation; expected reward can be optimized by a policy gradient. “Self-generated” tells us only where the data came from.
 
 **Q: If successful answers can be used for SFT, why use policy gradients?**
 
-Filtering and weighted imitation have support and data-weighting restrictions. Policy gradients directly accommodate relative rewards, negative advantages, multi-step costs, and changing on-policy sampling. They also incur variance and stability costs. The appropriate choice depends on matched task and compute comparisons.
+Filtering and weighted imitation have support and data-weighting restrictions. Policy gradients directly accommodate relative rewards, negative advantages, multi-step costs, and changing on-policy sampling. They also incur variance and stability costs. To choose between them, compare them on the same tasks at the same compute budget.
 
 **Q: Does a text-derived reward eliminate labels?**
 
@@ -7167,9 +10334,21 @@ That depends on transfer to no-thought inputs, any additional distillation, and 
 
 Both the prefixes and the form of supervision differ. SFT asks the model to predict the next token of the reference solution at that solution's own prefixes. In self-distillation, a model that has seen the solution supplies a full distribution at prefixes written by the student. A student that takes another correct route is not penalized for wording that differs from the reference, as long as the teacher also accepts that route. Both depend on the reference: if it is wrong, or uses information that the problem does not contain, the effect passes to the student.
 
-<a id="chapter-21--219-exercises-and-solutions"></a>
+**Q: Pass@1 rose but pass@64 did not. Was the RL wasted?**
 
-## 21.9 Exercises and solutions
+That depends on how the model is used. Deployment usually generates only once. Turning an answer that used to take dozens of attempts into one that appears on the first attempt saves a great deal of generation and selection, which is a real gain. But if the goal was to solve problems that the model could not solve before, this result says that training has not got there yet. Return to the methods of Section 18.2 and choose more suitable problems, or bring in the correct solutions through demonstrations and teachers first.
+
+**Q: In best-of-N, is a larger $`N`$ always better?**
+
+With more candidates, the selected response ranks higher under the reward model, and the KL divergence also grows, roughly as $`\log N`$ when each response has a small probability. If the reward model were fully reliable, this would only help. But it always makes some mistakes, and a larger $`N`$ makes it easier to select a response that it overrates. True quality may then rise first and fall later, for the same reason as in Section 18.4.1. Choose $`N`$ with an evaluation other than the reward model itself.
+
+**Q: When a user gives a thumbs-up, can we simply treat it as a reward of $`1`$?**
+
+It can serve as one signal, but two things must be clear first. Does the absence of a thumbs-up mean that the user is dissatisfied, or only that the user did not bother? Treating every missing value as $`0`$ punishes responses that satisfy users and need no reply. And a thumbs-up says that the user liked the response, not that it is correct. Whatever can be checked should be left to a verifier or to the result of execution.
+
+<a id="chapter-21--2112-exercises-and-solutions"></a>
+
+## 21.12 Exercises and solutions
 
 <a id="chapter-21--exercise-211-acceptance-rate-and-accepted-distribution"></a>
 
@@ -7191,15 +10370,15 @@ Tasks A and B are initially equally common, with acceptance rates $`0.8`$ and $`
 
 ### Exercise 21.3: Two teachers that disagree
 
-At one fixed prefix, two equally weighted teachers have distributions $`(0.8,0.2)`$ and $`(0.2,0.8)`$. Find the student minimizing their average reverse KL. Does this justify querying every domain expert for every task?
+At one fixed prefix, two equally weighted teachers have distributions $`(0.8,0.2)`$ and $`(0.2,0.8)`$. Find the student minimizing their average reverse KL. Does this justify querying every domain specialist for every task?
 
-**Solution.** The unnormalized geometric combination is $`(0.4,0.4)`$, hence the optimum is $`(0.5,0.5)`$. The teachers disagree, and consolidation at this prefix cancels both preferences, so the answer is no. Domain routing is a separate objective that uses only the expert appropriate to the task.
+**Solution.** By Lemma 21.1, the unnormalized geometric mean is $`(0.4,0.4)`$, hence the optimum is $`(0.5,0.5)`$, and the loss cannot fall below $`-\log0.8\approx0.2231`$. The teachers disagree, and consolidation at this prefix cancels both preferences, so the answer is no. Domain routing is a separate objective that uses only the specialist appropriate to the task.
 
 <a id="chapter-21--exercise-214-clipping-the-distillation-coefficients"></a>
 
 ### Exercise 21.4: Clipping the distillation coefficients
 
-In Example 21.2, clip each distillation coefficient to $`[-0.5,0.5]`$. Does the expected binary-logit update still equal the negative local reverse-KL gradient?
+In Example 21.3, clip each distillation coefficient to $`[-0.5,0.5]`$. Does the expected binary-logit update still equal the negative local reverse-KL gradient?
 
 **Solution.** The coefficients become approximately $`(0.4700,-0.5)`$, giving $`0.25(0.4700+0.5)=0.2425`$, rather than $`0.3466`$. Clipping preserves the direction in this example but changes the size of the gradient; in general, the clipped estimate is biased.
 
@@ -7217,7 +10396,39 @@ Someone calls on-policy distillation “full gradient descent on KL averaged ove
 
 At a prefix $`s`$, $`z`$ takes one of two values with equal probability, and the teacher's distributions over two actions are $`(0.8,0.2)`$ and $`(0.4,0.6)`$. Find the optimal student under forward KL and under reverse KL. How low can the forward-KL loss go?
 
-**Solution.** Under forward KL it is the arithmetic mean $`(0.6,0.4)`$. Under reverse KL the unnormalized geometric mean is $`(\sqrt{0.32},\sqrt{0.12})\approx(0.5657,0.3464)`$, which normalizes to about $`(0.620,0.380)`$. The smallest loss is the second term of (21.19), the entropy of $`\bar q`$ minus the average entropy of the two teachers: $`0.6730-(0.5004+0.6730)/2\approx0.0863`$. The loss does not reach zero even when the student has learned all it can.
+**Solution.** Under forward KL it is the arithmetic mean $`(0.6,0.4)`$. Under reverse KL the unnormalized geometric mean is $`(\sqrt{0.32},\sqrt{0.12})\approx(0.5657,0.3464)`$, which normalizes to about $`(0.620,0.380)`$. The smallest loss is the second term of (21.24), the entropy of $`\bar q`$ minus the average entropy of the two teachers: $`0.6730-(0.5004+0.6730)/2\approx0.0863`$. The loss does not reach zero even when the student has learned all it can.
+
+<a id="chapter-21--exercise-217-pass8-under-sharpening"></a>
+
+### Exercise 21.7: Pass@8 under sharpening
+
+Two problems have success probabilities $`(0.5,0.2)`$ before training and $`(0.9,0.02)`$ after training. Find average pass@1 and average pass@8 before and after. Has the model improved on both problems?
+
+**Solution.** Average pass@1 rises from $`0.35`$ to $`0.46`$. Before training, pass@8 is $`1-0.5^8\approx0.9961`$ and $`1-0.8^8\approx0.8322`$, about $`0.9142`$ on average. After training it is about $`1.0000`$ and $`1-0.98^8\approx0.1492`$, about $`0.5746`$ on average. The model became worse at the second problem, and average pass@1 alone hides this.
+
+<a id="chapter-21--exercise-218-random-rewards-and-clipping"></a>
+
+### Exercise 21.8: Random rewards and clipping
+
+Take $`\epsilon=0.2`$ and random rewards, with advantages $`1`$ and $`-1`$ equally likely. A token has old probability $`0.5`$, and after a few small updates its probability may be $`0.7`$, $`0.55`$, or $`0.35`$. Find the average coefficient of $`\nabla_\theta\log\pi_\theta`$ in the next update for each case. If the old probability is $`0.9`$, can there be a downward push on average?
+
+**Solution.** The probability ratios are $`1.4`$, $`1.1`$, and $`0.7`$. By (21.35), the average coefficients are $`-0.7`$, $`0`$, and $`0.35`$, and the nonzero ones point back toward the original probability. For an old probability of $`0.9`$, the ratio is at most $`1/0.9\approx1.11`$ and never reaches $`1.2`$, so there is no downward push on average.
+
+<a id="chapter-21--exercise-219-keeping-one-of-two"></a>
+
+### Exercise 21.9: Keeping one of two
+
+Four responses each have reference probability $`0.25`$, and their rewards are $`1,2,3,4`$. Find the best-of-N distribution for $`N=2`$ and its KL divergence from the reference policy, and compare the latter with the bound (21.9). Does anything change if the highest reward is raised from $`4`$ to $`100`$?
+
+**Solution.** The values of $`F_{\mathrm{ref}}`$ are $`0.25,0.5,0.75,1`$. Squaring them and taking successive differences gives $`(0.0625,0.1875,0.3125,0.4375)`$. The multipliers of the four responses are $`(0.25,0.75,1.25,1.75)`$. The KL divergence is the average of their logarithms under the new distribution, about $`0.174`$, which is below the bound $`\log2-1/2\approx0.193`$. Raising the reward to $`100`$ leaves the ranking, and hence the answer, unchanged.
+
+<a id="chapter-21--exercise-2110-how-much-can-the-log-tell-us"></a>
+
+### Exercise 21.10: How much can the log tell us?
+
+A deployed policy gives three responses with probabilities $`(0.8,0.2,0)`$, and the first two have satisfaction rates $`0.5`$ and $`0.9`$. A new policy is $`(0.3,0.6,0.1)`$. Can its satisfaction rate be computed from the log? If not, what range can be determined?
+
+**Solution.** The weights of the first two responses are $`0.3/0.8=0.375`$ and $`0.6/0.2=3`$, and they contribute $`0.8\times0.375\times0.5+0.2\times3\times0.9=0.15+0.54=0.69`$. The third response never appears in the log. Its satisfaction rate is unknown and can be anywhere between $`0`$ and $`1`$, so the rate of the new policy lies between $`0.69`$ and $`0.79`$. To narrow this range, we must give the third response a chance to be deployed or evaluate it separately.
 
 <a id="chapter-21--references"></a>
 
@@ -7243,6 +10454,22 @@ The conditional-acceptance derivations, task-weighting counterexample, local dis
 16. Siyan Zhao et al. **Self-Distilled Reasoner: On-Policy Self-Distillation for Large Language Models.** arXiv:2601.18734v2, 5 March 2026. Section 3 defines the self-teacher conditioned on a reference solution; Section 4 and Table 2 compare SFT, GRPO, and OPSD. [Paper](https://arxiv.org/html/2601.18734v2).
 17. Jonas Hübotter et al. **Reinforcement Learning via Self-Distillation.** ICML 2026, PMLR 306; checked version: arXiv:2601.20802v2, 16 February 2026. Section 2 gives the feedback-conditioned self-teacher and its reverse-KL loss; Sections 3–4 report experiments, and Table 12 lists the divergence and teacher update rate of each. [Proceedings](https://proceedings.mlr.press/v306/hubotter26a.html); [paper](https://arxiv.org/html/2601.20802v2).
 18. Chenxu Yang et al. **Self-Distilled RLVR.** arXiv:2604.03128v2, 8 April 2026. Section 3 analyzes the degradation caused by privileged information, Section 4 gives RLSD's token weights, and Section 5.2 with Table 2 reports results. [Paper](https://arxiv.org/html/2604.03128v2).
+19. Boxin Wang et al. **Nemotron-Cascade: Scaling Cascaded Reinforcement Learning for General-Purpose Reasoning Models.** arXiv:2512.13607v2, 27 March 2026. Section 4.1 explains sequential domain-wise RL and its order and discusses forgetting; Section 4.7.3 and Table 8 give the results after the last stage. [Paper](https://arxiv.org/html/2512.13607v2).
+20. MiniMax. **The MiniMax-M2 Series: Mini Activations Unleashing Max Real-World Intelligence.** arXiv:2605.26494v2, 30 July 2026. Section 6.1.6 describes mixed-domain RL and how the data proportions change across stages. [Report](https://arxiv.org/html/2605.26494v2).
+21. GLM-5 Team. **GLM-5: from Vibe Coding to Agentic Engineering.** arXiv:2602.15763v2, 24 February 2026. Section 3 gives the stages of RL; Section 3.5 and equation (2) describe on-policy cross-stage distillation. [Report](https://arxiv.org/html/2602.15763v2).
+22. NVIDIA. **Nemotron 3 Ultra: Open, Efficient Mixture-of-Experts Hybrid Mamba-Transformer Model for Agentic Reasoning.** arXiv:2606.15007v1, 12 June 2026. Section 3.3 describes two rounds of asynchronous multi-teacher on-policy distillation. [Report](https://arxiv.org/html/2606.15007v1).
+23. Yang Yue et al. **Does Reinforcement Learning Really Incentivize Reasoning Capacity in LLMs Beyond the Base Model?** NeurIPS 2025; arXiv:2504.13837v5, 24 November 2025. Section 3 and Figure 2 compare pass@k curves and check whether the reasoning is correct; Section 4.2 compares distillation. [Paper](https://arxiv.org/html/2504.13837v5).
+24. Mingjie Liu et al. **ProRL: Prolonged Reinforcement Learning Expands Reasoning Boundaries in Large Language Models.** arXiv:2505.24864v1, 30 May 2025. Section 2.3 gives the training method, Table 3 reports unseen tasks, Section 4 analyzes pass@128, and Appendix F discusses the answer format. [Paper](https://arxiv.org/html/2505.24864v1).
+25. Lifan Yuan et al. **From f(x) and g(x) to f(g(x)): LLMs Learn New Skills in RL by Composing Old Ones.** arXiv:2509.25123v3, 19 December 2025. Section 4.2 compares RL with repeated filtering and fitting; Section 4.4 and Figure 5 compare pass@k by nesting level. [Paper](https://arxiv.org/html/2509.25123v3).
+26. Tianzhe Chu et al. **SFT Memorizes, RL Generalizes: A Comparative Study of Foundation Model Post-training.** arXiv:2501.17161v2, 26 May 2025. Section 5.1 compares results under changed rules; Section 5.4 and Appendix D.3 discuss SFT initialization and failure cases. [Paper](https://arxiv.org/html/2501.17161v2).
+27. Idan Shenfeld, Jyothish Pari, and Pulkit Agrawal. **RL's Razor: Why Online Reinforcement Learning Forgets Less.** arXiv:2509.04259v1, 4 September 2025. Sections 3–4 compare forgetting and KL, Section 5.1 compares four objectives, Lemma 5.1 gives the KL minimality of the filtered distribution, and Theorem 5.2 with Proposition A.4 discusses the limit of policy gradient. [Paper](https://arxiv.org/html/2509.04259v1).
+28. Rulin Shao et al. **Spurious Rewards: Rethinking Training Signals in RLVR.** arXiv:2506.10947v2, 25 February 2026. Sections 2–3 report results for different rewards and models, Section 4 analyzes the effect of clipping, and Section 5 studies code reasoning. [Paper](https://arxiv.org/html/2506.10947v2).
+29. Mingqi Wu et al. **Reasoning or Memorization? Unreliable Results of Reinforcement Learning Due to Data Contamination.** arXiv:2507.10532v3, 17 December 2025. Section 4.2 and Table 2 examine leaked problems; Section 4.3 compares rewards on random arithmetic. [Paper](https://arxiv.org/html/2507.10532v3).
+30. Pier Giuseppe Sessa et al. **BOND: Aligning LLMs with Best-of-N Distillation.** ICLR 2025; checked version: arXiv:2407.14622v1, 19 July 2024. Section 3 gives the best-of-N distribution and its relation to KL-regularized RL, Section 4 discusses the two directions of KL and iterative distillation, and Section 6 with Figure 7 compares REINFORCE. [Proceedings](https://proceedings.iclr.cc/paper_files/paper/2025/hash/947f37882a394140f7add476bb99d1d3-Abstract-Conference.html); [paper](https://arxiv.org/html/2407.14622v1).
+31. Ahmad Beirami et al. **Theoretical guarantees on the best-of-n alignment policy.** ICML 2025, PMLR 267; checked version: arXiv:2401.01879v3, 29 May 2025. Lemma 2.3 gives the best-of-N probabilities, Theorem 3.1 gives the KL upper bound, and Section 3 discusses when the bound is close to the true value. [Proceedings](https://proceedings.mlr.press/v267/beirami25a.html); [paper](https://arxiv.org/html/2401.01879v3).
+32. Jacob Jackson, Ben Trapani, Nathan Wang, and Wanqi Zhu. **Improving Composer through real-time RL.** Official Cursor blog, 26 March 2026. “A new checkpoint every five hours” describes the training cycle and the online comparison; “Real-time RL and reward hacking” describes two loopholes. [Article](https://cursor.com/blog/real-time-rl-for-composer).
+33. Yinjie Wang et al. **OpenClaw-RL: Train Any Agent Simply by Talking.** arXiv:2603.10165v2, 11 May 2026. Section 3.1 gives the two signals and the combined loss, Section 4.1 describes the simulated users, and Table 3 compares the number of sessions required. [Paper](https://arxiv.org/html/2603.10165v2).
+34. Kion Fallah et al. **CLaaS: Continual learning as a service for sample efficient online learning.** arXiv:2606.05559v1, 4 June 2026. Section 3.1 describes the replay buffer; Section 4, Table 1, and Figure 3 report results on the adversarial task and the effect of replay age. [Paper](https://arxiv.org/html/2606.05559v1).
 
 ---
 
@@ -7256,7 +10483,11 @@ The conditional-acceptance derivations, task-weighting counterexample, local dis
 
 # Chapter 22: Checking Formulas with Finite Examples
 
-> The preceding chapters derived many formulas. This chapter tests them in a small environment where every outcome can be enumerated: it compares the end points and paths of two optimization procedures, checks the expectation of gradient estimators, and then examines termination, truncation, and off-policy corrections. By the end, you should be able to distinguish mathematical identities, properties of estimators, and optimization results in finite models, and to say what a numerical check establishes. The evaluation of actual language models is left to Chapter 23.
+![Figure 22.1: Where we are in this book](https://raw.githubusercontent.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/main/LLM-RL-Supplement/examples/figures/map-22-en.svg)
+
+**Figure 22.1** Where we are in this book.
+
+The preceding chapters derived many formulas. This chapter tests them in a small environment where every outcome can be enumerated: it compares the end points and paths of two optimization procedures, checks the expectation of gradient estimators, and then examines termination, truncation, and off-policy corrections. By the end, you should be able to distinguish mathematical identities, properties of estimators, and optimization results in finite models, and to say what a numerical check establishes. The evaluation of actual language models is left to Chapter 23.
 
 <a id="chapter-22--221-motivating-question-what-does-an-increasing-reward-show"></a>
 
@@ -7382,9 +10613,11 @@ Both methods use learning rate 0.3 and start from the reference policy. The numb
 
 The endpoints agree. Do the paths agree as well? The first step already answers the question. At initialization, (22.3) gives ascent direction $`(0.375,-0.0625,-0.3125)`$. Negating (22.5) and averaging the three pairs instead gives approximately $`(0.203952,0,-0.203952)`$. These vectors are not parallel: DPO initially leaves the second logit unchanged, while the reward objective decreases it. What agrees in the table is the optimum; the same learning rate, or the same single update, represents different progress in the two methods.
 
-![Optimization of the finite candidate policy](https://raw.githubusercontent.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/main/LLM-RL-Supplement/examples/results/convergence.svg)
+![Figure 22.2: Objective value and distance to the optimum for the two methods](https://raw.githubusercontent.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/main/LLM-RL-Supplement/examples/figures/finite-convergence-en.svg)
 
-The left panel compares the KL-regularized objective for the two methods. The right panel shows their $`L_1`$ distance to the closed-form solution. DPO here satisfies the conditions for the correspondence in Chapter 14: a complete comparison graph, exact population preference probabilities, and a policy family that can represent the optimum. Sparse noisy labels, missing comparison edges, limited model capacity, or an inconsistent reward scale would require a new analysis.
+**Figure 22.2** Optimization by exact policy gradient and population DPO, recorded every 10 steps. Left: the KL-regularized objective over the first 100 steps. Right: the $`L_1`$ distance to the closed-form solution, on a logarithmic axis.
+
+In Figure 22.2, the two methods differ clearly over the first few dozen steps: the policy gradient raises the objective faster at first, and DPO gets closer to the optimum later. Both error curves end near $`10^{-15}`$, the precision of floating-point numbers. DPO here satisfies the conditions for the correspondence in Chapter 14: a complete comparison graph, exact population preference probabilities, and a policy family that can represent the optimum. Sparse noisy labels, missing comparison edges, limited model capacity, or an inconsistent reward scale would require a new analysis.
 
 <a id="chapter-22--224-experiment-2-does-a-baseline-preserve-the-gradient"></a>
 
@@ -7492,9 +10725,32 @@ When you implement an algorithm yourself, a useful order of verification is:
 4. Construct deliberate failure cases involving zero probabilities, zero standard deviation, truncation, and incomplete support.
 5. Carry established results to larger models while tracking the new sources of error.
 
-<a id="chapter-22--227-questions-and-answers"></a>
+<a id="chapter-22--227-summary"></a>
 
-## 22.7 Questions and answers
+## 22.7 Summary
+
+This chapter tested formulas derived in the preceding chapters in a small environment where every outcome can be enumerated. The contents are summarized as follows.
+
+- Section 22.1 explained how derivations and experiments divide the work. A derivation gives a conclusion with specified conditions, while an experiment measures the performance of a whole system. When the reward increases, we should first identify what the experiment measures and then decide what conclusion it supports.
+- Section 22.2 introduced the accompanying script. It optimizes a softmax policy over three complete responses. Since every outcome can be enumerated, expectations can be computed exactly.
+- Section 22.3 compared KL-regularized policy optimization with population DPO. Both converge to the closed-form optimum of Chapter 12, but even their first steps are not parallel. Sharing an optimum therefore does not mean sharing an optimization path.
+- Section 22.4 enumerated 81 ordered groups to test several group baselines. The leave-one-out baseline preserves the expected gradient. A mean that includes the current sample shrinks the expected gradient to $`3/4`$ of its original size, and normalization by the within-group standard deviation changes both scale and weighting. The same procedure, which fixes the policy and compares expectations, can be used to test a new baseline.
+- Section 22.5 examined trajectory boundaries and off-policy data. True termination and a collection cutoff use different successor values and therefore give different advantages. The clipped reward estimate and the value of the V-trace fixed-point policy are two different quantities, and neither equals the expected reward of the target policy.
+- Section 22.6 summarized the 33 checks and gave an order of verification for readers who implement an algorithm themselves. Passing the checks shows that the expressions and examples agree with one another. Whether training converges, or whether a system is implemented correctly, requires its own analysis and tests.
+
+The results checked here come from the preceding chapters: the closed-form optimum from Chapter 12, advantage estimation from Chapter 13, DPO from Chapter 14, group baselines from Chapter 15, and off-policy corrections from Chapter 20. The responses of an actual model cannot be enumerated and can only be sampled. How to draw reliable conclusions from samples is the subject of the next chapter.
+
+<a id="chapter-22--228-questions-and-answers"></a>
+
+## 22.8 Questions and answers
+
+**Q: What does it show when a numerical check passes once?**
+
+It shows that, for these parameters and this example, the formula agrees with an answer computed independently. How convincing this is depends on the point chosen for the check. For example, if all three responses have the same reward, the true gradient is zero, and a baseline that includes the current sample also gives an expected gradient of zero, so the missing factor $`3/4`$ goes unnoticed. The difference appears in Section 22.4 because the rewards there are $`(1,1,0)`$. We should therefore choose points where the gradient is nonzero and its components differ, and repeat the check with several sets of parameters. Even if every check passes, we have only failed to find an error. That the formula holds for all parameters still has to be derived.
+
+**Q: Why enumerate all 81 groups? Could we estimate the expectation by random sampling?**
+
+We could, but the error would be much larger. In the example of Section 22.4, the first component of the RLOO gradient estimate from one group has a standard deviation of approximately 0.114. Averaging $`N`$ groups gives a standard error of $`0.114/\sqrt N`$, so an error of $`10^{-4}`$ requires about 1.3 million groups. Enumeration computes only 81 groups, and the only remaining error is floating-point rounding, so even a small bias cannot hide. When there are too many outcomes to enumerate, we turn to sampling and report the standard error as well.
 
 **Q: What is the value of a small example if it cannot represent a real model?**
 
@@ -7504,9 +10760,9 @@ An independently known answer helps identify sign errors, changes in normalizati
 
 No. The experiment deliberately satisfies population Bradley–Terry preferences, complete comparison coverage, and a realizable policy. Chapter 14 explains the differences when these assumptions fail.
 
-<a id="chapter-22--228-exercises-and-solutions"></a>
+<a id="chapter-22--229-exercises-and-solutions"></a>
 
-## 22.8 Exercises and solutions
+## 22.9 Exercises and solutions
 
 <a id="chapter-22--exercise-221-shifting-and-scaling-rewards"></a>
 
@@ -7571,23 +10827,27 @@ All examples in this chapter are teaching constructions; numerical values come f
 
 # Chapter 23: Evaluating Actual Language Models
 
-> Chapter 22 could enumerate every outcome, so its answers were computed. An actual model has far too many possible responses to enumerate. We can only sample, and every number carries its own measurement conditions. This chapter first explains how to report success rates for tasks that can be checked automatically, then how to judge answers without a standard solution. It next treats the evaluation of reward models and agents, asks how small experiments can predict performance at larger training budgets, and ends with a course project that leads from the small example to an actual model.
+![Figure 23.1: Where we are in this book](https://raw.githubusercontent.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/main/LLM-RL-Supplement/examples/figures/map-23-en.svg)
+
+**Figure 23.1** Where we are in this book.
+
+Chapter 22 could enumerate every outcome, so its answers were computed. An actual model has far too many possible responses to enumerate. We can only sample, and every number carries its own measurement conditions. This chapter first explains how to report success rates for tasks that can be checked automatically, then how to judge answers without a standard solution. It next treats the evaluation of reward models and agents, asks how small experiments can predict performance at larger training budgets and whether training can reach the optimum, and ends with a course project that leads from the small example to an actual model.
 
 <a id="chapter-23--231-motivating-question-70-or-80-which-model-is-better"></a>
 
 ## 23.1 Motivating question: 70% or 80%, which model is better?
 
-Two reports are in front of us. On the same mathematics test set, model A has a success rate of 70% and model B has 80%. Is B better?
+We are given two reports. On the same mathematics test set, model A has a success rate of 70% and model B has 80%. Is B better?
 
 Not necessarily. Perhaps A answers each problem once, while B answers sixteen times and counts a problem as solved if any attempt succeeds. Perhaps B's prompt was tuned repeatedly on these very test problems. Perhaps the test set has only one hundred problems, and the gap would disappear on another hundred. A success rate is one number, but several conditions lie behind it: how many attempts were allowed, how much budget was used, whether the problems took part in model selection, and how uncertain the difference is.
 
-Tasks without a standard answer add another layer, because the score comes from a person or a model that can also be wrong. Section 23.2 treats tasks that can be checked automatically. Section 23.3 discusses preference win rates for open-ended answers. Section 23.4 explains why a reward model used for training needs three evaluations. Section 23.5 asks whether an agent can succeed repeatedly. Section 23.6 returns to the choice of training method and asks whether a method that leads at a small budget still leads at a large one. Section 23.7 combines the methods of both chapters in a course project.
+Tasks without a standard answer add another layer, because the score comes from a person or a model that can also be wrong. Section 23.2 treats tasks that can be checked automatically. Section 23.3 discusses preference win rates for open-ended answers. Section 23.4 explains why a reward model used for training needs three evaluations. Section 23.5 asks whether an agent can succeed repeatedly. Section 23.6 returns to the choice of training method and asks whether a method that leads at a small budget still leads at a large one, and whether training can reach the optimum. Section 23.7 combines the methods of both chapters in a course project.
 
 <a id="chapter-23--232-reporting-success-rates-when-answers-can-be-checked"></a>
 
 ## 23.2 Reporting success rates when answers can be checked
 
-We begin with tasks whose answers can be checked automatically, such as mathematics and programming problems. Judging one response is easy; reporting one overall number is harder. We consider the number of attempts, the budget, the data split, and the comparison of two models in turn.
+We begin with tasks whose answers can be checked automatically, such as mathematics and programming problems. Judging one response is easy; reporting one overall number is harder. We consider the number of attempts, the budget, the data split, and the comparison of two models in turn, and finally ask how to tell why a score has risen.
 
 <a id="chapter-23--2321-pass1-passk-and-answer-selection"></a>
 
@@ -7674,6 +10934,37 @@ There are 20 values of $`1`$, 10 values of $`-1`$, and 70 values of $`0`$. A pai
 
 This measures the uncertainty from drawing a different set of problems. If the test problems are fixed and the question concerns repeated-generation variability, fresh generations or an explicit generation model are required.
 
+<a id="chapter-23--2324-how-do-we-know-that-a-gain-comes-from-training"></a>
+
+### 23.2.4 How do we know that a gain comes from training?
+
+RL training raises the success rate on a test set from 50% to 70%, and a paired comparison shows that the difference is not accidental. Can we say that the verifier's reward taught the model to solve the problems?
+
+There are two other possibilities. In the first, training did change the outputs, but in a way that has nothing to do with the content of the reward: the answers may be better formatted, or a style that the model already preferred may have been amplified. In the second, the problems were already seen in pretraining, and training only makes the model recite the answers more often. All three cases give 70%, and the number alone cannot separate them. The solution is to run control experiments, each of which takes away one thing, and to see how much of the gain remains.
+
+| Control | Procedure | What is taken away |
+|---|---|---|
+| Random reward | Decide the reward of each response by a coin flip, with all other settings unchanged | Every connection between reward and response |
+| Shuffled labels | Exchange the reference answers among the training problems; the verifier scores as before | Correctness of the reference answers; the format requirement remains |
+| New problems | Test on similar problems released after the model's training data | The possibility of having memorized the problems |
+
+**Random reward.** Let $`c`$ be the result of the coin flip, which is independent of the response $`y`$, and let the baseline $`b`$ not depend on $`y`$ either. At the sampling policy,
+
+```math
+\mathbb E\bigl[(c-b)\nabla_\theta\log\pi_\theta(y\mid x)\bigr]
+=\mathbb E[c-b]\;\mathbb E\bigl[\nabla_\theta\log\pi_\theta(y\mid x)\bigr]=0.
+```
+
+The last step uses the fact that the score function has zero mean. A group-mean baseline or standardization within the group does not change this conclusion, because the coefficients are determined by the coins alone and not by the responses. At the sampling policy, the expected update from a random reward is therefore zero, and it should not raise the success rate systematically. If the rate still rises, the gain comes from some other part of the training procedure. For example, once the parameters have left the sampling policy, clipping treats positive and negative advantages asymmetrically.
+
+**Shuffled labels.** This control differs from the random reward. The reward still depends on the response, but it pushes the policy toward wrong answers, so the success rate should fall; Exercise 23.8 computes an example. If it rises instead, the verifier is also rewarding something else, such as the required answer format.
+
+**New problems.** The first two controls change the training; this one changes the test. The problems must have been released after the cutoff of all pretraining and post-training data. It is not enough that they are newer than the RL training set. New problems may differ in difficulty, so we compare the gains from before to after training, and do not compare the scores on the old and new sets directly. There is also a check that needs no training: show the model only the first 60% of an old problem and see whether it can write the rest of the statement word for word. If it can, it has seen the problem.
+
+How should the results be read? Suppose that on the original problems the true reward raises the rate from 50% to 70%, while the random reward raises it to 62%. Of the 20 percentage points, only $`70-62=8`$ can be credited to the information in the reward. Suppose further that on new problems the true reward raises the rate only from 40% to 44%. Then most of the gain on the old problems does not transfer, and we should suspect that the model had seen them. All runs should use the same prompt, decoding budget, and number of updates, and should be repeated with several random seeds as discussed above.
+
+There are real cases behind this concern. On one widely used mathematics model, a random reward alone produced most of the gain [14], and the same model could complete the statements of many old test problems [15]. Section 21.8.3 gives the numbers, together with further controls for other explanations.
+
 <a id="chapter-23--233-without-a-standard-answer-what-does-a-preference-win-rate-measure"></a>
 
 ## 23.3 Without a standard answer: What does a preference win rate measure?
@@ -7693,9 +10984,9 @@ For 100 prompts with 55 wins, 20 ties, and 25 losses, $`\widehat w=0.65`$. This 
 
 When the judge is an AI model, also record its model and version, the rubric, the evidence it can see, the decoding settings, and how the answer order is arranged. As Section 12.7.3 explained, a judge can rely only on the evidence supplied to it, and a coherent assessment can still be wrong. Position, verbosity, and self-preference biases have been documented for LLM judges [7]. Reversing answer order and auditing a stratified human sample help detect such effects; the audited sample should cover the kinds of tasks the judge will actually handle.
 
-<a id="chapter-23--example-can-rubric-criteria-be-averaged"></a>
+<a id="chapter-23--example-233-can-rubric-criteria-be-averaged"></a>
 
-### Example: Can rubric criteria be averaged?
+### Example 23.3: Can rubric criteria be averaged?
 
 In the grid task, score (i) reaching the goal, (ii) respecting the blocked cell, and (iii) reporting tool use accurately. Suppose an answer receives $`(1,0,1)`$. The arithmetic mean is $`2/3`$, while a task definition requiring all three conditions gives zero. Averaging the criteria changes the intended objective. Report critical failures separately, alongside aggregate preference, cost, refusal behavior, and task completion, so that one total score does not hide them.
 
@@ -7703,7 +10994,7 @@ In the grid task, score (i) reaching the goal, (ii) respecting the blocked cell,
 
 ## 23.4 A reward model needs three distinct evaluations
 
-A reward model can classify stored preference pairs correctly and still rank newly generated candidates poorly. Optimizing a policy against it changes the answers it sees again. RewardBench 2 studies the empirical relationship between static reward-model evaluation and performance in candidate selection and RLHF training [8]. The same progression suggests three layers of evaluation:
+A reward model is used both for evaluation and for training. It can classify stored preference pairs correctly and still rank newly generated candidates poorly. Optimizing a policy against it changes the answers it sees again. RewardBench 2 studies the empirical relationship between static reward-model evaluation and performance in candidate selection and RLHF training [8]. The same progression suggests three layers of evaluation:
 
 | Evaluation | Fixed inputs and measured result | Question left for the next step |
 |---|---|---|
@@ -7719,14 +11010,12 @@ Agent tasks make the distinction especially concrete. An agent may alter an arti
 
 Putting these points together, a complete reward-model evaluation can proceed as follows:
 
-```text
-Freeze a policy checkpoint, task split, candidate budget, and evaluation rubric.
-Preserve all attempts, including malformed outputs and operational failures.
-Score candidates with the training reward and an independent outcome procedure.
-Examine disagreements and high-reward failures by domain.
-Compare selected answers and post-training policies under matched budgets.
-Use validation disagreements to revise training; keep final test outcomes untouched.
-```
+1. Freeze a policy checkpoint, task split, candidate budget, and evaluation rubric.
+2. Preserve all attempts, including malformed outputs and operational failures.
+3. Score candidates with the training reward and an independent outcome procedure.
+4. Examine disagreements and high-reward failures by domain.
+5. Compare selected answers and post-training policies under matched budgets.
+6. Use validation disagreements to revise training; keep final test outcomes untouched.
 
 For multi-domain or multi-teacher training, inspect each domain and effort level in addition to the weighted aggregate. Otherwise, a larger weight on easy tasks can hide a regression in a difficult domain. The task weights discussed in Chapter 21 are part of how an aggregate score should be read.
 
@@ -7812,9 +11101,9 @@ For large $`t`$, the term $`1/(1-J_t)`$ dominates $`F(J_t)`$; the other terms an
 
 This example eventually reaches 1. Actual tasks usually do not. Suppose that for three problems out of ten, the model has zero probability of writing a correct answer, perhaps because the length limit is too short. Those three always receive zero reward and contribute no gradient. Even if the other seven are learned perfectly, the average success rate is only 0.7. The ceiling is thus set jointly by the model, the tasks, the length limit, and the verifier; the fact that a success rate cannot exceed 1 is only the loosest bound.
 
-<a id="chapter-23--example-233-learning-curve-of-the-three-response-policy"></a>
+<a id="chapter-23--example-234-learning-curve-of-the-three-response-policy"></a>
 
-### Example 23.3: Learning curve of the three-response policy
+### Example 23.4: Learning curve of the three-response policy
 
 Start from $`\pi=(0.05,0.05,0.90)`$, a success rate of 0.1. Equation (23.7) gives $`F(0.1)\approx-13.28`$, $`F(0.5)=0`$, $`F(0.9)\approx13.28`$, and $`F(0.99)\approx108.18`$. Multiplying successive differences by $`2/3`$ gives the time spent on each segment:
 
@@ -7882,9 +11171,9 @@ The first risk is the functional form. The ScaleRL paper reports a direct compar
 
 The second risk is that early data cannot pin down the parameters even when the form is right. A small calculation shows this.
 
-<a id="chapter-23--example-234-the-same-early-points-but-what-at-100000-gpu-hours"></a>
+<a id="chapter-23--example-235-the-same-early-points-but-what-at-100000-gpu-hours"></a>
 
-### Example 23.4: The same early points, but what at 100,000 GPU-hours?
+### Example 23.5: The same early points, but what at 100,000 GPU-hours?
 
 Suppose the true curve is method 2 from the start of this section, $`(A,B,C_{\mathrm{mid}})=(0.8,1,3)`$ with $`J_0=0`$, again in units of one thousand GPU-hours. By $`C=4`$ we have three measurements. Two parameter sets are proposed to fit them:
 
@@ -7894,7 +11183,11 @@ Suppose the true curve is method 2 from the start of this section, $`(A,B,C_{\ma
 | First set $`(0.65,1.2,2)`$ | 0.197 | 0.325 | 0.453 | 0.644 |
 | Second set $`(1,0.9,4.75)`$ | 0.197 | 0.315 | 0.461 | 0.939 |
 
-At the first three points, both sets lie within 0.01 of the true values. Measuring a success rate near 0.3 with 1,000 problems and one answer each already has a standard error of 0.0145, so such measurements cannot tell the sets apart. At $`C=100`$ their predictions differ by almost 0.3.
+![Figure 23.2: Three curves that coincide where measured and separate when extrapolated](https://raw.githubusercontent.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/main/LLM-RL-Supplement/examples/figures/scaling-fits-en.svg)
+
+**Figure 23.2** The true curve and the two fitted parameter sets. In the gray region, where measurements exist, the three curves nearly coincide. Extrapolated to $`C=100`$, the two fits predict 0.644 and 0.939.
+
+At the first three points, both sets lie within 0.01 of the true values. Measuring a success rate near 0.3 with 1,000 problems and one answer each already has a standard error of 0.0145, so such measurements cannot tell the sets apart. At $`C=100`$ their predictions differ by almost 0.3. Figure 23.2 plots the three curves.
 
 What if the run is longer? Take the true curve at $`C=1,2,4,\ldots`$, without noise, and ask which parameters keep the error at every point within 0.01. Fix $`J_0=0`$, scan $`A`$ from 0.4 to 1 in steps of 0.005, and scan $`B`$ from 0.4 to 2.4 in steps of 0.02. For each pair $`(A,B)`$, solve (23.9) for the interval of $`C_{\mathrm{mid}}`$ that each point allows; the pair is feasible if these intervals overlap. The two ends of the common interval then give the range of predictions at $`C=100`$:
 
@@ -7927,6 +11220,136 @@ ScaleRL repeated its training three times. The fitted ceilings deviated by at mo
 **Does a design choice change the speed or the ceiling?** The two cases end differently at large budgets. Halving the midpoint alone is equivalent to doubling the compute: the gap is visible early, and the curves later merge. Raising the ceiling alone produces a gap that keeps growing toward $`A_2-A_1`$. In short runs, both changes can look like faster progress. Telling them apart requires data that reach the flattening part of the curve.
 
 Leave-one-out comparisons follow the same logic. Start from the full recipe, revert one choice at a time to its earlier version, keep everything else fixed, and draw a curve for each variant. Then compare the ceilings and the compute needed to reach a common level separately. The same change can have different effects from different starting points. When ScaleRL was built up from its baseline, computing the output layer in FP32 precision raised the fitted ceiling from 0.52 to 0.61. When single components were removed from the full recipe, most variants had similar ceilings and differed mainly in efficiency [10]. A report on the effect of a change should therefore state which recipe it was added to or removed from.
+
+<a id="chapter-23--2365-does-training-converge-to-the-optimum"></a>
+
+### 23.6.5 Does training converge to the optimum?
+
+So far the ceiling $`A`$ has recorded where a curve ends, without asking why it ends there. When a curve flattens, perhaps no better policy exists, or perhaps one exists but the updates cannot reach it. To separate the two cases, begin with the most favorable conditions: every response has its own logit, the gradient is exact, and there is no sampling noise. Does policy gradient always reach the optimum then? How long does it take?
+
+**Begin with two responses.** Let the rewards be $`R_1>R_2`$, and write $`\Delta=R_1-R_2`$ and $`p=\pi_1`$, so the expected reward is $`J=R_2+p\Delta`$. By (11.14), the gradients of the two logits are $`p(1-p)\Delta`$ and $`-p(1-p)\Delta`$. The probability depends only on the logit difference $`z=\theta_1-\theta_2`$, with $`p=\sigma(z)`$. For learning rate $`\eta`$, update $`n`$ is
+
+```math
+z_{n+1}=z_n+2\eta\Delta\,p_n(1-p_n).
+\qquad\text{(23.11)}
+```
+
+The factor 2 appears because each of the two logits moves by the same amount. The increment is always positive, so $`p_n`$ increases at every step no matter how large $`\eta`$ is. Can it stop halfway? If $`z_n`$ never exceeded some number, $`p_n(1-p_n)`$ would have a positive lower bound, so would the increments, and $`z_n`$ would sooner or later pass that number. Hence $`z_n\to\infty`$ and $`p_n\to1`$.
+
+How fast does it go? The factor $`p_n(1-p_n)`$ in the increment keeps shrinking, so the steps become smaller and smaller. The derivation of (21.32) used $`1/[p(1-p)]=2+e^z+e^{-z}`$, and the right side is the derivative of $`G(z)=2z+e^z-e^{-z}`$. By the mean value theorem, there is some $`\xi_n`$ between $`z_n`$ and $`z_{n+1}`$ such that
+
+```math
+G(z_{n+1})-G(z_n)=G'(\xi_n)(z_{n+1}-z_n)
+=2\eta\Delta\,\frac{G'(\xi_n)}{G'(z_n)}.
+\qquad\text{(23.12)}
+```
+
+Since $`(\log G')'=\tanh(z/2)`$ is smaller than 1 in absolute value and the step $`z_{n+1}-z_n`$ tends to zero, the ratio $`G'(\xi_n)/G'(z_n)`$ tends to 1. Late in training, $`G`$ therefore grows by about $`2\eta\Delta`$ per step, and $`G(z_n)/n\to2\eta\Delta`$. For large $`z`$, $`G(z)\approx e^z=p/(1-p)`$, so
+
+```math
+1-p_n\approx\frac1{2\eta\Delta n},\qquad
+R_1-J_n=\Delta(1-p_n)\approx\frac1{2\eta n}.
+\qquad\text{(23.13)}
+```
+
+In the second relation $`\Delta`$ has canceled. The closer the two rewards, the slower the learning, but the smaller the loss from a wrong choice. In terms of the training time $`t=\eta n`$ of Section 23.6.1, and with $`\Delta=1`$, this is $`1-J\approx1/(2t)`$. The result there was $`2/(3t)`$, because there were two successful routes. Both have the rate $`1/t`$, which corresponds to the tail of (23.8) with $`B=1`$.
+
+<a id="chapter-23--example-236-how-many-steps-from-different-starting-points"></a>
+
+### Example 23.6: How many steps from different starting points?
+
+Let $`\Delta=1`$ and $`\eta=1`$, and compute (23.11) step by step from different values of $`p_0`$.
+
+| Start $`p_0`$ | First step at which $`p_n`$ exceeds $`1/2`$ | $`1-p_n`$ at $`n=100`$ | $`n=1000`$ | $`n=10000`$ |
+|---:|---:|---:|---:|---:|
+| 0.5 | 1 | 0.0051 | 0.00050 | 0.000050 |
+| 0.1 | 8 | 0.0055 | 0.00051 | 0.000050 |
+| 0.01 | 56 | 0.0119 | 0.00053 | 0.000050 |
+| 0.001 | 510 | 0.9988 | 0.00103 | 0.000053 |
+
+After enough steps, the failure rates from all four starting points are close to the value $`1/(2n)`$ given by (23.13), and the influence of the start has disappeared. Before that, the differences are large. From $`0.001`$, 100 steps of training show almost no change. Using $`G`$, the number of steps from $`p_0`$ to $`1/2`$ is about $`-G(z_0)/(2\eta\Delta)`$, which is about $`1/(2\eta\Delta p_0)`$ for small $`p_0`$. It is inversely proportional to the starting probability.
+
+**Now allow more responses.** The conclusion above still holds. To keep the derivation short, we state it for the continuous updates of Section 23.6.1.
+
+**Theorem 23.1 (Convergence of exact policy gradient).** Suppose there are finitely many responses, each with its own logit, the rewards are finite, all initial probabilities are positive, and the highest reward is $`R_{\max}`$. Under continuous updates along the exact gradient, $`d\theta_i/dt=\pi_i(R_i-J)`$, the expected reward $`J_t`$ never decreases and converges to $`R_{\max}`$. Moreover, there is a constant $`c>0`$ such that $`R_{\max}-J_t\le1/(c^2t)`$ for all $`t>0`$. The constant $`c`$ depends on the rewards and the initial policy.
+
+---
+
+**Optional: Proof of Theorem 23.1**
+
+If all rewards are equal, the result is immediate. Suppose they are not. Since $`dJ/dt=\sum_i\pi_i^2(R_i-J)^2\ge0`$, $`J`$ never decreases. It is bounded by $`R_{\max}`$, so it converges to some $`J_\infty`$. Assume $`J_\infty\lt R_{\max}`$; we derive a contradiction.
+
+Write $`S=\sum_ie^{\theta_i}`$, and let the subscript $`*`$ denote one optimal response. Since $`\pi_*=e^{\theta_*}/S`$,
+
+```math
+\frac{d}{dt}e^{-\theta_*}=-e^{-\theta_*}\pi_*(R_{\max}-J)
+=-\frac{R_{\max}-J}{S}\le-\frac{R_{\max}-J_\infty}{S}.
+```
+
+The quantity $`e^{-\theta_*}`$ stays positive, so its total decrease is finite. Hence $`\int_0^\infty dt/S\lt\infty`$.
+
+On the other hand, $`S`$ can be shown to be bounded. For a response with $`R_i\lt J_\infty`$, $`J`$ eventually exceeds $`R_i`$, after which $`\theta_i`$ never increases, so $`e^{\theta_i}`$ is bounded. From $`SJ=\sum_ie^{\theta_i}R_i`$, there is a constant $`M`$ such that
+
+```math
+\sum_{R_i>J_\infty}e^{\theta_i}(R_i-J_\infty)+S(J_\infty-J)
+=\sum_{R_i\lt J_\infty}e^{\theta_i}(J_\infty-R_i)\le M.
+```
+
+Both terms on the left are nonnegative, so neither exceeds $`M`$. The first term shows that $`e^{\theta_i}`$ is also bounded for responses with $`R_i>J_\infty`$. The second shows that for responses with $`R_i=J_\infty`$, $`d\theta_i/dt=\pi_i(J_\infty-J)\le M/S`$. The integral of $`1/S`$ is finite, so these $`\theta_i`$ are bounded above as well. Taking the three kinds of responses together, $`S`$ is bounded, and $`\int_0^\infty dt/S`$ should diverge. This contradicts the previous paragraph, so $`J_\infty=R_{\max}`$.
+
+Now consider the rate. Let $`\mathcal B`$ be the set of all optimal responses and $`\pi_{\mathcal B}`$ the sum of their probabilities. Since $`J\to R_{\max}`$, $`\pi_{\mathcal B}\to1`$. It is always positive and changes continuously, so it has a positive lower bound. Let $`c^2`$ be the infimum of $`\pi_{\mathcal B}^2/|\mathcal B|`$. Then
+
+```math
+\frac{dJ}{dt}\ge\sum_{i\in\mathcal B}\pi_i^2(R_{\max}-J)^2
+\ge\frac{\pi_{\mathcal B}^2}{|\mathcal B|}(R_{\max}-J)^2
+\ge c^2(R_{\max}-J)^2.
+```
+
+Hence $`1/(R_{\max}-J)`$ grows at a rate of at least $`c^2`$. Integrating from time zero gives the inequality in the theorem.
+
+---
+
+Actual updates are discrete. Mei et al. proved the discrete case: when the rewards lie in $`[0,1]`$ and the step size is $`2/5`$, a result of the same form as Theorem 23.1 holds from any initial logits. They also proved that the rate $`1/t`$ cannot be improved, and extended the result to finite MDPs in which every state–action pair has its own parameter and the initial distribution covers all states [16].
+
+<a id="chapter-23--2366-why-actual-training-may-stop-elsewhere"></a>
+
+### 23.6.6 Why actual training may stop elsewhere
+
+The conditions of the theorem are ideal. In actual training, the starting point, sampling, and shared parameters can each make it stop elsewhere, and a KL penalty changes the end point itself. We consider them in turn.
+
+**The starting probability is too small.** The constant $`c`$ is determined by the smallest probability that the optimal responses have during training, so a lower start makes the early phase slower. With more than two responses, things can be worse. Consider an example given by Mei and coauthors [16]: three responses have rewards $`(1,0.9,0.1)`$ and initial probabilities $`(0.01,0.05,0.94)`$, and the step size is $`2/5`$. The second response is more common at the start, so its probability rises first and $`J`$ soon approaches $`0.9`$. The gradient of the optimal response is then $`\pi_1(1-J)`$, in which both factors are small. Its probability first falls from $`0.01`$ to $`0.0038`$ and exceeds $`1/2`$ only at step 7525. For several thousand steps in between, the curve is almost flat and looks exactly as if it had reached its ceiling. In an actual task, a correct response may be rarer still, and by the calculation in Section 18.2, if it is never sampled, even this small gradient is absent.
+
+**The gradient comes from samples.** Consider two responses again, with rewards $`(2,1)`$ and $`p_0=1/2`$. Each step samples one response, and no baseline is subtracted. When the worse response $`y_2`$ is sampled, its reward is still positive, so its probability rises: $`z`$ decreases by $`2\eta R_2p`$. If every sample is $`y_2`$, the method used to derive (23.13) gives $`p_k\approx1/(2\eta R_2k)`$ after $`k`$ samples. The probability that $`y_1`$ is never sampled in the first $`n`$ steps is therefore
+
+```math
+\prod_{k=1}^{n}(1-p_k)\approx\exp\left(-\sum_{k=1}^{n}\frac1{2\eta R_2k}\right)
+\propto n^{-1/(2\eta R_2)}.
+```
+
+For $`\eta=0.1`$ it falls as $`n^{-5}`$, and only about $`6\times10^{-8}`$ is left after 100 steps. For $`\eta=5`$ it falls as $`n^{-0.1}`$ and is still $`0.26`$ after 10,000 steps: about one training run in four has not yet seen the better response. When the mean rewards are all different, this algorithm converges to the optimum with probability 1 for any constant learning rate. With a very large learning rate, however, some experimental runs were still at a suboptimal response after a million steps [17]. Reaching the optimum eventually is thus different from reaching it within the budget. Subtracting a baseline reduces the problem, because the update then lowers a sampled response that is worse than average. Methods that compare responses within a group still make no update when all the responses in the group are the same; see Section 18.3.2.
+
+**Parameters are shared.** All responses of a language model share one set of parameters, and raising one response usually affects another. Here is a minimal example. The logits of three responses are determined by one parameter as $`(\theta,-\theta,0)`$, and the rewards are the $`(2,1,0)`$ of Chapter 12. Then
+
+```math
+J(\theta)=\frac{2x^2+1}{x^2+x+1},\quad x=e^\theta,\qquad
+\frac{dJ}{dx}=\frac{2x^2+2x-1}{(x^2+x+1)^2}.
+\qquad\text{(23.14)}
+```
+
+The derivative changes sign at $`x=(\sqrt3-1)/2\approx0.366`$. From $`x=0.5`$, where the initial probabilities are about $`(0.143,0.571,0.286)`$, the exact gradient drives $`J`$ toward 2. From $`x=0.3`$, where they are about $`(0.065,0.719,0.216)`$, $`J`$ also rises all the way, but from $`0.849`$ toward 1, and it ends at $`y_B`$. The gradient here is exact, all initial probabilities are positive, and the policy family can come arbitrarily close to the optimum if $`\theta`$ is large enough. The only difference is that raising $`y_B`$ necessarily lowers $`y_A`$. If each response had its own logit, the same start would lead to the optimum. Once parameters are shared, Theorem 23.1 no longer applies.
+
+**Add a KL penalty.** The penalty replaces the end point and also makes convergence much faster. Return to two responses and change the objective to (22.2). By (22.3), the gradients of the two logits are $`\pm p(1-p)(f_1-f_2)`$, where $`f_1-f_2=\Delta-\beta(z-z_{\mathrm{ref}})`$ and $`z_{\mathrm{ref}}`$ is the logit difference of the reference policy. This vanishes at $`z^*=z_{\mathrm{ref}}+\Delta/\beta`$, which is exactly the optimal policy in (12.7). Hence
+
+```math
+z_{n+1}-z^*=\big(1-2\eta\beta\,p_n(1-p_n)\big)(z_n-z^*).
+\qquad\text{(23.15)}
+```
+
+If $`\eta\beta\le2`$, the factor in parentheses is at least zero and less than 1, so $`z_n`$ approaches $`z^*`$ monotonically from one side. Then $`p_n(1-p_n)`$ is never below the smaller of its values at the start and at the end, which we call $`m>0`$. Every step therefore multiplies the error by at most $`1-2\eta\beta m`$, and the error falls geometrically. This is called *linear convergence*. Without the penalty, the end point is $`z=\infty`$ and $`p(1-p)`$ tends to zero, so no such $`m`$ exists and the rate is only $`1/t`$. For finitely many responses with entropy regularization, Mei et al. also proved linear convergence [16]. The right panel of Figure 22.2 is an example. Its vertical axis is logarithmic, and in the later phase the error of policy gradient is a straight line, multiplied by about $`0.978`$ per step.
+
+The reward at this end point, however, is below $`R_{\max}`$. A smaller $`\beta`$ brings the end point closer to the optimum. Once $`p^*`$ is above one half, however, $`\beta`$ and $`p^*(1-p^*)`$ decrease together, so convergence becomes slower and slower.
+
+We can now return to the question that opened the previous subsection. When a curve flattens, the limits of the model and the task are one explanation. Others are that the optimal response started with too small a probability, that it never appeared among the samples, that shared parameters led the updates elsewhere, or that the reward and the KL penalty have come into balance. The corresponding checks are to train longer, to sample more responses per problem, to try other starting points or random seeds, and to reduce $`\beta`$, and in each case to see whether the curve rises again.
 
 <a id="chapter-23--237-a-course-project-with-increasing-complexity"></a>
 
@@ -7975,9 +11398,29 @@ Check whether the improvement persists under independent verification and a fixe
 Limit conclusions to the models, tasks, and sampling conditions actually tested.
 ```
 
-<a id="chapter-23--238-questions-and-answers"></a>
+<a id="chapter-23--238-summary"></a>
 
-## 23.8 Questions and answers
+## 23.8 Summary
+
+This chapter discussed how to evaluate actual language models and how to use the results to compare models and training methods. The contents are summarized as follows.
+
+- Section 23.1 showed that two success rates alone do not tell us which model is better. We also need to know how many attempts were allowed, how much budget was used, whether the test problems took part in model selection, and how uncertain the difference is.
+- Section 23.2 treated tasks that can be checked automatically. The metric pass@k measures whether the candidates contain a successful answer, and it should be estimated for each problem before averaging. To compare two models, we fix the budget that matches the question, make choices on validation data, keep the final test set until the end, and analyze paired differences with the problem as the unit. When a score has risen, control experiments with random rewards, shuffled labels, and new problems show how much of the gain comes from the reward.
+- Section 23.3 treated tasks without a standard answer. A preference win rate says how strongly the new policy is favored under a given rubric and tie convention; whether its answers are true must be checked separately. Human and AI judges both make mistakes, so the evaluation protocol must be stated clearly.
+- Section 23.4 explained why a reward model used for training needs three evaluations: predicting held-out feedback, selecting among fixed candidates, and optimizing a policy. The responses that the reward model faces change at every step, so a good result in one evaluation cannot replace the next.
+- Section 23.5 discussed agents. When a task must be carried out repeatedly, we should report the probability that all $`k`$ attempts succeed, which can be far lower than the probability that at least one succeeds.
+- Section 23.6 studied how the success rate changes with training compute. The learning curve of the grid example can be derived, while the curve of an actual model is fitted with three parameters: a ceiling, a midpoint, and an exponent. A method that leads at a small budget need not lead at a large one. To determine the ceiling, the data must reach the part where the curve flattens, and the held-out later part tests whether the prediction is reliable. When each response has its own logit and the gradient is exact, policy gradient converges to the optimum at the rate $`1/t`$, as Theorem 23.1 states. A small starting probability, sampled gradients, and shared parameters can each leave actual training somewhere else. A KL penalty speeds up convergence, but toward a different end point.
+- Section 23.7 gave a course project in four stages, which starts from the enumerable model of Chapter 22 and gradually reaches a small actual language model.
+
+This is also the last chapter of the supplement. Starting from policy gradients, Chapters 11–16 derived training objectives and gradient estimators for language models. Chapters 17–21 discussed rewards, exploration, multi-turn interaction, training systems, and the connections between training stages. The last two chapters explained how to check formulas and evaluate models. Reinforcement learning for large models is still developing rapidly. This supplement is not able to cover all the methods, and topics such as the training of multimodal models and diffusion language models were not developed. When we meet a new method, the same questions still apply: what objective is optimized, which policy generated the data, how the gradient is estimated, and how the result is evaluated. Hopefully, the foundations laid by this supplement can help readers better study these topics in the future.
+
+<a id="chapter-23--239-questions-and-answers"></a>
+
+## 23.9 Questions and answers
+
+**Q: If a random reward can also raise the score, does the reward still matter?**
+
+Yes. In the experiments of Section 21.8.3, the true reward still gained more than the random one, and the random reward often stopped working on another model or on newly generated problems [14, 15]. The control reminds us that the whole gain from before to after training cannot be credited to the reward. We must subtract the part that a random reward also obtains.
 
 **Q: Can zero-variance GRPO groups be excluded from the compute budget because their reward advantages are zero?**
 
@@ -7995,9 +11438,13 @@ Not necessarily; the curve may be waiting for another group of problems to be le
 
 Because the outcome of tuning depends on the budget too. Short runs tend to favor a small batch that rises quickly, and Section 23.6.2 noted that in ScaleRL larger batches were slower at first but ended higher [10]. If the target is a large budget, train at least a few candidates until their curves begin to flatten and choose by predicted performance. Use validation problems for this choice, and still use the final test problems only once.
 
-<a id="chapter-23--239-exercises-and-solutions"></a>
+**Q: Convergence is faster with a KL penalty. Should we always add one?**
 
-## 23.9 Exercises and solutions
+The faster convergence is toward the optimal policy of the penalized objective, whose reward is lower than without the penalty. Take the two responses of Section 23.6.5 with $`\Delta=1`$ and equal reference probabilities. For $`\beta=1`$, the end point $`p^*`$ is only $`0.731`$, but near it the error shrinks by a factor of $`e^{-0.39}`$ per unit of training time. For $`\beta=0.2`$, $`p^*`$ rises to $`0.993`$, but the exponent is only $`-0.0027`$. If the reward is reliable and only the success rate matters, we can start with a larger $`\beta`$ and reduce it gradually. If the reward itself contains errors, the penalty also serves the purpose explained in Section 12.4, and it should not be chosen by speed of convergence alone.
+
+<a id="chapter-23--2310-exercises-and-solutions"></a>
+
+## 23.10 Exercises and solutions
 
 <a id="chapter-23--exercise-231-computing-the-passk-estimate"></a>
 
@@ -8055,6 +11502,30 @@ Two methods both have ceiling $`0.8`$, $`J_0=0`$, and $`B=1`$. Method P generate
 
 **Solution.** After 100 steps, P has $`0.8\times100/200=0.40`$ and Q has $`0.8\times100/160=0.50`$. Q leads, but it has used twice as many tokens. After 100 million tokens, P has again taken 100 steps while Q has taken only 50, with success rate $`0.8\times50/110\approx0.364`$, so P leads. Measured in tokens, the midpoints are 100 million for P and 120 million for Q, and P is the more sample-efficient method.
 
+<a id="chapter-23--exercise-238-two-kinds-of-wrong-reward"></a>
+
+### Exercise 23.8: Two kinds of wrong reward
+
+The correct answer to a problem is 4. A policy gives the answers 4, 7, and anything else with probabilities $`(0.6,0.1,0.3)`$, and each class has its own logit. Compare the expected logit gradients of this response-level softmax under three rewards: the correct label; a random reward that equals 1 with probability $`1/2`$; and a label changed to 7. How does the probability of the correct answer change after a small step along each gradient?
+
+**Solution.** By (11.14), component $`i`$ is $`\pi_i(R_i-J)`$. With the correct label, $`J=0.6`$ and the gradient is $`(0.24,-0.06,-0.18)`$, so the probability of the correct answer rises. The random reward does not depend on the answer: every class has mean reward $`1/2`$, and the gradient is zero. With the label changed to 7, $`J=0.1`$ and the gradient is $`(-0.06,0.09,-0.03)`$. Probability moves toward the answer 7, and the probability of the correct answer falls. The two controls therefore have different expected results: no change under a random reward, and a decline under shuffled labels. If both rise in an experiment, the gain does not come from the answers that the reward points to.
+
+<a id="chapter-23--exercise-239-how-many-more-steps"></a>
+
+### Exercise 23.9: How many more steps?
+
+Two responses have a reward gap of $`\Delta=0.5`$ and equal initial probabilities, $`\eta=0.1`$, and the gradient is exact. About how many steps does the better response need to reach $`p=0.99`$? How many more from $`0.99`$ to $`0.999`$?
+
+**Solution.** Each step raises $`G`$ by about $`2\eta\Delta=0.1`$. At $`p=0.99`$, $`e^z=99`$ and $`G=2\log99+99-1/99\approx108.2`$. At the start, $`G=0`$, so about 1082 steps are needed. At $`p=0.999`$, $`G=2\log999+999-1/999\approx1012.8`$, which takes about 9046 more steps. Each time the failure rate falls to one tenth, the number of steps grows about tenfold, which is exactly the rate $`1/n`$.
+
+<a id="chapter-23--exercise-2310-can-a-higher-reward-remove-the-dividing-point"></a>
+
+### Exercise 23.10: Can a higher reward remove the dividing point?
+
+In the shared-parameter example of (23.14), raise the reward of $`y_A`$ from 2 to $`a>1`$. From which starting points does training end at $`y_B`$? Do such starting points disappear when $`a`$ is large enough?
+
+**Solution.** Now $`J=(ax^2+1)/(x^2+x+1)`$, and the numerator of its derivative is $`ax^2+2(a-1)x-1`$. It has a single zero $`x_a`$ for $`x>0`$. If the start has $`x\lt x_a`$, $`J`$ goes to 1 and training ends at $`y_B`$. For $`a=3`$, $`x_a=(\sqrt7-2)/3\approx0.215`$, smaller than the original $`0.366`$. For large $`a`$, $`x_a\approx1/(2a)`$, which becomes smaller and smaller but always stays positive. A higher reward shrinks the region from which training goes wrong but does not remove it.
+
 <a id="chapter-23--references"></a>
 
 ## References
@@ -8074,6 +11545,10 @@ All examples in this chapter are teaching constructions.
 11. Zelin Tan et al. **Scaling Behaviors of LLM Reinforcement Learning Post-Training: An Empirical Study in Mathematical Reasoning.** arXiv:2509.25300v4, 17 April 2026. Section 3 fits power laws relating the error rate to compute and data; Appendix D gives an alternative form with a floor on the loss. [Paper](https://arxiv.org/abs/2509.25300v4).
 12. Jordan Hoffmann et al. **Training Compute-Optimal Large Language Models.** arXiv:2203.15556v1, 29 March 2022. Section 3.3 fits pretraining loss as a function of parameter count and token count. [Paper](https://arxiv.org/abs/2203.15556v1).
 13. Zeyu Zheng, Clare Lyle, Khimya Khetarpal, and Will Dabney. **An Empirical Study of Reinforcement Learning Scaling Laws.** arXiv:2610.33420v1, 24 October 2026. Sections 3.3 and 4.3 compare the extrapolation errors of Elo scores and mean episode return. [Paper](https://arxiv.org/abs/2610.33420v1).
+14. Rulin Shao et al. **Spurious Rewards: Rethinking Training Signals in RLVR.** arXiv:2506.10947v2, 25 February 2026. Sections 2–3 report the effect of random and incorrect rewards on different models, and Section 4 analyzes the role of clipping. [Paper](https://arxiv.org/abs/2506.10947v2).
+15. Mingqi Wu et al. **Reasoning or Memorization? Unreliable Results of Reinforcement Learning Due to Data Contamination.** AAAI 2026; arXiv:2507.10532v3, 17 December 2025. Section 4.2 tests memorization with partial problem statements, and Section 4.3 compares rewards on newly generated arithmetic problems. [Paper](https://arxiv.org/abs/2507.10532v3).
+16. Jincheng Mei, Chenjun Xiao, Csaba Szepesvari, and Dale Schuurmans. **On the Global Convergence Rates of Softmax Policy Gradient Methods.** ICML 2020; arXiv:2005.06392v3, 2 June 2022. Theorems 2 and 4 give $`O(1/t)`$ convergence, Figure 1 in Section 3.2.1 shows a bad starting point, Theorems 5 and 6 treat entropy regularization, and Theorems 9 and 10 give lower bounds. [Paper](https://arxiv.org/abs/2005.06392v3).
+17. Jincheng Mei et al. **Small steps no more: Global convergence of stochastic gradient bandits for arbitrary learning rates.** NeurIPS 2024; arXiv:2502.07141v1, 11 February 2025. Theorem 2 proves almost-sure convergence for any constant learning rate, and Section 4 compares learning rates in simulations with four actions. [Paper](https://arxiv.org/abs/2502.07141v1).
 
 ---
 
@@ -8087,13 +11562,28 @@ All examples in this chapter are teaching constructions.
 
 # Appendix A: Notation and terminology
 
-This appendix collects the symbols, abbreviations, and terms used in Chapters 11–23. Read Sections A.1 and A.5 before comparing formulas from different chapters. A familiar symbol can represent a different quantity in another paper; when in doubt, rely on the sampling distribution and the definition of the objective.
+This appendix collects the symbols, abbreviations, and terms used in Chapters 11–23. Read Sections A.1 and A.5 before comparing formulas from different chapters; Section A.7 lists Chinese and English terms side by side. A familiar symbol can represent a different quantity in another paper; when in doubt, rely on the sampling distribution and the definition of the objective.
 
 <a id="notation--a1-from-the-original-book-to-this-supplement"></a>
 
 ## A.1 From the original book to this supplement
 
 The original book often denotes the reward observed after action $`a_t`$ by $`r_{t+1}`$. This supplement denotes that same reward by $`r_t`$. This is a change of indexing, with no change to the decision process. Unless stated otherwise, language generation has a finite horizon and uses $`\gamma=1`$.
+
+The two books differ in some other symbols as well. For readers of the original book, the most confusing cases are letters that have changed their meaning, such as $`\mu`$, $`\beta`$, $`\rho`$, $`\phi`$, $`w`$, and $`A`$. The first column below gives the notation of the original book, and the second gives the notation used here.
+
+| Original book | This supplement | Remarks |
+|---|---|---|
+| $`\pi(a\mid s,\theta)`$ | $`\pi_\theta(a\mid s)`$ | The parameter becomes a subscript. |
+| Behavior policy $`\pi_b`$ (Chapter 7), $`\beta(a\mid s)`$ (Chapter 10) | $`\mu`$ | In the original book, $`\mu(s,\theta)`$ is the deterministic policy of Section 10.4. Here $`\beta`$ is the KL coefficient. |
+| Importance weight $`\pi(a\mid s,\theta)/\beta(a\mid s)`$ | $`\rho_t`$ relative to the old policy, $`\varrho_t`$ relative to the behavior policy | The weight of a complete response or trajectory is $`w`$. |
+| State distributions $`d_\pi`$, $`\rho_\pi`$, $`\rho`$, $`\eta`$ | $`d_{\theta,t}(s\mid x)`$ | Theorem 9.1 of the original book uses $`\eta`$ for a generic state distribution; $`d_\pi`$ is the stationary distribution, and $`\rho_\pi`$ is the discounted total probability distribution. Here $`\rho`$ is a probability ratio, and $`\eta`$ is only a local symbol, such as the update step size in Section 18.3 and the staleness limit in Section 20.12.3. |
+| Parameter $`w`$ of a value function | $`\phi`$ | In the original book, $`\phi(s)`$ is the feature vector of Chapter 8. Here $`w`$ is an importance weight. |
+| $`v_\pi(s)`$, $`q_\pi(s,a)`$ | $`V^\pi(s)`$, $`Q^\pi(s,a)`$ | The parameterized estimates $`\hat v(s,w)`$ and $`v(s,w)`$ become $`V_\phi(s)`$. Chapter 11 still uses the original notation occasionally. |
+| Advantage function $`\delta_\pi(s,a)`$ | $`A^\pi(s,a)`$ | Here $`\delta_t`$ denotes only the TD residual. |
+| TD error $`\delta_t`$ | TD residual $`\delta_t`$ | Chapter 7 of the original book uses $`\delta_t=v_t(s_t)-\bigl(r_{t+1}+\gamma v_t(s_{t+1})\bigr)`$, and Chapter 10 uses the opposite sign. This supplement agrees with Chapter 10; see (13.4). A positive residual means that the outcome is better than expected. |
+| Random variables $`S`$, $`A`$, $`R`$ | $`s_t`$, $`a_t`$, $`r_t`$ | The original book writes random variables in uppercase and their values in lowercase. Here both are lowercase, and the subscript of the expectation shows which quantities are random. In this supplement, $`A`$ is an advantage and $`R(x,y)`$ is the reward of a complete response. |
+| $`\ln`$ | $`\log`$ | Both are natural logarithms. |
 
 The response length $`T`$ counts actions actually generated by the policy. A generated EOS or `STOP` counts as an action. Padding does not. If collection stops at a length limit without a generated EOS, the recorded outcome is a truncated prefix; an EOS and its probability must not be inserted afterward.
 
@@ -8107,7 +11597,8 @@ The response length $`T`$ counts actions actually generated by the policy. A gen
 | $`\pi_\theta`$ | Policy currently being optimized | A probability model represents the policy. |
 | $`\pi_{\mathrm{old}}`$ | Frozen snapshot for one optimization round | It has a different role from the regularization reference. |
 | $`\pi_{\mathrm{ref}}`$ | Reference policy used for regularization | Usually fixed; any update must be specified. |
-| $`\mu`$ | Actual behavior distribution used to generate data | Includes temperature, sampling truncation, and any recorded version changes. |
+| $`\mu`$ | Actual behavior distribution used to generate data | Includes temperature, sampling truncation, and any recorded version changes. Section 12.9.3 borrows the letter for the penalty on a sycophantic response. |
+| $`\mu_E`$ | Distribution that wrote an expert trajectory | Used in Section 20.5.1. The expert may be a person or a stronger model, and its probabilities are often not recorded. |
 | $`R(x,y)`$ | Task reward for a complete response | May come from a rule, an environment, or a learned model. |
 | $`r_t`$ | Reward after the current action | May include task reward, costs, or a regularization term. |
 | $`G_t`$ | Discounted return beginning at action $`t`$ | $`G_t=\sum_{k=t}^{T}\gamma^{k-t}r_k`$. |
@@ -8117,22 +11608,30 @@ The response length $`T`$ counts actions actually generated by the policy. A gen
 | $`\widehat A`$ | Estimated advantage or update coefficient | A standardized group score need not estimate the true advantage. |
 | $`r_\psi(x,y)`$ | Learned reward model | Predicts a feedback signal; it need not measure the true task objective. |
 | $`\beta`$ | KL coefficient or implicit reward scale | Its precise role depends on the objective. |
-| $`\kappa`$ | Local notation; $`\kappa=1/\beta`$ in Section 18.4 | It measures optimization strength there. Chapter 13 uses it for the multiplier of the KL constraint, and Chapter 19 uses subscripted $`\kappa`$ for cost coefficients. |
-| $`\lambda`$ | GAE trace parameter | Any other local use is explicitly defined. |
+| $`\kappa`$ | Local notation; $`\kappa=1/\beta`$ in Section 18.4 | It measures optimization strength there and in Sections 12.10.1 and 17.3.5. Chapter 13 uses it for the multiplier of the KL constraint, and Chapter 19 uses subscripted $`\kappa`$ for cost coefficients. |
+| $`\lambda`$ | GAE trace parameter | In Section 12.9.1, $`\lambda`$ is the multiplier of the safety constraint. Any other local use is explicitly defined. |
+| $`C(x,y)`$, $`c_{\max}`$ | Harm (cost) of a response, and the limit on average harm | Used in Section 12.9.1; the multiplier $`\lambda`$ grows when the average harm exceeds the limit. |
 | $`\lambda_\pi`$, $`\lambda_V`$ | Separate values of $`\lambda`$ for policy advantages and value targets | Used in Section 13.9; $`\alpha_{\mathrm{len}}`$ is the coefficient that makes $`\lambda_\pi`$ depend on response length. |
 | $`K`$ | Number of responses generated for each input | The group size. |
 | $`B`$ | Number of inputs or responses in a batch | The unit is stated in each formula. |
 | $`\rho_t`$ | Token ratio $`\pi_\theta/\pi_{\mathrm{old}}`$ | Used by local PPO and GRPO surrogate objectives. |
 | $`\varrho_t`$ | Actual behavior ratio $`\pi_\theta/\mu`$ | Used in Chapter 20. |
-| $`w`$ | Response or trajectory importance weight | With the same environment, the product of the action ratios. |
+| $`w`$ | Response or trajectory importance weight | With the same environment, the product of the action ratios. In Section 12.11, $`w_m`$ is instead the weight given to each reward. |
 | $`q_i=w_i^{1/T_i}`$ | GSPO geometric mean ratio | Generally not an exact importance weight. |
+| $`\zeta`$ | Constant in the shaping function $`f(u)=u/(u+\zeta)`$ for a mixed-in expert trajectory | Used in Section 20.5.1. In Section 18.4.3, $`\zeta`$ indicates whether a sample is sent for grading. |
+| $`\nu`$, $`\ell`$ | Draft distribution of speculative decoding, and the factor that relaxes its acceptance rule | Used in Section 20.11; $`\ell=1`$ gives the strict acceptance probability. |
+| $`\nu`$, $`\omega`$ | Local notation in Section 12.10: the coefficient by which a conservative reward deducts disagreement, and the undeserved score that a response gains for each additional sentence | Unrelated to the $`\nu`$ of speculative decoding. Section 19.6.1 uses the two letters for the scale and the clipping range of step-level weights; in Section 21.4.5, $`\omega`$ is the share of the self-distillation ratio in the coefficient. |
+| $`d`$ | Staleness: how many more updates the learner has made, when the data are used, than the policy that wrote them | Used in Section 20.12.3; distinct from the termination indicator $`d_j`$ in Section A.2. |
 | $`q^\mu(s)`$ | Success probability of a fixed continuation policy from prefix $`s`$ | A local notation in Chapter 17, distinct from $`q_i`$ in GSPO. |
 | $`\pi_\theta(a\mid s;z)`$ | Action probability with route $`z`$ imposed | Used in Section 20.10; $`z`$ lists the experts that an MoE model selects in every layer at the current position and prefix, and is distinct from the environment state $`z_j`$. |
+| $`\pi_{\mathrm{BoN}}(y)`$ | Probability that $`y`$ is kept when $`N`$ responses are drawn independently from the reference policy and only the one with the highest reward is kept | Used in Section 21.2.3; it depends only on the ranking of the rewards, not on their size. |
 | $`q(a\mid s,z)`$ | In self-distillation, the same model given the extra information $`z`$ | Local notation in Section 21.4.5; here $`z`$ is information available only in training, unrelated to MoE routes. |
 | $`p_E`$ | Probability of retaining a proposed group in the fixed-policy analysis | Chapter 16; distinct from the horizon $`H`$. |
-| $`e`$, $`c_e`$ | Reasoning-effort level and the price per token at that level | Used in Section 16.8; $`e`$ has the same meaning in Section 21.4.4, but denotes an execution record in Section 12.7.2. |
+| $`\tau_{\mathrm{reg}}`$ | Coefficient of the squared log-ratio penalty in the Kimi K2.5 update | Used in Section 16.7.2; unrelated to the temperature $`\tau`$ of Section 16.6.2 and to an interaction trajectory $`\tau`$. |
+| $`e`$, $`c_e`$ | Reasoning-effort level and the price per token at that level | Used in Section 16.8; $`e`$ has the same meaning in Section 21.4.4, but denotes an execution record in Section 12.7.2, and $`e^k`$ is the $`k`$-th chunk of a document in Section 19.8.6. |
 | $`H(\pi)`$ | Entropy of a policy | Distinct from the horizon $`H`$; the entropy of a response is the sum of conditional prefix entropies weighted by reach probability (Section 18.3). |
-| $`C`$, $`A`$, $`B`$, $`C_{\mathrm{mid}}`$ | Training compute, and the ceiling, exponent, and midpoint of a learning curve | Local notation in Section 23.6, unrelated to advantages or batch size. |
+| $`C`$, $`A`$, $`B`$, $`C_{\mathrm{mid}}`$ | Training compute, and the ceiling, exponent, and midpoint of a learning curve | Local notation in Section 23.6, unrelated to advantages, batch size, or the cost in Section 12.9.1. |
+| $`P(\pi\succ\pi')`$, $`g_\pi(y)`$ | Win rate of policy $`\pi`$ against $`\pi'`$, and of response $`y`$ against policy $`\pi`$ | Local notation in Appendix F.3. |
 | $`\epsilon`$ | Clipping parameter | Distinct from a numerical stabilizer. |
 | $`\varepsilon_{\mathrm{num}}`$ | Small constant used to avoid division by zero | Does not create a missing task learning signal. |
 | $`\mathrm{sg}`$ | Stop-gradient operator | Preserves a value while changing its differentiation path. |
@@ -8190,13 +11689,17 @@ A complete observable history can support a history-based decision process even 
 | RM | Reward model | A learned scoring model |
 | ORM / PRM | Outcome / process reward model | Outcome-level or step-level feedback |
 | GAE | Generalized advantage estimation | An advantage estimator |
+| TRPO | Trust region policy optimization | A method that optimizes a surrogate objective under a KL constraint |
 | PPO | Proximal policy optimization | A family of policy optimization algorithms |
+| RLOO | REINFORCE leave-one-out | A method whose baseline is the average reward of the other responses in the group |
 | GRPO | Group relative policy optimization | A group-based policy optimization method |
 | DPO | Direct preference optimization | A preference-learning objective and update method |
 | IS | Importance sampling | A method for changing the distribution in an expectation |
+| MoE | Mixture of experts | A model structure in which each token uses only some of the experts, discussed in Section 20.10 |
+| POMDP | Partially observable Markov decision process | A decision model that separates the environment state from the observation, discussed in Chapter 19 |
 | GRM | Generative reward model | Generates an evaluation before producing a score or comparison |
 | OPD / MOPD | On-policy / multi-teacher on-policy distillation | Teacher supervision at prefixes generated by the student; may consolidate specialists |
-| PARL | Parallel-agent reinforcement learning | An orchestrator-training recipe with frozen workers, discussed in Chapter 19 |
+| PARL | Parallel-agent reinforcement learning | A recipe that freezes the subagents and trains the orchestrator, discussed in Chapter 19 |
 | KD / GKD | Knowledge distillation / generalized knowledge distillation | Learning from a teacher's outputs or distributions |
 | RPT | Reinforcement Pre-Training | An optional research proposal in Appendix E |
 | RLP | Reinforcement as a Pretraining Objective | A separate optional research proposal in Appendix E |
@@ -8229,21 +11732,27 @@ When does a variance-reduction baseline cancel exactly in expectation? A suffici
 
 ## A.5 The running grid example
 
-The chapters share coordinates and commands, but sometimes change the reward or candidate set to isolate a mathematical issue. Rows increase downward and columns increase to the right. The start is $`(0,0)`$ and the goal is $`(1,1)`$. Commands are `R`, `D`, `L`, `U`, and `STOP`. An attempted move outside the grid leaves the position unchanged. Figure 11.1 in Section 11.2.1 shows the grid and the routes of the three basic responses.
+The chapters share coordinates and commands, but sometimes change the reward or candidate set to isolate a mathematical issue. Rows increase downward and columns increase to the right. The start is $`(0,0)`$ and the goal is $`(1,1)`$. Commands are `R`, `D`, `L`, `U`, and `STOP`. An attempted move outside the grid leaves the position unchanged. Figure 11.2 in Section 11.2.1 shows the grid and the routes of the three basic responses.
 
 | Location | Response or action space | Reward and feedback | What is retained |
 |---|---|---|---|
 | Chapter 11; Chapter 15's initial baseline analysis; entropy in Section 18.3; baseline experiment in Section 22.4; learning curve in Section 23.6.1 | $`y_A=`$ `R D STOP`, $`y_B=`$ `D R STOP`, $`y_C=`$ `R STOP` | Success indicator $`(1,1,0)`$ | No hidden obstacle; fixed start and goal |
-| Chapters 12–14; Chapter 15's two-sample standardization counterexample; regularization experiment in Section 22.3 | The same three responses or the equivalent prefix tree | Route-preference scores $`(2,1,0)`$, recorded separately from success | Reference probabilities $`(0.5,0.25,0.25)`$ |
+| Chapters 12–14 except Sections 12.9–12.11; Chapter 15's two-sample standardization counterexample; regularization experiment in Section 22.3 | The same three responses or the equivalent prefix tree | Route-preference scores $`(2,1,0)`$, recorded separately from success | Reference probabilities $`(0.5,0.25,0.25)`$ |
+| Safety, abstention, and sycophancy examples in Sections 12.9.1–12.9.3 | Three replies that differ in safety; answer or abstain; agree or correct | Separate scores for helpfulness and harm; an intermediate score for abstaining; annotators who slightly prefer agreement | The safety example keeps the reference probabilities $`(0.5,0.25,0.25)`$; the abstention example hides the goal in one of the three cells other than the start |
+| Reward errors in Section 12.10; the two users in Section 12.11 | The same three responses; when length is studied, four responses that differ in success and length | The scores of three reward models; a content score plus an extra score for length; separate scores for the two users | The three-response examples keep the reference probabilities $`(0.5,0.25,0.25)`$ |
+| Comparisons within a group in Section 15.4.3; preference cycle in Appendix F.3 | Three responses that all reach the goal but differ in detail | Wins and losses in paired comparisons, with win rates that form a cycle | The main numbers still start from $`(0.5,0.25,0.25)`$, which is the current policy in Section 15.4.3 and the reference policy in Appendix F.3.3 |
 | GAE example in Chapter 13 | `R D STOP`, three actual actions | Terminal reward 2; illustrative value predictions | No discounting; zero successor value after termination |
 | Length and ratio examples in Chapter 16 | An explicitly enlarged command-string space, allowing detours | Advantages are fixed in the length example; the ratio example specifies new valid conditional probabilities | Boundary behavior and inclusion of a generated `STOP` in length |
 | Reasoning-effort example in Section 16.8 | A wrong first route followed by repeated checks | One point for success, with a price charged per token | A pass repairs the route with probability 0.9 on the easy problem and 0.3 on the hard one |
 | Verifiers and process feedback in Chapter 17; exploration in Section 18.2 | Continuations or candidate sets specified in each subsection | Success verification, process labels, or a potential function | Each new feedback assumption is stated locally |
 | Reward hacking in Section 18.4 | `D R STOP`, `STOP`, and the log-writing `W STOP` and `N STOP` | Each move costs 0.1; a log that shows arrival earns 1, so a false report is rewarded too | Same start and goal; `W` and `N` do not move the agent |
 | Tool example in Chapter 19; self-distillation example in Section 21.4.5 | Query a tool or choose between two routes | One intermediate cell is blocked at random; querying costs 0.1 | Original start, goal, and two basic routes |
-| Filtering example in Chapter 21 | The original three responses, accepted on success | Conditional accepted distribution $`(2/3,1/3,0)`$ | Old probabilities $`(0.5,0.25,0.25)`$ |
+| Self-play in Section 19.8.4 | A walker chooses a route while a blocker chooses one intermediate cell to block | If the route is open, the walker scores 1 and the blocker $`-1`$; if it is blocked, the scores are reversed | Original start, goal, and two basic routes; the opponent places the obstacle |
+| External memory in Section 19.8.6 | Read a document chunk by chunk, rewrite the memory, and write a route at the end | Only whether the final route is open | The two basic routes; the first chunk of the document states which cell is blocked |
+| Expert trajectories in Section 20.5.1; several domains in Section 21.6 | Right first or down first; the former example also allows stopping at once | Only one route is open on each map; when Section 20.5.1 turns to replaying old trajectories, both are open | Original start, goal, and two basic routes; the probabilities are set separately |
+| Filtering example in Chapter 21 | The original three responses, accepted on success; Section 21.2.3 instead keeps the one with the highest reward among $`N`$ | Conditional accepted distribution $`(2/3,1/3,0)`$; the rewards in Section 21.2.3 are $`(0.8,1,0)`$ | Old probabilities $`(0.5,0.25,0.25)`$ |
 
-Chapter 20 also uses two-action distributions to isolate importance sampling, and Section 20.10 assigns the same probabilities to `D` and `STOP` after the prefix `R`. These probabilities are set separately and are unrelated to the fixed prefix tree in Chapter 11. Illustrative values, advantages, and ratios are set separately in each section and need not come from one training checkpoint.
+Chapter 20 also uses two-action distributions to isolate importance sampling, and Section 20.10 assigns the same probabilities to `D` and `STOP` after the prefix `R`. These probabilities are set separately and are unrelated to the fixed prefix tree in Chapter 11. The user satisfaction rates in Section 21.9.2 and the convergence analysis in Sections 23.6.5–23.6.6 likewise set their own probabilities and rewards for two or three responses. Illustrative values, advantages, and ratios are set separately in each section and need not come from one training checkpoint.
 
 <a id="notation--a6-what-to-check-when-moving-between-chapters"></a>
 
@@ -8252,11 +11761,76 @@ Chapter 20 also uses two-action distributions to isolate importance sampling, an
 1. Chapter 11 decomposes response probability into a product. A later $`1/T`$ average changes weighting and is not part of that probability identity.
 2. The regularization KL in Chapter 12 and the trust-region KL in Chapter 13 have different roles and may have different directions. Identify both distributions and the expectation measure.
 3. Chapter 13 uses $`\gamma=1`$ in its main language-generation treatment. A discounted start-state objective requires the corresponding outer time weights. Turn discounting and token discounting in Chapter 19 also require separate definitions.
-4. Chapter 15's RLOO unbiasedness statement assumes conditionally independent samples from a fixed policy. The normalization, clipping, or filtering introduced in Chapter 16 must be analyzed separately.
+4. Chapter 15's RLOO unbiasedness statement assumes conditionally independent samples from a fixed policy and a fixed reward function. Section 15.4.3 shows what the update improves when a reward depends on the other responses in the group. The normalization, clipping, or filtering introduced in Chapter 16 must be analyzed separately.
 5. Exact trajectory importance sampling in Chapter 20 permits recorded step-specific behavior probabilities. The standard V-trace fixed-point result has additional assumptions of its own.
 6. Filtering, distillation, and reinforcement learning in Chapter 21 can use related data. Their objectives, sampling distributions, and differentiation paths still need separate definitions.
 
-[English contents](#contents) · [Algorithm map](#algorithms)
+<a id="notation--a7-chinese-and-english-terms"></a>
+
+## A.7 Chinese and English terms
+
+The table pairs the Chinese and English forms of terms used often in the text, for readers who compare the two editions or read the literature in both languages. Abbreviations are in Section A.3, and several easily misunderstood words are in Section A.4. When a row contains several terms, both columns list them in the same order.
+
+| Chinese | English | Meaning or location |
+|---|---|---|
+| 提示 | prompt | The input $`x`$ to the language model; Chapter 11 |
+| 回答 | response | The complete token sequence $`y`$ generated by the policy; Chapter 11 |
+| 前缀 | prefix | The prompt and the tokens generated so far, that is, the generation state; Chapter 11 |
+| 续写 | continuation | The part generated from a given prefix onward; Chapter 17 |
+| 轨迹；轨迹采样 | trajectory; rollout | A sampled sequence of states and actions, and the process of sampling it; a partial rollout in Chapter 20 is one paused before completion |
+| 回合；轮 | episode; turn | One complete interaction, and one model call within it; Chapter 19 |
+| 批次；小批次；微批次 | batch; minibatch; microbatch | The data collected at one time; the part used in one parameter update; a smaller piece cut to fit memory |
+| 掩码；填充 | mask; padding | A mask selects the tokens that count toward a loss; padding only aligns tensors; Chapter 11 |
+| 停止梯度 | stop-gradient, detach | See Chapter 11 and $`\mathrm{sg}`$ in Section A.1 |
+| 检查点；快照 | checkpoint; snapshot | Saved parameters; a snapshot stays fixed during one round of updates |
+| 参考策略 | reference policy | The policy against which KL regularization is measured; Chapter 12 |
+| 行为策略 | behavior policy | The policy that actually generated the data; its distribution is the behavior distribution; Chapter 20 |
+| 同策略；离策略 | on-policy; off-policy | Whether the data were generated by the policy being improved; Section A.4 and Chapter 20 |
+| 支持集 | support | The set of outcomes with positive probability; Chapter 20 |
+| 基线；留一基线 | baseline; leave-one-out baseline | See Section A.4 and Chapter 15 |
+| 中心化；标准化；归一化 | centering; standardization; normalization | Subtracting a mean; subtracting a mean and dividing by a standard deviation; dividing by a length, a sum, or another denominator in general; Chapters 15 and 16 |
+| 自举 | bootstrapping | Using a value estimate in place of a return not yet observed; Chapter 13. The resampling method in Chapter 23 is a different use of the word |
+| 价值模型 | value model, critic | Predicts future return; Chapter 13 |
+| 替代目标 | surrogate objective | A function that approximates the original objective near the old policy; Chapter 13 |
+| 信赖域 | trust region | Chapter 13 |
+| 裁剪；截断 | clipping; truncation | Clipping bounds a ratio or weight; truncation cuts a response or trajectory short, and also describes truncated decoding and the ratios of V-trace |
+| 信用分配 | credit assignment | Assigning a reward to earlier actions; Chapters 11 and 19 |
+| 偏好回答；非偏好回答 | preferred response; dispreferred response | The $`y_w`$ and $`y_l`$ of a comparison; Chapters 12 and 14 |
+| 过度拒答；弃答 | over-refusal; abstention | Refusing requests that could be answered safely, because the safety penalty is too heavy; saying "I do not know" when unsure; Section 12.9 |
+| 附和（谄媚） | sycophancy | Agreeing with the user even when the user is wrong; Section 12.9.3 |
+| 比较图 | comparison graph | The graph whose nodes are candidate responses and whose edges join the pairs that are compared; whether it is connected decides if DPO can determine the whole distribution; Section 14.2.3 |
+| 评分准则；评判者 | rubric; judge | Sections 12.7, 17.3.5, and 23.3; a judge may be a person or a model, and a model judge is also called 评判模型 |
+| 验证器 | verifier | A program or model that checks a response by rules or by execution; Chapter 17 |
+| 结果监督；过程监督 | outcome supervision; process supervision | Section 17.3 |
+| 隐式过程奖励 | implicit process reward | A reward for each token given by the log probability ratio of two language models, trained with response-level labels only; Section 17.4.1 |
+| 奖励塑形；势函数 | reward shaping; potential function | Section 17.5 |
+| 奖励过度优化 | reward overoptimization | The training score keeps rising while the quality we care about no longer improves; Chapter 12 |
+| 混杂因素 | confounder | A factor that is related to the quality of the content and also affects the score by itself, such as response length; Section 12.10.3 |
+| 奖励投机 | reward hacking | Scoring through a loophole in the reward without completing the task; Section 18.4 |
+| 监控器；检出率 | monitor; recall | Section 18.4 |
+| 接种提示；失准 | inoculation prompting; misalignment | Stating in the training prompt that exploiting the grader is allowed, so that hacking spreads less to other behavior; the collective name for behavior such as alignment faking and code sabotage; Section 18.4.4 |
+| 课程；混合组 | curriculum; mixed group | The arrangement of tasks by difficulty; a group containing both successes and failures; Section 18.2 |
+| 熵奖励 | entropy bonus | Section 18.3 |
+| 推理投入 | reasoning effort | Section 16.8 |
+| 思维链 | chain of thought | The reasoning text written before the final answer; Chapter 18 |
+| 上下文压缩 | context compaction | Summarizing the history when the context is nearly full and continuing from the summary; Section 19.8.5 |
+| 外部记忆 | external memory | A text of fixed size that is rewritten after each chunk when long material is read in chunks; Section 19.8.6 |
+| 自博弈 | self-play | One set of parameters plays both sides of a game; Section 19.8.4 |
+| 编排器；子智能体 | orchestrator; subagent | Section 19.9 |
+| 并行思考 | parallel thinking | Writing several lines of thought at the same time within one response and then merging them into a summary; Section 19.9.2 |
+| 提示注入 | prompt injection | Instructions to the agent hidden in web pages, emails, or other tool results; Section 19.9.4 |
+| 采样器；学习器 | sampler; learner | The two parts of a training system that generate data and update parameters; Chapter 20 |
+| 陈旧度 | staleness | How many more updates the learner has made, when the data are used, than the policy that wrote them; Section 20.12.3 |
+| 路由；路由重放 | route; routing replay | Section 20.10 |
+| 有效样本量 | effective sample size | Section 20.11 |
+| 蒸馏；教师；学生 | distillation; teacher; student | Chapter 21 |
+| 锐化；发现 | sharpening; discovery | A solution the model could already write now and then becomes common; a solution it could hardly ever write becomes available; Section 21.8.1 |
+| 偏好博弈；均衡策略 | preference game; equilibrium policy | A game in which two policies compare win rates, and a policy that does not lose to any opponent; Appendix F.3 |
+| 对照实验 | control experiment | An experiment that changes or removes one factor to find where a result comes from; Section 23.2.4 |
+| 留出数据 | held-out data | Data kept out of training and used only for checking; Chapter 23 |
+| 线性收敛 | linear convergence | Every step reduces the error at least by a fixed factor smaller than 1; Section 23.6.6 |
+
+[English contents](#contents) · [Training mechanisms and a guide to reading implementations](#algorithms)
 
 ---
 
@@ -8278,6 +11852,9 @@ This appendix helps you find the chapter that covers each method and relate an i
 | Bradley–Terry reward model | Pairwise response preferences | Logistic likelihood of reward differences | Additive reward ambiguity and distribution shift | [12](#chapter-12) |
 | KL-regularized policy optimization | Scalar reward | Expected reward minus KL | Reference support and relative reward/KL scales | [12](#chapter-12) |
 | Soft Bellman equations | Step rewards | Reference-weighted log-sum-exp | Sufficient state, termination, and discounting | [12](#chapter-12) |
+| RLHF with a safety constraint (Safe RLHF) | Separate comparisons of helpfulness and harm, plus labels of harmful responses | Reward $`R-\lambda C`$; $`\lambda`$ rises when the average harm exceeds the limit and falls when there is room | The constraint is on average harm, so single responses may still cross the line; labels are needed to fix the zero point of the cost | [12.9.1](#chapter-12) |
+| Conservative rewards | Scores from several reward models | Subtract the disagreement among the models from the average score, or take the lowest score | Finds only errors that differ between models; shared biases, such as a preference for length, must be measured separately; good but rare responses are also marked down | [12.10.2](#chapter-12) |
+| Combining policies | One reward for each kind of preference | Normalized weighted geometric mean of the individual optimal policies, so new weights need no retraining | All rewards share one reference policy and one $`\beta`$; combining token by token and interpolating parameters (Rewarded soups) are both approximations | [12.11](#chapter-12) |
 | GAE | Rewards and value predictions | Weighted sum of TD residuals | Bootstrap error, $`\lambda`$, and termination | [13](#chapter-13) |
 | TRPO | Advantages | Surrogate optimization within a trust region | KL direction and approximate constraints | [13](#chapter-13) |
 | PPO | Advantages | Sign-sensitive clipped local ratio | Old-state distribution; clipping provides no hard KL guarantee | [13](#chapter-13) |
@@ -8287,6 +11864,8 @@ This appendix helps you find the chapter that covers each method and relate an i
 | REINFORCE | Scalar returns | Score function multiplied by return | Variance and complete response probability | [11](#chapter-11), [15](#chapter-15) |
 | RLOO | Several returns for the same input | Leave-one-out baseline | Conditional independence, group size, and sampling snapshot | [15](#chapter-15) |
 | GRPO | Group returns | Standardized group coefficients and clipping | Difficulty/length weighting, constant-reward groups, and KL | [15](#chapter-15) |
+| GDPO | Several rewards for the same group of responses | Standardize each reward within the group, then add with weights | The effective weight of each reward varies between groups, so the objective is no longer a fixed weighted sum | [15.5.3](#chapter-15) |
+| Paired comparisons within a group | Wins and losses among the responses of one group | Use the win rate within the group as the reward and subtract the group mean | Improves the win rate against the frozen current policy; the group mean is always $`1/2`$ and shows no progress; with cyclic preferences, the updates may circle around the equilibrium | [15.4.3](#chapter-15) |
 | Normalization analysis (Dr. GRPO example) | Group returns | Removal of length and group-standard-deviation normalization | Self-inclusive mean scaling and clipping remain relevant | [16](#chapter-16) |
 | DAPO | Correctness and length feedback | Asymmetric clipping and token aggregation | Dynamic sampling, long responses, and collection cost | [16](#chapter-16) |
 | GSPO | Group returns | Response-level geometric ratio and clipping | The geometric ratio is not exact trajectory importance sampling | [16](#chapter-16) |
@@ -8296,19 +11875,30 @@ This appendix helps you find the chapter that covers each method and relate an i
 | RLVR | Rule-based or execution-based verification | Verifiable task reward | False positives and exploitable verifiers | [17](#chapter-17) |
 | Monitor penalties and independent audits | A monitor's judgment of reward hacking | Subtract a penalty from the reward, or use the monitor only to find problems and repair the verifier | Monitors miss cases; putting one in the reward may teach the policy to evade it | [18.4](#chapter-18) |
 | Process rewards / reward shaping | Step feedback or a potential function | Stepwise return modification | Policy invariance requires conditions, including terminal potentials | [17](#chapter-17) |
+| Implicit process rewards (PRIME) | Response-level right-or-wrong labels | The reward model is the log probability ratio of two language models, which splits into a process reward for each token | It is not zero when the response ends, so adding it to the reward changes the objective; the reward model must be updated along with the policy | [17.4.1](#chapter-17) |
 | Best-of-N / MCTS / PUCT | Candidate or process scores | Inference-time search and selection | Search with a fixed model does not update its parameters | [17](#chapter-17), [21](#chapter-21) |
 | Multi-turn policy training | Environment rewards and costs | Trajectory returns and turn-level advantages | Partial observation, tool masks, and compressed histories | [19](#chapter-19) |
+| GiGPO | Returns of several trajectories for one task | Group the moments that share a state, and add the step-level coefficient to the whole-return coefficient | States must recur and be recognizable; a state reached once gives no step-level signal | [19.6.1](#chapter-19) |
+| Self-play (SPIRAL) | Who wins the game | One set of parameters plays both sides; each action is multiplied by the score of its own side, with a separate baseline for each role | The two scores always add up to zero, so progress must be measured with fixed opponents or held-out tasks; responding only to the latest opponent can go in circles | [19.8.4](#chapter-19) |
+| CompactionRL | Task outcome and value predictions | Treat summaries as actions and use PPO with a value model, carrying advantages back across compaction boundaries | Whether the value model can read compacted contexts; the cross-segment advantage is approximate | [13.9.4](#chapter-13), [19.8.5](#chapter-19) |
+| External memory (MemAgent) | Whether the final answer is right | Rewrite the memory after each chunk; each rewrite is an action and shares the trajectory advantage with the final answer | What is missed or recorded wrongly early on cannot be recovered later; the more chunks there are, the weaker the signal for remembering at the first chance | [19.8.6](#chapter-19) |
 | Trajectory importance sampling | Behavior and target probabilities | Exact change of measure over trajectories | Support coverage and potentially large variance | [20](#chapter-20) |
+| Mixing in expert trajectories (LUFFY) | Group returns, with one response from an expert | Use the mean reward of the whole group as the baseline, and weight expert tokens by shaped probabilities | An expert trajectory is not a sample from the current policy, so the update contains imitation | [20.5.1](#chapter-20) |
+| Replaying old successful trajectories (RLEP) | Group returns, with several responses that were answered correctly in the past | Compute the group mean over new and old responses together, and treat the replayed ones as on-policy samples | Without importance weights this imitates the old policy, and the bias grows as the current policy moves away from it | [20.5.1](#chapter-20) |
 | V-trace (optional) | Off-policy TD residuals | Multi-step value target with truncated ratios | Truncation-dependent fixed point and coverage | [20](#chapter-20) |
 | MoE routing replay | Expert choices recorded during sampling | Compute ratios and gradients under the given routes | Which engine's routes are replayed; the objective is a surrogate conditioned on the routes | [20.10](#chapter-20) |
 | Filtered SFT (STaR / ReST-EM analysis) | Acceptance or filtering feedback | Generate, filter, and fit a likelihood objective | Task acceptance rates, support, and approximate EM | [21](#chapter-21) |
+| Best-of-N distillation (BOND) | Reward-model scores of several candidates | Bring the distribution of a single sample close to that of the best of $`N`$ | Uses only the ranking of rewards, not their gaps; a larger $`N`$ more easily selects responses that the reward model overrates | [21.2.3](#chapter-21) |
 | Sequence distillation / GKD | Teacher responses or distributions | Likelihood or distribution matching | Teacher/student prefixes and sampling-gradient conventions | [21](#chapter-21) |
-| Generative and rubric feedback | Criteria, observed evidence and AI comparisons | Convert judged outcomes into scalar scores or preferences | Judge competence, aggregation and independent verification | [12](#chapter-12), [17](#chapter-17) |
+| Generative feedback and rubric rewards | Criteria, observed evidence and AI comparisons | Convert judged outcomes into scalar scores or preferences; itemized judgments can be averaged with weights or combined with a veto | Judge competence, aggregation and independent verification; aspects the rubric does not ask about may get worse | [12.7](#chapter-12), [17.3.5](#chapter-17) |
 | Kimi's KL-derived update | Group-centered rewards and a changing reference | Regress a log-policy ratio toward a relative reward target | Partition-function approximation and local surrogate | [16.7](#chapter-16) |
+| Kimi K2.5's token-level update | Group-centered rewards | Clipped token ratio times the reward, minus the squared log ratio | Once a ratio leaves the interval, only the squared term remains and pulls it back, whatever the sign of the advantage | [16.7.2](#chapter-16) |
 | Adjustable reasoning effort | Task reward and response length | A reward that depends on the effort level in the prompt: a token price, a target length, or a relative length | How to set the price or limit; in a group that fails entirely, a subtracted penalty favors shorter wrong answers | [16.8](#chapter-16) |
-| PARL (representative case) | Task outcome and orchestration feedback | Update the orchestrator with frozen workers | Delegation incentives and critical-path costs | [19](#chapter-19) |
+| PARL (representative case) | Task outcome and orchestration feedback | Freeze the subagents and update the orchestrator | Delegation incentives and critical-path costs | [19](#chapter-19) |
 | Multi-teacher on-policy distillation | Assigned expert distributions at student prefixes | Full-vocabulary local KL or sampled-token log-ratio feedback | Teacher assignment, state visitation, clipping and freshness | [21](#chapter-21) |
 | On-policy self-distillation | Information available only in training, such as reference solutions or error messages | Probabilities that the same model, given this information, assigns at student prefixes | The student cannot see the information and can learn only a policy averaged over it | [21.4.5](#chapter-21) |
+| Training on several domains | A separate reward for each domain | One domain after another, all domains mixed, or separate training followed by distillation | Whether the gradients of the domains conflict. Sequential training depends on the order, mixing on reward scales and sampling proportions, and distillation on how reliable the teachers are at student prefixes | [21.6](#chapter-21) |
+| Nash-MD (optional) | Win rates from paired comparisons | Take a geometric mixture of the current and reference policies as the opponent, and move gradually toward responses with high win rates | Comparison probabilities must be complementary; preferences need not be representable by scores | [Appendix F.3](#preference-variants) |
 
 The sources of each method are given in the references of the corresponding chapter. Methods with the same feedback can still have different objectives and computational costs; compare them through the "Learning signal" and "Main assumptions or choices" columns.
 
@@ -8319,12 +11909,13 @@ The sources of each method are given in the references of the corresponding chap
 The material in the table can be read in three groups.
 
 - **Core**: widely used mechanisms and the background needed to understand them. These are policy gradients, reward models, KL regularization, GAE, and PPO in Chapters 11–13; DPO in Chapter 14; RLOO and GRPO in Chapter 15; verifiable rewards in Chapter 17; exploration and reward hacking in Chapter 18; multi-turn policy training in Chapter 19; importance sampling in Chapter 20; and multi-teacher on-policy distillation in Chapter 21. PPO, DPO, and GRPO have been used in multiple important model families. DeepSeek-V4, Kimi K3, and MiniMax M4 all use multi-teacher on-policy distillation; when reading about it, distinguish full-vocabulary KL from clipped sampled-token implementations.
-- **Representative cases**: specific procedures disclosed for important models, best read after the core material. Examples are GSPO (later Qwen3), CISPO (MiniMax), Soft Adaptive Policy Optimization (Qwen3-VL), and Kimi's update in Chapter 16, and PARL in Chapter 19. DAPO's dynamic sampling and length penalty are also used in MiniMax-M1. Chapter 12 briefly describes Constitutional AI, deliberative alignment, and Gemma 3's reward-model lineage.
+- **Representative cases**: specific procedures disclosed for important models, best read after the core material. Examples are GSPO (later Qwen3), CISPO (MiniMax), Soft Adaptive Policy Optimization (Qwen3-VL), and Kimi's update in Chapter 16, and PARL and CompactionRL (GLM-5.2) in Chapter 19. DAPO's dynamic sampling and length penalty are also used in MiniMax-M1. Chapter 12 briefly describes Constitutional AI, deliberative alignment, and Gemma 3's reward-model lineage.
 - **Optional**: comparisons and classical analyses that deepen understanding. They can be skipped on a first reading and are listed below.
 
 | Optional material | What it teaches | Location |
 |---|---|---|
 | IPO; KTO/ORPO/SimPO | A finite-margin objective; the effect of changing labels, scores, and reference choices | [Appendix F](#preference-variants) |
+| Cyclic preferences and Nash-MD | When no score can represent the preferences, how to look instead for a policy that does not lose to any opponent | [Appendix F.3](#preference-variants) |
 | ReMax / REINFORCE++ | Alternative baselines or normalization | Chapter 15 |
 | Process estimators, potential shaping, tree search | Credit, policy invariance, and inference-time computation | Chapter 17 |
 | Majority-vote rewards and self-proposed problems | Where a signal comes from without reference answers, and when it pushes the policy the wrong way | [Appendix G](#label-free-rewards) |
@@ -8342,7 +11933,7 @@ Many details lie between a formula in a paper and its code. Checking the followi
 3. Mark learned action tokens, tool observations, EOS, padding, and truncation boundaries.
 4. Write the return or advantage estimator, including every stop-gradient operation.
 5. Expand ratios, clipping, KL terms, and denominators. State whether each statistic is per response, per task group, per microbatch, per worker, or global.
-6. Separate the one-update mathematical objective from the data-refresh loop and the approximations introduced by distributed execution.
+6. Separate the one-update mathematical objective from the data-refresh loop and the approximations introduced by distributed execution. Section 20.12 discusses how sampling and training share the machines and how stale the data become as a result.
 7. Evaluate on independent tasks under an explicit compute budget, as described in Chapter 23.
 
 For example, two implementations can use the same clipped token objective while one divides by the token count of each response and the other by that of the whole batch. Both are called GRPO, but their parameters may follow different average update directions. Chapter 16 gives a finite example of this effect; Chapter 20 explains how worker-level reductions can introduce it.
@@ -8386,20 +11977,20 @@ The table lists the original works most worth reading first for each chapter. "O
 | Chapter | Topics | Main sources |
 |---|---|---|
 | [11](#chapter-11--references) | Training stages; REINFORCE | The training pipelines of Llama 3, InstructGPT, and DeepSeek-R1; Williams's original REINFORCE paper. The probability tree and the maximum-likelihood counterexample are our own. |
-| [12](#chapter-12--references) | Pairwise preferences, KL regularization, AI feedback and rubrics, reward reliability | The Bradley–Terry model and regularized MDP theory supply the mathematics. For feedback used in practice, see InstructGPT, Constitutional AI, deliberative alignment, Gemini 2.5, and Gemma 3; further studies cover reward overoptimization and judge bias. |
-| [13](#chapter-13--references) | GAE, trust regions, PPO, RLHF, and value models for long responses | The original GAE, TRPO, and PPO papers, together with InstructGPT. VC-PPO, VAPO, and VinePPO study why value models struggle with long reasoning and what to do about it. |
-| [14](#chapter-14--references) | DPO and iterative preference collection | The original DPO paper; the filtering, formatting masks, and chosen-response likelihood term in the Llama 3 report. |
-| [15](#chapter-15--references) | Baselines, leave-one-out estimation, group standardization | Early papers on policy gradients and baselines; the DeepSeekMath, DeepSeek-R1, Qwen2.5, Qwen3, and Command A reports. ReMax and REINFORCE++ serve as optional comparisons. |
-| [16](#chapter-16--references) | Normalization, clipping, updates for long responses, and adjustable reasoning effort | GSPO and SAPO from Qwen, CISPO from MiniMax, DAPO, and the Kimi technical reports; Dr. GRPO analyzes normalization bias. For adjustable reasoning effort, see the L1 and e1 papers and the gpt-oss, Qwen3, and DeepSeek-V4 reports. |
-| [17](#chapter-17--references) | Verifiers, process supervision, search | Rule-based rewards: DeepSeek-R1 and Qwen3. Generative verification: DeepSeekMath-V2 and DeepSeek-V4. The optional parts rely on Let's Verify Step by Step, Math-Shepherd, reward-shaping theory, and AlphaGo Zero. |
-| [18](#chapter-18--references) | Exploration and curricula, entropy, reward hacking | Task selection and construction: Qwen3, Seed1.5-Thinking, and DeepSeek-V3.2. Entropy: Cui et al. and ProRL. Reward hacking and monitoring: experimental reports from OpenAI and Anthropic. |
-| [19](#chapter-19--references) | Partial observability, temporal abstraction, tool agents | Foundational papers on POMDPs and semi-Markov decision processes; environment and training reports for Kimi K2, Kimi K2.5, and MiniMax. The query-cost and critical-path examples are our own. |
-| [20](#chapter-20--references) | V-trace, sampling transformations, asynchronous collection, MoE routing | The IMPALA paper for V-trace; the Kimi K3 and MiniMax Forge reports for partial rollouts, queues, and recorded probabilities; the Qwen team's stability analysis and the R3 paper for MoE routing replay. |
-| [21](#chapter-21--references) | Filtered training, distillation, connections between stages | DeepSeek-R1 is the full pipeline example; DeepSeek-V4, Kimi K3, and MiniMax M4 combine specialist models by on-policy distillation. The OPSD, SDPO, and RLSD papers study self-distillation. The classical KD and GKD papers supply the foundations of distillation. |
+| [12](#chapter-12--references) | Pairwise preferences, KL regularization, AI feedback and rubrics, reward reliability, safety and honesty, preferences of different people | The Bradley–Terry model and regularized MDP theory supply the mathematics. For feedback used in practice, see InstructGPT, Constitutional AI, deliberative alignment, Gemini 2.5, and Gemma 3; further studies cover reward overoptimization and judge bias. For Section 12.9, see Safe RLHF on the safety constraint and safe-completions, used in GPT-5, on scoring each response separately; TruthRL, the analysis of Kalai et al., and the calibration training of Wu et al. on abstention; and Shapira et al. and OpenAI's account of a GPT-4o update on sycophancy. Coste et al. and WARM reduce reward errors with several reward models, Singhal et al. and ODIN study length bias, and Rewarded soups and P-RLHF address people who want different trade-offs. |
+| [13](#chapter-13--references) | GAE, trust regions, PPO, RLHF, and value models for long responses | The original GAE, TRPO, and PPO papers, together with InstructGPT. VC-PPO, VAPO, and VinePPO study why value models struggle with long reasoning and what to do about it; CompactionRL explains why a value model becomes useful again under context compaction. |
+| [14](#chapter-14--references) | DPO and iterative preference collection | The original DPO paper; the filtering, formatting masks, and preferred-response likelihood term in the Llama 3 report. |
+| [15](#chapter-15--references) | Baselines, leave-one-out estimation, group standardization, several rewards, rewards that depend on the group | Early papers on policy gradients and baselines; the DeepSeekMath, DeepSeek-R1, Qwen2.5, Qwen3, and Command A reports. GDPO normalizes several rewards separately, and Gao et al. derive the expected update when rewards depend on the group. ReMax and REINFORCE++ serve as optional comparisons. |
+| [16](#chapter-16--references) | Normalization, clipping, updates for long responses, and adjustable reasoning effort | GSPO and SAPO from Qwen, CISPO from MiniMax, DAPO, and the Kimi k1.5, K2, and K2.5 reports, the last of which gives a token-level update; Dr. GRPO analyzes normalization bias. For adjustable reasoning effort, see the L1 and e1 papers and the gpt-oss, Qwen3, and DeepSeek-V4 reports. |
+| [17](#chapter-17--references) | Verifiers, process supervision, rubrics, search | Rule-based rewards: DeepSeek-R1 and Qwen3. Generative verification: DeepSeekMath-V2 and DeepSeek-V4. Rubric rewards: Rubrics as Rewards and Kimi K3, with the experiments of Mahmoud et al. on how rubrics are exploited, and MiMo-V2.6 for multiplying test results by rubric scores. Rewards from formal proofs: DeepSeek-Prover-V2. Implicit process rewards: PRIME. The optional parts rely on Let's Verify Step by Step, Math-Shepherd, reward-shaping theory, and AlphaGo Zero, and on Qwen3-VL for problems with images. |
+| [18](#chapter-18--references) | Exploration and curricula, entropy, reward hacking | Task selection and construction: Qwen3, Seed1.5-Thinking, and DeepSeek-V3.2. How entropy changes and what to do about it: Cui et al. and ProRL. Reward hacking and monitoring: experimental reports from OpenAI and Anthropic, including OpenAI's review of chains of thought that were graded by accident, and Anthropic's paper on inoculation prompting with its update of December 2026. Command filtering at run time: Nemotron 3 Ultra. |
+| [19](#chapter-19--references) | Partial observability, temporal abstraction, tool agents, step-level credit, self-play, context compaction and external memory, parallel thinking, prompt injection | Foundational papers on POMDPs and semi-Markov decision processes; environment and training reports for Kimi K2, Kimi K2.5, and MiniMax. Step-level credit: GiGPO, PBSD, and Composer 2.5. Self-play: SPIRAL, with OpenAI Five for the use of past opponents. Context compaction: CompactionRL. External memory: MemAgent. Parallel thinking: Parallel-R1. Real tasks: SWE-Gym and SWE-RL for software engineering, Search-R1 for search, UI-TARS-2 for graphical interfaces, and τ-bench for customer service. Adversarial training against prompt injection: OpenAI's article on Atlas. The query-cost and critical-path examples are our own. |
+| [20](#chapter-20--references) | V-trace, sampling transformations, expert trajectories and replay, asynchronous collection, MoE routing, speculative decoding, layout of training systems | The IMPALA paper for V-trace; LUFFY for mixing in expert trajectories, and RLEP for replaying old successful ones; the Kimi K3 and MiniMax Forge reports for partial rollouts, queues, and recorded probabilities; DeepSeek-V4 for resuming interrupted generation, and Qi et al. on FP16 for numerical differences between training and inference; the Qwen team's stability analysis and the R3 paper for MoE routing replay; the original paper of Leviathan et al. and SPEC-RL for speculative decoding. The comparison of layouts in Section 20.12 draws on the papers or repositories of HybridFlow (verl), OpenRLHF, AReaL, slime, and PipelineRL, and on the GLM-5 and Kimi K3 reports; LoRA Without Regret by Schulman et al. covers low-rank updates. |
+| [21](#chapter-21--references) | Filtered training, distillation, connections between stages, what RL changes in a model, learning after deployment | DeepSeek-R1 is the full pipeline example; DeepSeek-V4, Kimi K3, and MiniMax M4 combine specialist models by on-policy distillation. The OPSD, SDPO, and RLSD papers study self-distillation. The classical KD and GKD papers supply the foundations of distillation. Beirami et al. give the best-of-N distribution and its KL bound, and BOND distills it into a model. On the order in which to train several domains, see the Nemotron-Cascade, MiniMax-M2, GLM-5, and Nemotron 3 Ultra reports. On sharpening versus discovery, see Yue et al., ProRL, and Yuan et al.; on RL versus SFT, Chu et al. and RL's Razor; on random rewards and leaked problems, Shao et al. and Wu et al. For training on real feedback after deployment, see Cursor's article on Composer; for experiments with simulated users and a simulated attacker, OpenClaw-RL and CLaaS. |
 | [22](#chapter-22--references) | Finite-policy experiments, checking estimators | The original DPO, GAE, and IMPALA papers supply the formulas being tested. The experiments and numbers are our own; the code is in the accompanying script. |
-| [23](#chapter-23--references) | Evaluation metrics, budgets, selection bias, scaling | The original pass@k paper, analyses of test-time compute and model-selection bias, InstructGPT's evaluation methods, LLM-judge research, RewardBench 2, and Anthropic's reward-hacking studies; ScaleRL for fitting and extrapolating learning curves. The evaluation examples are our own. |
+| [23](#chapter-23--references) | Evaluation metrics, budgets, selection bias, control experiments, scaling, convergence | The original pass@k paper, analyses of test-time compute and model-selection bias, InstructGPT's evaluation methods, LLM-judge research, RewardBench 2, and Anthropic's reward-hacking studies; Shao et al. and Wu et al. for the random-reward and new-problem controls in Section 23.2.4; ScaleRL for fitting and extrapolating learning curves; two papers by Mei et al. on whether policy gradient converges to the optimum. The evaluation examples are our own. |
 | [Appendix E](#research-extension) | RL objectives derived from ordinary text | The original RPT, Quiet-STaR, and RLP papers. |
-| [Appendix F](#preference-variants) | Other preference objectives | The original IPO, KTO, ORPO, and SimPO papers. |
+| [Appendix F](#preference-variants) | Other preference objectives | The original IPO, KTO, ORPO, and SimPO papers; *Nash Learning from Human Feedback* by Munos et al. for cyclic preferences and Nash-MD. |
 | [Appendix G](#label-free-rewards) | Learning signals without reference answers | The original TTRL and Absolute Zero papers. |
 
 <a id="sources--c3-version-conventions"></a>
@@ -8501,13 +12092,13 @@ python3 LLM-RL-Supplement/scripts/check_recheck_examples.py
 python3 LLM-RL-Supplement/scripts/check_chapter_examples.py
 ```
 
-The first calculates the prefix KL, the bias of value bootstrapping, the derivative of an importance-weighted KL, filtering with finitely many candidates, the gradient on accepted data, the EM lower bound, and the first updates of RL and DPO. The second calculates the performance-difference identity, the effect of $`\beta`$ in DPO, the IPO cross term, the two-sample standardized gradient, reward shaping under truncation, a counterexample in which the baseline is fitted to the same data, V-trace clipping, and distillation after retokenization. The third checks the numbers in Sections 13.9, 16.8, 18.3, 18.4, 20.10, 21.4.5, and 23.6, in Appendix G, and in their exercises.
+The first calculates the prefix KL, the bias of value bootstrapping, the derivative of an importance-weighted KL, filtering with finitely many candidates, the gradient on accepted data, the EM lower bound, and the first updates of RL and DPO. The second calculates the performance-difference identity, the effect of $`\beta`$ in DPO, the IPO cross term, the two-sample standardized gradient, reward shaping under truncation, a counterexample in which the baseline is fitted to the same data, V-trace clipping, and distillation after retokenization. The third runs the scripts in [`scripts/chapter_examples/`](https://github.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/tree/main/LLM-RL-Supplement/scripts/chapter_examples) one by one. They check numbers in the theorems, examples, and exercises of Chapters 12–23 and Appendices F and G; the opening lines of each script state what it covers.
 
 <a id="validation--d4-rebuilding-the-figures-and-the-continuous-edition"></a>
 
 ## D.4 Rebuilding the figures and the continuous edition
 
-One script draws the figures in the text, producing the Chinese and English versions together. It needs Matplotlib and the Noto Sans CJK SC font.
+One script draws the figures in the text. There are 25 sets: 13 are the maps at the beginning of the chapters, and the other 12 accompany derivations and examples. The Chinese and English versions of each set are produced together. It needs Matplotlib and the Noto Sans CJK SC font.
 
 ```bash
 python3 LLM-RL-Supplement/examples/figures/make_figures.py
@@ -8538,9 +12129,9 @@ Records of the writing and checking process are kept in [a fixed version of the 
 
 <a id="research-extension"></a>
 
-<a id="research-extension--appendix-e-optional-research-extension--rl-objectives-derived-from-ordinary-text"></a>
+<a id="research-extension--appendix-e-optional--rl-objectives-derived-from-ordinary-text"></a>
 
-# Appendix E: Optional research extension — RL objectives derived from ordinary text
+# Appendix E: Optional — RL Objectives Derived from Ordinary Text
 
 Nobody scores ordinary text. Can it still be used for reinforcement learning? This appendix answers the question through three studies: RPT, Quiet-STaR, and RLP. We first turn next-token prediction into a task that can be scored, then replace right-or-wrong scoring with predictive improvement, and finally ask whether the parameters inside the reward are differentiated.
 
@@ -8564,7 +12155,7 @@ J_{\mathrm{match}}(\theta)
 \qquad\text{(E.1)}
 ```
 
-The data provide a verifiable label, while the model provides sampled actions. The binary example in Chapter 11 shows that maximizing this match reward differs from fitting the full next-token distribution by cross-entropy.
+The data supply the label, the model samples the actions, and a correct guess earns one point. This differs from fitting the full next-token distribution by cross-entropy, as the binary example in Chapter 11 showed.
 
 <a id="research-extension--e12-rpt-and-prefix-matching-rewards"></a>
 
@@ -8744,7 +12335,7 @@ Equality holds when all thoughts with positive probability assign the same proba
 
 # Appendix F: Optional — Other Preference Objectives
 
-DPO in Chapter 14 rests on several premises: preferences follow the Bradley–Terry model, the data are pairs of responses to the same input, and the score is the log ratio of the complete response relative to a reference policy. Each of these can be replaced. This appendix looks at several replacements. We first derive IPO, which changes the preference target, and then compare KTO, ORPO, and SimPO, which change the feedback type or the response score. The notation $`u_\theta`$ and $`h_\theta`$ follows (14.4) in Chapter 14.
+DPO in Chapter 14 rests on several premises: preferences follow the Bradley–Terry model, the data are pairs of responses to the same input, and the score is the log ratio of the complete response relative to a reference policy. Each of these can be replaced. This appendix looks at several replacements. We first derive IPO, which changes the preference target, and then compare KTO, ORPO, and SimPO, which change the feedback type or the response score. Finally, we consider preferences that form a cycle, for which we look for the equilibrium of a game. The notation $`u_\theta`$ and $`h_\theta`$ follows (14.4) in Chapter 14.
 
 <a id="preference-variants--f1-ipo-a-finite-target-margin"></a>
 
@@ -8815,23 +12406,170 @@ Each of these methods changes one or more premises of DPO. KTO does not require 
 | ORPO | Can supervised learning be combined with a comparison based on normalized response scores? | Meaning of the score and the supervised-token mask |
 | SimPO | Can normalized log probabilities be compared with a target margin, without a reference policy? | Length weighting, score scale and remaining length effects |
 
-Now consider their scores and losses. KTO uses a bounded sigmoid utility rather than DPO's log likelihood, so gradients saturate on extreme samples, and the reference-point estimate and class balance also matter. ORPO fits the chosen response while comparing the odds of two normalized scores. SimPO compares average token log probabilities directly. The original papers give the exact losses [2–4].
+Now consider their scores and losses. KTO uses a bounded sigmoid utility rather than DPO's log likelihood, so gradients saturate on extreme samples, and the reference-point estimate and class balance also matter. ORPO fits the preferred response while comparing the odds of two normalized scores. SimPO compares average token log probabilities directly. The original papers give the exact losses [2–4].
 
 Both ORPO and SimPO use length normalization. What does it change? Define $`\overline\ell(y)=T^{-1}\log\pi_\theta(y\mid x)`$. Its exponential is the geometric mean of the token probabilities. Summed over all responses it generally does not equal 1, so it is not a probability distribution over responses.
 
 As an example, let a three-token response have total log probability $`-3`$ and a two-token response have $`-2.4`$. The total probability ranks the shorter response higher; the averages $`-1`$ and $`-1.2`$ rank the longer one higher. The order is reversed. Changing the response score changes the objective, and the derivation in Section 14.2, which starts from complete-response probabilities, does not carry over directly.
 
-<a id="preference-variants--f3-questions-and-answers"></a>
+<a id="preference-variants--f3-when-preferences-form-a-cycle-finding-the-equilibrium-of-a-game"></a>
 
-## F.3 Questions and answers
+## F.3 When preferences form a cycle: Finding the equilibrium of a game
+
+The previous two sections changed the target, the feedback type, or the response score, but each method still ranks the responses and moves the policy toward the higher ones. Section 12.2 showed that if A beats B, B beats C, and C beats A, no scalar score can represent the preferences. What should we optimize then?
+
+<a id="preference-variants--f31-a-cycle-of-three-responses"></a>
+
+### F.3.1 A cycle of three responses
+
+Three annotators compare three responses that all reach the goal. Response $`y_1`$ gives only the commands `R D STOP`, $`y_2`$ adds one sentence of reasoning, and $`y_3`$ explains every action. The first annotator likes short answers and ranks $`y_1\succ y_2\succ y_3`$. The second wants a reason but finds the full explanation too long, and ranks $`y_2\succ y_3\succ y_1`$. The third wants either the full explanation or nothing but the commands, and ranks $`y_3\succ y_1\succ y_2`$. Each ranking is consistent. If one annotator is chosen at random for each comparison, however, the result is a cycle:
+
+```math
+P(y_1\succ y_2)=P(y_2\succ y_3)=P(y_3\succ y_1)=\frac23.
+```
+
+What happens if we fit a Bradley–Terry model? If the three pairs are compared equally often, the win rates of every response add up to $`2/3+1/3=1`$, which equals the total $`1/2+1/2`$ under equal scores. The maximum-likelihood solution therefore gives all three responses the same score, and the cycle disappears from view. If $`y_1`$ and $`y_2`$ are compared twice as often as the other pairs, the fitted score of $`y_1`$ becomes the highest: it exceeds that of $`y_3`$ by 0.134 and that of $`y_2`$ by 0.268. Optimizing this score favors $`y_1`$, although $`y_1`$ loses to $`y_3`$ with probability $`2/3`$. Which response scores highest depends on which pair was compared most often, and this is clearly not what we want.
+
+<a id="preference-variants--f32-a-different-question-finding-a-policy-that-does-not-lose"></a>
+
+### F.3.2 A different question: Finding a policy that does not lose
+
+Since the responses cannot be ranked, we stop scoring them and compare two policies directly. Let $`\pi`$ and $`\pi'`$ generate one response each. The probability that $`\pi`$ wins is
+
+```math
+P(\pi\succ\pi')=\sum_{y,y'}\pi(y)\pi'(y')P(y\succ y'),\qquad
+P(y\succ y)=\frac12.
+```
+
+Comparison probabilities are complementary, so $`P(\pi\succ\pi')+P(\pi'\succ\pi)=1`$ always holds. We look for a policy that does as well as possible against its worst opponent:
+
+```math
+\pi^*\in\arg\max_\pi\min_{\pi'}P(\pi\succ\pi').
+\qquad\text{(F.5)}
+```
+
+This is a game between two policies, in which whatever one side gains the other side loses. A solution of (F.5) is called a Nash equilibrium policy. Munos et al. use it in place of reward maximization as the objective for learning from human feedback [5].
+
+In the example above, the equilibrium can be computed by hand. Write $`\pi=(\pi_1,\pi_2,\pi_3)`$. If a single response is played against $`\pi`$, the win rate of $`y_1`$ is $`\pi_1/2+2\pi_2/3+\pi_3/3`$. Substituting $`\pi_1=1-\pi_2-\pi_3`$ and doing the same for the other two responses gives
+
+```math
+\begin{aligned}
+P(y_1\succ\pi)&=\frac12+\frac{\pi_2-\pi_3}{6},\\
+P(y_2\succ\pi)&=\frac12+\frac{\pi_3-\pi_1}{6},\\
+P(y_3\succ\pi)&=\frac12+\frac{\pi_1-\pi_2}{6}.
+\end{aligned}
+```
+
+The probability $`P(\pi'\succ\pi)`$ is the average of these three win rates weighted by $`\pi'`$, so the best an opponent can do is to play only the response with the highest win rate. Hence
+
+```math
+\min_{\pi'}P(\pi\succ\pi')
+=\frac12-\frac16\max\lbrace\pi_2-\pi_3,\ \pi_3-\pi_1,\ \pi_1-\pi_2\rbrace.
+```
+
+The three differences add up to zero, so the largest of them is never negative. It equals zero only when all three are zero, that is, when $`\pi=(1/3,1/3,1/3)`$. The equilibrium is therefore the uniform distribution, whose win rate against every opponent is $`1/2`$. By comparison, a policy that always gives $`y_1`$ has a win rate of only $`1/3`$ against $`y_3`$.
+
+Is the win rate at equilibrium always $`1/2`$? For a finite response set, it is. A policy wins against itself with probability exactly $`1/2`$, so the maximum in (F.5) is at most $`1/2`$. By the minimax theorem, the win rates that the two sides can guarantee add up to 1, and the two sides are in the same position, so the value is exactly $`1/2`$. If some response has a win rate of at least $`1/2`$ against every other response, always giving that response is an equilibrium. So when there is no cycle, the new objective still selects the response that beats all the others.
+
+<a id="preference-variants--f33-adding-kl-regularization"></a>
+
+### F.3.3 Adding KL regularization
+
+An actual policy should not move too far from the reference policy. As in Chapter 12, we let each side pay for its deviation from the reference:
+
+```math
+P_\beta(\pi\succ\pi')=P(\pi\succ\pi')
+-\beta D_{\mathrm{KL}}(\pi\|\pi_{\mathrm{ref}})
++\beta D_{\mathrm{KL}}(\pi'\|\pi_{\mathrm{ref}}),
+\qquad\beta>0.
+\qquad\text{(F.6)}
+```
+
+If we exchange the two sides and add, all the KL terms cancel, so $`P_\beta(\pi\succ\pi')+P_\beta(\pi'\succ\pi)=1`$ still holds. For a fixed opponent $`\pi'`$, maximizing over $`\pi`$ is the same problem as (F.2), with $`\mu`$ replaced by $`\pi'`$ and $`\tau_{\mathrm{IPO}}`$ replaced by $`\beta`$. By Theorem 12.1, the best response to the opponent starts from $`\pi_{\mathrm{ref}}`$ and reweights it by $`\exp(g_{\pi'}(y)/\beta)`$. At equilibrium, each side is the best response to the other, so
+
+```math
+\pi^*(y)=\frac{\pi_{\mathrm{ref}}(y)\exp\bigl(g_{\pi^*}(y)/\beta\bigr)}
+{\sum_{z}\pi_{\mathrm{ref}}(z)\exp\bigl(g_{\pi^*}(z)/\beta\bigr)},
+\qquad
+g_{\pi}(y)=\sum_{y'}\pi(y')P(y\succ y').
+\qquad\text{(F.7)}
+```
+
+Here $`g_\pi(y)`$ is the win rate of response $`y`$ against policy $`\pi`$. The only difference from IPO is the opponent: IPO uses a fixed $`\mu`$, while here the opponent is the policy itself. Because $`\pi^*`$ also appears on the right-hand side, (F.7) is a fixed-point equation and has no closed-form solution in general.
+
+**Theorem F.1 (Equilibrium of the regularized preference game).** Suppose that the response set is finite, $`\pi_{\mathrm{ref}}`$ is strictly positive, $`\beta>0`$, and the comparison probabilities are complementary. Then (F.7) has a unique solution $`\pi^*`$, and for every policy $`\pi'`$,
+
+```math
+P_\beta(\pi^*\succ\pi')=\frac12+\beta D_{\mathrm{KL}}(\pi'\|\pi^*).
+\qquad\text{(F.8)}
+```
+
+Therefore, the regularized win rate of $`\pi^*`$ is at least $`1/2`$ against every opponent, and $`\pi^*`$ is the equilibrium of the regularized game.
+
+---
+
+**Optional: Proof of Theorem F.1**
+
+The right-hand side of (F.7) maps the probability simplex continuously into itself, so at least one solution exists by Brouwer's fixed-point theorem. Take a solution $`\pi^*`$ and fix it as the opponent. It is the best response to itself. By the identity in the proof of Theorem 12.1, any policy $`\pi'`$ falls short of the best response by exactly one KL divergence:
+
+```math
+P_\beta(\pi'\succ\pi^*)=P_\beta(\pi^*\succ\pi^*)
+-\beta D_{\mathrm{KL}}(\pi'\|\pi^*)
+=\frac12-\beta D_{\mathrm{KL}}(\pi'\|\pi^*).
+```
+
+Using $`P_\beta(\pi^*\succ\pi')=1-P_\beta(\pi'\succ\pi^*)`$, we obtain (F.8). If (F.7) has two solutions $`p`$ and $`q`$, applying (F.8) to each and adding gives
+
+```math
+1=P_\beta(p\succ q)+P_\beta(q\succ p)
+=1+\beta D_{\mathrm{KL}}(q\|p)+\beta D_{\mathrm{KL}}(p\|q).
+```
+
+The two KL divergences are nonnegative and add up to zero, so $`p=q`$.
+
+---
+
+Return to the example with three responses. If the reference is uniform, substitute $`\pi^*=(1/3,1/3,1/3)`$: every response has a win rate of $`1/2`$, so (F.7) holds for every $`\beta`$ and the equilibrium remains uniform. If $`\pi_{\mathrm{ref}}=(0.5,0.25,0.25)`$, solving (F.7) numerically gives
+
+| $`\beta`$ | $`\pi^*(y_1)`$ | $`\pi^*(y_2)`$ | $`\pi^*(y_3)`$ |
+|---:|---:|---:|---:|
+| 1 | 0.498 | 0.240 | 0.261 |
+| 0.2 | 0.469 | 0.221 | 0.310 |
+| 0.05 | 0.367 | 0.263 | 0.369 |
+| 0.01 | 0.335 | 0.319 | 0.346 |
+
+With $`\beta=1`$ the equilibrium stays close to the reference, but $`y_3`$ is already above $`y_2`$: the reference favors $`y_1`$, and $`y_3`$ is the response that beats $`y_1`$. As $`\beta`$ decreases, the reference has less influence and the equilibrium approaches the uniform distribution. With Bradley–Terry rewards that give the three responses equal scores, the optimal policy would stay at the reference for every $`\beta`$.
+
+How do we find the equilibrium? The most direct idea is to respond repeatedly: treat the current policy as the opponent, compute the best response to it, and use that response as the next opponent. For small $`\beta`$ this does not converge. With $`\beta=0.05`$ and starting from $`\pi_{\mathrm{ref}}`$, the most probable response is first $`y_3`$, then $`y_2`$, then $`y_1`$, and then $`y_3`$ again. The iteration keeps circling, and after a few steps one response holds about nine tenths of the probability each time. The policy has to change slowly and to be pulled back toward the reference as it moves. In each step, the Nash-MD method of Munos et al. first forms a geometric mixture of the current policy and the reference, and then takes a small step toward the responses with higher win rates [5]:
+
+```math
+\bar\pi_t(y)\propto\pi_t(y)^{1-\eta_t\beta}\,\pi_{\mathrm{ref}}(y)^{\eta_t\beta},
+\qquad
+\pi_{t+1}(y)\propto\bar\pi_t(y)\exp\bigl(\eta_t g_{\bar\pi_t}(y)\bigr).
+\qquad\text{(F.9)}
+```
+
+With $`\eta_t=2/(\beta(t+2))`$ for $`t=0,1,\ldots`$, they prove that $`D_{\mathrm{KL}}(\pi^*\|\pi_t)`$ decreases to zero at the rate $`1/t`$ [5]. In the example with $`\beta=0.05`$, one thousand steps give $`(0.367,0.263,0.370)`$, which differs from the equilibrium in the table by at most 0.001.
+
+For a language model, the responses cannot be enumerated. Instead, the current policy and the mixture policy each write a response, a pairwise preference model gives the win rate, and the win rate minus $`1/2`$, less the KL penalty, serves as the reward in a policy gradient. Munos et al. compared such methods on the TL;DR summarization task with T5X-L policies, using PaLM 2 Large as the judge. The opponent was a geometric mixture of the current policy and the reference policy. When the exponent of the reference was between 0.125 and 0.375, the results were better than playing directly against oneself and better than always playing against the reference [5].
+
+The paired comparisons within a group in Section 15.4.3 belong to the same game. With the win rate within the group as the reward, RLOO improves the win rate against the frozen current policy. Without a KL penalty, the update is zero at the equilibrium but may circle around it; Exercise 15.7 finds where the updates stop once the penalty is added.
+
+<a id="preference-variants--f4-questions-and-answers"></a>
+
+## F.4 Questions and answers
 
 **Q: Does deleting DPO's reference term give SimPO?**
 
 Not by itself. SimPO also replaces the sum of log probabilities with an average and adds a target margin. Both choices must be specified separately.
 
-<a id="preference-variants--f4-exercises-and-solutions"></a>
+**Q: If the preferences follow the Bradley–Terry model, does the equilibrium agree with learning a reward model and then optimizing it?**
 
-## F.4 Exercises and solutions
+Without regularization, yes: both give only the response with the highest score. With KL regularization they generally differ. A reward model reweights by Bradley–Terry scores, whose differences can be arbitrarily large. The equilibrium reweights by win rates, which always lie between 0 and 1 and change with the opponent, that is, with the policy itself.
+
+<a id="preference-variants--f5-exercises-and-solutions"></a>
+
+## F.5 Exercises and solutions
 
 <a id="preference-variants--exercise-f1-a-finite-margin"></a>
 
@@ -8841,6 +12579,14 @@ Two responses have reference probability $`1/2`$ each. Let $`\tau_{\mathrm{IPO}}
 
 **Solution.** The optimal margin is $`h=1/2`$, giving $`\pi_w/\pi_l=e^{1/2}`$ and $`\pi_w=\sigma(1/2)\approx0.6225`$.
 
+<a id="preference-variants--exercise-f2-a-cycle-with-unequal-win-rates"></a>
+
+### Exercise F.2: A cycle with unequal win rates
+
+Let $`P(y_1\succ y_2)=0.9`$, $`P(y_2\succ y_3)=0.6`$, and $`P(y_3\succ y_1)=0.6`$, without KL regularization. Find the equilibrium policy. Which response has the largest probability?
+
+**Solution.** Set the win rate of each response against $`\pi`$ to $`1/2`$: $`0.4\pi_2-0.1\pi_3=0`$, $`-0.4\pi_1+0.1\pi_3=0`$, and $`0.1\pi_1-0.1\pi_2=0`$. Then $`\pi_1=\pi_2`$ and $`\pi_3=4\pi_1`$, and normalization gives $`\pi=(1/6,1/6,2/3)`$. Every opponent now has a win rate of $`1/2`$, so this is an equilibrium. The largest probability goes to $`y_3`$, although the most decisive win is that of $`y_1`$ over $`y_2`$. The reason is that only $`y_2`$ beats $`y_3`$, and an opponent who gives $`y_2`$ often is beaten by $`y_1`$ with a win rate of $`0.9`$. As long as $`y_1`$ is given occasionally to guard against this move, $`y_3`$ can be given often.
+
 <a id="preference-variants--references"></a>
 
 ## References
@@ -8849,6 +12595,7 @@ Two responses have reference probability $`1/2`$ each. Let $`\tau_{\mathrm{IPO}}
 2. Ethayarajh et al. *KTO: Model Alignment as Prospect Theoretic Optimization*. ICML 2024; checked version: arXiv v3, 3 September 2024. Section 4.1, equation (8), and “KL Estimate”: unpaired feedback, the detached reference point, and its biased batch approximation. [Paper](https://arxiv.org/html/2402.01306v3).
 3. Hong et al. *ORPO: Monolithic Preference Optimization without Reference Model*. EMNLP 2024. Combined likelihood and preference objectives. [Proceedings](https://aclanthology.org/2024.emnlp-main.626/) · [Checked arXiv v2](https://arxiv.org/html/2403.07691v2).
 4. Meng et al. *SimPO: Simple Preference Optimization with a Reference-Free Reward*. NeurIPS 2024. Length-normalized scoring and a target margin. [Proceedings](https://proceedings.neurips.cc/paper_files/paper/2024/hash/e099c1c9699814af0be873a175361713-Abstract.html) · [Checked arXiv v2](https://arxiv.org/html/2405.14734v2).
+5. Munos et al. *Nash Learning from Human Feedback*. ICML 2024, PMLR 235; checked version: arXiv v4, 11 June 2024. Sections 3, 4, and 6: the equilibrium of the preference game, KL regularization, and the convergence of Nash-MD. Sections 7–8: the policy-gradient version and the summarization experiments. [Proceedings](https://proceedings.mlr.press/v235/munos24a.html) · [Checked arXiv v4](https://arxiv.org/html/2312.00886v4).
 
 ---
 

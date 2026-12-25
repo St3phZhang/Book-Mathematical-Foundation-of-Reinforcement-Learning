@@ -1,4 +1,4 @@
-"""第 20 章：算例 20.1–20.3，20.5.1、20.9.2、20.10、20.11 节的数字，定理 20.1、20.2，习题 20.6–20.9。只用标准库。"""
+"""第 20 章：算例 20.1–20.5，20.5.1、20.9.2、20.10–20.12 节的数字，定理 20.1、20.2，习题 20.6–20.11。只用标准库。"""
 import itertools
 import json
 import math
@@ -199,8 +199,164 @@ def check_speculative(out):
         out[f"spec_{args[0]}_{'residual' if args[1] else 'policy'}"] = got
 
 
+def check_replay(out):
+    """20.5.1 回放成功轨迹与习题 20.11：J 的梯度用数值微分，不用文中的式子。"""
+    R = (1, 1, 0)
+
+    def true_grad(p, h=1e-5):
+        z = [math.log(x) for x in p]
+        J = lambda v: sum(a * r for a, r in zip(softmax(v), R))
+        return [(J([x + h * (i == j) for i, x in enumerate(z)]) - J([x - h * (i == j) for i, x in enumerate(z)])) / (2 * h)
+                for j in range(3)]
+
+    def replay(p, old, b):
+        q = [o * r for o, r in zip(old, R)]
+        q = [x / sum(q) for x in q]
+        w = [a / x if x else 0.0 for a, x in zip(p, q)]
+        plain = grad_logits(p, [x * (r - b) for x, r in zip(q, R)])
+        weighted = grad_logits(p, [x * v * (r - b) for x, v, r in zip(q, w, R)])
+        return q, w, plain, weighted
+
+    def same(xs, ys, tol, msg):
+        for x, y in zip(xs, ys):
+            close(x, y, tol, msg)
+
+    p = (0.1, 0.6, 0.3)
+    g = true_grad(p)
+    q, w, plain, weighted = replay(p, (0.4, 0.3, 0.3), 0.0)
+    same(q, (4 / 7, 3 / 7, 0), 1e-12, "回放分布")
+    same(g, (0.03, 0.18, -0.21), 1e-8, "真正的梯度")
+    same(plain, (0.471, -0.171, -0.3), 5e-4, "不加权的方向")
+    same(w[:2], (0.175, 1.4), 1e-12, "回放权重")
+    same(weighted, g, 1e-8, "加权后恢复")
+    _, _, plain, _ = replay(p, p, 0.0)
+    same(plain, [x / 0.7 for x in g], 1e-8, "旧策略等于当前策略时方向相同")
+    p = (0.2, 0.3, 0.5)
+    g = true_grad(p)
+    q, w, plain, weighted = replay(p, (0.1, 0.5, 0.4), 0.5)
+    same(g, (0.1, 0.15, -0.25), 1e-8, "习题 20.11 梯度")
+    same(q, (1 / 6, 5 / 6, 0), 1e-12, "习题 20.11 回放分布")
+    same(plain, (-0.017, 0.267, -0.25), 5e-4, "习题 20.11 不加权")
+    same(w[:2], (1.2, 0.36), 1e-12, "习题 20.11 权重")
+    same(weighted, (0.05, 0.075, -0.125), 1e-12, "习题 20.11 加权")
+    out.update(replay_plain=plain, replay_weighted=weighted)
+
+
+def check_layout(out):
+    """20.12：分离布局按事件逐份模拟；陈旧度逐时刻数版本；互信息枚举。"""
+    G, F, N = 20, 16, 4
+
+    def colocated(tasks, n, F, s):  # 最后一份不能拆，其余可以拆
+        whole, rest = max(tasks), sum(tasks) - max(tasks)
+        lo, hi = whole, whole + rest
+        for _ in range(100):  # 二分：n 台机器在 t 分钟内能否写完
+            t = (lo + hi) / 2
+            lo, hi = (lo, t) if (n - 1) * t + (t - whole) >= rest else (t, hi)
+        return hi + F / n + s
+
+    def separated(tasks, ns, nt, F, rounds=4000):
+        free, ready, t = [0.0] * ns, [], 0.0
+        for k in range(rounds * len(tasks)):
+            i = min(range(ns), key=lambda j: free[j])
+            free[i] += tasks[k % len(tasks)]
+            ready.append(free[i])
+        done = []
+        for r in range(rounds):  # 按提交次序成批使用
+            t = max(t, max(ready[r * len(tasks):(r + 1) * len(tasks)])) + F / nt
+            done.append(t)
+        half = rounds // 2
+        return (done[-1] - done[half - 1]) / (rounds - half)
+
+    use = lambda T, n=N, g=G, f=F: (g + f) / (n * T)
+    tasks = [4, 4, 4, 8]
+    T = {"co": colocated(tasks, 4, F, 1), "co8": colocated(tasks, 8, F, 1), "partial": G / N + F / N + 1,
+         "turns": max(G / 2, 8) + F / 2, "sep22": separated(tasks, 2, 2, F), "sep31": separated(tasks, 3, 1, F)}
+    for k, want in (("co", 13), ("co8", 11), ("partial", 10), ("turns", 18), ("sep22", 10), ("sep31", 16)):
+        close(T[k], want, 1e-2, f"算例 20.4 {k}")
+    for k, n, want in (("co", 4, 0.69), ("co8", 8, 0.41), ("partial", 4, 0.90), ("turns", 4, 0.50),
+                       ("sep22", 4, 0.90), ("sep31", 4, 0.56)):
+        close(use(T[k], n), want, 5.1e-3, f"算例 20.4 利用率 {k}")
+    close(1 - 0.95 ** 64, 0.96, 5e-3, "64 条里至少一条长回答")
+    clock = 0
+    for finish in (4, 4, 4, 8):  # 一个 CPU 逐份验证，每份一分钟
+        clock = max(clock, finish) + 1
+    assert clock == 9, "验证与采样重叠时只多等一分钟"
+
+    # 式 (20.33)：在 [0, m*u) 上均匀取点，逐个数学习器完成的更新
+    def staleness(m, u, h, n=20000):
+        tot = 0
+        for j in range(n):
+            t, v, now = (j + 0.5) * m * u / n + h, 0, u
+            while now <= t:
+                v, now = v + 1, now + u
+            tot += v
+        return tot / n
+    for m, h, want in ((1, 10, 5), (4, 10, 6.5), (1, 2, 1), (3, 3.7, 1 + 1.85)):
+        close(staleness(m, 2, h), want, 1e-3, "式 (20.33)")
+    close(70e9 * 2 / 10e9, 14, 1e-9, "同步 14 秒")
+    close(355e9 * 2 / 48 / 1e9, 15, 0.3, "slime 折合带宽")
+    close(14 / 134, 0.104, 5e-4, "每次同步的占比")
+    close(14 / 494, 0.028, 5e-4, "四次一同步的占比")
+    close(1.001 ** 1000, 2.7, 0.05, "陈旧一个版本")
+    close(1.001 ** 5000, 148, 0.5, "陈旧五个版本")
+
+    # 式 (20.34)：按限制尽早提交，检查实际陈旧度的最大值
+    for eta in (0, 1, 3):
+        B, version, worst = 4, 0, 0
+        submitted = []  # 每条回答提交时的版本
+        for step in range(50):
+            while len(submitted) // B <= version + eta:  # 下一条的编号 k = len+1
+                submitted.append(version)
+            if version == 3 and eta == 1:
+                assert len(submitted) == 20, "版本 3 时最多提交 20 条"
+            batch = submitted[step * B:(step + 1) * B]
+            worst = max(worst, max(version - x for x in batch))
+            version += 1
+        assert worst == eta, "陈旧度上限恰好取到"
+    close(47.8 / 27.1, 1.76, 5e-3, "AReaL 吞吐，上限 1")
+    close(52.0 / 27.1, 1.92, 5e-3, "AReaL 吞吐，上限 16")
+    for y, live, run in ((15, 90, 30), (60, 180, 120)):
+        assert (60 * (30 + y) / 30, 60 * y / 30) == (live, run), "沙箱数量"
+
+    # 20.12.6：参数量之比与信息量
+    d, r = 4096, 16
+    ratio = (r * d + d * r) / (d * d)
+    assert ratio == 1 / 128
+    close(140 * ratio, 1.1, 0.05, "低秩部分的字节数")
+    close(14 * ratio, 0.11, 5e-3, "低秩部分的同步时间")
+    close(math.log2(3), 1.58, 6e-3, "找出答案所需的信息")
+    H = lambda p: -p * math.log2(p) - (1 - p) * math.log2(1 - p)
+    close(H(1 / 3), 0.92, 5e-3, "一次试答的熵")
+    # 枚举：Z 均匀取三种，两次随机试答，互信息不超过 M 比特，也不超过逐步熵之和
+    for M in (1, 2, 3):
+        joint = {}
+        for z in range(3):
+            for ys in itertools.product(range(3), repeat=M):
+                key = tuple((y, int(y == z)) for y in ys)
+                joint[z, key] = joint.get((z, key), 0) + 3.0 ** -(M + 1)
+        marg = {}
+        for (z, key), p in joint.items():
+            marg[key] = marg.get(key, 0) + p
+        info = sum(p * math.log2(p / (marg[key] / 3)) for (z, key), p in joint.items())
+        assert info <= min(M, math.log2(3)) + 1e-12
+        out[f"info_{M}"] = info
+    close(out["info_1"], H(1 / 3), 1e-12, "一次试答的互信息")
+    assert 10000 * 32 == 320000
+
+    # 习题 20.10
+    T = colocated([10] + [1] * 38, 8, 16, 1)
+    close(T, 13, 1e-6, "习题 20.10 同位")
+    close(64 / 8 / T, 0.615, 5e-4, "习题 20.10 利用率")
+    best = min(range(1, 8), key=lambda n: max(48 / n, 16 / (8 - n)))
+    assert best == 6 and max(48 / 6, 16 / 2) == 8
+    close(staleness(1, 8, 14), 1.75, 1e-3, "习题 20.10 陈旧度")
+    out.update(layout=T, best_split=best)
+
+
 def main() -> dict:
     out = {}
+    check_replay(out)
+    check_layout(out)
     check_trajectory_is(out)
     check_vtrace(out)
     check_expert(out)

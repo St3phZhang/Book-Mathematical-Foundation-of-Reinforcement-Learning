@@ -75,7 +75,7 @@ The first calculates the prefix KL, the bias of value bootstrapping, the derivat
 
 ## D.4 Rebuilding the figures and the continuous edition
 
-One script draws the figures in the text. There are 21 sets: 13 are the maps at the beginning of the chapters, and the other 8 accompany derivations and examples. The Chinese and English versions of each set are produced together. It needs Matplotlib and the Noto Sans CJK SC font.
+One script draws the figures in the text. There are 25 sets: 13 are the maps at the beginning of the chapters, and the other 12 accompany derivations and examples. The Chinese and English versions of each set are produced together. It needs Matplotlib and the Noto Sans CJK SC font.
 
 ```bash
 python3 LLM-RL-Supplement/examples/figures/make_figures.py

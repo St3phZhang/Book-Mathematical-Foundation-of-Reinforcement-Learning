@@ -1,4 +1,5 @@
-"""Checks for Lemma 21.1, Examples 21.3-21.6, Section 21.8 and Exercises 21.3, 21.6-21.8 (standard library only)."""
+"""Checks for Section 21.2.3, Lemma 21.1, Examples 21.2, 21.4-21.8, Sections 21.8-21.9 and Exercises 21.3, 21.6-21.10 (standard library only)."""
+import itertools
 import json
 import math
 
@@ -67,7 +68,7 @@ def check_lemma(out):
 
 
 def check_order(out):
-    """Example 21.4: endpoints of three ways to train two conflicting domains."""
+    """Example 21.5: endpoints of three ways to train two conflicting domains."""
     def train(alpha, wa, wb, steps=20000, rate=1.0):
         for _ in range(steps):
             p = 1 / (1 + math.exp(-alpha))
@@ -82,14 +83,14 @@ def check_order(out):
     merged, _ = minimise(lambda p: (kl(p, (0.95, 0.05)) + kl(p, (0.05, 0.95))) / 2, 2)
     assert abs(merged[0] - 0.5) < 1e-4
     out["order_endpoints"] = ends + [merged[0]]
-    # (21.24) on the same objectives: finite difference against eta * g_A * g_B at p = 1/2.
+    # (21.28) on the same objectives: finite difference against eta * g_A * g_B at p = 1/2.
     eta, ga, gb = 1e-4, 0.25, -0.125
     change = 1 / (1 + math.exp(-eta * gb)) - 0.5
     assert abs(change - eta * ga * gb) < 1e-10
 
 
 def check_sharpening(out):
-    """Example 21.5, (21.27), (21.28) and Exercise 21.7."""
+    """Example 21.6, (21.31), (21.32) and Exercise 21.7."""
     def passk(p, k):  # count attempts on each kind of map
         hit = lambda s: 1 - (1 - s) ** k
         return 0.75 * hit(p) + 0.25 * hit(1 - p)
@@ -101,7 +102,7 @@ def check_sharpening(out):
     assert abs(best[2] - 0.75) < 1e-4 and abs(best[8] - 0.539) < 5e-4
     out["best_p"] = [best[2], best[8]]
 
-    def climb(p0, cells=200000):  # midpoint rule for the integral in (21.28)
+    def climb(p0, cells=200000):  # midpoint rule for the integral in (21.32)
         a0 = LOG(p0 / (1 - p0)); h = -a0 / cells
         total = 0.0
         for i in range(cells):
@@ -121,7 +122,7 @@ def check_sharpening(out):
 
 
 def check_change(out):
-    """Example 21.6: KL from the start at success 0.99, by gradient flow on three objectives."""
+    """Example 21.7: KL from the start at success 0.99, by gradient flow on three objectives."""
     start, reward = (0.5, 0.25, 0.25), (1, 1, 0)
 
     def flow(direction, target, rate):
@@ -155,7 +156,7 @@ def check_change(out):
     late, _ = flow(gradient, 0.99999, 0.2)
     assert late[0] > 0.99 and values[1] < kl0(late, start) < LOG(2)
     accepted = (2 / 3, 1 / 3)
-    for q in ((0.0, 1.0), (0.4, 0.6)):  # (21.29)
+    for q in ((0.0, 1.0), (0.4, 0.6)):  # (21.33)
         left = kl0(q + (0.0,), start)
         assert abs(left - (kl0(q, accepted) - LOG(0.75))) < 1e-12
     first = gradient(start)
@@ -163,7 +164,7 @@ def check_change(out):
 
 
 def check_random_reward(out):
-    """(21.30) by enumeration and (21.31) by differentiating the clipped loss."""
+    """(21.34) by enumeration and (21.35) by differentiating the clipped loss."""
     group = 4
     for scale in (False, True):
         mean = [0.0] * group
@@ -186,6 +187,95 @@ def check_random_reward(out):
     assert 1 / 0.9 < 1.2 and abs(0.02 * 1.2 - 0.024) < 1e-15
 
 
+def best_of(p, reward, n):
+    """Distribution of the best of n draws, by enumerating all groups of n."""
+    out = [0.0] * len(p)
+    for group in itertools.product(range(len(p)), repeat=n):
+        out[max(group, key=lambda i: reward[i])] += math.prod(p[i] for i in group)
+    return out
+
+
+def check_best_of_n(out):
+    """Section 21.2.3, Example 21.2, Theorem 21.1 and Exercise 21.9."""
+    start = (0.5, 0.25, 0.25)
+    bound = lambda n: LOG(n) - (n - 1) / n
+    near = lambda got, want, tol=6e-4: all(abs(a - b) < tol for a, b in zip(got, want))
+    assert near(best_of(start, (0.8, 1, 0), 2), (0.5, 0.4375, 0.0625), 1e-12)
+    four = best_of(start, (0.8, 1, 0), 4)
+    assert near(four, (0.313, 0.684, 0.004)) and best_of(start, (0.1, 1, 0), 4) == four
+
+    def tilt(reward, beta=0.2):
+        w = [p * math.exp(r / beta) for p, r in zip(start, reward)]
+        return [x / sum(w) for x in w]
+    assert near(tilt((0.8, 1, 0)), (0.422, 0.574, 0.004)) and near(tilt((0.1, 1, 0)), (0.022, 0.972, 0.007))
+    assert abs(kl0(four, start) - 0.525) < 6e-4 and abs(bound(4) - 0.636) < 6e-4
+    out["best_of_4"], out["best_of_4_kl"] = four, [kl0(four, start), bound(4)]
+    for p in (start, (0.1, 0.2, 0.3, 0.4), (0.05, 0.6, 0.35)):
+        rank = range(len(p))
+        for n in (2, 3, 5):
+            got = best_of(p, rank, n)
+            assert kl0(got, p) < bound(n)
+            for i in rank:  # the two ends of (21.8)
+                low, high = sum(p[:i]), sum(p[:i + 1])
+                assert n * low ** (n - 1) - 1e-12 <= got[i] / p[i] <= n * high ** (n - 1) + 1e-12
+        twice = best_of(best_of(p, rank, 2), rank, 2)  # two rounds of best of 2 are best of 4
+        assert near(twice, best_of(p, rank, 4), 1e-12)
+    cells = 20000  # many equally likely responses: the bound becomes tight
+    fine = [((i + 1) / cells) ** 4 - (i / cells) ** 4 for i in range(cells)]
+    assert 0 < bound(4) - sum(q * LOG(q * cells) for q in fine) < 1e-3
+    # Ties under a binary reward, broken at random, give (21.2).
+    z, n, kept = 0.75, 3, [0.0] * 3
+    for group in itertools.product(range(3), repeat=n):
+        right = [i for i in group if i < 2]
+        for i in right:
+            kept[i] += math.prod(start[j] for j in group) / len(right)
+    assert abs(sum(kept) - (1 - (1 - z) ** n)) < 1e-12 and abs(kept[0] / sum(kept) - 2 / 3) < 1e-12
+    pair = best_of((0.25,) * 4, (1, 2, 3, 4), 2)
+    assert near(pair, (0.0625, 0.1875, 0.3125, 0.4375), 1e-12) and pair == best_of((0.25,) * 4, (1, 2, 3, 100), 2)
+    out["ex_best_of_2_kl"] = [kl0(pair, (0.25,) * 4), bound(2)]
+    assert near(out["ex_best_of_2_kl"], (0.174, 0.193))
+
+
+def check_online(out):
+    """Section 21.9 and Exercise 21.10."""
+    def positive(p, happy, unhappy):  # share of positive feedback, from expected counts
+        return p * happy / (p * happy + (1 - p) * unhappy)
+    share = [positive(0.8, 0.1, 0.5), positive(0.7, 0.3, 0.5)]
+    assert abs(share[0] - 0.44) < 5e-3 and abs(share[1] - 0.58) < 5e-3
+    odds = [s / (1 - s) for s in share]
+    assert abs(odds[0] - 0.8) < 1e-12 and abs(odds[1] - 1.4) < 1e-12
+    mu, pi, happy = (0.9, 0.1), (0.5, 0.5), (0.6, 0.8)
+    logged = sum(m * h for m, h in zip(mu, happy))
+    weighted = sum(m * (p / m) * h for m, p, h in zip(mu, pi, happy))
+    assert abs(logged - 0.62) < 1e-12 and abs(weighted - 0.7) < 1e-12
+    assert abs(1 / sum(m * (p / m) ** 2 for m, p in zip(mu, pi)) - 0.36) < 1e-12
+    policy, rounds = mu, 0
+    while policy[1] <= policy[0]:  # deploy, keep positive feedback, fit, repeat
+        kept = [m * h for m, h in zip(policy, happy)]
+        policy, rounds = [k / sum(kept) for k in kept], rounds + 1
+        if rounds == 1:
+            assert abs(policy[1] - 0.129) < 5e-4
+    assert rounds == 8
+    out["online_share"], out["online_rounds"] = share, rounds
+
+    def push(p, scored, a=LOG(9)):  # expected REINFORCE update of the logit, by enumeration
+        q = 1 / (1 + math.exp(-a))
+        outcomes = [(q * p, 1, 1 - q), (q * (1 - p), -1, 1 - q)]
+        if scored:
+            outcomes.append((1 - q, -1, -q))
+        return sum(w * r * s for w, r, s in outcomes)
+    out["online_push"] = [push(0.3, False), push(0.3, True)]
+    assert abs(out["online_push"][0] + 0.036) < 1e-12 and abs(out["online_push"][1] - 0.054) < 1e-12
+
+    def error(k, drift=0.02, sd=0.2):  # squared bias of the average plus its variance
+        return (sum(j * drift for j in range(k)) / k) ** 2 + sd ** 2 / k
+    assert min(range(1, 100), key=error) == 6
+    out["online_window"] = [error(k) for k in (1, 6, 20)]
+    assert all(abs(a - b) < 5e-4 for a, b in zip(out["online_window"], (0.040, 0.009, 0.038)))
+    known = sum(m * (p / m) * h for m, p, h in ((0.8, 0.3, 0.5), (0.2, 0.6, 0.9)))
+    assert abs(known - 0.69) < 1e-12
+
+
 def main():
     out = {}
     check_lemma(out)
@@ -193,6 +283,8 @@ def main():
     check_sharpening(out)
     check_change(out)
     check_random_reward(out)
+    check_best_of_n(out)
+    check_online(out)
     teachers = [(0.9, 0.05, 0.05), (0.05, 0.9, 0.05)]
     start = (0.2, 0.2, 0.6)
     forward, floor = minimise(lambda p: sum(kl(q, p) for q in teachers) / 2, 3)

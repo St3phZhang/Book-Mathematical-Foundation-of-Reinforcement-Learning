@@ -1,11 +1,13 @@
-"""Checks for Sections 15.3-15.5 and Exercise 15.6 (standard library only)."""
+"""Checks for Sections 15.3-15.5 and Exercises 15.6-15.7 (standard library only)."""
 from fractions import Fraction as F
 from itertools import product
-from math import prod, sqrt
+from math import exp, log, prod, sqrt
 import json
 
 P = (F(1, 2), F(1, 4), F(1, 4))
 R = (1, 1, 0)
+# WIN[i][j]: probability that response i beats response j in the cycle of Section 15.4.3.
+WIN = ((F(1, 2), F(2, 3), F(1, 3)), (F(1, 3), F(1, 2), F(2, 3)), (F(2, 3), F(1, 3), F(1, 2)))
 
 
 def score(j):
@@ -49,8 +51,87 @@ def close(a, b, tol=6e-4):
     return len(a) == len(b) and all(abs(x - y) < tol for x, y in zip(a, b))
 
 
-def main():
+def group_rewards(kind, draws):
+    """Expected reward of every response in a group, given all responses."""
+    k = len(draws)
+    match = (lambda i, j: WIN[i][j]) if kind == "win" else (lambda i, j: F(int(i == j)))
+    return [sum(match(a, b) for j, b in enumerate(draws) if j != i) / (k - 1) for i, a in enumerate(draws)]
+
+
+def group_expectation(kind, k, p, rule):
+    """Exact average update when rewards depend on the whole group."""
+    total = [F(0)] * 3
+    for draws in product(range(3), repeat=k):
+        weight = prod((p[j] for j in draws), start=F(1))
+        coefficients = rule(group_rewards(kind, draws))
+        for a, j in zip(coefficients, draws):
+            total = [t + weight * a * ((i == j) - p[i]) / k for i, t in enumerate(total)]
+    return total
+
+
+def win_rates(p):
+    return [sum(q * w for q, w in zip(p, row)) for row in WIN]
+
+
+def softmax(z):
+    top = max(z)
+    e = [exp(x - top) for x in z]
+    return [x / sum(e) for x in e]
+
+
+def group_dependent():
+    """Section 15.4.3 and Exercise 15.7."""
     out = {}
+    q = F(1, 4)
+    table = {
+        (2 * q, q, q): ((F(1, 2), F(11, 24), F(13, 24)), (0, F(-1, 96), F(1, 96))),
+        (q, q, 2 * q): ((F(11, 24), F(13, 24), F(1, 2)), (F(-1, 96), F(1, 96), 0)),
+        (q, 2 * q, q): ((F(13, 24), F(1, 2), F(11, 24)), (F(1, 96), 0, F(-1, 96))),
+        (F(1, 3),) * 3: ((F(1, 2),) * 3, (0, 0, 0)),
+    }
+    for p, (rates, gradient) in table.items():
+        assert tuple(win_rates(p)) == rates
+        for k in (2, 3, 4):
+            assert tuple(group_expectation("win", k, p, centered)) == gradient
+            assert tuple(group_expectation("win", k, p, leave_one_out)) == tuple(F(k, k - 1) * g for g in gradient)
+            # Agreement with peers: factor (K-2)/(K-1) on the frozen-policy gradient.
+            mean = sum(x * x for x in p)
+            vote = [x * (x - mean) for x in p]
+            assert group_expectation("vote", k, p, leave_one_out) == [F(k - 2, k - 1) * v for v in vote]
+    for draws in product(range(3), repeat=4):
+        assert sum(group_rewards("win", draws)) == 2
+    out["first_row"] = [float(x) for x in win_rates(P)]
+    assert [F(k - 2, 2 * (k - 1)) for k in (2, 4)] == [0, F(1, 3)]
+
+    # Exact gradient steps with learning rate 1 circle outward.
+    z, leaders = [log(0.5), log(0.25), log(0.25)], []
+    for step in range(8000):
+        p = softmax(z)
+        best = p.index(max(p))
+        if not leaders or leaders[-1][1] != best:
+            leaders.append((step, best))
+        if max(p) > 0.9:
+            break
+        z = [a + x * (g - 0.5) for a, x, g in zip(z, p, win_rates(p))]
+    assert [b for _, b in leaders[:7]] == [0, 2, 1, 0, 2, 1, 0]
+    assert 180 < leaders[6][0] - leaders[3][0] < 230 and 4000 < step < 7999
+    out["steps_until_0.9"] = step
+
+    # Exercise 15.7: K=4 and beta = 0.05 * 4/3 stop at the Appendix F equilibrium for 0.05.
+    ref, k, beta = (0.5, 0.25, 0.25), 4, 0.05 * 4 / 3
+    z = [log(x) for x in ref]
+    for _ in range(20000):
+        p = softmax(z)
+        c = [k / (k - 1) * (g - 0.5) - beta * log(x / r) for g, x, r in zip(win_rates(p), p, ref)]
+        mean = sum(a * x for a, x in zip(c, p))
+        z = [a + x * (b - mean) for a, x, b in zip(z, p, c)]
+    assert close(p, (0.367, 0.263, 0.369))
+    out["regularized_stop"] = p
+    return out
+
+
+def main():
+    out = group_dependent()
     value = sum(p * r for p, r in zip(P, R))
     exact = [p * (r - value) for p, r in zip(P, R)]
     assert exact == [F(1, 8), F(1, 16), F(-3, 16)]

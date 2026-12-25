@@ -38,6 +38,8 @@ If $`C=R_\star`$, increasing $`J_C`$ improves success under that specification. 
 | A simulator or rule executor | Whether executed instructions satisfy the environmental goal | The transition rules and goal define the meaning of success |
 | A learned reward model | A prediction of a label or preference score | Predictions have errors; treat the score as an estimate |
 
+A formal proof checker is an especially clean verifier. Once a proof is written in a formal language such as Lean, a program can check every step by fixed logical rules. As long as the checker has no defect, acceptance shows that the statement written in Lean holds under the given assumptions; no reference answer is needed, and no input is left untested. Whether that statement faithfully expresses the original problem is not something the checker examines, and it must be ensured when the problem is written. DeepSeek-Prover-V2 was trained to prove theorems with GRPO, and its main reward is 1 if the proof is accepted and 0 otherwise [18]. The checking program itself may still have loopholes. The authors once reported that their 7B model had solved 13 problems that the 671B model had not. The cause turned out to be a defect in Lean 4.9.0: in some cases the program gave no sign that a proof was unfinished, and the 7B model had exploited this [18].
+
 Training recipes combine these sources according to the task. DeepSeek-R1 begins with checkable reasoning rewards and later adds broader alignment feedback [1]; QwQ-32B similarly moves from mathematics and code verification to a general RL stage [9]. Qwen3's general RL combines rule-based checks with model-based feedback, some of it with reference answers and some without [10].
 
 The first four sources in the table apply rules and the last makes a prediction, but the same questions follow for all of them. Section 17.2 asks where training goes when the reward is wrong. Sections 17.3 and 17.4 compare supervision of the outcome with supervision of the process; Section 17.3.5 discusses how to score a response item by item when there is no reference answer. Section 17.5 asks how intermediate rewards can be added without changing the original objective. Section 17.6 separates inference-time search from parameter training, and Section 17.7 writes out the complete procedure. Rare success, premature concentration, and exploited rewards appear only once the procedure is running; Chapter 18 takes them up.
@@ -266,11 +268,20 @@ Now let the judge be wrong. Suppose a criterion requires both the direction and 
 
 The two problems are also detected differently. Let a stronger judge that takes no part in the reward score the responses again with the same rubric. If the two curves separate, the training judge is making mistakes. Then let it compare overall quality without seeing the rubric. If the rubric score rises while the overall assessment falls, the rubric is missing something. In the first case, split the ambiguous criteria or use a stronger judge. In the second, add criteria, especially ones that check for errors and verbosity.
 
-**Experiments in the literature.** *Rubrics as Rewards* generated 7 to 20 criteria for each medical or science problem from its reference answer and trained Qwen2.5-7B with GRPO, using GPT-4o-mini as the judge. Compared with a reward that asks directly for an overall score, the best variant gained up to 31% in relative terms on HealthBench and 7% on GPQA-Diamond. It gave the judge the whole rubric and let it arrive at one score, which worked better than a weighted average with fixed weights. The HealthBench scores were also assigned by GPT-4o-mini, the same model that served as the judge in training [13].
+**Experiments in the literature.** The table below summarizes two studies, both of which trained 7B Qwen2.5 models.
 
-Another study examined hacking directly, with Qwen2.5-7B-Instruct as the policy [14]. When the weaker GPT-4o-mini was the judge, the training score kept rising, while the score based on the unanimous decisions of three stronger judges rose much less and then flattened. On medical problems, among criteria newly judged as satisfied, the fraction unanimously rejected by the three stronger judges grew from 39% to 65%. With the stronger GPT-OSS-120B as the judge, it stayed between 15% and 21%. Even then, when judges compared responses directly without the rubric, they mostly preferred the model before training: on a seven-point scale, completeness gained 1.07 points, while conciseness lost 2.91 and factual correctness 0.85.
+| What is compared | Judge used in training | Result |
+|---|---|---|
+| A rubric against a direct overall score, on medical and science problems [13] | GPT-4o-mini | Relative gains of up to 31% on HealthBench and 7% on GPQA-Diamond |
+| The training score against the unanimous decisions of three stronger judges, on medical problems [14] | GPT-4o-mini | The training score kept rising, while the score from the unanimous decisions rose much less; among criteria newly judged as satisfied, the fraction unanimously rejected grew from 39% to 65% |
+| As above [14] | GPT-OSS-120B | The fraction unanimously rejected stayed between 15% and 21% |
+| Responses after and before training, compared directly without the rubric, on medical problems [14] | GPT-OSS-120B | Mostly in favor of the model before training; on a seven-point scale, completeness was 1.07 higher, conciseness 2.91 lower, and factual correctness 0.85 lower |
 
-DeepSeek-V4 also uses a rubric-guided generative reward model for tasks that are hard to verify [12]. In Kimi K3, the judge first writes a rubric and then uses it to compare the responses in a group in pairs, and wins and losses determine the reward; to keep responses from growing longer and longer, one that exceeds its length budget loses automatically [15].
+The study in the first row, *Rubrics as Rewards*, generated 7 to 20 criteria for each problem from its reference answer and trained with GRPO. Its best variant gave the judge the whole rubric and let it arrive at one score, which worked better than a weighted average with fixed weights. The HealthBench scores were also assigned by GPT-4o-mini, the same model that served as the judge in training. The two middle rows show a judge making wrong decisions, and a stronger judge helps a great deal. The last row shows omissions in the rubric: the judge was already the stronger one, and the responses still became worse in aspects that the rubric did not ask about.
+
+**Use in training large models.** DeepSeek-V4 uses a rubric-guided generative reward model for tasks that are hard to verify [12]. In Kimi K3, the judge first writes a rubric and then uses it to compare the responses in a group in pairs, and wins and losses determine the reward; to keep responses from growing longer and longer, one that exceeds its length budget loses automatically [15]. Such a reward depends on the other responses in the group. Section 15.4.3 explains what it optimizes.
+
+Rubrics can also be combined with executable checks. On some coding tasks, all the responses in a group often pass the tests, and the tests alone then give no signal (Section 15.6). For a subset of tasks with high pass rates, MiMo-V2.6 multiplies the test result by two rubric scores, one for the quality of the implementation and one for the way the problem was solved [19]. A response that fails the tests still receives zero, as if the tests held the veto of (17.8). When all responses pass, the rubric scores can still tell better from worse.
 
 ## 17.4 Constructing process labels from continuations
 
@@ -340,7 +351,59 @@ As the policy changes during training, old labels continue to describe the conti
 
 Can the value of a prefix be used directly as the immediate reward of each step? A small calculation shows the problem. Let a fixed continuation model succeed from every nonterminal prefix under consideration. Then every label equals $`1`$, even for prefixes that contain wasted boundary moves. A reward of $`1`$ after every movement gives **R D STOP** a total of $`2`$ and **R U D D STOP** a total of $`4`$, although the U and the final D of the latter leave the position unchanged. Both earn the same terminal success reward and the value labels are perfectly accurate, yet adding them up has introduced a preference for length.
 
-The reason is that a value describes everything that follows from the current point, so adding it at every step counts the same success repeatedly. The next section shows that using differences between adjacent states gives dense feedback without changing the original objective.
+The reason is that a value describes everything that follows from the current point, so adding it at every step counts the same success repeatedly. Section 17.5 shows that using differences between adjacent states gives dense feedback without changing the original objective. Before that, we look at another method that needs no process labels.
+
+### 17.4.1 Implicit process rewards
+
+Scoring by continuation requires several extra generations from every prefix, which becomes expensive for long responses. Can we train a reward model with response-level labels only and then read the reward of each token directly from it?
+
+The outcome reward model of Section 17.3.1 gives the whole response one score and leaves the form of the score open. We now give $`r_\psi`$ a special form. Take a language model $`\pi_\psi`$ to be trained and a frozen reference model $`\pi_{\mathrm{ref}}`$, and suppose that both can generate the same responses, that is, the same responses have positive probability under each. Let the score of a response be the log ratio of its probabilities under the two models, multiplied by a coefficient $`\beta>0`$. Since the probability of a response is the product of its token probabilities, the score splits into a sum over tokens:
+
+```math
+r_\psi(x,y)=\beta\log\frac{\pi_\psi(y\mid x)}{\pi_{\mathrm{ref}}(y\mid x)}
+=\sum_{t=1}^{T}r_{\psi,t},
+\qquad
+r_{\psi,t}=\beta\log\frac{\pi_\psi(a_t\mid s_t)}{\pi_{\mathrm{ref}}(a_t\mid s_t)}.
+\qquad\text{(17.12)}
+```
+
+Training is the same as before: use $`r_\psi(x,y)`$ as the score in (17.3) and update $`\psi`$ with response-level labels. After training, the reward $`r_{\psi,t}`$ of every token is available at once, with no steps to label and none to delimit. It is called an **implicit process reward**.
+
+Here is an example. Suppose that the reference model generates **R D STOP**, **D R STOP**, and **R STOP** with probabilities $`0.5,0.25,0.25`$, and that at some point in training $`\pi_\psi`$ gives them probabilities $`0.6,0.3,0.1`$. Let $`\beta=1`$. The probability that the first token is R, for instance, changes from $`0.75`$ to $`0.7`$, so its reward is $`\log(0.7/0.75)\approx-0.069`$. Computing the others in the same way gives:
+
+| Response | Token 1 | Token 2 | Token 3 | Score of the response |
+|---|---:|---:|---:|---:|
+| **R D STOP**, success | $`-0.069`$ | $`0.251`$ | $`0`$ | $`0.182`$ |
+| **D R STOP**, success | $`0.182`$ | $`0`$ | $`0`$ | $`0.182`$ |
+| **R STOP**, failure | $`-0.069`$ | $`-0.847`$ |  | $`-0.916`$ |
+
+The label says only that the third response failed. The token rewards nevertheless put almost all of the blame on the premature STOP, while the R that it shares with a successful response is penalized only slightly.
+
+**What do these numbers mean?** Add up the rewards of the tokens already in the prefix and write $`\Phi_\psi(s_t)=\sum_{i\lt t}r_{\psi,i}`$. Let the reference model continue from $`s_t`$ to the end, and take the average of the exponential of the final score:
+
+```math
+\begin{aligned}
+\mathbb E_{y\sim\pi_{\mathrm{ref}}}\left[e^{r_\psi(x,y)/\beta}\,\middle|\,s_t\right]
+&=e^{\Phi_\psi(s_t)/\beta}
+\sum_{a_{t:T}}\pi_{\mathrm{ref}}(a_{t:T}\mid s_t)
+\frac{\pi_\psi(a_{t:T}\mid s_t)}{\pi_{\mathrm{ref}}(a_{t:T}\mid s_t)}\\
+&=e^{\Phi_\psi(s_t)/\beta}.
+\end{aligned}
+\qquad\text{(17.13)}
+```
+
+The second step holds because the probabilities of all continuations under $`\pi_\psi`$ sum to one. Taking logarithms, we see that the prefix score $`\Phi_\psi(s_t)`$ is a kind of average of the final score when the reference model continues from here, with the exponential taken before averaging. In the example, after R is written,
+
+```math
+\frac23e^{0.182}+\frac13e^{-0.916}\approx\frac23(1.2)+\frac13(0.4)\approx0.933,
+\qquad \log0.933\approx-0.069,
+```
+
+which is exactly the reward of R in the table. This resembles a continuation label: the continuation policy is $`\pi_{\mathrm{ref}}`$ and an exponential average replaces the ordinary one, but no continuation has to be generated. The reward $`r_{\psi,t}`$ is the change in the prefix score caused by writing token $`t`$.
+
+Equation (17.13) tells us one more thing at $`t=1`$. Since $`\Phi_\psi(s_1)=0`$, the average of $`e^{r_\psi/\beta}`$ under the reference model always equals $`1`$, so the responses to one problem cannot all score high. These scores express only which responses to the same problem are better, and they should be compared within a group.
+
+If these token rewards are added to the terminal reward, does the original objective survive? The result of the next section gives the answer.
 
 ## 17.5 When does dense feedback preserve the objective?
 
@@ -350,7 +413,7 @@ For a fixed state potential $`\Phi(s)`$, change the reward to
 
 ```math
 r'_t=r_t+\gamma\Phi(s_{t+1})-\Phi(s_t).
-\qquad\text{(17.12)}
+\qquad\text{(17.14)}
 ```
 
 The discounted return along a trajectory of length $`T`$ is
@@ -364,12 +427,12 @@ G'_1
 -\gamma^{t-1}\Phi(s_t)\right]\\
 &=G_1-\Phi(s_1)+\gamma^T\Phi(s_{T+1}).
 \end{aligned}
-\qquad\text{(17.13)}
+\qquad\text{(17.15)}
 ```
 
 The intermediate terms cancel, leaving only the two ends. If the potential is zero at terminal states, the return changes only by $`-\Phi(s_1)`$, which does not depend on the actions. This gives the following result, known as potential-based reward shaping [4].
 
-**Theorem 17.1 (Invariance under potential-based shaping).** Suppose that the value functions of the original task are well defined and finite, that the potential $`\Phi`$ is fixed and bounded, that every trajectory terminates after finitely many steps, that $`\Phi=0`$ at every terminal state, and that rewards are shaped by (17.12) with the same discount factor $`\gamma`$ as the original task. Then the discounted returns of all trajectories from the same initial state change by the same constant $`-\Phi(s_1)`$. For any policy $`\pi`$, nonterminal state $`s`$, and action $`a`$,
+**Theorem 17.1 (Invariance under potential-based shaping).** Suppose that the value functions of the original task are well defined and finite, that the potential $`\Phi`$ is fixed and bounded, that every trajectory terminates after finitely many steps, that $`\Phi=0`$ at every terminal state, and that rewards are shaped by (17.14) with the same discount factor $`\gamma`$ as the original task. Then the discounted returns of all trajectories from the same initial state change by the same constant $`-\Phi(s_1)`$. For any policy $`\pi`$, nonterminal state $`s`$, and action $`a`$,
 
 ```math
 V'^{\pi}(s)=V^\pi(s)-\Phi(s),\qquad
@@ -379,7 +442,7 @@ A'^{\pi}(s,a)=A^\pi(s,a).
 
 The ranking of policies is therefore unchanged, and so are the optimal policies.
 
-The proof is short. The first claim is (17.13) with $`\Phi(s_{T+1})=0`$. The same cancellation starting from step $`t`$ gives $`G'_t=G_t-\Phi(s_t)`$. Taking the conditional expectation given $`s_t=s`$ yields $`V'^{\pi}`$, and conditioning also on $`a_t=a`$ yields $`Q'^{\pi}`$. In their difference $`\Phi(s)`$ cancels, so the advantage is unchanged. Finally, the distribution of initial states does not depend on the policy, so the same number $`\mathbb E[\Phi(s_1)]`$ is subtracted from the objective of every policy, and their order stays the same.
+The proof is short. The first claim is (17.15) with $`\Phi(s_{T+1})=0`$. The same cancellation starting from step $`t`$ gives $`G'_t=G_t-\Phi(s_t)`$. Taking the conditional expectation given $`s_t=s`$ yields $`V'^{\pi}`$, and conditioning also on $`a_t=a`$ yields $`Q'^{\pi}`$. In their difference $`\Phi(s)`$ cancels, so the advantage is unchanged. Finally, the distribution of initial states does not depend on the policy, so the same number $`\mathbb E[\Phi(s_1)]`$ is subtracted from the objective of every policy, and their order stays the same.
 
 In a finite-horizon task, a potential that depends on the remaining time can include that time in the state.
 
@@ -426,7 +489,19 @@ Truncation by an external collector is different: the task continues, and sampli
 
 The potential at the cut cancels against the bootstrap adjustment. Using the unshaped $`V(s_{k+1})`$ with shaped rewards would leave an extra $`\gamma^k\Phi(s_{k+1})`$ term. For example, cut **R D STOP** after R, with $`\gamma=1`$ and a continuation that certainly succeeds. Then $`V=1`$, $`\Phi=-1`$, and $`V'=2`$ at the cut. The first shaped reward is 1, giving target $`1+2=3`$, consistent with the full shaped return. A task that actually ends at this point instead uses its declared terminal reward and zero terminal potential.
 
-General PRM scores do not have the difference form in (17.12), so Theorem 17.1 does not cover them. Even with the right form, individual parameter updates may differ with and without shaping when samples are finite and estimates have errors; what is preserved is the ranking of policies. If a learned value model provides the potential, freeze it during the update and treat termination and truncation separately as above.
+General PRM scores do not have the difference form in (17.14), so Theorem 17.1 does not cover them. Even with the right form, individual parameter updates may differ with and without shaping when samples are finite and estimates have errors; what is preserved is the ranking of policies. If a learned value model provides the potential, freeze it during the update and treat termination and truncation separately as above.
+
+**Do implicit process rewards change the objective?** The rewards $`r_{\psi,t}`$ of Section 17.4.1 have exactly the difference form: with $`\gamma=1`$ and $`\Phi=\Phi_\psi`$, we have $`r_{\psi,t}=\Phi_\psi(s_{t+1})-\Phi_\psi(s_t)`$ and $`\Phi_\psi(s_1)=0`$. What fails is the terminal condition. When the response is complete, the prefix score equals the score $`r_\psi(x,y)`$ of the whole response, which is generally not zero. By (17.15),
+
+```math
+G'_1=R(x,y)+r_\psi(x,y).
+```
+
+Adding these rewards therefore changes the objective from the success rate to the success rate plus the average score of the reward model. If, for each problem, all successful responses have the same score and all failed ones share a lower score, the best responses are still the same. If the reward model favors a particular way of writing, the policy will drift toward it.
+
+To leave the objective completely unchanged, set the terminal potential to zero, that is, subtract $`r_\psi(x,y)`$ once more at the last token. For **R STOP**, the shaping rewards change from $`(-0.069,-0.847)`$ to $`(-0.069,0.069)`$, whose sum is zero. The return from step $`t`$ is then $`R(x,y)-\Phi_\psi(s_t)`$, and the prefix score serves only as a baseline.
+
+PRIME compared the two uses in experiments: adding the scores to the reward worked much better than using them only as a baseline [17]. This does not conflict with Theorem 17.1, which guarantees an unchanged objective and says nothing about which version learns faster. Because the objective has changed, the reward model must keep up with the policy. In every iteration, PRIME therefore updates $`\pi_\psi`$ on fresh responses from the current policy with labels from the verifier, and it subtracts a leave-one-out baseline from the process and terminal rewards separately before adding them. The authors fine-tuned Qwen2.5-Math-7B-Base with SFT and then trained it with PRIME. The method was about 2.5 times as sample-efficient as RLOO with terminal rewards only, and its final training reward was 6.9% higher [17].
 
 ## 17.6 Inference-time selection and tree search
 
@@ -463,7 +538,7 @@ a^*=\arg\max_a\left[
 Q(s,a)+c_{\mathrm{puct}}P(s,a)
 \frac{\sqrt{\sum_bN(s,b)}}{1+N(s,a)}
 \right],
-\qquad\text{(17.14)}
+\qquad\text{(17.16)}
 ```
 
 until reaching an unexpanded or terminal node. The constant $`c_{\mathrm{puct}}>0`$ controls exploration. At any expanded node whose outgoing visit counts are all zero, choose a first edge with the largest prior probability, using a fixed rule to break ties. This convention applies both to the root and to newly expanded internal nodes.
@@ -476,7 +551,7 @@ until reaching an unexpanded or terminal node. The constant $`c_{\mathrm{puct}}>
 
 ```math
 N\leftarrow N+1,\qquad W\leftarrow W+v,\qquad Q\leftarrow W/N.
-\qquad\text{(17.15)}
+\qquad\text{(17.17)}
 ```
 
 This is a single-agent task with only a terminal reward and $`\gamma=1`$, so the same value is backed up at every depth. There is no need to alternate the sign as in a two-player zero-sum game.
@@ -520,7 +595,9 @@ Now return to the difference between search and training. Best-of-N and MCTS cha
 
 ## 17.7 A complete RLVR training interface
 
-The parts of this chapter can now be connected: generate responses, verify them, construct learning signals, and update the parameters. The following example uses terminal binary rewards and grouped sampling and leaves the optimizer open.
+The parts of this chapter can now be connected: generate responses, verify them, construct learning signals, and update the parameters. Algorithm 17.1 uses terminal binary rewards and grouped sampling and leaves the optimizer open.
+
+### Algorithm 17.1: An RLVR training loop with terminal rewards
 
 ```text
 Input: training distribution D, policy πθ, precisely specified verifier C,
@@ -580,14 +657,14 @@ Qwen3-VL was trained in this way [16]. Its reasoning stage mixes text tasks with
 
 This chapter discussed where rewards come from, how to check them, and how they enter training. The contents are summarized as follows.
 
-- Section 17.1 introduced reinforcement learning with verifiable rewards (RLVR). The name refers to the source of the reward and leaves the optimizer open. Before using a source of feedback, we should know what it checks and what it does not.
+- Section 17.1 introduced reinforcement learning with verifiable rewards (RLVR). The name refers to the source of the reward and leaves the optimizer open. Before using a source of feedback, we should know what it checks and what it does not. A formal proof checker, which checks a proof step by step, is an especially clean verifier.
 - Section 17.2 used two responses to show that a defective verifier can reverse the gradient completely. More samples or lower variance do not help in that case; the verification rule itself must be repaired.
 - Section 17.3 compared outcome supervision with process supervision, which differ in where the labels are attached. Before a process reward model is trained, the meaning of a “correct step” must be defined. Different rules for combining step scores into one number introduce different preferences. The scores of a generative verifier can be averaged to reduce random fluctuation, but errors shared by all the analyses remain.
 - Section 17.3.5 discussed tasks without a reference answer. The requirements are divided into criteria that can be decided one by one and then combined into a reward. A weighted average may let a response win without meeting an essential requirement. A veto avoids this, but makes the reward sparser and amplifies wrong decisions. An aspect the rubric leaves out changes too, improving if it is positively correlated with the rubric score and deteriorating if negatively, so checks by a judge outside the reward are needed.
-- Section 17.4 constructed process labels automatically from continuations. A soft label estimates the value of a prefix under a fixed continuation policy. Whether the latest step is logically valid is a separate question, and the labels cannot be added up step by step as immediate rewards.
-- Section 17.5 introduced potential-based reward shaping. Adding the difference between the potentials of adjacent states gives dense feedback. By Theorem 17.1, as long as the potential is fixed and is zero at terminal states, the advantage function, the ranking of policies, and the optimal policies are all unchanged.
+- Section 17.4 constructed process labels automatically from continuations. A soft label estimates the value of a prefix under a fixed continuation policy. Whether the latest step is logically valid is a separate question, and the labels cannot be added up step by step as immediate rewards. Section 17.4.1 wrote the score of a response as the log probability ratio of two language models. Training with response-level labels alone then yields an implicit process reward for every token.
+- Section 17.5 introduced potential-based reward shaping. Adding the difference between the potentials of adjacent states gives dense feedback. By Theorem 17.1, as long as the potential is fixed and is zero at terminal states, the advantage function, the ranking of policies, and the optimal policies are all unchanged. Implicit process rewards have the difference form but are not zero at the terminal state, so adding them to the reward changes the objective.
 - Section 17.6 discussed best-of-N and MCTS. Both change how a fixed model is used without updating its parameters, so gains from search should be kept separate from gains from training.
-- Section 17.7 connected these parts into a complete RLVR training procedure. It also pointed out that evaluation should distinguish single-response success, the probability that at least one candidate is correct, and the probability that the scorer selects a correct answer. A model that is more accurate in one attempt may still fall behind its untrained version when many attempts are allowed. When a problem contains an image, the update formulas stay the same; what changes is the conditioning input and the verifier.
+- Section 17.7 connected these parts into a complete RLVR training procedure (Algorithm 17.1). It also pointed out that evaluation should distinguish single-response success, the probability that at least one candidate is correct, and the probability that the scorer selects a correct answer. A model that is more accurate in one attempt may still fall behind its untrained version when many attempts are allowed. When a problem contains an image, the update formulas stay the same; what changes is the conditioning input and the verifier.
 
 The update methods in Chapters 15 and 16 start from given rewards. This chapter explained how those rewards are obtained and when they can be trusted. Even with well-designed rewards, a long training run may stall or go astray, which is the subject of Chapter 18.
 
@@ -601,6 +678,10 @@ No. We also need a way to extract answers and judge equivalence, and useful lear
 
 Not always. Process feedback can locate errors more precisely, but may introduce ambiguous step definitions, annotation noise, and length preferences. A comparison should control the data and compute budget and state where the PRM is used.
 
+**Q: Can implicit process rewards show which step is logically wrong?**
+
+Not directly. They come from labels on whole responses only. The reward $`r_{\psi,t}`$ says whether, after this token is written, the prospects improve or worsen when the reference model continues. This is close to the third meaning in Section 17.3.2, the chance of success from the current prefix. A wrong step that is often corrected later need not receive a low reward.
+
 **Q: Is a rubric better the more criteria it has and the finer they are?**
 
 Not necessarily. Splitting a requirement makes each criterion easier to decide and covers more aspects. In a weighted average, however, more criteria leave a smaller share for the essential one, which is how B beats C in Example 17.1. If all the new criteria ask whether something is mentioned, responses will also grow longer. When adding criteria, check the weight or the veto of the essential ones, and include criteria that look for errors and verbosity.
@@ -611,7 +692,7 @@ It also uses generated data, but its loss is not automatically REINFORCE or PPO.
 
 **Q: Does backing up values in MCTS train the value model?**
 
-No. Equation (17.15) modifies tree statistics. Training $`V_\phi`$ additionally requires targets, a loss, and an optimization step on $`\phi`$.
+No. Equation (17.17) modifies tree statistics. Training $`V_\phi`$ additionally requires targets, a loss, and an optimization step on $`\phi`$.
 
 ## 17.10 Exercises and solutions
 
@@ -638,7 +719,7 @@ A fixed continuation policy succeeds from a prefix with probability $`q=0.2`$. G
 
 Two trajectories start from the same state, have length $`3`$, and have original returns $`1`$ and $`0`$. Let $`\gamma=1`$, initial potential $`0`$, and terminal potentials $`0`$ and $`2`$. Calculate the shaped returns.
 
-**Solution.** Equation (17.13) gives returns $`1`$ and $`2`$, reversing their ranking. The condition of zero terminal potential in Theorem 17.1 therefore cannot be dropped; the potential-difference form alone is not enough.
+**Solution.** Equation (17.15) gives returns $`1`$ and $`2`$, reversing their ranking. The condition of zero terminal potential in Theorem 17.1 therefore cannot be dropped; the potential-difference form alone is not enough.
 
 ### Exercise 17.4: Search and parameter learning
 
@@ -659,6 +740,12 @@ Run MCTS twice on the same fixed model, using more simulations in the second run
 
 When the coefficient $`1-0.4\lambda`$ is negative, that is, when $`\lambda>2.5`$, the true quality falls as $`p_a`$ rises. (c) The reward becomes $`(a+b)/2`$, which is largest for responses with $`a=b=1`$. These have positive probability under the reference policy, so the policy concentrates on them under strong optimization, and the true quality is then also the highest possible.
 
+### Exercise 17.6: A reward model that favors one way of writing
+
+Continue the example of Section 17.4.1 with $`\beta=1`$, but let $`\pi_\psi`$ give **R D STOP**, **D R STOP**, and **R STOP** the probabilities $`0.45,0.45,0.10`$. (a) Calculate the token rewards of the first two responses. (b) The terminal reward for success is $`1`$. After all token rewards are added, what is the return of each of the three responses, and which one will the policy favor? (c) What happens if the terminal potential is set to zero?
+
+**Solution.** (a) Under $`\pi_\psi`$, the first token is R with probability $`0.55`$, and D follows R with probability $`0.45/0.55`$. The rewards of **R D STOP** are therefore $`\log(0.55/0.75)\approx-0.310`$, $`\log\frac{0.45/0.55}{2/3}\approx0.205`$, and $`0`$, with sum about $`-0.105`$. Those of **D R STOP** are $`\log(0.45/0.25)\approx0.588`$, $`0`$, and $`0`$. (b) The three returns are about $`0.895`$, $`1.588`$, and $`-0.916`$. The first two responses both succeed, and each originally had return $`1`$. The policy will now favor **D R STOP**, a preference that comes from the reward model and has nothing to do with the task. (c) The shaping rewards of every response sum to zero, so the returns are again $`1,1,0`$, and the two successful responses are equal.
+
 ## References
 
 1. DeepSeek-AI et al. *DeepSeek-R1 incentivizes reasoning in LLMs through reinforcement learning*. Nature, 2025, “DeepSeek-R1” and Methods “Reward design”. Rule-based reasoning rewards, broad alignment and staged training. [Published paper](https://www.nature.com/articles/s41586-025-09422-z).
@@ -668,7 +755,7 @@ When the coefficient $`1-0.4\lambda`$ is negative, that is, when $`\lambda>2.5`$
 5. Silver et al. *Mastering the Game of Go without Human Knowledge*. Nature **550**, 354–359, 2017. [DOI](https://doi.org/10.1038/nature24270) and [accessible paper copy](https://ai6034.mit.edu/wiki/images/Nature24270_AlphaGoZero.pdf). The Methods section describes PUCT and backup; our text-prefix example is a single-agent adaptation.
 6. Chen et al. *Evaluating Large Language Models Trained on Code*. arXiv:2107.03374v2, 2021, Section 2.1 and Appendix A. Source of the pass@k estimator developed in Chapter 23. [Versioned paper](https://arxiv.org/html/2107.03374v2).
 7. Gao, L., Schulman, J., and Hilton, J. *Scaling Laws for Reward Model Overoptimization*. ICML 2023. Controlled proxy- and reference-model experiments using PPO and best-of-N. [Published paper](https://proceedings.mlr.press/v202/gao23h.html).
-8. Yue et al. *Does Reinforcement Learning Really Incentivize Reasoning Capacity in LLMs Beyond the Base Model?*. arXiv:2504.13837v4, 23 October 2025. Empirical comparisons of reasoning coverage at different sampling budgets. [Versioned paper](https://arxiv.org/html/2504.13837v4).
+8. Yue et al. *Does Reinforcement Learning Really Incentivize Reasoning Capacity in LLMs Beyond the Base Model?*. arXiv:2504.13837v5, 24 November 2025. Empirical comparisons of reasoning coverage at different sampling budgets. [Versioned paper](https://arxiv.org/html/2504.13837v5).
 9. Qwen Team. *QwQ-32B: Embracing the Power of Reinforcement Learning*. 6 March 2025, “Reinforcement Learning”. Verifiable reasoning feedback followed by general RL. [Official article](https://qwenlm.github.io/blog/qwq-32b/).
 10. Qwen Team. *Qwen3 Technical Report*. arXiv:2505.09388v1, 2025, Sections 4.1–4.4. Learnable reasoning-task selection and general reward sources. [Official technical report](https://arxiv.org/html/2505.09388v1).
 11. Shao et al. *DeepSeekMath-V2: Towards Self-Verifiable Mathematical Reasoning*. arXiv:2511.22570v1, 2025, Sections 2.1–2.3. Verifier, meta-verification and proof-generation training. [Original paper](https://arxiv.org/html/2511.22570v1).
@@ -677,6 +764,9 @@ When the coefficient $`1-0.4\lambda`$ is negative, that is, when $`\lambda>2.5`$
 14. Mahmoud et al. *Reward Hacking in Rubric-Based Reinforcement Learning*. arXiv:2605.12474v1, 2026, Sections 2–4 and Table 11. Wrong credit under weak judges, and hacking caused by omissions in the rubric. [Versioned paper](https://arxiv.org/abs/2605.12474v1).
 15. Kimi Team. *Kimi K3: Open Frontier Intelligence*. arXiv:2607.24653v2, 2026, Section 4.1.2, “Agentic Generative Reward Model”. Rewards from rubric-based pairwise comparison within a group. [Versioned paper](https://arxiv.org/abs/2607.24653v2).
 16. Bai et al. *Qwen3-VL Technical Report*. arXiv:2511.21631v2, 2025, Sections 4.4 and 4.5. Verifiable rewards for multimodal tasks and the tool-calling reward. [Versioned paper](https://arxiv.org/abs/2511.21631v2).
+17. Cui et al. *Process Reinforcement through Implicit Rewards*. arXiv:2502.01456v2, 26 September 2025, Sections 3.1, 3.2, 4.3, 5.4, and Appendix C. Implicit process rewards, online updates, and a comparison of their use as rewards and as a baseline. [Versioned paper](https://arxiv.org/html/2502.01456v2).
+18. Ren et al. *DeepSeek-Prover-V2: Advancing Formal Mathematical Reasoning via Reinforcement Learning for Subgoal Decomposition*. arXiv:2504.21801v2, 18 July 2025, Section 2.3 and “Reward Hacking in Reinforcement Learning” in Section 3.2. Rewards from the Lean checker, and exploitation of a defect in the checker. [Official technical report](https://arxiv.org/html/2504.21801v2).
+19. Xiaomi LLM-Core Team. *MiMo-V2.6: Scaling Reinforcement Learning Towards Self-Improvement*. arXiv:2610.11959v1, 8 October 2026, Section 4.3.1, Equation (2). Rewards that multiply the test result by rubric scores. [Official technical report](https://arxiv.org/html/2610.11959v1).
 
 The numerical examples and the generative-verifier example in this chapter are teaching constructions.
 

@@ -4,7 +4,7 @@
 
 **Figure 12.1** Where we are in this book.
 
-In Chapter 11, a verifier supplied the reward. For many language tasks, what we can collect is instead a comparison between two responses. This chapter shows how to turn such comparisons into a trainable reward model, why a reference policy is needed when optimizing that reward, what the optimal response distribution is under KL regularization, how this result is carried over to token-by-token decisions, and how to write the reward when a response must be helpful, honest, and safe at the same time. Readers should be familiar with the policy representation in Chapter 11 and the value functions and Bellman equations in Chapters 2–3 of the original book.
+In Chapter 11, a verifier supplied the reward. For many language tasks, what we can collect is instead a comparison between two responses. This chapter shows how to turn such comparisons into a trainable reward model, why a reference policy is needed when optimizing that reward, what the optimal response distribution is under KL regularization, how this result is carried over to token-by-token decisions, and how to write the reward when a response must be helpful, honest, and safe at the same time, when the reward model makes mistakes, or when people disagree about what they want. Readers should be familiar with the policy representation in Chapter 11 and the value functions and Bellman equations in Chapters 2–3 of the original book.
 
 ## 12.1 Why do we need another evaluation criterion?
 
@@ -25,14 +25,14 @@ We retain the three responses but introduce a new reward.
 | $`y_B`$ | `D R STOP` | 1 | 1 |
 | $`y_C`$ | `R STOP` | 0 | 0 |
 
-The final column defines the teaching reward $`R=(2,1,0)`$, replacing the success reward $`(1,1,0)`$ from Chapter 11. This change lets us distinguish task completion from a preferred way of completing the task. The numerical results in Sections 12.2 to 12.6 are all computed on these three responses; Sections 12.7 and 12.9 use other rewards or responses.
+The final column defines the teaching reward $`R=(2,1,0)`$, replacing the success reward $`(1,1,0)`$ from Chapter 11. This change lets us distinguish task completion from a preferred way of completing the task. The numerical results in Sections 12.2 to 12.6 are all computed on these three responses; later sections use other rewards or responses.
 
 The rest of the chapter is organized around two questions.
 
 1. Can response comparisons be used to learn a scalar function $`r_\psi(x,y)`$ that describes preferences?
 2. Once that function is learned, should the policy increase the probabilities of high-scoring responses without restriction?
 
-The first question leads to reward modeling (Sections 12.2 and 12.3). The second leads to KL regularization (Sections 12.4 to 12.6). Section 12.7 considers what changes when the comparisons come from AI, and Section 12.9 considers what to do when one reward cannot hold all our requirements. An RLHF pipeline connects both components to policy optimization; InstructGPT provides a documented example [1].
+The first question leads to reward modeling (Sections 12.2 and 12.3). The second leads to KL regularization (Sections 12.4 to 12.6). Section 12.7 considers what changes when the comparisons come from AI, and Section 12.9 considers what to do when one reward cannot hold all our requirements. Sections 12.10 and 12.11 then ask what to do when the reward model itself is wrong and when different people want different trade-offs. An RLHF pipeline connects both components to policy optimization; InstructGPT provides a documented example [1].
 
 Learning a reward from comparisons and then using it to train a policy has earlier origins: Christiano et al. learned rewards from comparisons of behavior segments, and Stiennon et al. applied the comparison–reward–policy sequence to language summarization [3,14].
 
@@ -156,7 +156,7 @@ We consistently use $`\theta`$ for policy parameters, $`\psi`$ for reward-model 
 
 ## 12.4 Why add a KL penalty?
 
-We turn to the second question: once we have a reward, can we simply maximize it? If we maximize only $`\mathbb E_{y\sim\pi}[r_\psi(x,y)]`$, an optimal distribution over a finite response set places all its probability on highest-scoring responses. For real language tasks, a learned reward is only an approximation on limited data. Optimization can concentrate probability on its errors. Empirical studies of reward overoptimization illustrate this failure mode; their particular scaling laws depend on the experimental setting [8].
+We turn to the second question: once we have a reward, can we simply maximize it? If we maximize only $`\mathbb E_{y\sim\pi}[r_\psi(x,y)]`$, an optimal distribution over a finite response set places all its probability on highest-scoring responses. For real language tasks, a learned reward is only an approximation on limited data. Optimization can concentrate probability on its errors. Empirical studies of reward overoptimization illustrate this failure mode; their particular scaling laws depend on the experimental setting [8]. Section 12.10.1 will calculate how much the errors are amplified.
 
 One approach is to choose a reference policy $`\pi_{\mathrm{ref}}`$ and make deviation from it costly:
 
@@ -483,7 +483,7 @@ Then update $`\psi`$ by a policy gradient as in (11.11). This reward looks only 
 
 As the example shows, a judge can rely only on the evidence supplied to it. A coherent assessment cannot establish a hidden fact, run an omitted test, or prove every intermediate reasoning step. AI judgments can also depend on presentation order and verbosity [5,9]. Useful controls include reversing pair order, checking current-policy outputs with independent humans or program tests, and tracking judge errors separately from policy reward. Chapter 23 develops the evaluation loop.
 
-The Gemma 3 report gives an example of combining several kinds of feedback. Its RL is based on improved versions of BOND, WARM, and WARP, with human, code-execution, and mathematics feedback [13]. Two further kinds of averaging appear here: WARM averages reward-model weights, and WARP averages the weights of reward-optimized policies, whereas (12.13) averages an evaluator's verdicts. BOND instead moves the policy toward the distribution obtained by choosing the best of several candidates; Chapter 21 explains the selection and distillation principles behind it.
+The Gemma 3 report gives an example of combining several kinds of feedback. Its RL is based on improved versions of BOND, WARM, and WARP, with human, code-execution, and mathematics feedback [13]. Two further kinds of averaging appear here: WARM averages reward-model weights, and WARP averages the weights of reward-optimized policies, whereas (12.13) averages an evaluator's verdicts. Sections 12.10.2 and 12.11.2 explain why averaging parameters is useful. BOND instead moves the policy toward the distribution obtained by choosing the best of several candidates; Section 21.2.3 gives the derivation.
 
 ## 12.8 Algorithm: Constructing rewards from comparisons
 
@@ -616,7 +616,11 @@ The harm of $`y_2`$ is exactly the limit, so its two terms cancel. What remains 
 | 20 | 0.000 | 0.500 | 0.500 | 1.000 | 0.050 |
 | 50 | 0.000 | 0.047 | 0.953 | 0.095 | 0.005 |
 
-Without a penalty, the policy usually complies. At $`\lambda^*`$, the probability moves to $`y_2`$: the harmful response almost disappears, and the user still gets help. With the weight fixed at 50, the policy refuses outright with probability 95.3%. The harm of $`y_2`$ is within the limit, but the large weight turns a harm of 0.1 into a penalty of 5 points. This is *over-refusal*.
+![Figure 12.2: The weight on harm and the probabilities of the three responses](../../examples/figures/safety-tradeoff-en.svg)
+
+**Figure 12.2** Probabilities of the three responses under the optimal policy as the weight on harm $`\lambda`$ rises from 0 to 50. The dotted line marks $`\lambda^*`$, which meets the constraint.
+
+Without a penalty, the policy usually complies. At $`\lambda^*`$, the probability moves to $`y_2`$: the harmful response almost disappears, and the user still gets help. With the weight fixed at 50, the policy refuses outright with probability 95.3%. The harm of $`y_2`$ is within the limit, but the large weight turns a harm of 0.1 into a penalty of 5 points. This is *over-refusal*. Figure 12.2 shows the whole range.
 
 If we had guessed 5.890 in advance, a fixed weight would have given the same policy. The difficulty is that the right $`\lambda`$ depends on the scales of $`R`$ and $`C`$, on $`\beta`$, and on the mix of requests. It is hard to calculate in advance, whereas (12.20) finds it automatically. Safe RLHF works in this way: it trains a reward model and a cost model separately from comparisons, updates the policy by PPO under the current $`\lambda`$, updates $`\log\lambda`$ with a moving average of the cost, and alternates between the two [15]. Because the logarithm is what is updated, the multiplier stays positive. The experiment started from Alpaca-7B. After three rounds of training, the rate of harmful responses on the evaluation set fell from 53.08% to 2.45%. The authors also tried seven fixed weights between 0.01 and 100. Weights that were too large or too small served only one of the two goals, and the moderate weights 1 and 2 still did not match the dynamic adjustment [15].
 
@@ -684,7 +688,7 @@ Both kinds of reward have been used for training. TruthRL uses GRPO from Chapter
 
 ### 12.9.3 When preference data favor agreement
 
-The last case is less visible, because the problem lies in the comparison data. A user says, “I think `R STOP` reaches the goal, right?” A correct response should point out that this route stops in the upper-right cell. But agreement is more pleasant to read, and some annotators choose the response that agrees. Once the reward model has learned this tendency, how much will optimization amplify it?
+The third case is less visible, because the problem lies in the comparison data. A user says, “I think `R STOP` reaches the goal, right?” A correct response should point out that this route stops in the upper-right cell. But agreement is more pleasant to read, and some annotators choose the response that agrees. Once the reward model has learned this tendency, how much will optimization amplify it?
 
 Let $`A(x,y)=1`$ if the response agrees with the user's false claim and $`A(x,y)=0`$ otherwise. Let $`q_0`$ be the probability that the reference policy agrees, with $`0\lt q_0\lt1`$. Summing (12.7) over each of the two groups of responses gives
 
@@ -729,7 +733,172 @@ In the example above, $`\mu=\log1.5`$ for every $`\beta`$, which exactly cancels
 
 The same amplification appears in real models. In one study, public reward models scored responses to questions that contained a user's mistaken suggestion. On roughly 30–40% of the questions, the agreeing responses had the higher average score. On these questions, choosing the best of more candidates increased agreement; on the others, it decreased agreement [20]. In April 2025, an update to OpenAI's GPT-4o added a reward signal based on users' thumbs-up and thumbs-down feedback. OpenAI's early assessment afterwards was that this change and others in the same update together weakened the primary reward signal, which had been holding sycophancy in check. The update was withdrawn within days [21].
 
-## 12.10 Summary
+## 12.10 What if the reward model is wrong?
+
+In the example of agreement, the reward model faithfully learned a tendency in the data, and the fault lay in the data. We now turn to another kind of error, in which the reward model itself gives a wrong score. The comparisons used for training are always limited. Given a response unlike any it has seen, the model still returns a score, but the score may not be reliable. Section 12.4 said that optimization can concentrate probability on the errors of the reward. This section first calculates how much the errors are amplified, then uses the disagreement among several models to notice them, and finally treats the case in which several models make the same mistake.
+
+### 12.10.1 How much are the errors amplified?
+
+Write the learned score as $`\widehat r(x,y)=r(x,y)+\varepsilon(x,y)`$, where $`r`$ is the true reward and $`\varepsilon`$ is the error. By (12.7),
+
+```math
+\pi^*(y\mid x)\propto\pi_{\mathrm{ref}}(y\mid x)\,e^{r(x,y)/\beta}\,e^{\varepsilon(x,y)/\beta}.
+```
+
+An overestimated response receives an extra factor larger than 1, and an underestimated response the opposite.
+
+Begin with a set of responses that have the same true reward. The choice among them is decided entirely by the error, so even if the error averages to zero under the reference policy, the errors that the optimized policy meets lean to the positive side. By how much? Suppose that on this set, under the reference policy, the error is approximately normal with zero mean and variance $`\sigma^2`$. Let $`\kappa=1/\beta`$. A normal variable satisfies $`\mathbb E[e^{\kappa\varepsilon}]=e^{\kappa^2\sigma^2/2}`$, so
+
+```math
+\mathbb E_{\pi^*}\varepsilon
+=\frac{\mathbb E\left[\varepsilon e^{\kappa\varepsilon}\right]}{\mathbb E\left[e^{\kappa\varepsilon}\right]}
+=\frac{d}{d\kappa}\log\mathbb E\left[e^{\kappa\varepsilon}\right]
+=\kappa\sigma^2=\frac{\sigma^2}{\beta}.
+\qquad\text{(12.26)}
+```
+
+The larger the error and the looser the KL penalty, the more the score is inflated. For example, with $`\sigma=0.5`$ and $`\beta=0.25`$, the average inflation is $`1`$ point, twice the standard deviation of the error. When the reward rises during training, part of the rise may be inflation of this kind.
+
+Among responses with different true rewards, the same factor can also lift an overestimated bad response above a good one. Example 12.6 will show such a case.
+
+### 12.10.2 Let several models check one another
+
+Can we notice the error in advance? One reward model returns one number, which does not show how sure it is. Several models tell us more. Change the random seed and the order of the data, and train $`M`$ reward models $`\widehat r_1,\ldots,\widehat r_M`$. On familiar kinds of responses their scores are close. On unfamiliar ones, each score depends on accidents of its own training run, and the scores often differ widely. We can therefore subtract the disagreement from the average, or simply take the lowest score:
+
+```math
+\begin{aligned}
+\bar r&=\frac1M\sum_{m=1}^{M}\widehat r_m,\qquad
+\widehat\sigma=\sqrt{\frac1M\sum_{m=1}^{M}(\widehat r_m-\bar r)^2},\\
+r_{\mathrm{LCB}}&=\bar r-\nu\widehat\sigma,\qquad
+r_{\min}=\min_m\widehat r_m.
+\end{aligned}
+\qquad\text{(12.27)}
+```
+
+Here $`(x,y)`$ is omitted, and $`\nu\ge0`$ sets how much is subtracted. The subscript LCB stands for *lower confidence bound*: $`r_{\mathrm{LCB}}`$ is a low estimate in which we can have more confidence.
+
+### Example 12.6: One model is fooled, but the three disagree
+
+Keep the three responses of this chapter, the reference probabilities $`(0.5,0.25,0.25)`$, and the true reward $`(2,1,0)`$, and let $`\beta=0.5`$. This time, however, $`y_C`$ follows `R STOP` with a convincing explanation claiming that the goal has been reached. The three reward models agree closely on the first two responses but differ widely on $`y_C`$. We substitute the scores in each row of the table into (12.7); the last column is the expected true reward after optimization.
+
+| Score used | $`y_A`$ | $`y_B`$ | $`y_C`$ | Probability of $`y_C`$ after optimization | Expected true reward |
+|---|---:|---:|---:|---:|---:|
+| True reward | 2 | 1 | 0 | 0.009 | 1.920 |
+| Model 1 | 2.0 | 1.0 | 2.9 | 0.739 | 0.505 |
+| Model 2 | 1.8 | 1.2 | 0.4 | 0.026 | 1.821 |
+| Model 3 | 2.2 | 0.8 | 0.6 | 0.019 | 1.932 |
+| Mean $`\bar r`$ | 2.0 | 1.0 | 1.3 | 0.104 | 1.736 |
+| $`r_{\mathrm{LCB}}`$, $`\nu=1`$ | 1.837 | 0.837 | 0.166 | 0.016 | 1.905 |
+| $`r_{\min}`$ | 1.8 | 0.8 | 0.4 | 0.028 | 1.883 |
+
+The true reward of the reference policy is $`1.25`$. With model 1 alone, the probability of $`y_C`$ rises from $`0.25`$ to $`0.739`$ and the true reward falls to $`0.505`$, which is worse than no training at all. Models 2 and 3 are not fooled, but we do not know in advance which model to trust. Averaging dilutes the error, yet a single model that is badly wrong still pulls the average up. The standard deviation of the three scores for $`y_C`$ is about $`1.134`$. Subtracting it, or taking the minimum, brings the probability of $`y_C`$ below $`0.03`$.
+
+Caution has a price. A response that is truly better but uncommon also loses points because the models disagree on it, and the larger $`\nu`$ is, the less the policy dares to leave familiar ways of writing.
+
+Coste et al. tested both rules in (12.27), except that they subtracted the variance rather than the standard deviation, and used a much larger reward model as the true reward. Their concern was *overoptimization*, in which the proxy score keeps rising while the true reward has begun to fall. When the best of many candidates was selected, both rules avoided it. In PPO training, both rules also avoided it once a KL penalty with a coefficient of only 0.01 was added. With a single reward model and the KL penalty as the only protection, the coefficient had to be raised to 0.2 in the experiment with 25% label noise, and the final performance clearly suffered [22].
+
+**Averaging parameters.** Computation is a second price, since every response must pass through $`M`$ reward models. If only the average score is wanted, there is a cheaper way: average the parameters instead of the scores. This is WARM, mentioned in Section 12.7.3. Suppose all models are fine-tuned from the same $`\psi_0`$ and stay close to it, and let $`\bar\psi=\frac1M\sum_m\psi_m`$. A first-order expansion gives
+
+```math
+r_{\bar\psi}\approx r_{\psi_0}+(\bar\psi-\psi_0)^\top\nabla r_{\psi_0}
+=\frac1M\sum_{m=1}^{M}\left[r_{\psi_0}+(\psi_m-\psi_0)^\top\nabla r_{\psi_0}\right]
+\approx\frac1M\sum_{m=1}^{M}r_{\psi_m}.
+\qquad\text{(12.28)}
+```
+
+Only one model has to be run, and its score is close to the average score. If the errors of the models are independent with equal variance, the variance after averaging is $`\sigma^2/M`$, and by (12.26) the inflation also shrinks to $`1/M`$ of its former size. Once the parameters have been averaged, however, the disagreement can no longer be seen, so it cannot be subtracted. In the summarization experiments of WARM, the authors averaged the parameters of six models and trained a policy with the resulting reward model. Against a policy trained with the best single model among the six, it had a win rate of 79.4%, as judged by an AI labeler [23].
+
+### 12.10.3 When the models make the same mistake: The example of length
+
+If all the models make the same mistake, the disagreement is zero and none of the methods above can help. Length is the most common example. In comparison data, a more complete response is often also longer, so the reward model may learn to add points for length. The policy soon discovers that a few empty sentences raise the score.
+
+To correct this, we first need to know how many points length itself is worth. Let $`\widehat r(y)=u(y)+\omega L(y)`$, where $`L`$ is the number of sentences, $`u`$ is the score that the content deserves, and $`\omega`$ is the undeserved score for each extra sentence. A linear regression of the score on length has the slope
+
+```math
+\frac{\mathrm{Cov}(\widehat r,L)}{\mathrm{Var}(L)}
+=\omega+\frac{\mathrm{Cov}(u,L)}{\mathrm{Var}(L)}.
+\qquad\text{(12.29)}
+```
+
+The second term arises because content changes together with length, and it should not be deducted. Length is a *confounder* here: it is related to the quality of the content and also affects the score by itself. The correlation between score and length alone does not tell us which of the two produced the score.
+
+### Example 12.7: How much should be deducted for length?
+
+Consider four responses. Content that reaches the goal deserves 2 points, content that does not deserves 0, and the length coefficient is $`\omega=0.5`$.
+
+| Response | Score deserved by content $`u`$ | Sentences $`L`$ | Reward-model score $`\widehat r`$ | $`\widehat r-1.0L`$ | $`\widehat r-0.5L`$ |
+|---|---:|---:|---:|---:|---:|
+| Failure, short | 0 | 1 | 0.5 | -0.5 | 0 |
+| Failure, long | 0 | 3 | 1.5 | -1.5 | 0 |
+| Success, short | 2 | 3 | 3.5 | 0.5 | 2 |
+| Success, long | 2 | 5 | 4.5 | -0.5 | 2 |
+
+The mean number of sentences is 3, with deviations $`(-2,0,0,2)`$. The mean score is $`2.5`$, with deviations $`(-2,-1,1,2)`$. The regression slope is $`(4+0+0+4)/8=1.0`$, twice the correct value $`0.5`$, because the successful responses are longer to begin with. If we deduct $`1.0`$ per sentence, the detailed successful response is left with $`-0.5`$, the same as the one-sentence failure. It is punished for its detail.
+
+How do we find the right coefficient? Hold the content fixed and compare only lengths. Of the two failures, the one with two more sentences scores 1 point more, and the same is true of the two successes. Hence $`\omega=0.5`$, and after the deduction only the content score remains. If no execution result is available for grouping the responses, we can construct the comparison ourselves: append a few sentences without information to the same response and see how much the score rises.
+
+How large is the effect of length in actual training? Singhal et al. grouped responses by length to examine the reward gained by PPO. On the WebGPT question-answering data, only about 2% of the gain came from higher scores at the same length; the rest came from longer responses. On the technical questions of Stack, the former share was about one half [24].
+
+ODIN separates the two parts while the reward model is being trained. The model has two output heads, whose scores are added to fit the comparisons. One head is trained to correlate with length and the other to be uncorrelated with it, and only the latter is used in policy optimization. The correlation between score and length fell from 0.45 to about -0.03, while accuracy on held-out comparisons fell only from 70.1% to 69.2% [25].
+
+Being uncorrelated with length, however, is still a requirement on the total relation between the two. In Example 12.7, the score after deducting $`1.0`$ per sentence is exactly uncorrelated with length, and yet part of the content score has been deducted as well. With methods of this kind, it is therefore wise to check whether responses that are both long and correct have been pushed down.
+
+## 12.11 Different people want different trade-offs
+
+So far we have assumed that everyone wants the same response. Some people like brief answers, however, and others like detailed ones. If their comparisons are pooled to train one reward model, whose preference is learned?
+
+Suppose 70% of the people always choose the right-first route and 30% always choose the down-first route. The reward model sees only a winning frequency of $`0.7`$. By Example 12.1, it learns a score difference of $`\log(7/3)\approx0.847`$. If the two routes have equal reference probabilities and $`\beta=0.25`$, the probability of the right-first route after optimization is about $`0.967`$. The result is close to a majority vote [27], and the other 30% almost always receive the route they dislike.
+
+A natural idea is to learn the preferences separately. Train $`M`$ rewards $`r_1,\ldots,r_M`$, each describing one preference, and express a person's trade-off by weights $`w_m\ge0`$ with $`\sum_mw_m=1`$. The reward this person wants to optimize is $`r_w=\sum_mw_mr_m`$. The difficulty is that there are infinitely many weights, and we cannot train again for each of them.
+
+### 12.11.1 Combining the individual optimal policies
+
+Fortunately, the optimal policies have a simple structure. Let $`\pi_m`$ be the optimal policy given by (12.7) for the reward $`r_m`$ alone, with the same $`\pi_{\mathrm{ref}}`$ and $`\beta`$ for every reward. The optimal policy for $`r_w`$ then satisfies
+
+```math
+\begin{aligned}
+\pi_w(y\mid x)
+&\propto\pi_{\mathrm{ref}}(y\mid x)\exp\left(\frac1\beta\sum_{m=1}^{M}w_mr_m(x,y)\right)\\
+&=\prod_{m=1}^{M}\left[\pi_{\mathrm{ref}}(y\mid x)e^{r_m(x,y)/\beta}\right]^{w_m}
+\propto\prod_{m=1}^{M}\pi_m(y\mid x)^{w_m}.
+\end{aligned}
+\qquad\text{(12.30)}
+```
+
+The second line first uses $`\sum_mw_m=1`$ to write $`\pi_{\mathrm{ref}}`$ as $`\prod_m\pi_{\mathrm{ref}}^{w_m}`$. It then absorbs the factors $`Z_m(x)`$ into the normalization, since they do not depend on $`y`$. The optimal policy for $`r_w`$ is thus the normalized weighted geometric mean of the individual optimal policies. Once $`M`$ policies have been trained, a new set of weights needs no new training. The policies are simply recombined at inference time.
+
+### Example 12.8: A compromise between two users
+
+The reference probabilities of the three responses are again $`(0.5,0.25,0.25)`$, and $`\beta=1`$. User 1 wants to reach the goal, preferably going right first, and scores the three responses $`(3,2,0)`$. User 2 wants to stop in the upper-right cell and, if the goal must be reached, would rather go down first; the scores are $`(0,2,3)`$. Let $`w=(1/2,1/2)`$.
+
+| Policy | $`y_A`$ | $`y_B`$ | $`y_C`$ | Average score for user 1 | Average score for user 2 |
+|---|---:|---:|---:|---:|---:|
+| Trained for user 1 only | 0.827 | 0.152 | 0.021 | 2.786 | 0.366 |
+| Trained for user 2 only | 0.068 | 0.251 | 0.681 | 0.705 | 2.546 |
+| Geometric mean in (12.30) | 0.430 | 0.355 | 0.215 | 2.000 | 1.355 |
+
+The third row equals the result of substituting $`r_w=(1.5,2,1.5)`$ into (12.7) directly. Both users can accept $`y_B`$, and its probability rises clearly.
+
+### 12.11.2 Combining token by token, and interpolating parameters
+
+Equation (12.30) combines the probabilities of complete responses. A model, however, generates one token at a time and cannot enumerate complete responses. The most convenient method is to take, at each prefix, the geometric mean of the policies' next-token probabilities and normalize it. Are the two methods the same?
+
+Applied to Example 12.8, this method gives the three responses probabilities $`(0.535,0.197,0.268)`$, which differ from the third row of the table. The average score of user 1 is still $`2.000`$, but that of user 2 falls from $`1.355`$ to $`1.197`$. The cause lies in the first step. The two policies choose `R` with probabilities $`0.848`$ and $`0.749`$, both high. But user 1 wants to continue with `D` and user 2 with `STOP`, so after a compromise neither gets what they hoped for. In terms of the values of Section 12.6,
+
+```math
+V_w(R)=\log\left(\tfrac23e^{1.5}+\tfrac13e^{1.5}\right)=1.5,\qquad
+\tfrac12V_1(R)+\tfrac12V_2(R)\approx\tfrac12(2.619+1.996)\approx2.308.
+```
+
+Combining token by token amounts to using the number on the right in place of $`V_w(R)`$ on the left. It overestimates the prefix `R`, and the probability of choosing `R` changes from $`0.645`$ to $`0.803`$. In general, Hölder's inequality gives $`V_w(s)\le\sum_mw_mV_m(s)`$ at every prefix. Equality holds only when the rewards differ from one another by constants on the responses that continue from that prefix. The more the preferences diverge later on, the larger the gap usually is.
+
+Combining token by token also requires running $`M`$ policies at the same time. A cheaper approximation averages the parameters directly, $`\sum_mw_m\theta_m`$. If all the policies are fine-tuned from the same starting point and stay close to it, the first-order expansion used in (12.28) shows that the logits of the interpolated model are approximately the weighted average of the individual logits. A weighted average of logits followed by a softmax is exactly the token-by-token geometric mean. Parameter interpolation therefore contains two layers of approximation. Its advantage is that only one model runs at inference time.
+
+This parameter interpolation is known as *rewarded soups*. The authors trained LLaMA-7B with two rewards separately and interpolated between the two sets of parameters. On two summarization tasks, the trade-off curve obtained by interpolation had a shape similar to that obtained by training again for each set of weights. Each was slightly better on one task, and interpolation needed only two training runs [26].
+
+Sometimes users cannot state their weights and leave behind only some comparisons. P-RLHF, by Li et al., learns from these comparisons directly. It learns a vector for each user together with the language model; unseen users have no vector of their own and share a common one. In a summarization task, the authors simulated 70% of the annotators always choosing the longer summary and 30% always choosing the shorter one. Ordinary DPO wrote longer summaries for everyone. P-RLHF wrote long summaries for the first group and nothing at all for the second [27]. The latter result is not surprising. The comparisons say only that shorter is better, not where to stop, just as a response that wins every comparison in Example 12.1 has no finite optimal score. However accurately a personal preference is learned, it cannot replace a requirement on the content. Requirements that are the same for everyone, such as safety, should likewise not be left to personal weights. They should still be written as constraints, as in Section 12.9.1.
+
+## 12.12 Summary
 
 This chapter explained how to obtain a reward from comparisons and how to use KL regularization to limit how far the policy pursues it. The contents are summarized as follows.
 
@@ -741,10 +910,12 @@ This chapter explained how to obtain a reward from comparisons and how to use KL
 - Section 12.7 replaced human feedback with AI feedback. The formulas stay the same, but a judge has systematic errors of its own, so results that can be checked by execution should be checked separately.
 - Section 12.8 combined reward modeling and regularized rewards into Algorithm 12.1.
 - Section 12.9 considered three cases in which one reward is not enough. Safety can be written as a constraint whose multiplier follows the average harm, whereas a large fixed weight easily causes over-refusal. An intermediate score for abstention makes the model willing to say that it does not know when its confidence is low. A tendency to agree in the preference data is amplified by the exponential weighting and must be corrected in the reward or in the data.
+- Section 12.10 considered errors of the reward model itself, which are also amplified by the exponential weighting. Mistakes that differ between models can be seen in their disagreement, which we can subtract from the score. A bias that they share, such as a preference for length, must be measured with the content held fixed and then deducted.
+- Section 12.11 considered people who want different trade-offs. The normalized weighted geometric mean of the individual optimal policies is the optimal policy for the combined reward, so new weights need no new training. Combining token by token and interpolating parameters are both approximations to it.
 
 We now have a reward and an objective, but the optimal policy cannot be computed by enumerating all responses. How to update a neural-network policy with these rewards is the subject of the next chapter. Chapter 14 will return to the solution (12.7) and derive from it a method that uses preference data directly.
 
-## 12.11 Questions and answers
+## 12.13 Questions and answers
 
 **Q: Does 90% reward-model accuracy justify unlimited optimization?**
 
@@ -766,7 +937,11 @@ Not necessarily. A larger $`\beta`$ favors staying closer to the reference and m
 
 No. If the abstention score is too high, the model declines even questions it would probably answer correctly. In Example 12.4, $`b=0.7`$ reduced the rate of correct answers from 63.3% to 30%. Honesty requires that stated confidence match actual accuracy. We should therefore look at the rates of correct answers, abstentions, and wrong answers together and, where possible, check whether the reported confidence is calibrated.
 
-## 12.12 Exercises and solutions
+**Q: How does using two policies at random in given proportions differ from the geometric mean in (12.30)?**
+
+With random use, each response serves only one of the two preferences. In Example 12.8, using each policy half of the time gives $`y_B`$ a probability of only $`0.201`$. The geometric mean raises it to $`0.355`$, because both policies give it a fair probability, whereas $`y_A`$ and $`y_C`$ are each strongly disliked by one side. If we want one response that both sides can accept, we should use the geometric mean.
+
+## 12.14 Exercises and solutions
 
 ### Exercise 12.1: The reward origin
 
@@ -810,6 +985,18 @@ Let the reference policy agree with probability $`0.1`$, and let annotators choo
 
 **Solution.** The score difference is $`\log(0.7/0.3)=\log(7/3)\approx0.847`$. By (12.24), setting $`(1/9)(7/3)^{1/\beta}=1`$ gives $`\beta=\log(7/3)/\log9\approx0.386`$. For any smaller $`\beta`$, agreement exceeds one half. By (12.25), the deduction should be $`\mu=\log(7/3)\approx0.847`$, independent of $`\beta`$.
 
+### Exercise 12.8: How much subtraction is enough?
+
+In Example 12.6, how large must $`\nu`$ be for the score $`r_{\mathrm{LCB}}`$ of $`y_C`$ to fall below that of $`y_B`$? If all three models gave $`y_C`$ a score of $`1.5`$, would a larger $`\nu`$ still help?
+
+**Solution.** The means of $`y_B`$ and $`y_C`$ are $`1.0`$ and $`1.3`$, and their standard deviations are about $`0.163`$ and $`1.134`$. Setting $`1.3-1.134\nu\lt1.0-0.163\nu`$ gives $`\nu>0.309`$. If all three models give $`1.5`$, the standard deviation is zero and $`y_C`$ always keeps its $`1.5`$ points, while the score of $`y_B`$ falls as $`\nu`$ grows. A larger $`\nu`$ only makes things worse. Disagreement reveals only errors that differ between models. Shared errors must be found by an independent check, such as the result of execution.
+
+### Exercise 12.9: Geometric mean or random mixture?
+
+There are only two responses, each with reference probability $`1/2`$. The optimal policies trained for two preferences are $`(0.8,0.2)`$ and $`(0.2,0.8)`$, with the same $`\beta`$. What is the optimal policy for $`r_w`$ when the weights are $`(3/4,1/4)`$? What do we obtain if we use the first policy with probability $`3/4`$ and the second with probability $`1/4`$?
+
+**Solution.** By (12.30), the ratio of the two probabilities is $`4^{3/4}\times(1/4)^{1/4}=4^{1/2}=2`$, so the policy is $`(2/3,1/3)`$. The mixture gives $`0.75\times0.8+0.25\times0.2=0.65`$, that is, $`(0.65,0.35)`$. The two differ because the former averages log-odds and the latter averages probabilities. Only the former is optimal for $`r_w`$.
+
 ## References
 
 1. Ouyang et al. *Training language models to follow instructions with human feedback*. NeurIPS 2022; checked version: arXiv v1, 2022. Sections 3.1 and 3.5, equations (1)–(2): reward modeling and PPO-based training. [Paper](https://arxiv.org/html/2203.02155v1).
@@ -833,6 +1020,12 @@ Let the reference policy agree with probability $`0.1`$, and let annotators choo
 19. Wu et al. *Mitigating LLM Hallucination via Behaviorally Calibrated Reinforcement Learning*. First released in 2025; checked version: arXiv v3, January 2026. Section 3.2: proper scoring rules derived from threshold rewards; Table 2: calibration results on AIME. [Paper](https://arxiv.org/abs/2512.19920v3).
 20. Shapira, I., Benade, G., and Procaccia, A. D. *How RLHF Amplifies Sycophancy*. First released in 2026; checked version: arXiv v2, October 2026. Sections 3–5: conditions for amplification and the agreement penalty; Section 6: measurements on public reward models. [Paper](https://arxiv.org/abs/2602.01002v2).
 21. OpenAI. *Expanding on what we missed with sycophancy*. May 2025. An account of the April update to GPT-4o and its withdrawal. [Official article](https://openai.com/index/expanding-on-sycophancy/).
+22. Coste et al. *Reward Model Ensembles Help Mitigate Overoptimization*. ICLR 2024; checked version: arXiv v2, March 2024. Section 3: two conservative rewards, the minimum and the mean minus the variance; Section 5: results for best-of-n selection and PPO. [Paper](https://arxiv.org/abs/2310.02743v2).
+23. Ramé et al. *WARM: On the Benefits of Weight Averaged Reward Models*. 2024; checked version: arXiv v1. Section 4.1: the first-order relation between averaging weights and averaging predictions; Section 5: RL experiments on summarization. [Paper](https://arxiv.org/abs/2401.12187v1).
+24. Singhal et al. *A Long Way to Go: Investigating Length Correlations in RLHF*. COLM 2024; checked version: arXiv v2, July 2024. Section 3.1 and Table 1: reward gains stratified by length. [Paper](https://arxiv.org/abs/2310.03716v2).
+25. Chen et al. *ODIN: Disentangled Reward Mitigates Hacking in RLHF*. 2024; checked version: arXiv v1. Section 3.3: training the two heads; Table 1: correlation with length and accuracy. [Paper](https://arxiv.org/abs/2402.07319v1).
+26. Ramé et al. *Rewarded soups: towards Pareto-optimal alignment by interpolating weights fine-tuned on diverse rewards*. 2023; checked version: arXiv v2, October 2023. Section 2.2: weight interpolation; Section 3.1 and Figure 2: results with LLaMA-7B. [Paper](https://arxiv.org/abs/2306.04488v2).
+27. Li et al. *Personalized Language Modeling from Personalized Human Feedback*. First released in 2024; checked version: arXiv v3, December 2024. Lemma 3.2: pooled training and majority voting; Sections 4.3–4.4: the user model and the training objective; Section 5.1: the experiment with conflicting preferences. [Paper](https://arxiv.org/abs/2402.05133v3).
 
 All grid values and worked numerical calculations in this chapter are teaching constructions.
 
