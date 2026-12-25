@@ -2,11 +2,11 @@
 
 《Mathematical Foundations of Reinforcement Learning》的独立中文补充教材，第 11—23 章。
 
-**适合谁。** 学过原书前十章，或者已经熟悉 MDP、Bellman 方程、时序差分学习、策略梯度、基线、actor-critic 和重要性采样的读者。不需要训练过大模型。
+**适合谁。** 学过原书前十章，或者已经熟悉 MDP、Bellman 方程、时序差分学习、策略梯度、基线、actor-critic 和重要性采样的读者。没有训练过大模型也没关系。
 
 **学什么。** 语言模型逐个生成 token，每一步都在按概率做选择，所以可以看成一个策略。那么奖励从哪里来？优势怎样估计？数据来自旧策略时怎样更新？多轮调用工具时，功劳又该算给哪一步？本教材围绕这些问题，推导训练大模型时最常用的几种更新方法，包括 PPO、DPO、RLOO、GRPO 及其后续变体，再讲可验证奖励、工具智能体、异步训练、蒸馏和评估。每章从一个问题讲起，先写清要优化什么、梯度怎样估计，再给出手算例子、小结、问答和带解答的习题，多数章还附有算法。
 
-**讲到哪里为止。** 本教材讲文本语言模型主流训练流程的核心机制。带安全约束的 RL 在第 12.9 节讲。偏好出现循环时怎样求均衡，见选读的附录 F.3；多数投票奖励和让模型自己出题，见选读的附录 G。题目里有图像的情形，只在第 17.7 节末尾的一段选读里说明。扩散语言模型、机器人控制和多模态训练的细节没有展开。
+**讲到哪里为止。** 本教材以文本语言模型为对象，讲主流训练流程的核心机制。带安全约束的 RL 放在第 12.9 节。偏好出现循环时怎样求均衡，见选读的附录 F.3；多数投票奖励和让模型自己出题，见选读的附录 G。题目带图像的情形，只在第 17.7 节末尾的一段选读里提到。扩散语言模型、机器人控制和多模态训练的细节没有展开。
 
 **从哪里开始。** 直接读[第 11 章](chapters/11-language-model-as-policy.md)即可。想先复习，可以重读原书第 9—10 章。如果只关心某个方向，可以按下面的[阅读路线](#三条阅读路线)选读。
 
@@ -24,8 +24,8 @@
 | 14 | [训练流程中的直接偏好优化](chapters/14-direct-preference-optimization.md) | 能否跳过奖励模型，直接用偏好数据更新策略？这样做依赖哪些假设？ |
 | 15 | [从 REINFORCE 到 RLOO 与 GRPO](chapters/15-reinforce-rloo-grpo.md) | 独立基线、组内中心化、标准化和裁剪，各自会怎样改变梯度估计？同时有好几个奖励时怎样归一化？奖励取决于同组的其他回答时，更新提高的是什么？ |
 | 16 | [长回答的目标与稳定性](chapters/16-stable-reasoning-optimization.md) | 回答长短不一时，加权、筛选、裁剪和概率比的定义怎样影响更新？怎样让同一个模型按要求多想或少想？ |
-| 17 | [可验证奖励、过程监督与搜索](chapters/17-verifiable-rewards-and-search.md) | 验证器、过程标签、奖励塑形和搜索各能提供什么信息？只知道整条回答的对错时，怎样得到每个 token 的奖励？没有标准答案时，怎样把 rubric（评分准则）变成奖励？ |
-| 18 | [探索、熵与 reward hacking](chapters/18-exploration-entropy-and-reward-hacking.md) | 采不到成功的回答怎么办？策略的熵为什么会一路下降？训练中怎样发现并限制 reward hacking（奖励作弊）？ |
+| 17 | [可验证奖励、过程监督与搜索](chapters/17-verifiable-rewards-and-search.md) | 验证器、过程标签、奖励塑形和搜索各能提供什么信息？只知道整条回答的对错时，怎样得到每个 token 的奖励？没有标准答案时，怎样把 rubric（评分细则）变成奖励？ |
+| 18 | [探索、熵与 reward hacking](chapters/18-exploration-entropy-and-reward-hacking.md) | 采不到成功的回答怎么办？策略的熵为什么会一路下降？训练中怎样发现并限制 reward hacking（常译作奖励黑客或奖励作弊）？ |
 | 19 | [多轮工具智能体的强化学习](chapters/19-multiturn-agent-rl.md) | 历史、工具返回的观测、成本和跨轮的信用分配，怎样写进策略梯度？对手就是自己时，训练会朝哪个方向走？上下文装不下时，怎样训练模型写摘要和记忆？工具结果里夹带恶意指令又怎么办？ |
 | 20 | [行为策略、异步采样与训练系统](chapters/20-offpolicy-and-systems.md) | 数据来自哪个策略？重要性采样和 V-trace 能修正哪些差异？能不能把专家的轨迹，或者自己以前的成功轨迹混进来？MoE 的路由变了怎么办？采样与训练怎样分配机器，数据会因此变旧多少？ |
 | 21 | [预训练、自训练、强化学习与蒸馏](chapters/21-pretraining-distillation.md) | 在真实的训练流程里，筛选、强化学习和教师蒸馏怎样前后衔接？没有更强的教师时，模型能教自己吗？多个领域按什么次序训练？RL 是让模型学会了新解法，还是把旧解法用得更熟？上线以后，怎样从用户的反馈中继续学习？ |
@@ -36,7 +36,7 @@
 
 - [A. 统一符号与术语](appendices/notation-and-glossary.md)：符号对照、奖励下标、掩码、贯穿算例在各章的变化，以及中英术语对照。
 - [B. 训练方法一览与代码阅读指南](appendices/algorithm-map.md)：各算法的目标、估计方法与假设，以及读代码的顺序。
-- [C. 来源指南](appendices/source-guide.md)：怎样区分论文结论与教材推导，各章依据哪些文献。
+- [C. 来源指南](appendices/source-guide.md)：哪些是论文的结论，哪些是教材自己的推导；各章依据哪些文献。
 - [D. 验证与复现](appendices/validation-and-reproducibility.md)：怎样运行实验、检查正文和重新生成连续版。
 - [E. 从普通文本构造强化学习目标（选读）](appendices/rl-pretraining-research.md)：RPT、Quiet-STaR 与 RLP 的目标和推导。
 - [F. DPO 之外的偏好目标（选读）](appendices/dpo-variants.md)：IPO、KTO、ORPO 和 SimPO 与 DPO 有什么不同，以及偏好出现循环时怎样求均衡。
@@ -69,7 +69,7 @@ python3 -m pip install -r LLM-RL-Supplement/examples/requirements.txt
 python3 LLM-RL-Supplement/examples/toy_text_grid.py --check --plot --output /tmp/llm-rl-grid-results
 ```
 
-程序只依赖 NumPy，画图时还需要 Matplotlib，不需要 GPU，也不下载模型。它用精确枚举和有限差分核对正文公式，并在三条候选回答上比较 KL 正则策略优化与 DPO。
+程序只依赖 NumPy，画图时再加上 Matplotlib，不需要 GPU，也不用下载模型。它用精确枚举和有限差分核对正文公式，并在三条候选回答上比较 KL 正则策略优化与 DPO。
 
 仓库里存有一份运行结果：[数值报告](../examples/results/report.json)、[训练数据](../examples/results/training.csv)和[收敛图](../examples/results/convergence.svg)。怎样看这些结果，见[第 22 章](chapters/22-finite-experiments.md)；一共检查了哪些内容，见[附录 D](appendices/validation-and-reproducibility.md)。
 
@@ -88,6 +88,6 @@ python3 LLM-RL-Supplement/scripts/build_reading_edition.py \
 
 ## 范围与引用
 
-本教材讲训练目标、梯度估计和训练流程中的数学。模型架构、分词器和分布式系统只在影响这些问题时才提到。
+本教材讲的是训练目标、梯度估计和训练流程背后的数学。模型架构、分词器和分布式系统，只有影响到这些问题时才提。
 
-各章末尾列出所依据的论文和官方报告，并尽量注明版本。论文的实验结论只对它所用的模型、任务和预算成立。网格算例，以及注明为讲解而自拟的推导，则出自本教材。详见[附录 C](appendices/source-guide.md)。
+各章末尾列出所依据的论文和官方报告，并尽量注明版本。论文的实验结论，只对它所用的模型、任务和预算成立。网格算例，以及注明“为讲解而自拟”的推导，都是本教材自己做的。详见[附录 C](appendices/source-guide.md)。

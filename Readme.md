@@ -1,6 +1,6 @@
 # 本 fork 新增：大模型训练中的强化学习
 
-本 fork 为原书增写了一份补充教材，包括第 11—23 章和七份附录，有中文和英文两版。如果你学过原书前十章，想弄懂大语言模型怎样用强化学习来训练，可以接着读这份教材。它沿用原书的讲法，从网格算例和推导出发，依次讲奖励与安全约束、RLHF 与 PPO、DPO、GRPO 与推理训练、探索与 reward hacking（奖励作弊）、工具智能体、异步采样与训练系统、蒸馏、上线后的继续学习，以及模型评估。
+本 fork 在原书之外新增了一份补充教材，包括第 11—23 章和七份附录，中英文各一版。如果你学过原书前十章，想弄懂大语言模型是怎样用强化学习训练出来的，可以接着读这份教材。它沿用原书的讲法，从网格算例和推导入手，依次讲奖励与安全约束、RLHF 与 PPO、DPO、GRPO 与推理训练、探索与 reward hacking（常译作奖励黑客或奖励作弊）、工具智能体、异步采样与训练系统、蒸馏、上线后的继续学习，以及模型评估。
 
 This fork adds a supplement to the original book: Chapters 11–23 and seven appendices, in Chinese and English, for readers who have studied Chapters 1–10 and want to understand how reinforcement learning is used to train large language models. It follows the approach of the original book, starting from grid-world examples and derivations, and covers in turn rewards and safety constraints, RLHF and PPO, DPO, GRPO and reasoning training, exploration and reward hacking, tool agents, asynchronous sampling and training systems, distillation, learning after deployment, and model evaluation.
 

@@ -1,6 +1,6 @@
 # 附录 F：选读——DPO 之外的偏好目标
 
-第 14 章的 DPO 建立在几个前提上：偏好服从 Bradley–Terry 模型，数据是同一输入下的回答对，分数是完整回答相对于参考策略的对数概率比。这些前提都可以换。本附录看几种换法。先推导 IPO，它改变了偏好的目标；再比较 KTO、ORPO 和 SimPO，它们改变了反馈类型或回答分数；最后讨论偏好出现循环时怎么办，这时要求的是一个博弈的均衡。符号沿用第 14 章式 (14.4) 的 $`u_\theta`$ 与 $`h_\theta`$。
+第 14 章的 DPO 建立在几个前提上：偏好服从 Bradley–Terry 模型，数据是同一输入下的回答对，分数是完整回答相对于参考策略的对数概率比。这些前提都可以改，本附录就看几种改法。先推导 IPO，它改的是优化目标；再比较 KTO、ORPO 和 SimPO，它们改的是反馈类型或回答分数；最后看偏好出现循环时怎么办，这时要求的是一个博弈的均衡。符号沿用第 14 章式 (14.4) 的 $`u_\theta`$ 与 $`h_\theta`$。
 
 ## F.1 IPO：有限的目标间隔
 
@@ -53,9 +53,9 @@ $`1/2`$ 是从哪里来的？记 $`\tau=\tau_{\mathrm{IPO}}`$，把一次观测�
 
 分别以 $`I/\tau_{\mathrm{IPO}}`$ 和 $`(g(y)-g(y'))/\tau_{\mathrm{IPO}}`$ 为目标，写出两个平方损失并展开。由上式，两者含参数的交叉项相同，其余的差别与策略无关，所以最优解一样。注意，这个结论要对所有候选回答对取平均才成立，只看某一对回答，两个目标通常并不相等。
 
-要由此得到完整的理想策略，还需要 $`\mu`$ 与 $`\pi_{\mathrm{ref}}`$ 的支撑集相同，模型能表示目标策略，并且优化充分。如果事先按某种规则筛选过回答对，独立采样的前提就可能不成立，上面对总体的论证也要重新检查 [1]。
+要由此得到完整的理想策略，还需要 $`\mu`$ 与 $`\pi_{\mathrm{ref}}`$ 的支撑集（support，概率大于零的结果的集合）相同，模型能表示目标策略，并且优化充分。如果事先按某种规则筛选过回答对，独立采样的前提就可能不成立，上面对总体的论证也要重新检查 [1]。
 
-最后看一个数值。设只有两条回答，参考分布均匀，$`\tau_{\mathrm{IPO}}=0.5`$，偏好方向确定。DPO 会一直把间隔拉大，而式 (F.4) 在间隔为 1 时达到最小，chosen 回答（更受偏好的回答）的概率为 $`\sigma(1)\approx0.7311`$。这里控制住的只是这一对回答的间隔。如果还有其他回答没有参与比较，它们的概率仍像第 14.3.1 节那样，不受直接约束。
+最后看一个数值。设只有两条回答，参考分布均匀，$`\tau_{\mathrm{IPO}}=0.5`$，偏好方向确定。DPO 会一直把间隔拉大，而式 (F.4) 在间隔为 1 时达到最小，更受偏好的回答（chosen）的概率为 $`\sigma(1)\approx0.7311`$。这里控制住的只是这一对回答的间隔。如果还有其他回答没有参与比较，它们的概率仍像第 14.3.1 节那样，不受直接约束。
 
 ## F.2 KTO、ORPO、SimPO 与长度归一化
 
@@ -67,11 +67,11 @@ $`1/2`$ 是从哪里来的？记 $`\tau=\tau_{\mathrm{IPO}}`$，把一次观测�
 | ORPO | 能否把监督学习与归一化分数的比较合在一起？ | 分数的含义，以及监督学习用哪些 token |
 | SimPO | 没有参考策略，能否直接比较归一化对数概率，并要求达到目标间隔？ | 长度怎样影响权重、分数尺度，以及归一化后仍然残留的长度影响 |
 
-再看它们的分数和损失。KTO 使用有界的 sigmoid 效用，与 DPO 的对数似然不同，所以极端样本的梯度会饱和，参考点怎样估计、两类标签是否平衡，也都会影响结果。ORPO 一边拟合 chosen 回答，一边比较两个归一化分数的几率（odds）。SimPO 则直接比较平均 token 对数概率。具体损失见各篇原论文 [2–4]。
+再看它们的分数和损失。KTO 不用 DPO 的对数似然，而用一个有界的 sigmoid 效用，所以极端样本的梯度会饱和；参考点怎样估计、好坏两类标签是否平衡，也都会影响结果。ORPO 一边拟合 chosen，一边比较两个归一化分数的几率（odds）。SimPO 则直接比较平均 token 对数概率。具体损失见各篇原论文 [2–4]。
 
 ORPO 和 SimPO 都用到了长度归一化，它会带来什么变化？定义 $`\overline\ell(y)=T^{-1}\log\pi_\theta(y\mid x)`$，它的指数是各 token 概率的几何平均，在所有回答上加起来一般不等于 1，所以不是回答的概率分布。
 
-算一个例子。一条回答有三个 token，总对数概率为 $`-3`$；另一条有两个 token，总对数概率为 $`-2.4`$。按总概率，较短的回答更高；按平均值 $`-1`$ 与 $`-1.2`$，较长的回答反而更高，排序反了过来。可见改变回答分数，就改变了优化目标，第 14.2 节从完整回答概率出发的推导不能直接搬过来。
+算一个例子。一条回答有三个 token，总对数概率为 $`-3`$；另一条有两个 token，总对数概率为 $`-2.4`$。按总概率，较短的回答更高；按平均值 $`-1`$ 与 $`-1.2`$，较长的回答反而更高，排序反了过来。可见换一种回答分数，优化目标也就变了，第 14.2 节从完整回答概率出发的推导不能直接套用。
 
 ## F.3 偏好出现循环时：求博弈的均衡
 
@@ -204,7 +204,7 @@ $`\beta=1`$ 时，均衡离参考策略很近，但 $`y_3`$ 已经高过 $`y_2`$
 
 取 $`\eta_t=2/(\beta(t+2))`$，$`t=0,1,\ldots`$，他们证明了 $`D_{\mathrm{KL}}(\pi^*\|\pi_t)`$ 按 $`1/t`$ 的速度降到零 [5]。对上面 $`\beta=0.05`$ 的例子，一千步后得到 $`(0.367,0.263,0.370)`$，与表中的均衡最多相差 0.001。
 
-用到语言模型上，回答不能枚举，做法是让当前策略和混合策略各写一个回答，由成对比较的偏好模型给出胜率，再把“胜率减去 $`1/2`$，并扣除 KL 惩罚”当作奖励做策略梯度。Munos 等人在 TL;DR 摘要任务上用 T5X-L 策略作了比较，由 PaLM 2 Large 评判。对手取当前策略与参考策略的几何混合，参考策略的指数为 0.125 至 0.375 时，结果比直接与自己对弈好，也比始终与参考策略对弈好 [5]。
+到了语言模型上，回答无法枚举，就让当前策略和混合策略各写一个回答，由一个专做两两比较的偏好模型给出胜率，再把“胜率减去 $`1/2`$，并扣除 KL 惩罚”当作奖励做策略梯度。对手该选谁？Munos 等人用 T5X-L 当策略，在 TL;DR 摘要任务上作了比较，请 PaLM 2 Large 当裁判。结果是，对手取当前策略与参考策略的几何混合、参考策略的指数在 0.125 到 0.375 之间时，成绩比直接与自己对弈好，也比始终与参考策略对弈好 [5]。
 
 第 15.5.4 节的组内两两比较也属于这个博弈：以组内胜率作奖励，RLOO 提高的正是对冻结的当前策略的胜率。不加 KL 惩罚时，更新在均衡处为零，却可能绕着均衡打转；加上惩罚以后停在哪里，见习题 15.7。
 
@@ -222,7 +222,7 @@ $`\beta=1`$ 时，均衡离参考策略很近，但 $`y_3`$ 已经高过 $`y_2`$
 
 ### 习题 F.1：有限间隔
 
-两条回答的参考概率均为 $`1/2`$。令 $`\tau_{\mathrm{IPO}}=1`$，偏好方向确定。chosen 回答的概率取多少时，样本平方损失最小？
+两条回答的参考概率均为 $`1/2`$。令 $`\tau_{\mathrm{IPO}}=1`$，偏好方向确定。chosen 的概率取多少时，样本平方损失最小？
 
 **解答。** 最优间隔为 $`h=1/2`$，因此 $`\pi_w/\pi_l=e^{1/2}`$，$`\pi_w=\sigma(1/2)\approx0.6225`$。
 
@@ -234,11 +234,11 @@ $`\beta=1`$ 时，均衡离参考策略很近，但 $`y_3`$ 已经高过 $`y_2`$
 
 ## 参考文献
 
-1. Azar et al. *A General Theoretical Paradigm to Understand Learning from Human Preferences*. 首次发表于 2023 年；AISTATS 2024；核对版本：arXiv v2，2023 年 11 月 22 日。第 4–5 节、定理 2、命题 3 与式 (8)–(17)：IPO 的目标、支撑集假设，以及用样本计算的平方损失。[论文](https://arxiv.org/html/2310.12036v2)。
-2. Ethayarajh et al. *KTO: Model Alignment as Prospect Theoretic Optimization*. ICML 2024；核对版本：arXiv v3，2024 年 9 月 3 日。第 4.1 节、式 (8) 与“KL Estimate”：不成对的反馈，停止梯度的参考点，以及用一个批次近似它时带来的偏差。[论文](https://arxiv.org/html/2402.01306v3)。
-3. Hong et al. *ORPO: Monolithic Preference Optimization without Reference Model*. EMNLP 2024。把似然目标与偏好目标合在一起。[会议论文](https://aclanthology.org/2024.emnlp-main.626/) · [核对的 arXiv v2 版本](https://arxiv.org/html/2403.07691v2)。
-4. Meng et al. *SimPO: Simple Preference Optimization with a Reference-Free Reward*. NeurIPS 2024。用长度归一化的分数，并设目标间隔。[会议论文](https://proceedings.neurips.cc/paper_files/paper/2024/hash/e099c1c9699814af0be873a175361713-Abstract.html) · [核对的 arXiv v2 版本](https://arxiv.org/html/2405.14734v2)。
-5. Munos et al. *Nash Learning from Human Feedback*. ICML 2024，PMLR 235；核对版本：arXiv v4，2024 年 6 月 11 日。第 3、4 节与第 6 节：偏好博弈的均衡、KL 正则化与 Nash-MD 的收敛；第 7、8 节：策略梯度版本与摘要实验。[会议论文](https://proceedings.mlr.press/v235/munos24a.html) · [核对的 arXiv v4 版本](https://arxiv.org/html/2312.00886v4)。
+1. Azar et al. *A General Theoretical Paradigm to Understand Learning from Human Preferences*. 首次发表于 2023 年；AISTATS 2024；核对版本：arXiv v2，2023 年 11 月 22 日。IPO 的目标、对支撑集的假设，以及怎样用样本计算平方损失，见第 4–5 节、定理 2、命题 3 与式 (8)–(17)。[论文](https://arxiv.org/html/2310.12036v2)。
+2. Ethayarajh et al. *KTO: Model Alignment as Prospect Theoretic Optimization*. ICML 2024；核对版本：arXiv v3，2024 年 9 月 3 日。反馈不成对时怎样训练，参考点为什么要停止梯度，用一个批次来近似它又会带来什么偏差，见第 4.1 节、式 (8) 与“KL Estimate”一段。[论文](https://arxiv.org/html/2402.01306v3)。
+3. Hong et al. *ORPO: Monolithic Preference Optimization without Reference Model*. EMNLP 2024。把拟合好回答的似然项和偏好项合成一个目标。[会议论文](https://aclanthology.org/2024.emnlp-main.626/) · [核对的 arXiv v2 版本](https://arxiv.org/html/2403.07691v2)。
+4. Meng et al. *SimPO: Simple Preference Optimization with a Reference-Free Reward*. NeurIPS 2024。分数按长度归一化，再设一个目标间隔。[会议论文](https://proceedings.neurips.cc/paper_files/paper/2024/hash/e099c1c9699814af0be873a175361713-Abstract.html) · [核对的 arXiv v2 版本](https://arxiv.org/html/2405.14734v2)。
+5. Munos et al. *Nash Learning from Human Feedback*. ICML 2024，PMLR 235；核对版本：arXiv v4，2024 年 6 月 11 日。偏好博弈的均衡、KL 正则化与 Nash-MD 的收敛见第 3、4、6 节，策略梯度版本与摘要实验见第 7、8 节。[会议论文](https://proceedings.mlr.press/v235/munos24a.html) · [核对的 arXiv v4 版本](https://arxiv.org/html/2312.00886v4)。
 
 ---
 
