@@ -1,6 +1,6 @@
 # Chapter 12: From Preferences to Rewards and KL Regularization
 
-> This chapter builds on the policy representation in Chapter 11 and the value functions and Bellman equations in Chapters 2–3 of the original book. We will turn response comparisons into a trainable reward model, explain the role of a reference policy, derive the optimal KL-regularized response distribution, and connect that result to token-by-token decisions.
+> In Chapter 11, a verifier supplied the reward. For many language tasks, what we can collect is instead a comparison between two responses. This chapter shows how to turn such comparisons into a trainable reward model, why a reference policy is needed when optimizing that reward, what the optimal response distribution is under KL regularization, and how this result is carried over to token-by-token decisions. Readers should be familiar with the policy representation in Chapter 11 and the value functions and Bellman equations in Chapters 2–3 of the original book.
 
 ## 12.1 Why do we need another evaluation criterion?
 
@@ -28,7 +28,7 @@ The rest of the chapter is organized around two questions.
 1. Can response comparisons be used to learn a scalar function $`r_\psi(x,y)`$ that describes preferences?
 2. Once that function is learned, should the policy increase the probabilities of high-scoring responses without restriction?
 
-The first question leads to reward modeling. The second leads to KL regularization. An RLHF pipeline connects both components to policy optimization; InstructGPT provides a documented example [1].
+The first question leads to reward modeling (Sections 12.2 and 12.3). The second leads to KL regularization (Sections 12.4 to 12.6). Section 12.7 then considers what changes when the comparisons come from AI. An RLHF pipeline connects both components to policy optimization; InstructGPT provides a documented example [1].
 
 Learning a reward from comparisons and then using it to train a policy has earlier origins: Christiano et al. learned rewards from comparisons of behavior segments, and Stiennon et al. applied the comparison–reward–policy sequence to language summarization [3,14].
 
@@ -212,11 +212,15 @@ Z(x)=\sum_y\pi_{\mathrm{ref}}(y\mid x)\exp(R(x,y)/\beta).
 \qquad\text{(12.7)}
 ```
 
-The result is intuitive: the optimal policy starts from the reference policy and reweights it by $`\exp(R/\beta)`$. Our assumptions make every probability positive, consistent with the interior calculation. The solution also beats boundary distributions and is therefore globally optimal; the optional argument below proves this. The optimization here is over all response distributions [2]. An actual neural network may not represent $`\pi^*`$ exactly, and gradient optimization need not find the best member of its model family.
+The result is intuitive: the optimal policy starts from the reference policy and reweights it by $`\exp(R/\beta)`$. Our assumptions make every probability positive, consistent with the interior calculation. The solution also beats boundary distributions and is therefore globally optimal. We state the result as a theorem.
+
+**Theorem 12.1 (Optimal policy under KL regularization).** Suppose that the response set is finite, the reference probabilities are strictly positive, the rewards are finite, and $`\beta>0`$. Then the policy in (12.7) is the unique maximizer of (12.5), and for each input $`x`$ the optimal objective value is $`\beta\log Z(x)`$.
+
+The proof is given in the optional block below. For many readers, it is sufficient to be familiar with the theorem. The optimization here is over all response distributions [2]. An actual neural network may not represent $`\pi^*`$ exactly, and gradient optimization need not find the best member of its model family.
 
 ---
 
-**Optional: Proving global optimality using nonnegative KL divergence**
+**Optional: Proof of Theorem 12.1**
 
 Equation (12.7) implies $`\log\pi^*(y)=\log q_y+R_y/\beta-\log Z`$. Thus,
 
@@ -499,7 +503,21 @@ Goal: obtain a frozen response reward and stepwise rollout rewards.
 
 Step 3 computes this round's rewards using the sampling snapshot $`\pi_{\mathrm{old}}`$. The current policy equals that snapshot at the first update. Subsequent minibatch updates use a local approximation and require control of policy change. The old policy and the reference policy have different roles: the former records who generated the samples, and the latter specifies whom it is costly to deviate from. They may merely happen to be equal at the start of training.
 
-## 12.9 Questions and answers
+## 12.9 Summary
+
+This chapter explained how to obtain a reward from comparisons and how to use KL regularization to limit how far the policy pursues it. The contents are summarized as follows.
+
+- Section 12.2 introduced the Bradley–Terry model, which turns a score difference into a comparison probability, so the scores can be learned by maximum likelihood. Comparisons determine only score differences for the same input. The absolute origin is not identified, and cyclic preferences cannot be represented by any scalar score.
+- Section 12.3 distinguished a reward model from a value model. The former scores a completed response, while the latter predicts the remaining return from a prefix and must be updated along with the policy. The two are easily confused in an implementation.
+- Section 12.4 introduced the KL penalty relative to a reference policy. Maximizing a learned reward alone can concentrate probability on its errors, so departure from the reference is given a cost. The optimal policy is the reference policy reweighted by the exponentiated reward. Theorem 12.1, which states this, is the most important theoretical result in this chapter.
+- Section 12.5 split the response-level KL into token-level penalties and wrote them into the stepwise rewards. Under on-policy sampling, the penalized return can be treated as a constant when the policy gradient is computed.
+- Section 12.6 solved the same problem step by step and obtained the soft Bellman optimality equations, in which the maximum of the ordinary equation becomes a reference-weighted log-sum-exp. On the prefix tree, where transitions are deterministic, this gives the same optimum as Theorem 12.1.
+- Section 12.7 replaced human feedback with AI feedback. The formulas stay the same, but a judge has systematic errors of its own, so results that can be checked by execution should be checked separately.
+- Section 12.8 combined reward modeling and regularized rewards into Algorithm 12.1.
+
+We now have a reward and an objective, but the optimal policy cannot be computed by enumerating all responses. How to update a neural-network policy with these rewards is the subject of the next chapter. Chapter 14 will return to the solution (12.7) and derive from it a method that uses preference data directly.
+
+## 12.10 Questions and answers
 
 **Q: Does 90% reward-model accuracy justify unlimited optimization?**
 
@@ -517,7 +535,7 @@ No. The derivation requires only a fixed probability distribution satisfying the
 
 Not necessarily. A larger $`\beta`$ favors staying closer to the reference and may also limit task improvement. Rewards, prompts, model capacity, and optimization jointly determine the outcome.
 
-## 12.10 Exercises and solutions
+## 12.11 Exercises and solutions
 
 ### Exercise 12.1: The reward origin
 

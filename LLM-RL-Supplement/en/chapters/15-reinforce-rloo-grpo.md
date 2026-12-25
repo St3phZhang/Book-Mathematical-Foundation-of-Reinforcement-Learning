@@ -524,7 +524,21 @@ It uses a PPO-style clipped surrogate without a critic. The baseline variant add
 
 ---
 
-## 15.8 Questions and answers
+## 15.8 Summary
+
+This chapter introduced policy-gradient methods that do not train a value model. They replace the value estimate by comparing several responses to the same prompt. The contents are summarized as follows.
+
+- Sections 15.1 and 15.2 started from REINFORCE in the original book and obtained the policy gradient for a complete response. The log probability of a response is the sum of its token log probabilities, so one terminal reward can update every token, and differentiation need not pass through sampling or the verifier. The difficulty is that the variance can be large, and the reward does not show which step contributed most.
+- Section 15.3 explained the role of a baseline. As long as the baseline does not depend on the current sampled response, the expected gradient is unchanged and only the variance changes. The mean reward is not necessarily the best baseline, and a poorly chosen baseline can increase the variance.
+- Section 15.4 introduced RLOO. It uses the average reward of the other responses as the baseline and gives an unbiased estimate under independent on-policy sampling. Subtracting the mean of the whole group differs only by a factor determined by the group size.
+- Section 15.5 introduced GRPO. It replaces the value model by group centering and standardization, and it uses a clipped objective to reuse a batch several times. The group standard deviation is random. After dividing by it, the unbiasedness proof of RLOO no longer applies, and the direction of the expected update may also change.
+- Section 15.5.2 analyzed the sampled KL in GRPO. A correct estimate of the KL value does not guarantee a correct gradient. To make both match, the probability ratio must also be differentiated.
+- Section 15.6 discussed groups whose rewards are all equal, for which the group-relative task signal is zero. A larger group raises the probability of drawing an informative group, but if the success probability is zero, no group size can produce a success.
+- Section 15.7 was optional reading on batch-level normalization. A wider normalization domain couples different prompts, so the domain should be stated clearly.
+
+The tools of this chapter are the policy gradient and baseline invariance from Chapters 9 and 10 of the original book, together with the clipping of Chapter 13. The GRPO formula contains several separable choices. The next chapter changes them one at a time to see how the training of long responses is affected.
+
+## 15.9 Questions and answers
 
 **Q: Without a critic, are we still estimating an advantage?**
 
@@ -542,7 +556,7 @@ They multiply different score gradients. From $`\sum_iA_i=0`$ we cannot conclude
 
 No. The initial policy determines which useful responses are accessible within a sampling budget. DeepSeek-R1-Zero's absence of a preceding SFT stage refers to RL starting from an already pretrained base model [3]. Chapter 21 places this choice within the complete training process.
 
-## 15.9 Exercises and solutions
+## 15.10 Exercises and solutions
 
 ### Exercise 15.1: A random baseline
 
@@ -597,7 +611,7 @@ The second term is $`-\beta\mathbb E_{\pi_\theta}[\nabla\log\pi_\theta]=0`$. Thu
 11. DeepSeek-AI. *DeepSeek-V3.2: Pushing the Frontier of Open Large Language Models*. arXiv:2512.02556v1, 2025, Section 3.1. Group centering and the importance-corrected KL estimator are separately specified. [Official technical report](https://arxiv.org/html/2512.02556v1).
 12. Cohere. *Command A: An Enterprise-Ready Large Language Model*. arXiv:2504.00698, 2025, Section 3.2.2.2. Reports offline and online on-policy CoPG and its on-policy equivalence to RLOO. [Official technical report](https://arxiv.org/pdf/2504.00698).
 
-The worked examples, exercises, and KL differentiation in this chapter are pedagogical derivations and involve no large-model performance experiments.
+The examples, exercises, and KL differentiation in this chapter are teaching constructions.
 
 ---
 

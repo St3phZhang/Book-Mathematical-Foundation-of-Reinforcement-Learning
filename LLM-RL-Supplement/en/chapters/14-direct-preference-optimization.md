@@ -17,7 +17,7 @@ There are two steps. First, relate a reward function to its ideal policy; Chapte
 
 Sections 14.2–14.4 carry out the derivation and explain the gradient and the implementation. Sections 14.5–14.6 place DPO in a real training process, with a supervised anchor, refreshed data, and online sampling. Section 14.7 returns to the choice of an objective.
 
-We begin with original DPO on a fixed dataset and with a fixed reference policy. Its training loss only requires log probabilities of given responses. Candidate generation and preference collection still have costs; they can take place before this optimization phase.
+We begin with the most basic setting, original DPO, in which both the dataset and the reference policy are fixed. Its training loss only requires log probabilities of given responses. Candidate generation and preference collection still have costs; they can take place before this optimization phase.
 
 ## 14.2 Deriving DPO from the regularized optimum
 
@@ -35,7 +35,7 @@ Fix an input $`x`$, a reward $`R`$, a reference policy $`\pi_{\mathrm{ref}}`$, a
 \qquad\text{(14.1)}
 ```
 
-For a finite response space with positive reference probabilities and finite rewards,
+For a finite response space with positive reference probabilities and finite rewards, the optimal policy is
 
 ```math
 \pi^*(y\mid x)
@@ -51,7 +51,7 @@ R(x,y)
 \qquad\text{(14.2)}
 ```
 
-The obstacle is $`Z(x)`$, a sum over all responses. Comparisons, however, only require reward differences, and for two responses to the same input subtraction cancels the partition-function term:
+The obstacle is $`Z(x)`$, a sum over all responses that cannot be computed. Our data, however, are comparisons, and these require only reward differences. For two responses to the same input, subtraction cancels the partition-function term:
 
 ```math
 R(x,y_w)-R(x,y_l)
@@ -64,7 +64,7 @@ R(x,y_w)-R(x,y_l)
 
 The shared input is essential. Responses to different inputs generally have different partition functions, so arbitrary cross-input pairing does not permit this cancellation.
 
-### 14.2.2 Substituting into the preference likelihood
+### 14.2.2 Substituting the reward difference into the preference likelihood
 
 Replace the unknown optimum with the trainable policy $`\pi_\theta`$, and define
 
@@ -77,7 +77,7 @@ h_\theta(x,y_w,y_l)
 \qquad\text{(14.4)}
 ```
 
-The current model is certainly not the optimum yet, so what justifies this replacement? Here $`\beta\log(\pi_\theta/\pi_{\mathrm{ref}})`$ parameterizes a family of reward scores. Every strictly positive policy gives such a score function, and every finite reward gives a corresponding optimal policy through (14.2), up to an input-dependent reward offset. Preference fitting selects a member of this family.
+The current model is certainly not the optimum yet, so what justifies this replacement? Here $`\beta\log(\pi_\theta/\pi_{\mathrm{ref}})`$ parameterizes a family of reward scores. Every strictly positive policy gives such a score function, and every finite reward gives a corresponding optimal policy through (14.2), up to an input-dependent reward offset. Preference fitting selects the member of this family that best matches the data.
 
 Using this policy parameterization for the reward difference makes the Bradley–Terry comparison probability $`\sigma(\beta h_\theta)`$. Negative log-likelihood therefore gives
 
@@ -104,15 +104,15 @@ Its associated regularized optimum is therefore exactly $`\pi_\theta`$. This hol
 
 ### 14.2.3 What does equivalence require?
 
-DPO is often called equivalent to fitting a reward model and then running RL. More precisely, two idealized optimization problems are equivalent. Recovering the ideal regularized policy from population preferences requires conditions such as:
+DPO is often called equivalent to fitting a reward model and then running RL. More precisely, two idealized optimization problems are equivalent. Recovering the ideal regularized policy from population preferences requires the following conditions:
 
 - The preference distribution is representable by scalar reward differences under the assumed Bradley–Terry model.
 - The reference policy covers the relevant response space, so the required probability ratios exist.
 - Comparisons identify the relevant score differences; in a finite response set, adequate connectivity of the comparison graph is needed.
 - The policy family can represent the target distribution, and optimization reaches an appropriate solution.
-- Statistical error is controlled; population conclusions do not remove finite-sample noise.
+- The discussion concerns the population distribution, or finite-sample error has been brought under control.
 
-To see why these conditions recover the desired policy, fix a pair $`y_1,y_2`$ whose true preference probability is $`q\in(0,1)`$, and write $`h=u_\theta(x,y_1)-u_\theta(x,y_2)`$. Averaging over both possible labels gives
+How are these conditions used? Fix a pair $`y_1,y_2`$ whose true preference probability is $`q\in(0,1)`$, and write $`h=u_\theta(x,y_1)-u_\theta(x,y_2)`$. Averaging over both possible labels gives
 
 ```math
 C(h)=-q\log\sigma(\beta h)
@@ -133,7 +133,7 @@ Given the loss, where does it push the policy? For one pair, let $`z=\beta h_\th
 \frac{d\ell}{dz}=-\sigma(-z).
 ```
 
-Because the reference policy is frozen,
+The reference policy is frozen, so the gradient comes only from the current policy:
 
 ```math
 \nabla_\theta\ell_{\mathrm{DPO}}
@@ -145,7 +145,7 @@ Because the reference policy is frozen,
 \qquad\text{(14.7)}
 ```
 
-A pair whose ordering is poorly explained receives a larger coefficient. A pair with a large positive margin receives a smaller one. The update favors an increase in the preferred response's log ratio relative to the dispreferred response's log ratio.
+The direction is clear: the update raises the log ratio of the preferred response relative to that of the dispreferred response. The coefficient in front determines the strength. A pair that the model does not yet order correctly receives a larger coefficient, and a pair with an already large margin receives a smaller one.
 
 The complete response log probability is still a sum:
 
@@ -159,7 +159,7 @@ The original DPO derivation uses this sum; replacing it with an average gives a 
 
 ### 14.3.1 A preference pair that can be checked by hand
 
-Use reference probabilities $`(0.5,0.25,0.25)`$ and a comparison $`y_A\succ y_C`$. When the current policy equals the reference, $`h_\theta=0`$ and the loss is $`\log2\approx0.693147`$.
+Again use the reference probabilities $`(0.5,0.25,0.25)`$, with the comparison $`y_A\succ y_C`$. When the current policy equals the reference, $`h_\theta=0`$ and the loss is $`\log2\approx0.693147`$.
 
 Now consider the policy $`(0.6,0.25,0.15)`$ with $`\beta=1`$. Then
 
@@ -175,7 +175,7 @@ The modeled comparison probability is $`\sigma(\log2)=2/3`$, and the loss is
 -\log(2/3)\approx0.405465.
 ```
 
-The partial derivatives with respect to the two response log probabilities are $`-1/3`$ and $`+1/3`$. Gradient descent pushes the relative margin upward along directions allowed by the parameterization.
+The partial derivatives with respect to the two response log probabilities are $`-1/3`$ and $`+1/3`$. Gradient descent continues to widen the margin.
 
 **A relative margin does not determine absolute probabilities.** Consider another policy, $`(0.4,0.5,0.1)`$. It also satisfies
 
@@ -189,7 +189,7 @@ One preference margin therefore does not pin down the full distribution. Where t
 
 ### 14.3.2 Two roles for $`\beta`$
 
-In the ideal closed-form relation, $`\beta`$ controls the reward–reference-KL tradeoff. In finite-sample optimization, it also controls the sigmoid's input and the local gradient scale. It thus affects when a sample saturates and how large each step is. Does a larger $`\beta`$ then move the model farther from the reference, or keep it closer? The factor $`\beta`$ in front of (14.7) suggests farther.
+In the ideal closed-form relation, $`\beta`$ controls the reward–reference-KL tradeoff. In actual optimization, it also appears in the sigmoid's input and in the gradient coefficient, where it determines when a sample saturates and how large each step is. Does a larger $`\beta`$ then move the model farther from the reference, or keep it closer? The factor $`\beta`$ in front of (14.7) suggests farther.
 
 Let us compute a case with two routes and a uniform reference. Suppose repeated comparisons prefer the first route with probability $`q=0.8`$. Write its policy probability as $`p=\sigma(\theta)`$, so the log-ratio difference is $`h=\theta`$. The population loss in Section 14.2.3 has
 
@@ -205,9 +205,9 @@ p^*=\sigma\!\left(\frac{\log4}{\beta}\right),\qquad
 | 1 | 0.30 | $`0.8`$ |
 | 2 | 0.60 | $`2/3\approx0.6667`$ |
 
-At the reference, a larger coefficient gives a larger first gradient step at a fixed learning rate. Its population optimum is nevertheless closer to the uniform reference. The size of the first gradient and the location of the optimum are two different things. The value of $`\beta`$ alone therefore does not tell us how far the model will be from the reference after finitely many steps.
+Starting from the reference with the same learning rate, a larger $`\beta`$ gives a longer first step, yet its population optimum is closer to the uniform reference. The size of the first gradient and the location of the optimum are two different things. The value of $`\beta`$ alone therefore does not tell us how far the model will be from the reference after finitely many steps.
 
-## 14.4 Algorithm and implementation boundaries
+## 14.4 Algorithm and implementation
 
 In code, DPO looks much like ordinary supervised training: read a pair, compute four log probabilities, and evaluate the loss.
 
@@ -241,7 +241,7 @@ Step 3 insists on independent evaluation because the loss has several limitation
 
 ## 14.5 A deployed DPO recipe: Selection, anchoring, and fresh data
 
-The analysis so far leaves two gaps: a relative margin does not control the chosen response's absolute probability, and fixed data cannot follow a changing policy. How does an actual recipe handle them? Llama 3 is a concrete example. Its recipe alternates reward-ranked response selection, SFT, and DPO, refreshing data across six rounds. During DPO, it masks formatting tokens and adds a chosen-response negative log-likelihood term [6].
+The analysis so far leaves two gaps: a relative margin does not control the preferred response's absolute probability, and fixed data cannot follow a changing policy. How does an actual recipe handle them? Llama 3 is a concrete example. Its recipe alternates reward-ranked response selection, SFT, and DPO, refreshing data across six rounds. During DPO, it masks formatting tokens and adds a negative log-likelihood (NLL) term for the preferred response [6].
 
 Consider the change to the loss first. Let $`M_t`$ be the declared response mask and write $`\ell_M(y)=\sum_t M_t\log\pi_\theta(a_t\mid s_t)`$. Define the reference score with the same mask. With a supervised term added, the objective can be written
 
@@ -256,7 +256,7 @@ L_{\mathrm{pair+anchor}}
 
 A common mask keeps the example simple; an implementation can declare the DPO and NLL masks independently.
 
-The extra term directly rewards fitting the chosen response. Does it close the gap found in Section 14.3.1? Return to the two distributions there, assume every response position is included, and choose $`\alpha=0.2`$. Their DPO term is equal, but their anchor terms are $`-0.2\log0.6\approx0.1022`$ and $`-0.2\log0.4\approx0.1833`$. The combined loss now favors the distribution with higher chosen-response probability. This compares two fixed distributions. Neural-network parameters are shared, so after a single update the probability of an individual chosen response can still fall.
+The extra term directly encourages fitting the preferred response. Does it close the gap found in Section 14.3.1? Return to the two distributions there, assume every response position is included, and choose $`\alpha=0.2`$. Their DPO term is equal, but their anchor terms are $`-0.2\log0.6\approx0.1022`$ and $`-0.2\log0.4\approx0.1833`$. The combined loss now favors the distribution with the higher preferred-response probability. This compares two fixed distributions. Neural-network parameters are shared, so after a single update the probability of an individual preferred response can still fall.
 
 The published Llama 3 NLL coefficient is 0.2 [6]. The numerical effect in a reproduction also depends on token reduction and masking. In particular, excluding generated formatting or termination tokens from $`\ell_M`$ makes it a masked score rather than the full response log probability in (14.8). The reparameterization argument of Section 14.2 therefore does not carry over unchanged.
 
@@ -269,7 +269,7 @@ Now consider refreshing the data. Put into a loop, the steps look roughly as fol
 2. Obtain fresh prompts, sampled responses, and comparison judgments.
 3. Use selected high-quality responses for SFT where required.
 4. Initialize the preference-training policy and record its reference.
-5. Fit preference pairs with declared masks and any chosen-response
+5. Fit preference pairs with declared masks and any preferred-response
    likelihood term; keep candidate generation and labels detached.
 6. Evaluate new generations independently before refreshing the data.
 ```
@@ -297,7 +297,7 @@ Repeat:
 
 The comparator can be a human, another language model, a reward model, or a procedure involving program verification. Changing the comparator changes the source of the labels; the DPO loss keeps its form. Whether the feedback is reliable and exploration adequate must be checked separately.
 
-### 14.6.1 Online sampling does not determine the gradient
+### 14.6.1 Online sampling is not the same as a policy gradient
 
 The responses come from the current policy, so is this a policy gradient? Let $`\ell_\theta`$ be a preference loss. If we define the objective as
 
@@ -320,17 +320,15 @@ then the sampling distribution also depends on the parameters, and the full deri
 \qquad\text{(14.10)}
 ```
 
-The input is suppressed, candidates are conditionally independent, and the comparator's conditional distribution is held fixed. If it is stochastic, the expectation includes its labels as well.
+Here the input is suppressed, the candidate responses are assumed conditionally independent given the input, and the comparator's conditional distribution is held fixed. If it is stochastic, the expectation includes its labels as well.
 
-Practical online DPO often stops gradients through candidate generation and labeling and retains only $`\nabla_\theta\ell_\theta`$. OAIF explicitly specifies this choice [3]. It is an iterative procedure that resamples and then fits the current comparisons. It is not generally an unbiased estimator of the full derivative in (14.10), and online sampling alone does not make it a REINFORCE update.
-
-To compare two algorithms, look separately at their sampling distributions, fitted losses, and gradient paths.
+Practical online DPO often stops gradients through candidate generation and labeling and retains only $`\nabla_\theta\ell_\theta`$. OAIF explicitly specifies this choice [3]. It is an iterative procedure that resamples and then fits the current comparisons. In general it is neither an unbiased estimator of the full derivative in (14.10) nor a REINFORCE update. When comparing two algorithms, we should therefore look separately at their sampling distributions, fitted losses, and gradient paths.
 
 ### 14.6.2 Fixed and updated reference policies
 
 Iteration also requires a decision about the reference policy. With one fixed $`\pi_{\mathrm{ref}}`$, the reference-relative objective retains its meaning across rounds. Replacing the reference after every round with the preceding policy creates a sequence of local-reference objectives. Small changes at each stage can accumulate into a large overall change. Both are called “iterative DPO,” so a report should say which one it means.
 
-The feedback model may change too. A rising score can then mean a better policy or a changed criterion, and the two are hardest to separate when a model scores itself. Independent held-out evaluation, external verifiable tasks, and a fixed comparator help.
+The feedback model may change too. A rising score can then mean a better policy or a changed criterion, and the two are hardest to separate when a model scores itself. Independent held-out evaluation, external verifiable tasks, and a fixed comparator help tell them apart.
 
 ## 14.7 Choosing an objective to study or implement
 
@@ -339,14 +337,28 @@ The discussion so far can be organized by training decision:
 | Training decision | Mechanism to inspect | Evaluation needed |
 |---|---|---|
 | Fit an available comparison dataset | DPO, its reference distribution, and pair coverage | Held-out comparisons and independently judged fresh generations |
-| Preserve chosen-response fit | Explicit supervised likelihood term with its own mask and reduction | Chosen likelihood, formatting, task success and preference quality |
+| Preserve the fit to preferred responses | Explicit supervised likelihood term with its own mask and reduction | Preferred-response likelihood, formatting, task success and preference quality |
 | Refresh comparisons across rounds | Candidate policy, judge, retention rule, and reference-update schedule | Separate effects of data freshness and changed objectives |
 | Combine online RL with preference fitting | Stage-specific reward, data and optimizer | Stage ablations under comparable data and compute budgets |
 | Change a feedback assumption | The optional objectives in Appendix F | Whether the new information or score fits the actual task |
 
 A useful comparison holds initialization, prompts, feedback, token budget and evaluation fixed where possible. Changing the data and the loss together cannot isolate the effect of the loss. Studies of online and offline alignment provide controlled examples [5]. The stages can also complement one another, as in Llama 4's official SFT–online-RL–DPO sequence [7].
 
-## 14.8 Questions and answers
+## 14.8 Summary
+
+This chapter introduced direct preference optimization (DPO), which updates a policy from comparison data without fitting a separate reward model. The contents are summarized as follows.
+
+- Section 14.1 raised the question. When comparison data are already available, can we skip the stages of fitting a reward and generating new responses? The idea is to relate a reward to its optimal policy and then use the policy to represent the reward.
+- Section 14.2 derived the DPO loss. Subtracting the rewards of two responses to the same input cancels the partition function, which cannot be computed, so the preference likelihood can be written directly in terms of the policy. The section also listed the conditions under which DPO is equivalent to fitting a reward and then running regularized RL. Actual training satisfies them only approximately.
+- Section 14.3 analyzed the gradient. An update raises the log ratio of the preferred response relative to the dispreferred one, and pairs not yet ordered correctly receive a larger coefficient. The most important point is that a relative margin does not determine absolute probabilities, which is why a supervised anchor was added later. We also saw that a larger $`\beta`$ gives a larger initial gradient but an optimum closer to the reference policy.
+- Section 14.4 gave the algorithm for a fixed dataset. In code it resembles ordinary supervised training, but the conventions for templates, truncation, and EOS must be consistent, and newly generated responses must be evaluated independently.
+- Section 14.5 used Llama 3 to show how an actual recipe fills the two gaps left by the analysis. The supervised term encourages a higher absolute probability of the preferred response, and data refreshed in every round keep up with the changing policy.
+- Section 14.6 discussed online and iterative variants. Although the responses come from the current policy, gradients through sampling are usually stopped, so the update is generally not a policy gradient. Whether the reference policy is fixed or replaced in every round also changes the meaning of the objective.
+- Section 14.7 organized the choice of an objective by training decision. When two objectives are compared, the data and other conditions should be the same where possible.
+
+DPO starts from the regularized optimal policy of Chapter 12. It uses feedback differently from the PPO of Chapter 13, and the two can also be used one after the other in a training pipeline. The next chapter returns to policy gradients driven by rewards and asks how to construct an update without training a value model.
+
+## 14.9 Questions and answers
 
 **Q: Is DPO reinforcement learning?**
 
@@ -362,9 +374,9 @@ The methods use different feedback and update mechanisms. Verifiable rewards, co
 
 **Q: Can SFT and preference optimization be combined?**
 
-Yes. Llama 3 explicitly adds chosen-response NLL during DPO [6]. Section 14.5 shows how that term supplies information absent from a single relative margin. Report the combined objective, masks and loss reductions so the effect is not attributed solely to unmodified DPO.
+Yes. Llama 3 adds a preferred-response NLL during DPO [6]. Section 14.5 shows how that term supplies information absent from a single relative margin. Report the combined objective, masks and loss reductions so the effect is not attributed solely to unmodified DPO.
 
-## 14.9 Exercises and solutions
+## 14.10 Exercises and solutions
 
 ### Exercise 14.1: Cancellation of the partition function
 
@@ -401,11 +413,11 @@ Responses are sampled from the current policy. Why does backpropagating only thr
 
 **Solution.** The sampling distribution also depends on the parameters. Its derivative contributes the score-function terms in (14.10). Stopping gradients through sampling defines a different update rule that requires its own analysis.
 
-### Exercise 14.6: A chosen-response anchor
+### Exercise 14.6: A supervised anchor for the preferred response
 
 Use the two policies in Exercise 14.2 and add $`-\alpha\log\pi_\theta(y_A\mid x)`$ to their equal DPO losses. Which is preferred for any $`\alpha>0`$? Can we conclude that the next neural-network gradient step will raise the probability of $`y_A`$?
 
-**Solution.** The policy assigning $`0.6`$ to $`y_A`$ has a smaller anchor loss than the one assigning $`0.4`$ and is therefore preferred. The comparison is between two fixed distributions. An actual update is also affected by shared parameters, other pairs, and finite step sizes, so not every chosen response's probability must rise.
+**Solution.** The policy assigning $`0.6`$ to $`y_A`$ has a smaller anchor loss and is therefore preferred. The comparison is between two fixed distributions. An actual update is also affected by shared parameters, other pairs, and finite step sizes, so we cannot conclude that the probability of every preferred response will rise.
 
 ## References
 
@@ -414,7 +426,7 @@ Use the two policies in Exercise 14.2 and add $`-\alpha\log\pi_\theta(y_A\mid x)
 3. Guo et al. *Direct Language Model Alignment from Online AI Feedback*. 2024; checked version: arXiv v2, 29 February 2024. Section 3 and Algorithm 1 explicitly stop gradients through sampling and annotation. [Paper](https://arxiv.org/html/2402.04792v2).
 4. Yuan et al. *Self-Rewarding Language Models*. First released in 2024; checked version: arXiv v3, 28 March 2025. Sections 2.2–2.4: feedback construction and iterative training. [Paper](https://arxiv.org/html/2401.10020v3).
 5. Tang et al. *Understanding the performance gap between online and offline alignment algorithms*. 2024; checked version: arXiv v1. Sections 5–7 analyze classification, generation, and sampling distributions. [Paper](https://arxiv.org/html/2405.08448v1).
-6. Grattafiori et al. *The Llama 3 Herd of Models*. 2024; checked version: arXiv v3. Sections 4.1.2–4.1.6 document reward-ranked SFT, DPO with formatting-token masks and chosen NLL, and iterative data collection. [Official report](https://arxiv.org/html/2407.21783v3).
+6. Grattafiori et al. *The Llama 3 Herd of Models*. 2024; checked version: arXiv v3. Sections 4.1.2–4.1.6 document reward-ranked SFT, DPO with formatting-token masks and preferred-response NLL, and iterative data collection. [Official report](https://arxiv.org/html/2407.21783v3).
 7. Meta. *The Llama 4 herd: The beginning of a new era of natively multimodal AI innovation*. 2025. “Post-training our new models” gives the SFT–online-RL–DPO stage order. [Official article](https://ai.meta.com/blog/llama-4-multimodal-intelligence/).
 
 The numerical values in this chapter's examples are teaching constructions.

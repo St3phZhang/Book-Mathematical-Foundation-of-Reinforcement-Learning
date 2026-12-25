@@ -1,4 +1,4 @@
-# Appendix E: Optional research extension — RL objectives derived from ordinary text
+# Appendix E: Optional — RL Objectives Derived from Ordinary Text
 
 Nobody scores ordinary text. Can it still be used for reinforcement learning? This appendix answers the question through three studies: RPT, Quiet-STaR, and RLP. We first turn next-token prediction into a task that can be scored, then replace right-or-wrong scoring with predictive improvement, and finally ask whether the parameters inside the reward are differentiated.
 
@@ -18,7 +18,7 @@ J_{\mathrm{match}}(\theta)
 \qquad\text{(E.1)}
 ```
 
-The data provide a verifiable label, while the model provides sampled actions. The binary example in Chapter 11 shows that maximizing this match reward differs from fitting the full next-token distribution by cross-entropy.
+The data supply the label, the model samples the actions, and a correct guess earns one point. This differs from fitting the full next-token distribution by cross-entropy, as the binary example in Chapter 11 showed.
 
 ### E.1.2 RPT and prefix-matching rewards
 

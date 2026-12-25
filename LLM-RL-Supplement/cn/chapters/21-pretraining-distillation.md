@@ -4,6 +4,8 @@
 
 ## 21.1 动机：训练阶段的名称能说明什么？
 
+前面各章讨论的是怎样用奖励更新一个现成的模型，第 20 章又弄清了更新所用的数据来自哪个策略。现在来看完整的训练过程：这个现成的模型从哪里来？它通过 RL 学到的能力，又怎样传给另一个模型？
+
 考虑三种操作：留下成功的路线，再做监督微调；采样路线，用成功奖励计算策略梯度；让学生走到某个前缀，再请经过 RL 训练的教师给出下一动作的分布。它们都可能出现在同一个语言模型项目中，但优化变量和梯度路径各不相同。
 
 所以描述一个训练过程，需要两套说法。一套按项目阶段划分：预训练、持续预训练、SFT、后训练、蒸馏。另一套按数学更新划分：最大似然、奖励加权似然、偏好损失、策略梯度、分布匹配。一个阶段可以混用几种更新，同一种更新也可以出现在不同阶段。
@@ -295,7 +297,7 @@ a_{\mathrm{KD}}(s,a)=
 
 教师自己的示范里未必有这个前缀，学生却仍能学会不再重复查询。反过来，如果教师在这里判断有误，错误也会照样传给学生。
 
-有多个专家时，该问哪一个？用 $`d`$ 表示任务领域，$`e`$ 表示可选的推理投入级别（第 16.8 节），按事先声明的任务混合分布选定教师 $`q_{d,e}`$。固定前缀上的教学目标为
+有多个专家时，该问哪一个？用 $`d`$ 表示任务领域，$`e`$ 表示可选的推理投入级别（第 16.8 节），按事先声明的任务混合分布选定教师 $`q_{d,e}`$。在固定前缀上，目标为
 
 ```math
 \mathcal L_{\mathrm{local}}(\theta)
@@ -417,7 +419,7 @@ RPT、Quiet-STaR 和 RLP 走的是另一条路：直接从普通文本的预测�
 | 阶段 | 起点与数据来源 | 更新与反馈 | 对应的数学内容 |
 |---|---|---|---|
 | 冷启动 | DeepSeek-V3-Base，以及整理过的长推理示范 | 监督 token 似然 | 11.4：数据目标与动作掩码 |
-| 推理 RL | 冷启动检查点，以及在可验证任务上采样的回答 | GRPO，使用基于规则的正确性/格式反馈和报告中说明的辅助奖励 | 15—18：相对奖励、采样、验证器与探索 |
+| 推理 RL | 冷启动检查点，以及在可验证任务上采样的回答 | GRPO，使用基于规则的正确性/格式反馈和报告中说明的辅助奖励 | 15–18：相对奖励、采样、验证器与探索 |
 | 拒绝采样与 SFT | RL 检查点产生的有用推理输出，加上非推理数据 | 整理示范，再用混合数据训练基础模型 | 21.2：接受规则改变回答分布和任务分布 |
 | 最终 RL | 上一步得到的 SFT 检查点，以及更广的任务混合 | 推理用可验证反馈；通用有用性和安全性用学习得到的反馈 | 12、15、17：不同奖励可以共用策略更新接口 |
 | 蒸馏较小模型 | 同一份推理/非推理 SFT 混合数据，以及指定的 Qwen/Llama 起始检查点 | 报告中的蒸馏实验使用监督微调 | 21.4.1：教师做过 RL，学生只做监督更新 |
@@ -445,7 +447,7 @@ g=\left(\frac23\left(1-\frac{14}{15}\right),
 
 模型报告告诉我们作者用了哪些阶段；想知道每个阶段贡献了多少，还需要受控比较。应固定起始检查点、任务池、生成预算、验证器和最终评估，再比较筛选式 SFT、直接 RL 以及两者的组合。如果给每个起始模型分别重新筛选任务难度，初始化和数据就同时变了；如果更强的教师提供了新示范，生成这些示范的成本也应计入预算。
 
-其他模型的安排各有不同。Qwen3 依次使用长思维链冷启动、推理 RL、思考模式融合和通用 RL，并为较小的模型另设教师迁移路径 [15，第 4—5 节]。DeepSeek-V4 先训练专家，再用多教师 OPD 取代前代模型最后的混合 RL 整合；Kimi K3 和 MiniMax M4 也公开了从专家到通用模型的 OPD [11–13]，背后的分布匹配原理就是第 21.4 节所讲的内容。
+其他模型的安排各有不同。Qwen3 依次使用长思维链冷启动、推理 RL、思考模式融合和通用 RL，并为较小的模型另设教师迁移路径 [15，第 4–5 节]。DeepSeek-V4 先训练专家，再用多教师 OPD 取代前代模型最后的混合 RL 整合；Kimi K3 和 MiniMax M4 也公开了从专家到通用模型的 OPD [11–13]，背后的分布匹配原理就是第 21.4 节所讲的内容。
 
 由此可见，后训练是一组可以组合的操作。把每一步的数据来源、反馈和更新目标写清楚，就能理解一个具体的流程；至于先后次序，可以随模型和任务安排。
 
@@ -486,7 +488,22 @@ Best-of-N、树搜索和重复验证可以在不改变模型权重的情况下�
 
 这个循环给出的是实验的组织方式。实际项目还要处理数据清理、优化器、并行系统和模型架构，需要分别研究。
 
-## 21.8 问答
+## 21.8 小结
+
+本章沿着完整的训练过程，写出了每个阶段的目标，并比较了模仿数据、优化奖励和向教师学习这几种更新。各节内容总结如下。
+
+- 第 21.2 节说明，只留下被接受的回答，就是把旧策略换成以接受为条件的分布。拟合这个分布可以提高成功率，但得不到旧策略从不生成的解法。对单个输入，它在采样快照处的梯度与策略梯度方向相同，参数走远之后两者就会分开。
+- 第 21.3 节用 STaR 和 ReST 介绍了生成、筛选、再拟合的循环。EM 下界解释了单个任务的接受率为什么会提高。任务不止一个时，不同的加权方式对应不同的目标，平均成功率未必随之上升。
+- 第 21.4.1 和 21.4.2 节介绍了蒸馏的两种信号：完整的回答，以及每个位置上的 token 分布。这样，学生不做 RL，也能学到教师通过 RL 获得的行为。
+- 第 21.4.3 和 21.4.4 节让学生自己生成前缀，再由教师给出概率，因此学生犯错之后的状态也能得到指导。在固定前缀、同策略采样且不裁剪时，采样 token 的对数比给出的期望更新，等于局部反向 KL 的负梯度。这种方法可以把多个经过 RL 训练的专家整合进一个模型。
+- 第 21.4.5 节讨论没有更强教师的情形：模型看到训练时才有的信息后，可以当自己的教师。如果这种信息无法从学生的输入中推出，学生学到的平均策略可能反而更差。一种补救办法是由奖励决定更新方向，额外的信息只调节力度。
+- 第 21.5 节回到预训练。它给出后训练的初始策略，而初始策略从未采样到的行为，再好的验证器也强化不了。似然损失可以与奖励目标相加，用来保留原有的语言能力，但两项的样本来源不同。
+- 第 21.6 节以 DeepSeek-R1 为例，说明读一个训练流程时要看清两件事：每一步的数据由哪个检查点产生，更新又落在哪个检查点上。
+- 第 21.7 节把搜索与训练连接起来。搜索只改善这一次选出的答案，它的结果进入训练之后，模型才会改变。
+
+第 11 至 20 章分别讨论了各种目标、更新方法和数据来源，本章把它们放进了同一个训练流程。这样的流程究竟有没有效果，每个阶段又贡献了多少，要靠实验来回答，这是接下来两章的内容。
+
+## 21.9 问答
 
 **问：用自己生成的数据训练，是否都算强化学习？**
 
@@ -512,7 +529,7 @@ Best-of-N、树搜索和重复验证可以在不改变模型权重的情况下�
 
 前缀不同，监督的形式也不同。SFT 在参考解答自己的前缀上，要求模型预测其中的下一个 token。自蒸馏在学生写出的前缀上，由看过参考解答的模型给出整个分布。学生走了另一条正确的路，只要教师也认可，就不会因为与参考解答字面不同而受罚。两者都受限于参考解答：解答有错，或者用到了题目里没有的信息，都会传给学生。
 
-## 21.9 习题与解答
+## 21.10 习题与解答
 
 ### 习题 21.1：接受率与接受分布
 
@@ -557,20 +574,20 @@ Best-of-N、树搜索和重复验证可以在不改变模型权重的情况下�
 1. Eric Zelikman、Yuhuai Wu、Jesse Mu、Noah D. Goodman。**STaR: Bootstrapping Reasoning With Reasoning.** NeurIPS 2022；arXiv:2203.14465v2，2022 年 5 月 20 日。讨论生成、利用已知答案构造解释，以及筛选后的微调。[论文](https://arxiv.org/abs/2203.14465v2)。
 2. Avi Singh 等。**Beyond Human Data: Scaling Self-Training for Problem-Solving with Language Models.** TMLR 2024；arXiv:2312.06585v4，2024 年 4 月 18 日。第 3 节和算法 1 定义 $`\mathrm{ReST}^{\mathrm{EM}}`$；其改进轮次从基础模型初始化。[论文](https://arxiv.org/html/2312.06585v4)。
 3. Qingxiu Dong 等。**Reinforcement Pre-Training.** arXiv:2506.08007v1，2025 年 6 月 9 日。第 3 节和式 (3) 定义前缀匹配奖励；第 3.3 节明确起始模型与语料。[论文](https://arxiv.org/html/2506.08007v1)。
-4. Eric Zelikman 等。**Quiet-STaR: Language Models Can Teach Themselves to Think Before Speaking.** arXiv:2403.09629v2，2024 年 3 月 18 日。第 4.3—4.4 节讨论预测混合、推理策略反馈、额外似然损失和负奖励抑制。[论文](https://arxiv.org/html/2403.09629v2)。
-5. Ali Hatamizadeh 等。**RLP: Reinforcement as a Pretraining Objective.** ICLR 2026 终稿；arXiv:2510.01265v2，2026 年 3 月 1 日。第 2 节、式 (5)–(8) 和算法 1 支持所述奖励与更新。共享参数求导和基线抵消的独立分析见[附录 E，第 E.2.3—E.2.4 节](../appendices/rl-pretraining-research.md#e23-共享参数需要明确求导对象)。[论文](https://arxiv.org/html/2510.01265v2)。
+4. Eric Zelikman 等。**Quiet-STaR: Language Models Can Teach Themselves to Think Before Speaking.** arXiv:2403.09629v2，2024 年 3 月 18 日。第 4.3–4.4 节讨论预测混合、推理策略反馈、额外似然损失和负奖励抑制。[论文](https://arxiv.org/html/2403.09629v2)。
+5. Ali Hatamizadeh 等。**RLP: Reinforcement as a Pretraining Objective.** ICLR 2026 终稿；arXiv:2510.01265v2，2026 年 3 月 1 日。第 2 节、式 (5)–(8) 和算法 1 支持所述奖励与更新。共享参数求导和基线抵消的独立分析见[附录 E，第 E.2.3–E.2.4 节](../appendices/rl-pretraining-research.md#e23-共享参数需要明确求导对象)。[论文](https://arxiv.org/html/2510.01265v2)。
 6. Geoffrey Hinton、Oriol Vinyals、Jeff Dean。**Distilling the Knowledge in a Neural Network.** arXiv:1503.02531v1，2015 年 3 月 9 日。讨论软目标与基于温度的蒸馏。[论文](https://arxiv.org/abs/1503.02531v1)。
 7. Rishabh Agarwal 等。**On-policy Distillation of Language Models: Learning from Self-Generated Mistakes.** ICLR 2024；arXiv:2306.13649v3，2024 年 1 月 17 日。第 3 节和算法 1 解释学生生成的前缀与广义蒸馏。[论文](https://arxiv.org/html/2306.13649v3)。
 8. DeepSeek-AI 等。**DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning.** Nature 2025；扩展报告为 arXiv:2501.12948v2，2026 年 1 月 4 日。附录 B.3.3、B.4.3 明确复用的 SFT 数据混合与学生起始检查点。[已发表文章](https://www.nature.com/articles/s41586-025-09422-z)；[指定版本报告](https://arxiv.org/html/2501.12948v2)。
-9. Yoon Kim、Alexander M. Rush。**Sequence-Level Knowledge Distillation.** EMNLP 2016，第 1317—1327 页。第 3.2 节给出序列分布目标及其束搜索众数近似。[会议论文集](https://aclanthology.org/D16-1139/)；[论文](https://aclanthology.org/D16-1139.pdf)。
+9. Yoon Kim、Alexander M. Rush。**Sequence-Level Knowledge Distillation.** EMNLP 2016，第 1317–1327 页。第 3.2 节给出序列分布目标及其束搜索众数近似。[会议论文集](https://aclanthology.org/D16-1139/)；[论文](https://aclanthology.org/D16-1139.pdf)。
 10. Caglar Gulcehre 等。**Reinforced Self-Training (ReST) for Language Modeling.** arXiv:2308.08998v2，2023 年 8 月 21 日。提出原始的生成/改进框架。[论文](https://arxiv.org/abs/2308.08998v2)。
-11. DeepSeek-AI。**DeepSeek-V4: Towards Highly Efficient Million-Token Context Intelligence.** 官方技术报告，arXiv:2606.19348v1。第 5.1.1—5.1.2 节公开专家 SFT/GRPO 与多教师反向 KL OPD；第 5.2.2 节描述全词表教师评分。[报告](https://arxiv.org/html/2606.19348v1)。
-12. Kimi Team。**Kimi K3: Open Frontier Intelligence.** 官方技术报告，arXiv:2607.24653v2。第 4.1.2—4.1.3 节和式 (15) 公开领域/推理投入级别专家，以及停止梯度、经过裁剪的采样 token 蒸馏反馈。[报告](https://arxiv.org/html/2607.24653v2)。
+11. DeepSeek-AI。**DeepSeek-V4: Towards Highly Efficient Million-Token Context Intelligence.** 官方技术报告，arXiv:2606.19348v1。第 5.1.1–5.1.2 节公开专家 SFT/GRPO 与多教师反向 KL OPD；第 5.2.2 节描述全词表教师评分。[报告](https://arxiv.org/html/2606.19348v1)。
+12. Kimi Team。**Kimi K3: Open Frontier Intelligence.** 官方技术报告，arXiv:2607.24653v2。第 4.1.2–4.1.3 节和式 (15) 公开领域/推理投入级别专家，以及停止梯度、经过裁剪的采样 token 蒸馏反馈。[报告](https://arxiv.org/html/2607.24653v2)。
 13. MiniMax。**Forge V2.0: Cluster-Scale Agentic RL Systems and Algorithms Behind MiniMax M4.** 官方工程文章，2026 年 12 月 4 日。“RL and MOPD”“Expert RL”和“MOPD Consolidation”部分区分专家训练与学生整合，并给出采样 token 反馈。[文章](https://www.minimax.io/blog/forge-v2)。
 14. Long Ouyang 等。**Training Language Models to Follow Instructions with Human Feedback.** NeurIPS 2022。第 3.1 节描述 PPO，以及加入辅助预训练梯度的 PPO-ptx 变体。[会议论文集](https://proceedings.neurips.cc/paper_files/paper/2022/hash/b1efde53be364a73914f58805a001731-Abstract.html)。
-15. Qwen Team。**Qwen3 Technical Report.** arXiv:2505.09388v1。第 4—5 节区分旗舰模型的四阶段方案与强到弱蒸馏。[报告](https://arxiv.org/html/2505.09388v1)。
+15. Qwen Team。**Qwen3 Technical Report.** arXiv:2505.09388v1。第 4–5 节区分旗舰模型的四阶段方案与强到弱蒸馏。[报告](https://arxiv.org/html/2505.09388v1)。
 16. Siyan Zhao 等。**Self-Distilled Reasoner: On-Policy Self-Distillation for Large Language Models.** arXiv:2601.18734v2，2026 年 3 月 5 日。第 3 节定义以参考解答为条件的自教师，第 4 节与表 2 比较 SFT、GRPO 和 OPSD。[论文](https://arxiv.org/html/2601.18734v2)。
-17. Jonas Hübotter 等。**Reinforcement Learning via Self-Distillation.** ICML 2026，PMLR 306；核对版本：arXiv:2601.20802v2，2026 年 2 月 16 日。第 2 节给出以反馈为条件的自教师与反向 KL 损失，第 3—4 节报告实验，表 12 列出各实验的散度与教师更新率。[会议论文集](https://proceedings.mlr.press/v306/hubotter26a.html)；[论文](https://arxiv.org/html/2601.20802v2)。
+17. Jonas Hübotter 等。**Reinforcement Learning via Self-Distillation.** ICML 2026，PMLR 306；核对版本：arXiv:2601.20802v2，2026 年 2 月 16 日。第 2 节给出以反馈为条件的自教师与反向 KL 损失，第 3–4 节报告实验，表 12 列出各实验的散度与教师更新率。[会议论文集](https://proceedings.mlr.press/v306/hubotter26a.html)；[论文](https://arxiv.org/html/2601.20802v2)。
 18. Chenxu Yang 等。**Self-Distilled RLVR.** arXiv:2604.03128v2，2026 年 4 月 8 日。第 3 节分析特权信息造成的退化，第 4 节给出 RLSD 的 token 权重，第 5.2 节与表 2 报告结果。[论文](https://arxiv.org/html/2604.03128v2)。
 
 ---

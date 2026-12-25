@@ -29,17 +29,17 @@
 | 监控惩罚与独立审计 | 监控器对投机行为的判断 | 从奖励中扣除惩罚，或只用来发现问题并修复验证器 | 监控器会漏检；把它写进奖励，可能教会策略绕开它 | [18.4](../chapters/18-exploration-entropy-and-reward-hacking.md) |
 | 过程奖励／奖励塑形 | 步骤反馈或势函数 | 修改逐步回报 | 策略不变性需要条件，包括终止势函数条件 | [17](../chapters/17-verifiable-rewards-and-search.md) |
 | Best-of-N / MCTS / PUCT | 候选或过程分数 | 推理时搜索与选择 | 用固定模型搜索不会更新模型参数 | [17](../chapters/17-verifiable-rewards-and-search.md)、[21](../chapters/21-pretraining-distillation.md) |
-| 多轮策略训练 | 环境奖励与成本 | 轨迹回报与轮次优势 | 部分可观测、工具掩码和压缩历史 | [19](../chapters/19-multiturn-agent-rl.md) |
+| 多轮策略训练 | 环境奖励与成本 | 轨迹回报与轮级优势 | 部分可观测、工具掩码和压缩历史 | [19](../chapters/19-multiturn-agent-rl.md) |
 | 轨迹重要性采样 | 行为概率与目标概率 | 轨迹上的精确换测度 | 支持集覆盖，以及可能很大的方差 | [20](../chapters/20-offpolicy-and-systems.md) |
 | V-trace（选读） | 离策略 TD 残差 | 使用截断比率的多步价值目标 | 固定点依赖截断方式；还需覆盖条件 | [20](../chapters/20-offpolicy-and-systems.md) |
-| MoE 路由重放 | 采样时记录的专家选择 | 在给定路由下计算概率比与梯度 | 重放哪个引擎的路由；优化的是给定路由下的代理目标 | [20.10](../chapters/20-offpolicy-and-systems.md) |
+| MoE 路由重放 | 采样时记录的专家选择 | 在给定路由下计算概率比与梯度 | 重放哪个引擎的路由；优化的是给定路由下的替代目标 | [20.10](../chapters/20-offpolicy-and-systems.md) |
 | 筛选后 SFT（STaR / ReST-EM 分析） | 接受或筛选反馈 | 生成、筛选，再拟合似然目标 | 任务接受率、支持集和近似 EM | [21](../chapters/21-pretraining-distillation.md) |
 | 序列蒸馏 / GKD | 教师回答或分布 | 似然或分布匹配 | 教师／学生前缀，以及采样过程的求导约定 | [21](../chapters/21-pretraining-distillation.md) |
 | 生成式反馈与评分准则反馈 | 评分准则、已观测的证据和 AI 比较 | 将评判结果转为标量分数或偏好 | 评判者能力、汇总方式与独立验证 | [12](../chapters/12-reward-and-kl.md)、[17](../chapters/17-verifiable-rewards-and-search.md) |
 | Kimi 从 KL 推导的更新 | 组中心化奖励与变化的参考策略 | 使对数策略比率回归到相对奖励目标 | 配分函数近似与局部替代目标 | [16.7](../chapters/16-stable-reasoning-optimization.md) |
 | 可调推理投入 | 任务奖励与回答长度 | 奖励随提示中的投入级别变化：按 token 收费、指定长度或相对长度 | 价格与上限怎样定；整组失败时，相减的惩罚会鼓励更短的错误回答 | [16.8](../chapters/16-stable-reasoning-optimization.md) |
 | PARL（代表性案例） | 任务结果与编排反馈 | 冻结子智能体，更新编排器 | 委派激励与关键路径成本 | [19](../chapters/19-multiturn-agent-rl.md) |
-| 多教师同策略蒸馏 | 指定专家在学生前缀上的分布 | 全词表局部 KL，或采样 token 的对数比率反馈 | 教师分配、状态访问、裁剪与数据新鲜度 | [21](../chapters/21-pretraining-distillation.md) |
+| 多教师同策略蒸馏 | 指定专家在学生前缀上的分布 | 全词表局部 KL，或采样 token 的对数比反馈 | 教师分配、状态访问、裁剪与数据新鲜度 | [21](../chapters/21-pretraining-distillation.md) |
 | 同策略自蒸馏 | 参考解答、报错信息等训练时才有的信息 | 同一模型看过这些信息后，在学生前缀上给出的概率 | 学生看不到这些信息；只能学到对它们取平均的策略 | [21.4.5](../chapters/21-pretraining-distillation.md) |
 
 各方法的出处见相应章节的参考文献。反馈相同的方法，优化的目标和计算成本仍可能不同，比较时要看“学习信号”和“主要假设或选择”两列。

@@ -1,6 +1,6 @@
 # Chapter 11: From Language Modeling to Sequential Decision-Making
 
-> This chapter builds on the states, actions, and trajectories introduced in Chapter 1 of the original book and the policy gradient methods in Chapter 9. We will learn how to describe language generation as a decision problem, distinguish a target token supplied by a dataset from an action sampled by a policy, and identify the objectives used in pretraining, supervised fine-tuning, preference learning, and reinforcement learning.
+> Chapter 9 of the original book replaced tabular policies with parameterized functions, and Chapter 10 added value estimation to the policy update. A language model is also a parameterized function that outputs probabilities, so it can be studied as a policy too. This chapter shows how to describe language generation as a decision problem, how a target token supplied by a dataset differs from an action sampled by a policy, and what pretraining, supervised fine-tuning, preference learning, and reinforcement learning each optimize. Readers should be familiar with the states, actions, and trajectories in Chapter 1 of the original book and the policy gradient in Chapter 9.
 
 ## 11.1 Motivation: Why does one model need several training methods?
 
@@ -8,7 +8,14 @@ Consider a task in which a model must describe a route from the upper-left corne
 
 These requirements lead to different learning signals. Reading route descriptions can teach the relationship between commands and the environment. Following demonstrations can teach an answer format. Comparing two routes can express a preference. Executing a generated route can provide a success or failure reward. All these procedures may update a neural network by gradient descent, but they use different data distributions, objectives, and gradient estimates.
 
-The original book has already explained how to optimize a parameterized policy. We now apply that idea to language generation: the next-token distribution becomes a policy, and a response becomes a sequence of actions. The point that needs care is which quantities are random in each training procedure, and who samples them. We first settle this in a small problem that can be worked by hand, and then return to real training pipelines. The Llama 3, InstructGPT, and DeepSeek-R1 reports give concrete examples; their stages and ordering differ [1–3].
+The original book has already explained how to optimize a parameterized policy. We now apply that idea to language generation: the next-token distribution becomes a policy, and a response becomes a sequence of actions. The point that needs care is which quantities are random in each training procedure, and who samples them. We will answer the following questions in the remainder of this chapter.
+
+- How can language generation be described as a decision process? (Sections 11.2 and 11.3)
+- What do pretraining and supervised fine-tuning optimize? (Section 11.4)
+- When the model is updated by the rewards of its own responses, how is the gradient computed? (Section 11.5)
+- How do real training pipelines combine these updates, and what needs care in the code? (Sections 11.6 and 11.7)
+
+We first settle the basic questions in a small problem that can be worked by hand, and then return to real training pipelines. The Llama 3, InstructGPT, and DeepSeek-R1 reports give concrete examples; their stages and ordering differ [1–3].
 
 ## 11.2 A text-based grid world
 
@@ -219,7 +226,7 @@ Assume first that the reward function does not depend on $`\theta`$, the respons
 \qquad\text{(11.11)}
 ```
 
-The third line uses $`\nabla p=p\nabla\log p`$, and the last line uses (11.3). This is the REINFORCE construction from Chapter 9 of the original book, applied to language generation [4]. The differentiated quantity is always the policy probability, so the reward need not be differentiable. A discrete outcome such as successful navigation or a passed program test can serve directly as a reward.
+The third line uses $`\nabla p=p\nabla\log p`$, and the last line uses (11.3). This has the same form as the policy gradient in Theorem 9.1 of the original book. Given $`(s_t,a_t)`$, the conditional expectation of $`R(x,y)`$ is the action value $`q_\pi(s_t,a_t)`$; estimating that value by the return of a complete response is the REINFORCE algorithm of Section 9.4 [4]. The differentiated quantity is always the policy probability, so the reward need not be differentiable. A discrete outcome such as successful navigation or a passed program test can serve directly as a reward.
 
 Equation (11.11) is an expectation and can be estimated from samples. For $`B`$ independent input-response samples, an estimator is
 
@@ -382,7 +389,21 @@ Repeat:
 
 The generation policy must match the policy at which the gradient is evaluated, so each batch of trajectories is used once and discarded. The condition fails if we cache trajectories, update repeatedly on the same responses, or change the sampling distribution through temperature or top $`p`$ sampling. Chapter 13 discusses how to reuse trajectories locally, and Chapter 20 discusses how to correct for a different behavior policy.
 
-## 11.8 Questions and answers
+## 11.8 Summary
+
+This chapter described language generation as a sequential decision-making process and compared the objectives of several training methods. The contents are summarized as follows.
+
+- Section 11.2 introduced a four-cell grid and three responses, and showed how response probabilities and token probabilities can be converted into each other. Later chapters keep returning to this small problem because every expectation in it can be computed by hand.
+- Section 11.3 described generation in the notation of the original book. An action is a token, a state is the input together with the tokens generated so far, and the response probability is the product of the token probabilities along the way. With this description, the policy gradient method applies directly to language models.
+- Section 11.4 introduced pretraining and supervised fine-tuning. Both are maximum likelihood: the dataset supplies the prefixes and the target tokens. They differ in their data and in which positions are scored.
+- Section 11.4.3 compared maximum likelihood with a reward for matching a sampled label. The two use the same labels but have different optima, so we cannot tell from the data alone which objective is being optimized.
+- Section 11.5 derived the policy gradient from response rewards. This is the most important result in this chapter. Only the policy probability is differentiated, so a discrete outcome such as success or failure can serve as the reward.
+- Section 11.6 placed the training stages of real models side by side. The names vary, but each stage can be understood by asking about its data, feedback, objective, and method of sampling and updating.
+- Section 11.7 turned the gradient estimator into Algorithm 11.1. Two details must be handled correctly: only tokens generated by the model count as actions, and replacing a sum over tokens by an average within each response generally changes the objective.
+
+In this chapter, the reward was given by a verifier. Many language tasks have no such verifier, and it is easier to say which of two responses is better. The next chapter shows how to learn a reward from such comparisons and how far the policy should pursue it.
+
+## 11.9 Questions and answers
 
 **Q: Pretraining also favors correct tokens. Why is it usually not called RL?**
 
@@ -400,7 +421,7 @@ They do receive one. Equation (11.11) differentiates the log probability of the 
 
 It is sufficient for the generation problem defined in this chapter. A tool environment may contain hidden state, and a context window may omit part of the history. Chapter 19 distinguishes the environment state from the agent's visible history.
 
-## 11.9 Exercises and solutions
+## 11.10 Exercises and solutions
 
 ### Exercise 11.1: Constructing a token policy from response probabilities
 

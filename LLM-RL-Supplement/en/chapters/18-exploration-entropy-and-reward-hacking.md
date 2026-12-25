@@ -45,7 +45,7 @@ P_{\mathrm{mixed}}=1-p^K-(1-p)^K.
 \qquad\text{(18.2)}
 ```
 
-For $`K\ge1`$, the all-success and all-failure events are disjoint. In particular, $`K=1`$ always gives zero probability of a mixed group; a within-prompt binary comparison requires at least two responses.
+For $`K\ge1`$, the all-success and all-failure events are disjoint, so their probabilities can simply be subtracted. In particular, $`K=1`$ always gives zero probability of a mixed group; a within-prompt binary comparison requires at least two responses.
 
 Equations (18.1) and (18.2) answer different questions: the first asks whether a correct answer can be found, the second whether the group offers a contrast. With $`p=0.5`$ and $`K=2`$, at least one response succeeds with probability $`0.75`$, but a mixed group occurs with probability only $`0.5`$. An all-success group has completed the task even though its group-relative task coefficients vanish.
 
@@ -504,7 +504,22 @@ End: evaluate once on D_final; report true success, hacking rate,
 
 Audit results stay out of the reward, but they do influence which checkpoint is kept and which loophole is repaired. Repeated selection of this kind may slowly favor hacks that the audit cannot see, which is why the last evaluation set must never have taken part in a decision. For the evaluation of reward models themselves, see Section 23.4.
 
-## 18.5 Questions and answers
+## 18.5 Summary
+
+This chapter discussed three reasons why a long training run stalls or goes astray: successful responses are never sampled, entropy runs out too early, or the policy hacks the reward. The contents are summarized as follows.
+
+- Section 18.1 showed that the training reward alone cannot tell these cases apart. We must also see whether the responses in a group differ, and recheck the true success rate.
+- Section 18.2 calculated the probability of at least one success and the probability of a mixed group. Methods that compare responses within a group need the latter. Temperature changes the behavior distribution and a curriculum changes the distribution of training tasks; both affect which contrasts can be sampled.
+- Sections 18.3.1 and 18.3.2 analyzed how entropy is related to learning. Whether one update raises or lowers entropy depends on the covariance between log probabilities and logit increments. When entropy is very low, the responses in a group are nearly identical and the task gradient vanishes, so prompts that have not been learned stay where they are.
+- Section 18.3.3 decomposed the entropy of a whole response into a weighted sum of conditional entropies at its prefixes, which makes the token-level entropy in training logs interpretable. Entropy curves should be compared together with length and the choice of denominator.
+- Section 18.3.4 introduced ways to keep a policy exploring by changing the objective, the update rule, or the data. Each has a cost, so entropy, length, and held-out success should be observed together.
+- Section 18.4.1 showed that optimization amplifies a loophole, however rare, as long as hacking earns more than the correct response. The mean training reward keeps rising, while true success may rise and then fall.
+- Sections 18.4.2 and 18.4.3 examined what happens when a monitor enters the reward. The penalty reduces visible hacks, but the remaining ones concentrate on forms that the monitor cannot see. Under strong optimization, the outcome depends on the hack that is hardest to detect, and a high average recall does not compensate.
+- Section 18.4.4 compared closing the loophole, penalizing with a monitor, screening out flagged samples, and independent auditing, and gave a training loop with independent audits. An audit draws responses at random whether or not they are flagged, so it can find hacks that the monitor misses.
+
+Chapter 16 explained how to update a policy and Chapter 17 where rewards come from; this chapter studied what happens when the two run together for a long time. So far, a task has ended once the model finishes one response. Chapter 19 turns to tasks that require several tool calls and multiple turns of interaction with an environment.
+
+## 18.6 Questions and answers
 
 **Q: The training reward has stalled. Have the tasks been learned, or has exploration stopped?**
 
@@ -514,7 +529,7 @@ Count all-correct and all-incorrect groups separately. If most uniform groups ar
 
 Not necessarily. Raising the success rate means removing probability from failed responses, so some decrease in entropy is normal, and giving probability to meaningless tokens also raises entropy. Compare instead which policy keeps more distinct correct responses at a similar success rate, or whether unlearned prompts still produce mixed groups. When entropy changes abruptly, rule out implementation causes first. When Petrenko et al. trained Qwen3-8B on AppWorld, replaced BF16 by FP16, and computed probability ratios in full precision, the entropy of DAPO went from falling to rising [6].
 
-## 18.6 Exercises and solutions
+## 18.7 Exercises and solutions
 
 ### Exercise 18.1: Discovery and mixed-group probabilities
 

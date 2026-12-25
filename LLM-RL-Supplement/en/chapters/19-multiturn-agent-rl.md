@@ -1,6 +1,6 @@
 # Chapter 19: Reinforcement Learning for Multi-Turn Tool-Using Agents
 
-> This chapter builds on Chapters 11, 13, 15, and 17, together with the original book's policy-gradient and actor-critic foundations [5]. We extend a single response to a sequence of model calls and environment interactions and ask three questions: how to define states and actions, how a final reward can train an earlier decision, and how to treat text returned by a tool. By the end of the chapter, the reader should be able to derive a multi-turn policy gradient from the trajectory probability and formulate a tool-use task whose objective can be checked by hand.
+> In the preceding chapters, a task ended once the model had written a response and received its reward. Many tasks, however, require the model to query a tool first, look at the result, and only then decide what to do next. This chapter extends a single response to a sequence of model calls and environment interactions and asks three questions: how to define states and actions, how a final reward can train an earlier decision, and how to treat text returned by a tool. We first derive a multi-turn policy gradient from the trajectory probability and then verify it on a tool-use task that can be worked out by hand. Readers should be familiar with Chapters 11, 13, 15, and 17 and with the policy-gradient and actor-critic theory of the original book [5] before studying this chapter.
 
 ## 19.1 Motivating example: Choosing an action before answering
 
@@ -225,7 +225,7 @@ We can also subtract a baseline that depends only on information available befor
 
 For example, $`b`$ can be a value prediction $`V_\phi(h_j)`$ held fixed during the policy update. If only $`c_j`$ is available, $`b(c_j)`$ still preserves this expectation: it is determined before $`u_j`$ is sampled. Using $`V_\phi(c_j)`$ for TD bootstrapping asks for more. The context must contain enough information for the relevant Bellman relationship to hold. A baseline only has to be independent of the action, whereas a state for value learning has to be informative enough; these are distinct requirements.
 
-The baseline's training data also matter. For the exact cancellation argument, its parameters can be frozen before collecting the episodes, or fitted using independent data. Fitting a baseline to the same sampled return can make its value depend statistically on that action even when its input is only $`h_j`$. An extreme case is a one-step task with a single sample: a baseline that fits the observed return exactly gives $`b(h_1)=R`$ and a zero sampled advantage on every run, although the true reward gradient may be nonzero. Applying stop-gradient to this fitted value does not remove that statistical dependence. One valid order is to freeze the baseline before sampling, update the policy, and only then fit the baseline for subsequent data.
+The baseline's training data also matter. For the exact cancellation argument, its parameters can be frozen before collecting the episodes, or fitted using independent data. Fitting a baseline to the same sampled return can make its value depend statistically on the sampled actions, through the training data, even when its input is only $`h_j`$. An extreme case is a one-step task with a single sample: a baseline that fits the observed return exactly gives $`b(h_1)=R`$ and a zero sampled advantage on every run, although the true reward gradient may be nonzero. Applying stop-gradient to this fitted value does not remove that statistical dependence. One valid order is to freeze the baseline before sampling, update the policy, and only then fit the baseline for subsequent data.
 
 ---
 
@@ -240,7 +240,7 @@ If the objective is instead $`J=\mathbb E[\sum_j\gamma^{j-1}r_j]`$, its gradient
 \qquad G_j^\gamma=\sum_{k=j}^{M}\gamma^{k-j}r_k.
 ```
 
-The outer $`\gamma^{j-1}`$ comes from discounting this objective from the initial state; omitting it should be stated explicitly.
+The outer $`\gamma^{j-1}`$ comes from discounting this objective from the initial state; if it is omitted, this should be stated.
 
 Discounting once per model call, once per token, and once per unit of elapsed time defines three different objectives. If a macro-action lasts $`n_j`$ primitive time steps, a semi-Markov formulation discounts the next decision by $`\gamma^{n_j}`$. Rewards accumulated during that action must use the same time scale [7]. For example, primitive rewards $`r_{j,0},\ldots,r_{j,n_j-1}`$ contribute $`\sum_{\ell=0}^{n_j-1}\gamma^\ell r_{j,\ell}`$ before the continuation value is added. Dividing a loss by its token count is a separate weighting rule, different from temporal discounting.
 
@@ -444,7 +444,7 @@ Actual training provides an example: MiniMax M2.5 includes context management in
 
 When one model acts as planner, executor, and checker, role identifiers can be included in the contexts, and all its trainable decisions contribute score terms. If only the executor is optimized, the other roles should be held fixed or their changes between collection and updating must be modeled explicitly.
 
-With several simultaneously trained models, each faces other policies that may change. Treating those policies as an unchanged environment misses this nonstationarity. A concrete method needs a joint objective and an update schedule. Kimi K2.5's PARL uses a simpler setting: it freezes the subagents and trains only the orchestrator [8]. Section 19.9 shows what this does to the gradient.
+With several simultaneously trained models, each faces other policies that may change. Treating those policies as an unchanged environment misses this nonstationarity. A concrete method needs a joint objective and an update schedule. Kimi K2.5's PARL uses a simpler setting: it freezes the subagents, or workers, and trains only the orchestrator [8]. Section 19.9 shows what this does to the gradient.
 
 ---
 
@@ -513,9 +513,21 @@ R=R_{\mathrm{task}}-\lambda_{\mathrm{time}}C_{\mathrm{elapsed}}
 
 This is a teaching objective. It constrains the critical-path time and the total work with two separate terms. Early auxiliary rewards may help explore delegation; they may also reward empty or redundant subtasks. After they are removed, their usefulness should be tested against independent task success.
 
-These examples show that environment design, observable context, and credit assignment matter as much as the optimizer. Chapter 16 treats update objectives, Chapter 20 treats trajectory collection, and Chapter 21 treats distillation of trained capabilities.
+## 19.10 Summary
 
-## 19.10 Questions and answers
+This chapter extended the policy gradient from a single response to multi-turn interaction. The contents are summarized as follows.
+
+- Sections 19.1 and 19.2 distinguished the complete environment state, the observation the model receives, and the context actually supplied to the model. If the context discards information needed for a decision, no amount of optimization can recover it. One model call is a complete action, whose log probability is the sum of the log probabilities of its tokens.
+- Section 19.3 wrote out the trajectory probability. A tool result is produced by the environment and is therefore excluded from the policy log probability. The model must still read it, which is why a loss mask differs from an attention mask.
+- Section 19.4 derived the multi-turn policy gradient, the most important theoretical result in this chapter. A final reward can train an earlier decision. Rewards that precede the current action can be removed, and a baseline that depends only on information available before the decision can be subtracted; neither changes the expected gradient.
+- Section 19.5 verified this result on the query task, where direct differentiation and the trajectory form give the same gradient. Whether a query is worthwhile depends on its cost and on how well the model can use the result.
+- Sections 19.6 and 19.7 introduced turn-level TD residuals and GAE and gave a multi-turn REINFORCE algorithm. With PPO, clipping token by token and clipping the complete turn are two different objectives.
+- Section 19.8 discussed four implementation choices: rewards for calls, termination and collection boundaries, context management, and multiple roles. They change the training objective or the scope of the policy, so they belong in the definition of the problem.
+- Section 19.9 discussed how to construct tasks, feedback, and a curriculum. It then used parallel delegation to show that, when the subagents are frozen, only the orchestrator's actions contribute to the policy gradient.
+
+These contents show that environment design, observable context, and credit assignment matter as much as the optimizer. Algorithm 19.1 must collect fresh trajectories after every update. Chapter 20 studies what to do when samples come from an older policy or an asynchronous system, and Chapter 21 explains how trained capabilities can be distilled into another model.
+
+## 19.11 Questions and answers
 
 **Q: Can a final success reward train an early tool call?**
 
@@ -533,7 +545,7 @@ A complete history can retain all available decision information. Whether trunca
 
 No. A shared value model can condition on history, role, and stage. The relevant question is whether its input supports prediction of future return.
 
-## 19.11 Exercises and solutions
+## 19.12 Exercises and solutions
 
 ### Exercise 19.1: The query-cost threshold
 

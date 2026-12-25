@@ -214,7 +214,20 @@ When you implement an algorithm yourself, a useful order of verification is:
 4. Construct deliberate failure cases involving zero probabilities, zero standard deviation, truncation, and incomplete support.
 5. Carry established results to larger models while tracking the new sources of error.
 
-## 22.7 Questions and answers
+## 22.7 Summary
+
+This chapter tested formulas derived in the preceding chapters in a small environment where every outcome can be enumerated. The contents are summarized as follows.
+
+- Section 22.1 explained how derivations and experiments divide the work. A derivation gives a conclusion with specified conditions, while an experiment measures the performance of a whole system. When the reward increases, we should first identify what the experiment measures and then decide what conclusion it supports.
+- Section 22.2 introduced the accompanying script. It optimizes a softmax policy over three complete responses. Since every outcome can be enumerated, expectations can be computed exactly.
+- Section 22.3 compared KL-regularized policy optimization with population DPO. Both converge to the closed-form optimum of Chapter 12, but even their first steps are not parallel. Sharing an optimum therefore does not mean sharing an optimization path.
+- Section 22.4 enumerated 81 ordered groups to test several group baselines. The leave-one-out baseline preserves the expected gradient. A mean that includes the current sample shrinks the expected gradient to $`3/4`$ of its original size, and normalization by the within-group standard deviation changes both scale and weighting. The same procedure, which fixes the policy and compares expectations, can be used to test a new baseline.
+- Section 22.5 examined trajectory boundaries and off-policy data. True termination and a collection cutoff use different successor values and therefore give different advantages. The clipped reward estimate and the value of the V-trace fixed-point policy are two different quantities, and neither equals the expected reward of the target policy.
+- Section 22.6 summarized the 33 checks and gave an order of verification for readers who implement an algorithm themselves. Passing the checks shows that the expressions and examples agree with one another. Whether training converges, or whether a system is implemented correctly, requires its own analysis and tests.
+
+The results checked here come from the preceding chapters: the closed-form optimum from Chapter 12, advantage estimation from Chapter 13, DPO from Chapter 14, group baselines from Chapter 15, and off-policy corrections from Chapter 20. The responses of an actual model cannot be enumerated and can only be sampled. How to draw reliable conclusions from samples is the subject of the next chapter.
+
+## 22.8 Questions and answers
 
 **Q: What is the value of a small example if it cannot represent a real model?**
 
@@ -224,7 +237,7 @@ An independently known answer helps identify sign errors, changes in normalizati
 
 No. The experiment deliberately satisfies population Bradley–Terry preferences, complete comparison coverage, and a realizable policy. Chapter 14 explains the differences when these assumptions fail.
 
-## 22.8 Exercises and solutions
+## 22.9 Exercises and solutions
 
 ### Exercise 22.1: Shifting and scaling rewards
 

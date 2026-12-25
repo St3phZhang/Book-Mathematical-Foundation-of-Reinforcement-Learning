@@ -67,7 +67,7 @@ Each of these methods changes one or more premises of DPO. KTO does not require 
 | ORPO | Can supervised learning be combined with a comparison based on normalized response scores? | Meaning of the score and the supervised-token mask |
 | SimPO | Can normalized log probabilities be compared with a target margin, without a reference policy? | Length weighting, score scale and remaining length effects |
 
-Now consider their scores and losses. KTO uses a bounded sigmoid utility rather than DPO's log likelihood, so gradients saturate on extreme samples, and the reference-point estimate and class balance also matter. ORPO fits the chosen response while comparing the odds of two normalized scores. SimPO compares average token log probabilities directly. The original papers give the exact losses [2–4].
+Now consider their scores and losses. KTO uses a bounded sigmoid utility rather than DPO's log likelihood, so gradients saturate on extreme samples, and the reference-point estimate and class balance also matter. ORPO fits the preferred response while comparing the odds of two normalized scores. SimPO compares average token log probabilities directly. The original papers give the exact losses [2–4].
 
 Both ORPO and SimPO use length normalization. What does it change? Define $`\overline\ell(y)=T^{-1}\log\pi_\theta(y\mid x)`$. Its exponential is the geometric mean of the token probabilities. Summed over all responses it generally does not equal 1, so it is not a probability distribution over responses.
 

@@ -4,7 +4,7 @@ An independent English supplement to *Mathematical Foundations of Reinforcement 
 
 **Who it is for.** Readers who have studied the original book's ten chapters, or who already know MDPs, Bellman equations, temporal-difference learning, policy gradients, baselines, actor-critic methods, and importance sampling. No experience in training large models is needed.
 
-**What you will learn.** A language model generates one token at a time, choosing each by probability, so it can be treated as a policy. Where, then, does the reward come from? How is an advantage estimated? How should we update when the data came from an older policy? When a model calls tools over several turns, which step deserves the credit? Following these questions, the supplement derives PPO, DPO, RLOO, GRPO, and later variants, then turns to verifiable rewards, tool agents, asynchronous training, distillation, and evaluation. Each chapter starts from a problem, states the objective and its estimator, and continues with hand calculations, questions and answers, and exercises with solutions; most chapters also give algorithms.
+**What you will learn.** A language model generates one token at a time, choosing each by probability, so it can be treated as a policy. Where, then, does the reward come from? How is an advantage estimated? How should we update when the data came from an older policy? When a model calls tools over several turns, which step deserves the credit? Following these questions, the supplement derives PPO, DPO, RLOO, GRPO, and later variants, then turns to verifiable rewards, tool agents, asynchronous training, distillation, and evaluation. Each chapter starts from a problem, states the objective and its estimator, and continues with hand calculations, a summary, questions and answers, and exercises with solutions; most chapters also give algorithms.
 
 **Where it stops.** The supplement covers the core mechanisms of mainstream training pipelines for text language models. It does not develop multimodal or diffusion language models, robot control, game-theoretic preference learning, or RL with safety constraints. Rewards without labels and self-proposed problems are covered in optional Appendix G.
 
@@ -20,7 +20,7 @@ The supplement was written independently with AI assistance; it is not written o
 |---|---|---|
 | 11 | [From language modeling to sequential decision-making](chapters/11-language-model-as-policy.md) | How do token probabilities define a policy, and how do maximum likelihood and policy gradients differ? |
 | 12 | [From preferences to rewards and KL regularization](chapters/12-reward-and-kl.md) | How can a reward be learned from pairwise comparisons, and what policy is optimal under a KL penalty to a reference distribution? |
-| 13 | [From advantage estimation to PPO and RLHF](chapters/13-ppo-rlhf.md) | How do we assign credit to tokens, estimate advantages, and reuse a batch without letting the policy move too far? Can a value model still be trusted on very long responses? |
+| 13 | [From advantage estimation to PPO and RLHF](chapters/13-ppo-rlhf.md) | How is an advantage estimated for each token, and how can one batch of trajectories be reused without letting the policy move too far? Can a value model still be trusted on very long responses? |
 | 14 | [Direct preference optimization in training pipelines](chapters/14-direct-preference-optimization.md) | Can preference data update the policy directly, without a reward model, and what does this assume? |
 | 15 | [From REINFORCE to RLOO and GRPO](chapters/15-reinforce-rloo-grpo.md) | What do independent baselines, group centering, standardization, and clipping each do to the gradient estimator? |
 | 16 | [Objectives and stability for long responses](chapters/16-stable-reasoning-optimization.md) | When responses differ in length, how do weighting, filtering, clipping, and the definition of the ratio change the update? How can one model think more or less on request? |
@@ -34,7 +34,7 @@ The supplement was written independently with AI assistance; it is not written o
 
 ### Appendices
 
-- [A. Notation and terminology](appendices/notation-and-glossary.md): symbols, reward indexing, masks, and how the running example changes between chapters.
+- [A. Notation and terminology](appendices/notation-and-glossary.md): symbols, reward indexing, masks, how the running example changes between chapters, and a list of Chinese and English terms.
 - [B. Training mechanisms and a guide to reading implementations](appendices/algorithm-map.md): the objective, estimator, and assumptions of each algorithm, and an order for reading code.
 - [C. Source guide](appendices/source-guide.md): how to tell reported results from textbook derivations, and which works each chapter relies on.
 - [D. Validation and reproducibility](appendices/validation-and-reproducibility.md): how to run the experiments, check the text, and rebuild the continuous edition.

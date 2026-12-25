@@ -112,7 +112,7 @@ In the grid task, score (i) reaching the goal, (ii) respecting the blocked cell,
 
 ## 23.4 A reward model needs three distinct evaluations
 
-A reward model can classify stored preference pairs correctly and still rank newly generated candidates poorly. Optimizing a policy against it changes the answers it sees again. RewardBench 2 studies the empirical relationship between static reward-model evaluation and performance in candidate selection and RLHF training [8]. The same progression suggests three layers of evaluation:
+A reward model is used both for evaluation and for training. It can classify stored preference pairs correctly and still rank newly generated candidates poorly. Optimizing a policy against it changes the answers it sees again. RewardBench 2 studies the empirical relationship between static reward-model evaluation and performance in candidate selection and RLHF training [8]. The same progression suggests three layers of evaluation:
 
 | Evaluation | Fixed inputs and measured result | Question left for the next step |
 |---|---|---|
@@ -356,7 +356,21 @@ Check whether the improvement persists under independent verification and a fixe
 Limit conclusions to the models, tasks, and sampling conditions actually tested.
 ```
 
-## 23.8 Questions and answers
+## 23.8 Summary
+
+This chapter discussed how to evaluate actual language models and how to use the results to compare models and training methods. The contents are summarized as follows.
+
+- Section 23.1 showed that two success rates alone do not tell us which model is better. We also need to know how many attempts were allowed, how much budget was used, whether the test problems took part in model selection, and how uncertain the difference is.
+- Section 23.2 treated tasks that can be checked automatically. The metric pass@k measures whether the candidates contain a successful answer, and it should be estimated for each problem before averaging. To compare two models, we fix the budget that matches the question, make choices on validation data, keep the final test set until the end, and analyze paired differences with the problem as the unit.
+- Section 23.3 treated tasks without a standard answer. A preference win rate says how strongly the new policy is favored under a given rubric and tie convention; whether its answers are true must be checked separately. Human and AI judges both make mistakes, so the evaluation protocol must be stated clearly.
+- Section 23.4 explained why a reward model used for training needs three evaluations: predicting held-out feedback, selecting among fixed candidates, and optimizing a policy. The responses that the reward model faces change at every step, so a good result in one evaluation cannot replace the next.
+- Section 23.5 discussed agents. When a task must be carried out repeatedly, we should report the probability that all $`k`$ attempts succeed, which can be far lower than the probability that at least one succeeds.
+- Section 23.6 studied how the success rate changes with training compute. The learning curve of the grid example can be derived, while the curve of an actual model is fitted with three parameters: a ceiling, a midpoint, and an exponent. A method that leads at a small budget need not lead at a large one. To determine the ceiling, the data must reach the part where the curve flattens, and the held-out later part tests whether the prediction is reliable.
+- Section 23.7 gave a course project in four stages, which starts from the enumerable model of Chapter 22 and gradually reaches a small actual language model.
+
+This is also the last chapter of the supplement. Starting from policy gradients, Chapters 11–16 derived training objectives and gradient estimators for language models. Chapters 17–21 discussed rewards, exploration, multi-turn interaction, training systems, and the connections between training stages. The last two chapters explained how to check formulas and evaluate models. Reinforcement learning for large models is still developing rapidly. This supplement is not able to cover all the methods, and topics such as the training of multimodal models and diffusion language models were not developed. When we meet a new method, the same questions still apply: what objective is optimized, which policy generated the data, how the gradient is estimated, and how the result is evaluated. Hopefully, the foundations laid by this supplement can help readers better study these topics in the future.
+
+## 23.9 Questions and answers
 
 **Q: Can zero-variance GRPO groups be excluded from the compute budget because their reward advantages are zero?**
 
@@ -374,7 +388,7 @@ Not necessarily; the curve may be waiting for another group of problems to be le
 
 Because the outcome of tuning depends on the budget too. Short runs tend to favor a small batch that rises quickly, and Section 23.6.2 noted that in ScaleRL larger batches were slower at first but ended higher [10]. If the target is a large budget, train at least a few candidates until their curves begin to flatten and choose by predicted performance. Use validation problems for this choice, and still use the final test problems only once.
 
-## 23.9 Exercises and solutions
+## 23.10 Exercises and solutions
 
 ### Exercise 23.1: Computing the pass@k estimate
 

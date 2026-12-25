@@ -452,7 +452,21 @@ Evaluation should distinguish three quantities: single-response success, the pro
 
 Higher single-response accuracy is also different from wider coverage of correct solutions under repeated sampling. Studies of RLVR have compared both measurements before and after training [8]; their conclusions are limited to the models, tasks, and budgets tested.
 
-## 17.8 Questions and answers
+## 17.8 Summary
+
+This chapter discussed where rewards come from, how to check them, and how they enter training. The contents are summarized as follows.
+
+- Section 17.1 introduced reinforcement learning with verifiable rewards (RLVR). The name refers to the source of the reward and leaves the optimizer open. Before using a source of feedback, we should know what it checks and what it does not.
+- Section 17.2 used two responses to show that a defective verifier can reverse the gradient completely. More samples or lower variance do not help in that case; the verification rule itself must be repaired.
+- Section 17.3 compared outcome supervision with process supervision, which differ in where the labels are attached. Before a process reward model is trained, the meaning of a “correct step” must be defined. Different rules for combining step scores into one number introduce different preferences. The scores of a generative verifier can be averaged to reduce random fluctuation, but errors shared by all the analyses remain.
+- Section 17.4 constructed process labels automatically from continuations. A soft label estimates the value of a prefix under a fixed continuation policy. Whether the latest step is logically valid is a separate question, and the labels cannot be added up step by step as immediate rewards.
+- Section 17.5 introduced potential-based reward shaping. Adding the difference between the potentials of adjacent states gives dense feedback, and the ranking of returns from the same initial state is unchanged as long as the terminal potential is zero.
+- Section 17.6 discussed best-of-N and MCTS. Both change how a fixed model is used without updating its parameters, so gains from search should be kept separate from gains from training.
+- Section 17.7 connected these parts into a complete RLVR training procedure. It also pointed out that evaluation should distinguish single-response success, the probability that at least one candidate is correct, and the probability that the scorer selects a correct answer.
+
+The update methods in Chapters 15 and 16 start from given rewards. This chapter explained how those rewards are obtained and when they can be trusted. Even with well-designed rewards, a long training run may stall or go astray, which is the subject of Chapter 18.
+
+## 17.9 Questions and answers
 
 **Q: Is a reference answer enough to enable RLVR?**
 
@@ -470,7 +484,7 @@ It also uses generated data, but its loss is not automatically REINFORCE or PPO.
 
 No. Equation (17.12) modifies tree statistics. Training $`V_\phi`$ additionally requires targets, a loss, and an optimization step on $`\phi`$.
 
-## 17.9 Exercises and solutions
+## 17.10 Exercises and solutions
 
 ### Exercise 17.1: Verifier acceptance and the actual objective
 

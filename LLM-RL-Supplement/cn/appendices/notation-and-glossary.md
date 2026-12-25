@@ -1,6 +1,6 @@
 # 附录 A：统一符号与术语
 
-本附录汇总第 11—23 章使用的符号、缩写和术语。要比较不同章节的公式，建议先读 A.1 和 A.5 节。同一个符号在其他论文中可能表示不同的量，遇到疑问时，以采样分布和目标函数的定义为准。
+本附录汇总第 11—23 章使用的符号、缩写和术语。要比较不同章节的公式，建议先读 A.1 和 A.5 节；中英文术语对照见 A.7 节。同一个符号在其他论文中可能表示不同的量，遇到疑问时，以采样分布和目标函数的定义为准。
 
 ## A.1 从原书到本补充教材
 
@@ -74,7 +74,7 @@
 | $`u_j`$ | 模型在一轮中生成的回答或工具动作 |
 | $`o_j`$ | 环境观测或工具返回结果 |
 | $`j`$ | 交互轮次下标 |
-| $`n_j`$ | 半马尔可夫讨论中，第 $`j`$ 轮动作占用的基本时间步数 |
+| $`n_j`$ | 半 Markov 讨论中，第 $`j`$ 轮动作占用的基本时间步数 |
 | $`d_j`$ | 第 $`j`$ 轮动作后回合是否真正终止的指示量 |
 | $`t`$ | token 下标，或在明确指定粒度下的决策下标 |
 | $`\tau`$ | 完整交互轨迹 |
@@ -95,10 +95,14 @@
 | RM | Reward model，奖励模型 | 学习得到的评分模型 |
 | ORM / PRM | Outcome / process reward model，结果／过程奖励模型 | 结果层面或步骤层面的反馈 |
 | GAE | Generalized advantage estimation，广义优势估计 | 优势估计器 |
+| TRPO | Trust region policy optimization，信赖域策略优化 | 在 KL 约束内优化替代目标的方法 |
 | PPO | Proximal policy optimization，近端策略优化 | 一类策略优化算法 |
+| RLOO | REINFORCE leave-one-out，留一法 REINFORCE | 用同组其他回答的平均奖励作基线的方法 |
 | GRPO | Group relative policy optimization，组相对策略优化 | 基于组的策略优化方法 |
 | DPO | Direct preference optimization，直接偏好优化 | 偏好学习目标与更新方法 |
 | IS | Importance sampling，重要性采样 | 改变期望中所用分布的方法 |
+| MoE | Mixture of experts，混合专家 | 每个 token 只使用部分专家的模型结构，见第 20.10 节 |
+| POMDP | Partially observable Markov decision process，部分可观测 Markov 决策过程 | 区分环境状态与观测的决策模型，见第 19 章 |
 | GRM | Generative reward model，生成式奖励模型 | 先生成评估过程，再给出分数或比较结果 |
 | OPD / MOPD | On-policy / multi-teacher on-policy distillation，同策略／多教师同策略蒸馏 | 在学生生成的前缀上接受教师监督，可用来整合多个专家模型的能力 |
 | PARL | Parallel-agent reinforcement learning，并行智能体强化学习 | 一种冻结子智能体、训练编排器的做法，见第 19 章 |
@@ -155,4 +159,51 @@
 5. 第 20 章的精确轨迹重要性采样允许使用逐步记录的行为概率。标准 V-trace 的固定点结论则另有假设。
 6. 第 21 章的筛选、蒸馏和强化学习可以使用相关数据，但各自的目标、采样分布和求导路径仍需分别定义。
 
-[中文目录](../README.md) · [算法定位速查](algorithm-map.md)
+## A.7 中英术语对照
+
+下表列出正文常用术语的中英文，便于对照两个版本或阅读英文论文。缩写见 A.3 节，容易引起误解的几个词见 A.4 节。一行中有几个术语时，两列的顺序相同。
+
+| 中文 | 英文 | 含义或位置 |
+|---|---|---|
+| 提示 | prompt | 给语言模型的输入 $`x`$，见第 11 章 |
+| 回答 | response | 策略生成的完整 token 序列 $`y`$，见第 11 章 |
+| 前缀 | prefix | 提示加上已经生成的 token，也就是生成状态，见第 11 章 |
+| 续写 | continuation | 从给定前缀接着生成的部分，见第 17 章 |
+| 轨迹；轨迹采样 | trajectory; rollout | 采样得到的状态与动作序列，以及采样过程；第 20 章的部分轨迹（partial rollout）指中途暂停、尚未完成的轨迹 |
+| 回合；轮 | episode; turn | 一次完整交互，以及其中的一次模型调用，见第 19 章 |
+| 批次；小批次；微批次 | batch; minibatch; microbatch | 一次采集的数据；一次参数更新所用的部分；因内存有限再切成的小块 |
+| 掩码；填充 | mask; padding | 掩码决定哪些 token 计入损失，填充只用来对齐张量，见第 11 章 |
+| 停止梯度 | stop-gradient, detach | 见第 11 章和 A.1 节的 $`\mathrm{sg}`$ |
+| 检查点；快照 | checkpoint; snapshot | 保存下来的参数；快照强调它在一轮更新中保持不变 |
+| 参考策略 | reference policy | KL 正则化所对照的策略，见第 12 章 |
+| 行为策略 | behavior policy | 实际生成数据的策略，它给出的分布称为行为分布，见第 20 章 |
+| 同策略；离策略 | on-policy; off-policy | 数据是否由正在改进的策略生成，见 A.4 节和第 20 章 |
+| 支持集 | support | 概率为正的结果的集合，见第 20 章 |
+| 基线；留一基线 | baseline; leave-one-out baseline | 见 A.4 节和第 15 章 |
+| 中心化；标准化；归一化 | centering; standardization; normalization | 减去均值；减去均值再除以标准差；除以长度、总和等分母的统称，见第 15、16 章 |
+| 自举 | bootstrapping | 用价值估计代替尚未观察到的回报，见第 13 章；第 23 章的重采样方法 bootstrap 是这个词的另一种用法 |
+| 价值模型 | value model, critic | 预测后续回报，见第 13 章 |
+| 替代目标 | surrogate objective | 在旧策略附近近似原目标的函数，见第 13 章 |
+| 信赖域 | trust region | 见第 13 章 |
+| 裁剪；截断 | clipping; truncation | 裁剪限制概率比或权重的大小；截断指回答或轨迹提前中断，也用于截断解码和 V-trace 的比率 |
+| 信用分配 | credit assignment | 把奖励归到较早的动作上，见第 11、19 章 |
+| 偏好回答；非偏好回答 | preferred response; dispreferred response | 一次比较中的 $`y_w`$ 与 $`y_l`$，见第 12、14 章 |
+| 评分准则；评判者 | rubric; judge | 见第 12.7 节和第 23.3 节；评判者可以是人或模型，是模型时也称评判模型 |
+| 验证器 | verifier | 按规则或执行结果检查回答的程序或模型，见第 17 章 |
+| 结果监督；过程监督 | outcome supervision; process supervision | 见第 17.3 节 |
+| 奖励塑形；势函数 | reward shaping; potential function | 见第 17.5 节 |
+| 奖励过度优化 | reward overoptimization | 训练分数继续上升，而真正关心的质量不再提高，见第 12 章 |
+| 奖励投机 | reward hacking | 利用奖励的漏洞得分而没有完成任务，见第 18.4 节 |
+| 监控器；检出率 | monitor; recall | 见第 18.4 节 |
+| 课程；混合组 | curriculum; mixed group | 任务的难度安排；既有成功又有失败的一组回答，见第 18.2 节 |
+| 熵奖励 | entropy bonus | 见第 18.3 节 |
+| 推理投入 | reasoning effort | 见第 16.8 节 |
+| 思维链 | chain of thought | 最终答案之前写出的推理文字，见第 18 章 |
+| 编排器；子智能体 | orchestrator; subagent | 见第 19.9 节 |
+| 采样器；学习器 | sampler; learner | 训练系统中生成数据和更新参数的两部分，见第 20 章 |
+| 路由；路由重放 | route; routing replay | 见第 20.10 节 |
+| 有效样本量 | effective sample size | 见第 20.11 节 |
+| 蒸馏；教师；学生 | distillation; teacher; student | 见第 21 章 |
+| 留出数据 | held-out data | 不参与训练、专门用于检查的数据，见第 23 章 |
+
+[中文目录](../README.md) · [训练机制与实现阅读指南](algorithm-map.md)

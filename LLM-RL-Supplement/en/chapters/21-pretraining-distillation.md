@@ -4,6 +4,8 @@
 
 ## 21.1 Motivating question: What does a training-stage name tell us?
 
+The preceding chapters asked how to update an existing model with rewards, and Chapter 20 clarified which policy generated the data for the update. We now turn to the complete training process. Where does that existing model come from? And how can the abilities it acquires through RL be passed on to another model?
+
 Consider three operations. We can keep successful routes and apply supervised fine-tuning. We can sample routes and use success rewards in a policy gradient. We can also let a student visit a prefix and ask an RL-trained teacher for a distribution over its next action. All three may appear in one language-model project, but their optimization variables and gradient paths differ.
 
 Two descriptions are useful. A project has stages such as pretraining, continued pretraining, SFT, post-training, and distillation. Its mathematical updates may use maximum likelihood, reward-weighted likelihood, preference losses, policy gradients, or distribution matching. One stage can combine several mechanisms, and one mechanism can appear at several stages.
@@ -237,7 +239,7 @@ It requires matching support, a sum over positions, and teacher prefixes. Averag
 
 So far, the prefixes came from the teacher. A deployed student instead encounters its own prefixes, and after a mistake it may reach states that the teacher's data never cover. GKD lets a student generate responses and queries the teacher at those prefixes [7].
 
-A teaching expression for the fully student-generated case is
+When the student generates all of the data, the loss can be written as
 
 ```math
 \widehat{\mathcal L}_{\mathrm{GKD}}
@@ -246,13 +248,15 @@ D\bigl(\pi_T(\cdot\mid s_{i,t}),\pi_\theta(\cdot\mid s_{i,t})\bigr).
 \qquad\text{(21.12)}
 ```
 
-Here $`B`$ is the number of student-generated responses, $`T_i`$ their valid lengths, and $`s_{i,t}`$ their prefixes. This convention gives equal weight to responses and averages positions within each response. General GKD also allows a mixture of student-generated sequences and fixed teacher-generated or ground-truth sequences; (21.12) uses a student-data fraction of one. During an update, the sampled prefixes are treated as fixed data and the local divergence is differentiated. This differentiation convention also applies to the mixture. “On-policy” thus describes where the prefixes came from; the update contains no REINFORCE term for their generation probability. The GKD paper explicitly distinguishes its update from backpropagating through the sampling process [7, Section 3.1].
+Here $`B`$ is the number of student-generated responses, $`T_i`$ their valid lengths, and $`s_{i,t}`$ their prefixes. This convention gives equal weight to responses and averages positions within each response. General GKD also allows a mixture of student-generated sequences and fixed teacher-generated or ground-truth sequences; (21.12) corresponds to a student-data fraction of one.
+
+During an update, the sampled prefixes are treated as fixed data and the local divergence is differentiated. This differentiation convention also applies to the mixture. “On-policy” thus describes where the prefixes came from; the update contains no REINFORCE term for their generation probability. The GKD paper explicitly distinguishes its update from backpropagating through the sampling process [7, Section 3.1].
 
 If the objective is instead written as $`\mathbb E_{s\sim d_{\pi_\theta}}[D_s(\theta)]`$ and its complete derivative is desired, the parameter dependence of $`d_{\pi_\theta}`$ must also be handled. This is the same kind of question as Chapter 20's distinction between behavior and target distributions.
 
 ### 21.4.4 Consolidating RL-trained specialists with on-policy distillation
 
-Suppose one expert solves navigation tasks and another uses a query tool well. We want one student that can do both. Sampling only successful teacher responses supplies demonstrations, but gives little supervision at prefixes produced by the student's own mistakes. On-policy distillation instead lets the student act and asks the relevant teacher how it would distribute probability at those same prefixes.
+Suppose one specialist solves navigation tasks and another uses a query tool well. We want one student that can do both. Sampling only successful teacher responses supplies demonstrations, but gives little supervision at prefixes produced by the student's own mistakes. On-policy distillation (OPD) fills this gap: it lets the student act and asks the relevant teacher how it would distribute probability at those same prefixes.
 
 Several published models use this approach. DeepSeek-V4 uses full-vocabulary reverse-KL distillation; Kimi K3 and MiniMax M4 use sampled-token teacher/student log ratios [11–13]. Their goals are related, while their estimators and implementations differ. Distillation here consolidates specialists into a general model; it need not reduce parameter count.
 
@@ -293,7 +297,7 @@ After an unnecessary query, let the student assign $`(0.5,0.5)`$ to “move towa
 
 The student learns to stop repeating the query even though this prefix need not occur in the teacher's own demonstrations. If the teacher is unreliable at that prefix, the same mechanism transfers its error.
 
-With several experts, which one should be asked? Let $`d`$ denote a task domain and $`e`$ an optional effort level (Section 16.8). Select a teacher $`q_{d,e}`$ using the declared task mixture. A fixed-prefix teaching objective is
+With several specialists, which one should be asked? Let $`d`$ denote a task domain and $`e`$ an optional effort level (Section 16.8). Select a teacher $`q_{d,e}`$ using the declared task mixture. At fixed prefixes, the objective is
 
 ```math
 \mathcal L_{\mathrm{local}}(\theta)
@@ -304,7 +308,7 @@ With several experts, which one should be asked? Let $`d`$ denote a task domain 
 \qquad\text{(21.16)}
 ```
 
-Here $`d_{\pi_{\mathrm{old}}}`$ is a frozen prefix distribution with an explicitly chosen weighting over positions. Routing teachers by domain avoids requiring a coding expert to supervise an unrelated task. Averaging reverse KLs to several teachers at the *same* prefix instead favors a normalized geometric combination of their probabilities; matching an arithmetic mixture defines a different objective. Both operations combine output distributions, which is different from averaging model weights.
+Here $`d_{\pi_{\mathrm{old}}}`$ is a frozen prefix distribution with an explicitly chosen weighting over positions. Routing teachers by domain avoids requiring a coding specialist to supervise an unrelated task. Averaging reverse KLs to several teachers at the *same* prefix instead favors a normalized geometric combination of their probabilities; matching an arithmetic mixture defines a different objective. Both operations combine output distributions, which is different from averaging model weights.
 
 Putting these steps together, one round of on-policy distillation can run as follows:
 
@@ -319,11 +323,11 @@ Update only the student on trainable action tokens; then refresh its snapshot.
 Evaluate each domain, effort budget, and the consolidated model independently.
 ```
 
-The unclipped calculation (21.13) is the mathematical reference. Production clipping limits extreme signals but changes that gradient; local importance weights do not fully correct a changed distribution of prefixes. Teacher scoring also consumes compute, and access to only text continuations cannot supply arbitrary token distributions. Long trajectories may reach states outside the teacher's competence. Teacher selection, rollout freshness, horizon, masks, and independent evaluation are therefore part of the method, alongside the KL direction.
+The unclipped calculation (21.13) is the mathematical reference. In practice, clipping is often used to limit extreme signals, which changes the gradient; local importance weights do not fully correct a changed distribution of prefixes. Teacher scoring also consumes compute, and access to only text continuations cannot supply arbitrary token distributions. Long trajectories may reach states outside the teacher's competence. Teacher selection, rollout freshness, horizon, masks, and independent evaluation are therefore part of the method, alongside the KL direction.
 
 ### 21.4.5 Teaching oneself: On-policy self-distillation
 
-The teachers above were separately trained experts. What if no stronger teacher is available? During training we often know something that will be missing at deployment: a reference solution, a program's error message, or the position of a blocked cell. Put such information $`z`$ into the context, and the same model usually answers better. **On-policy self-distillation** (OPSD) lets the model that has seen $`z`$ teach the model that has not [16].
+The teachers above were separately trained specialists. What if no stronger teacher is available? During training we often know something that will be missing at deployment: a reference solution, a program's error message, or the position of a blocked cell. Put such information $`z`$ into the context, and the same model usually answers better. **On-policy self-distillation** (OPSD) lets the model that has seen $`z`$ teach the model that has not [16].
 
 The student is still $`p_\theta(a\mid s)`$, which sees only the problem and the prefix written so far. The teacher is the same model with $`z`$ added to its context, written $`q(a\mid s,z)`$, and its gradient is stopped during the update. The student generates the response. The teacher generates nothing; it only assigns probabilities again at each prefix that the student wrote. Following (21.14), the coefficient of a sampled token is
 
@@ -426,7 +430,7 @@ The distilled students in the last row reuse the curated approximately 800k-exam
 
 ### A grid calculation of the phase transition
 
-Let us follow these stages in the grid example. Suppose a reasoning expert generates the three routes with probabilities $`(0.5,0.25,0.25)`$ and binary correctness $`(1,1,0)`$. Rejection sampling yields $`(2/3,1/3,0)`$, as in Example 21.1. A different checkpoint trained on these outputs can acquire that preference between observed routes without executing a reward-gradient update.
+Let us follow these stages in the grid example. Suppose a reasoning specialist generates the three routes with probabilities $`(0.5,0.25,0.25)`$ and binary correctness $`(1,1,0)`$. Rejection sampling yields $`(2/3,1/3,0)`$, as in Example 21.1. A different checkpoint trained on these outputs can acquire that preference between observed routes without executing a reward-gradient update.
 
 If the final RL stage gives successful routes scores $`(1,0.8)`$ because the second has an extra cost, the on-policy gradient at probabilities $`(2/3,1/3)`$ is
 
@@ -443,7 +447,7 @@ This calculation uses a two-route policy after ideal filtering and ignores KL to
 
 A model report establishes which stages its authors used. Identifying how much each stage contributed also requires a controlled comparison: fix the initial checkpoint, task pool, generation budget, verifier, and final evaluation, and then compare filtered SFT, direct RL, and their combination. If task difficulty is re-filtered separately for each starting model, the intervention changes both initialization and data. If a stronger teacher supplies new demonstrations, their generation cost belongs to the pipeline budget.
 
-Other models use different dependencies. Qwen3 documents long-CoT cold start, reasoning RL, thinking-mode fusion, and general RL, with separate teacher-transfer paths for smaller models [15, Sections 4–5]. DeepSeek-V4 replaces its predecessor's final mixed-RL consolidation with multi-teacher OPD after specialist training; Kimi K3 and MiniMax M4 also disclose specialist-to-generalist OPD [11–13]. Section 21.4 explains the distribution-matching principle behind that change.
+Other models arrange the stages differently. Qwen3 proceeds through long-CoT cold start, reasoning RL, thinking-mode fusion, and general RL, with separate teacher-transfer paths for smaller models [15, Sections 4–5]. DeepSeek-V4 replaces its predecessor's final mixed-RL consolidation with multi-teacher OPD after specialist training; Kimi K3 and MiniMax M4 also disclose specialist-to-generalist OPD [11–13]. Section 21.4 explains the distribution-matching principle behind that change.
 
 Post-training is thus a set of composable operations. Stating the data source, feedback, and update objective of each step is enough to understand a particular pipeline; the order can be arranged to suit the model and its tasks.
 
@@ -485,15 +489,30 @@ Input: base model, training tasks, separate validation and final test sets,
 
 This cycle describes how to organize the experiments. Actual projects also involve data cleaning, optimizers, parallel systems, and architecture choices that require separate study.
 
-## 21.8 Questions and answers
+## 21.8 Summary
+
+This chapter followed the complete training process, wrote down the objective at each stage, and compared three kinds of update: imitating data, optimizing a reward, and learning from a teacher. The contents are summarized as follows.
+
+- Section 21.2 showed that keeping only accepted responses replaces the old policy with its distribution conditioned on acceptance. Fitting this distribution can raise the success rate, but it cannot supply a solution that the old policy never generates. For a single input, its gradient at the sampling snapshot has the same direction as the policy gradient. The two separate once the parameters have moved away.
+- Section 21.3 used STaR and ReST to introduce the cycle of generating, filtering, and fitting again. An EM lower bound explained why the acceptance rate on a single task improves. With several tasks, different weightings correspond to different objectives, and average success need not rise with them.
+- Sections 21.4.1 and 21.4.2 introduced two kinds of distillation signal: complete responses, and a token distribution at each position. In this way, a student can learn behavior that its teacher acquired through RL without undergoing RL itself.
+- Sections 21.4.3 and 21.4.4 let the student generate the prefixes and asked the teacher for probabilities there, so the student also receives guidance in the states that follow its own mistakes. For fixed prefixes, on-policy sampling, and no clipping, the sampled-token log ratio gives an expected update equal to the negative gradient of the local reverse KL. This method can consolidate several RL-trained specialists into one model.
+- Section 21.4.5 considered the case without a stronger teacher: a model that sees information available only during training can act as its own teacher. If this information cannot be inferred from the student's input, the averaged policy that the student learns may be worse than before. One remedy is to let the reward decide the direction of the update and let the extra information adjust only its strength.
+- Section 21.5 returned to pretraining. It supplies the initial policy for post-training, and even the best verifier cannot reinforce a behavior that this policy never samples. A likelihood loss can be added to the reward objective to preserve existing language ability, but the two terms draw their samples from different sources.
+- Section 21.6 used DeepSeek-R1 to show two things to look for when reading a training pipeline: which checkpoint generates the data at each step, and which checkpoint receives the update.
+- Section 21.7 connected search with training. Search improves only the answer selected this time; the model changes only after the results enter training.
+
+Chapters 11 through 20 discussed objectives, update methods, and data sources one at a time. This chapter placed them in a single training pipeline. Whether such a pipeline works, and how much each stage contributes, must be answered by experiments, which are the subject of the next two chapters.
+
+## 21.9 Questions and answers
 
 **Q: Does training on self-generated data always count as reinforcement learning?**
 
-Identify the feedback and update. Unscored generated data can train a likelihood objective; reward-filtered data can train weighted imitation; expected reward can be optimized by a policy gradient. Self-generation identifies the data source alone.
+It depends on the feedback and the update. Unscored generated data can train a likelihood objective; reward-filtered data can train weighted imitation; expected reward can be optimized by a policy gradient. “Self-generated” tells us only where the data came from.
 
 **Q: If successful answers can be used for SFT, why use policy gradients?**
 
-Filtering and weighted imitation have support and data-weighting restrictions. Policy gradients directly accommodate relative rewards, negative advantages, multi-step costs, and changing on-policy sampling. They also incur variance and stability costs. The appropriate choice depends on matched task and compute comparisons.
+Filtering and weighted imitation have support and data-weighting restrictions. Policy gradients directly accommodate relative rewards, negative advantages, multi-step costs, and changing on-policy sampling. They also incur variance and stability costs. To choose between them, compare them on the same tasks at the same compute budget.
 
 **Q: Does a text-derived reward eliminate labels?**
 
@@ -511,7 +530,7 @@ That depends on transfer to no-thought inputs, any additional distillation, and 
 
 Both the prefixes and the form of supervision differ. SFT asks the model to predict the next token of the reference solution at that solution's own prefixes. In self-distillation, a model that has seen the solution supplies a full distribution at prefixes written by the student. A student that takes another correct route is not penalized for wording that differs from the reference, as long as the teacher also accepts that route. Both depend on the reference: if it is wrong, or uses information that the problem does not contain, the effect passes to the student.
 
-## 21.9 Exercises and solutions
+## 21.10 Exercises and solutions
 
 ### Exercise 21.1: Acceptance rate and accepted distribution
 
@@ -527,9 +546,9 @@ Tasks A and B are initially equally common, with acceptance rates $`0.8`$ and $`
 
 ### Exercise 21.3: Two teachers that disagree
 
-At one fixed prefix, two equally weighted teachers have distributions $`(0.8,0.2)`$ and $`(0.2,0.8)`$. Find the student minimizing their average reverse KL. Does this justify querying every domain expert for every task?
+At one fixed prefix, two equally weighted teachers have distributions $`(0.8,0.2)`$ and $`(0.2,0.8)`$. Find the student minimizing their average reverse KL. Does this justify querying every domain specialist for every task?
 
-**Solution.** The unnormalized geometric combination is $`(0.4,0.4)`$, hence the optimum is $`(0.5,0.5)`$. The teachers disagree, and consolidation at this prefix cancels both preferences, so the answer is no. Domain routing is a separate objective that uses only the expert appropriate to the task.
+**Solution.** The unnormalized geometric combination is $`(0.4,0.4)`$, hence the optimum is $`(0.5,0.5)`$. The teachers disagree, and consolidation at this prefix cancels both preferences, so the answer is no. Domain routing is a separate objective that uses only the specialist appropriate to the task.
 
 ### Exercise 21.4: Clipping the distillation coefficients
 

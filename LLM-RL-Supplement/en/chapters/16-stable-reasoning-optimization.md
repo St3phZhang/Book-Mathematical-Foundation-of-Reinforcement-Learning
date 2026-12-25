@@ -599,7 +599,22 @@ Then compare the result with a specified baseline, item by item, to see exactly 
 
 If the optimizer is unchanged, an improvement may also come from the data curriculum, teacher, or verifier. Chapters 17–21 examine these sources.
 
-## 16.10 Questions and answers
+## 16.10 Summary
+
+This chapter discussed what length, normalization, importance ratios, and clipping each change when a policy is updated from long responses. The contents are summarized as follows.
+
+- Section 16.1 divided one update into three decisions: how much each token counts, which data to keep, and how far to push once the policy has moved away from the old one. Sections 16.2 through 16.6 took them up in order.
+- Sections 16.2 and 16.3 discussed the weights. Under response averaging, each token in a long response receives a smaller coefficient. When the denominator varies with the samples, the direction of the expected update may also change. Subtracting the group mean and dividing by the group standard deviation are two independent choices and should be analyzed separately.
+- Section 16.4 used DAPO to discuss the data. Dynamic sampling raises the proportion of informative groups, but the discarded responses have also incurred generation cost. A length penalty changes the reward itself and therefore the objective being optimized.
+- Section 16.5 introduced GSPO. All tokens of a response share one ratio and hence one clipping decision. This ratio is a geometric mean and generally cannot replace the exact importance weight.
+- Section 16.6 compared the gradients beyond the clipping boundary. The coefficient drops to zero at once under PPO clipping, stays at the upper bound in CISPO, and decreases smoothly in SAPO. To judge the effect of clipping, we must therefore look at the derivative; seeing a clipping operation in the formula is not enough.
+- Section 16.7 took another approach. It first wrote down the KL-regularized optimal policy and then fitted the policy to it with a squared error. At the current policy, the direction is the same as that of the group-centered update. Away from this point, the two differ.
+- Section 16.8 turned length into adjustable reasoning effort. At an equal budget, a common price for all problems is never worse than a common length. When RL trains one model to think more or less on request, the prompt must state the level and the reward must vary with it.
+- Section 16.9 organized the three decisions into a checklist for reading new training recipes.
+
+Most methods of this chapter modify the clipping of Chapter 13 and the group-relative coefficients of Chapter 15. They take the correctness reward as given and concern a single update. How a program can verify a response and supply the reward is the subject of Chapter 17. What happens when many updates follow one another is left to Chapter 18.
+
+## 16.11 Questions and answers
 
 **Q: Which algorithm is mathematically best?**
 
@@ -621,7 +636,7 @@ A combination may help, but it can also counteract the original mechanism. Remov
 
 That only truncates; it does not teach the model to choose. The policy is unchanged and thinks at its old pace, so it may reach the limit before writing any answer. Only when training itself constrains length does the model have a chance to learn what to do first within a limited length. For several adjustable levels, the prompt must also state the level.
 
-## 16.11 Exercises and solutions
+## 16.12 Exercises and solutions
 
 ### Exercise 16.1: Local and global averaging
 
@@ -691,7 +706,7 @@ Four responses in a group have lengths $`8,12,20,24`$ and are, in order, right, 
 15. OpenAI. *gpt-oss-120b & gpt-oss-20b Model Card*. arXiv:2508.10925v1, 8 August 2025, Section 2.5.2. Training for three effort levels. [Model card](https://arxiv.org/html/2508.10925v1).
 16. DeepSeek-AI. *DeepSeek-V4: Towards Highly Efficient Million-Token Context Intelligence*. arXiv:2606.19348v1, 2026, Section 5.1.1 and Tables 2–3. RL configurations for each reasoning mode. [Official technical report](https://arxiv.org/html/2606.19348v1).
 
-The grid examples, random-denominator counterexample, finite-group scaling calculation, and filtering identities in this chapter are pedagogical derivations. Empirical claims in the source papers remain specific to their model, data, and compute settings.
+The grid examples, random-denominator counterexample, finite-group scaling calculation, and filtering identities in this chapter are teaching constructions.
 
 ---
 

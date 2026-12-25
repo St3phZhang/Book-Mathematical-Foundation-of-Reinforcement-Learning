@@ -30,7 +30,7 @@
 | [16](../chapters/16-stable-reasoning-optimization.md#参考文献) | 归一化、裁剪、长回答的更新、可调推理投入 | Qwen 的 GSPO 与 SAPO、MiniMax 的 CISPO、DAPO，以及 Kimi 的技术报告；归一化偏差的分析见 Dr. GRPO；可调推理投入见 L1 与 e1 的论文，以及 gpt-oss、Qwen3 和 DeepSeek-V4 的报告。 |
 | [17](../chapters/17-verifiable-rewards-and-search.md#参考文献) | 验证器、过程监督、搜索 | 规则奖励见 DeepSeek-R1 和 Qwen3，生成式验证见 DeepSeekMath-V2 和 DeepSeek-V4。选读部分依据 Let's Verify Step by Step、Math-Shepherd、奖励塑形理论和 AlphaGo Zero。 |
 | [18](../chapters/18-exploration-entropy-and-reward-hacking.md#参考文献) | 探索与课程、熵、奖励投机 | 任务选择与构造见 Qwen3、Seed1.5-Thinking 和 DeepSeek-V3.2；熵的变化规律与对策见 Cui 等人的论文和 ProRL；奖励投机与监控见 OpenAI 和 Anthropic 的实验报告。 |
-| [19](../chapters/19-multiturn-agent-rl.md#参考文献) | 部分可观测、时间抽象、工具智能体 | POMDP 与半马尔可夫决策过程的基础论文；Kimi K2、Kimi K2.5 和 MiniMax 的环境与训练报告。查询成本和关键路径算例为教材自拟。 |
+| [19](../chapters/19-multiturn-agent-rl.md#参考文献) | 部分可观测、时间抽象、工具智能体 | POMDP 与半 Markov 决策过程的基础论文；Kimi K2、Kimi K2.5 和 MiniMax 的环境与训练报告。查询成本和关键路径算例为教材自拟。 |
 | [20](../chapters/20-offpolicy-and-systems.md#参考文献) | V-trace、采样变换、异步采集、MoE 路由 | V-trace 见 IMPALA 论文；部分轨迹、队列和概率记录见 Kimi K3 与 MiniMax Forge 报告；MoE 路由重放见 Qwen 团队的稳定性分析和 R3 论文。 |
 | [21](../chapters/21-pretraining-distillation.md#参考文献) | 筛选训练、蒸馏、各阶段的衔接 | 完整流程以 DeepSeek-R1 为例；用同策略蒸馏整合专家模型见 DeepSeek-V4、Kimi K3 和 MiniMax M4；自蒸馏见 OPSD、SDPO 和 RLSD 的论文。蒸馏的基础是经典 KD 和 GKD 论文。 |
 | [22](../chapters/22-finite-experiments.md#参考文献) | 有限策略实验、估计器核对 | DPO、GAE 和 IMPALA 的原始论文提供被检验的公式；实验和数值为教材自拟，代码见随附脚本。 |
@@ -47,6 +47,6 @@
 
 **官方文章。** 采样、奖励和调度的工程细节常常只见于厂商的官方文章，没有对应论文。文献条目会注明文章日期，其中的性能数字是厂商自己报告的结果。
 
-**原书版本。** 本教材对照的是原书仓库的提交 [`05c6c97`](https://github.com/MathFoundationRL/Book-Mathematical-Foundation-of-Reinforcement-Learning/tree/05c6c971818c1bb44ad9638b22bab12a35a976c3)。正文提到原书章节时，都以这个版本为准。最常用到的是第 2 章的 Bellman 方程、第 9 章的策略梯度，以及第 10 章的 actor–critic 与基线不变性。
+**原书版本。** 本教材对照的是原书仓库的提交 [`05c6c97`](https://github.com/MathFoundationRL/Book-Mathematical-Foundation-of-Reinforcement-Learning/tree/05c6c971818c1bb44ad9638b22bab12a35a976c3)。正文提到原书章节时，都以这个版本为准。最常用到的是第 2 章的 Bellman 方程、第 9 章的策略梯度，以及第 10 章的 actor-critic 与基线不变性。
 
 [中文目录](../README.md) · [验证与复现](validation-and-reproducibility.md)
