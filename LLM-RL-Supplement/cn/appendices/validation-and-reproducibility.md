@@ -71,11 +71,11 @@ python3 LLM-RL-Supplement/scripts/check_recheck_examples.py
 python3 LLM-RL-Supplement/scripts/check_chapter_examples.py
 ```
 
-第一个计算前缀 KL、价值自举的偏差、重要性加权 KL 的导数、有限候选筛选、接受数据的梯度、EM 下界，以及 RL 与 DPO 的第一步更新。第二个计算性能差异恒等式、DPO 中 $`\beta`$ 的作用、IPO 的交叉项、双样本标准化梯度、截断时的奖励塑形、用同一批数据拟合基线的反例、V-trace 截断和重新分词后的蒸馏。第三个核对第 13.9、16.8、18.3、18.4、20.10、21.4.5、23.6 节和附录 G 的数字，包括其中的习题。
+第一个计算前缀 KL、价值自举的偏差、重要性加权 KL 的导数、有限候选筛选、接受数据的梯度、EM 下界，以及 RL 与 DPO 的第一步更新。第二个计算性能差异恒等式、DPO 中 $`\beta`$ 的作用、IPO 的交叉项、双样本标准化梯度、截断时的奖励塑形、用同一批数据拟合基线的反例、V-trace 截断和重新分词后的蒸馏。第三个依次运行 [`scripts/chapter_examples/`](../../scripts/chapter_examples/) 里的脚本，核对第 12—23 章和附录 F、G 中定理、算例与习题的数字；每个脚本开头写明它覆盖哪些内容。
 
 ## D.4 重建插图与连续阅读版
 
-正文插图由一个脚本绘制，中英文版本一并生成。运行它需要 Matplotlib 和 Noto Sans CJK SC 字体。
+正文插图由一个脚本绘制，共 21 组：13 组是各章开头的全书位置图，另外 8 组配合推导和算例。每组的中英文版本一并生成。运行它需要 Matplotlib 和 Noto Sans CJK SC 字体。
 
 ```bash
 python3 LLM-RL-Supplement/examples/figures/make_figures.py

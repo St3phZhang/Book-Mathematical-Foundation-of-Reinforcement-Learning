@@ -23,20 +23,20 @@
 | 章节 | 主题 | 主要来源 |
 |---|---|---|
 | [11](../chapters/11-language-model-as-policy.md#参考文献) | 训练阶段、REINFORCE | Llama 3、InstructGPT 和 DeepSeek-R1 的训练流程；Williams 的 REINFORCE 原始论文。概率树和最大似然反例为教材自拟。 |
-| [12](../chapters/12-reward-and-kl.md#参考文献) | 成对偏好、KL 正则、AI 反馈与评分准则、奖励可靠性 | Bradley–Terry 模型和正则化 MDP 理论是数学基础。反馈的实际来源见 InstructGPT、Constitutional AI、deliberative alignment、Gemini 2.5 和 Gemma 3；另有奖励过度优化和评判偏差的研究。 |
-| [13](../chapters/13-ppo-rlhf.md#参考文献) | GAE、信赖域、PPO 与 RLHF、长回答的价值模型 | GAE、TRPO 和 PPO 的原始论文，以及 InstructGPT；价值模型在长推理中的困难与对策见 VC-PPO、VAPO 和 VinePPO。 |
+| [12](../chapters/12-reward-and-kl.md#参考文献) | 成对偏好、KL 正则、AI 反馈与评分准则、奖励可靠性、安全与诚实 | Bradley–Terry 模型和正则化 MDP 理论是数学基础。反馈的实际来源见 InstructGPT、Constitutional AI、deliberative alignment、Gemini 2.5 和 Gemma 3；另有奖励过度优化和评判偏差的研究。第 12.9 节的安全约束见 Safe RLHF，逐条把关的奖励见 GPT-5 所用的 safe-completions；弃答见 TruthRL、Kalai 等人的分析和 Wu 等人的校准训练；附和见 Shapira 等人的论文和 OpenAI 对 GPT-4o 更新的说明。 |
+| [13](../chapters/13-ppo-rlhf.md#参考文献) | GAE、信赖域、PPO 与 RLHF、长回答的价值模型 | GAE、TRPO 和 PPO 的原始论文，以及 InstructGPT；价值模型在长推理中的困难与对策见 VC-PPO、VAPO 和 VinePPO；上下文压缩之后为什么重新用起价值模型，见 CompactionRL。 |
 | [14](../chapters/14-direct-preference-optimization.md#参考文献) | DPO 与迭代式偏好数据采集 | DPO 原始论文；Llama 3 报告中的筛选、格式掩码和偏好回答似然项。 |
-| [15](../chapters/15-reinforce-rloo-grpo.md#参考文献) | 基线、留一估计、组标准化 | 策略梯度与基线的早期论文；DeepSeekMath、DeepSeek-R1、Qwen2.5、Qwen3 和 Command A 报告。ReMax 与 REINFORCE++ 用于选读比较。 |
-| [16](../chapters/16-stable-reasoning-optimization.md#参考文献) | 归一化、裁剪、长回答的更新、可调推理投入 | Qwen 的 GSPO 与 SAPO、MiniMax 的 CISPO、DAPO，以及 Kimi 的技术报告；归一化偏差的分析见 Dr. GRPO；可调推理投入见 L1 与 e1 的论文，以及 gpt-oss、Qwen3 和 DeepSeek-V4 的报告。 |
-| [17](../chapters/17-verifiable-rewards-and-search.md#参考文献) | 验证器、过程监督、搜索 | 规则奖励见 DeepSeek-R1 和 Qwen3，生成式验证见 DeepSeekMath-V2 和 DeepSeek-V4。选读部分依据 Let's Verify Step by Step、Math-Shepherd、奖励塑形理论和 AlphaGo Zero。 |
-| [18](../chapters/18-exploration-entropy-and-reward-hacking.md#参考文献) | 探索与课程、熵、奖励投机 | 任务选择与构造见 Qwen3、Seed1.5-Thinking 和 DeepSeek-V3.2；熵的变化规律与对策见 Cui 等人的论文和 ProRL；奖励投机与监控见 OpenAI 和 Anthropic 的实验报告。 |
-| [19](../chapters/19-multiturn-agent-rl.md#参考文献) | 部分可观测、时间抽象、工具智能体 | POMDP 与半 Markov 决策过程的基础论文；Kimi K2、Kimi K2.5 和 MiniMax 的环境与训练报告。查询成本和关键路径算例为教材自拟。 |
-| [20](../chapters/20-offpolicy-and-systems.md#参考文献) | V-trace、采样变换、异步采集、MoE 路由 | V-trace 见 IMPALA 论文；部分轨迹、队列和概率记录见 Kimi K3 与 MiniMax Forge 报告；MoE 路由重放见 Qwen 团队的稳定性分析和 R3 论文。 |
-| [21](../chapters/21-pretraining-distillation.md#参考文献) | 筛选训练、蒸馏、各阶段的衔接 | 完整流程以 DeepSeek-R1 为例；用同策略蒸馏整合专家模型见 DeepSeek-V4、Kimi K3 和 MiniMax M4；自蒸馏见 OPSD、SDPO 和 RLSD 的论文。蒸馏的基础是经典 KD 和 GKD 论文。 |
+| [15](../chapters/15-reinforce-rloo-grpo.md#参考文献) | 基线、留一估计、组标准化、多个奖励 | 策略梯度与基线的早期论文；DeepSeekMath、DeepSeek-R1、Qwen2.5、Qwen3 和 Command A 报告。多个奖励分别归一化见 GDPO。ReMax 与 REINFORCE++ 用于选读比较。 |
+| [16](../chapters/16-stable-reasoning-optimization.md#参考文献) | 归一化、裁剪、长回答的更新、可调推理投入 | Qwen 的 GSPO 与 SAPO、MiniMax 的 CISPO、DAPO，以及 Kimi k1.5、K2 和 K2.5 的技术报告，其中 K2.5 给出逐 token 的更新；归一化偏差的分析见 Dr. GRPO；可调推理投入见 L1 与 e1 的论文，以及 gpt-oss、Qwen3 和 DeepSeek-V4 的报告。 |
+| [17](../chapters/17-verifiable-rewards-and-search.md#参考文献) | 验证器、过程监督、评分准则、搜索 | 规则奖励见 DeepSeek-R1 和 Qwen3，生成式验证见 DeepSeekMath-V2 和 DeepSeek-V4。评分准则奖励见 Rubrics as Rewards 和 Kimi K3，针对准则的投机见 Mahmoud 等人的实验。选读部分依据 Let's Verify Step by Step、Math-Shepherd、奖励塑形理论和 AlphaGo Zero；题目带图像的情形见 Qwen3-VL。 |
+| [18](../chapters/18-exploration-entropy-and-reward-hacking.md#参考文献) | 探索与课程、熵、奖励投机 | 任务选择与构造见 Qwen3、Seed1.5-Thinking 和 DeepSeek-V3.2；熵的变化规律与对策见 Cui 等人的论文和 ProRL；奖励投机与监控见 OpenAI 和 Anthropic 的实验报告，其中包括 OpenAI 对思维链误评分的复查，以及 Anthropic 关于接种提示的论文和 2026 年 12 月的更新；运行时过滤命令的做法见 Nemotron 3 Ultra。 |
+| [19](../chapters/19-multiturn-agent-rl.md#参考文献) | 部分可观测、时间抽象、工具智能体、步级信用、上下文压缩、提示注入 | POMDP 与半 Markov 决策过程的基础论文；Kimi K2、Kimi K2.5 和 MiniMax 的环境与训练报告。步级信用见 GiGPO、PBSD 和 Composer 2.5；上下文压缩见 CompactionRL；软件工程、搜索、图形界面和客服任务分别见 SWE-Gym 与 SWE-RL、Search-R1、UI-TARS-2 和 τ-bench；提示注入的对抗训练见 OpenAI 关于 Atlas 的文章。查询成本和关键路径算例为教材自拟。 |
+| [20](../chapters/20-offpolicy-and-systems.md#参考文献) | V-trace、采样变换、专家轨迹、异步采集、MoE 路由、推测解码 | V-trace 见 IMPALA 论文；混入专家轨迹见 LUFFY；部分轨迹、队列和概率记录见 Kimi K3 与 MiniMax Forge 报告；生成中断后怎样接着写见 DeepSeek-V4，训练与推理的数值差异见 Qi 等人关于 FP16 的论文；MoE 路由重放见 Qwen 团队的稳定性分析和 R3 论文；推测解码见 Leviathan 等人的原始论文和 SPEC-RL。 |
+| [21](../chapters/21-pretraining-distillation.md#参考文献) | 筛选训练、蒸馏、各阶段的衔接、RL 对模型的改变 | 完整流程以 DeepSeek-R1 为例；用同策略蒸馏整合专家模型见 DeepSeek-V4、Kimi K3 和 MiniMax M4；自蒸馏见 OPSD、SDPO 和 RLSD 的论文。蒸馏的基础是经典 KD 和 GKD 论文。多个领域的训练次序见 Nemotron-Cascade、MiniMax-M2、GLM-5 和 Nemotron 3 Ultra 的报告。锐化与发现之争见 Yue 等人、ProRL 和 Yuan 等人的论文，RL 与 SFT 的比较见 Chu 等人和 RL's Razor，随机奖励与题目泄漏见 Shao 等人和 Wu 等人。 |
 | [22](../chapters/22-finite-experiments.md#参考文献) | 有限策略实验、估计器核对 | DPO、GAE 和 IMPALA 的原始论文提供被检验的公式；实验和数值为教材自拟，代码见随附脚本。 |
-| [23](../chapters/23-evaluation.md#参考文献) | 评估指标、预算、选择偏差、扩展规律 | pass@k 原始论文、测试时计算与模型选择偏差的分析、InstructGPT 的评估方法、大模型评判研究、RewardBench 2 和 Anthropic 的奖励投机研究；学习曲线的拟合与外推见 ScaleRL。评估算例为教材自拟。 |
+| [23](../chapters/23-evaluation.md#参考文献) | 评估指标、预算、选择偏差、对照实验、扩展规律 | pass@k 原始论文、测试时计算与模型选择偏差的分析、InstructGPT 的评估方法、大模型评判研究、RewardBench 2 和 Anthropic 的奖励投机研究；第 23.2.4 节的随机奖励与新题对照见 Shao 等人和 Wu 等人；学习曲线的拟合与外推见 ScaleRL。评估算例为教材自拟。 |
 | [附录 E](rl-pretraining-research.md) | 从普通文本构造 RL 目标 | RPT、Quiet-STaR 和 RLP 的原始论文。 |
-| [附录 F](dpo-variants.md) | DPO 之外的偏好目标 | IPO、KTO、ORPO 和 SimPO 的原始论文。 |
+| [附录 F](dpo-variants.md) | DPO 之外的偏好目标 | IPO、KTO、ORPO 和 SimPO 的原始论文；偏好循环与 Nash-MD 见 Munos 等人的 *Nash Learning from Human Feedback*。 |
 | [附录 G](label-free-rewards.md) | 没有标准答案时的学习信号 | TTRL 和 Absolute Zero 的原始论文。 |
 
 ## C.3 版本约定

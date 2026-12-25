@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Check the numbers in Sections 13.9, 16.8, 18.3, 18.4, 20.10, 21.4.5, 23.6 and Appendix G, with their exercises.
+"""Check numbers stated in the chapters and appendices, including theorems, examples and exercises.
 
-Standard library only. Each module in chapter_examples/ recomputes one chapter's
-examples and raises AssertionError when a stated value does not match.
+Standard library only. This script runs every check_*.py module in chapter_examples/.
+Each module recomputes values from one chapter or appendix, states its coverage in its
+docstring, and raises AssertionError when a stated value does not match.
 """
 import importlib.util
 import json

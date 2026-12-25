@@ -4,7 +4,7 @@
 
 **Figure 14.1** Where we are in this book.
 
-This chapter builds on preference rewards and KL regularization in Chapter 12 and the RLHF procedure in Chapter 13. We first derive DPO from a specified optimization problem, then examine what its gradient changes and what an implementation must get right. Next we see how an actual training recipe adds a supervised anchor and refreshes its data. The chapter ends with online and iterative variants and the choice of an objective.
+The RLHF procedure of Chapter 13 needs a reward model, a value model, and repeated sampling, which makes it long and costly. This chapter introduces direct preference optimization (DPO), which in its basic form avoids these components. It starts from the regularized optimal policy of Chapter 12 and updates the policy directly with preference comparisons. We first derive DPO from the optimization problem, then examine what its gradient changes and what an implementation must get right. Next we see how an actual training recipe adds a supervised anchor and refreshes its data. The chapter ends with online and iterative variants and the choice of an objective.
 
 ## 14.1 Can comparisons update a policy directly?
 
@@ -92,7 +92,7 @@ L_{\mathrm{DPO}}(\theta)
 \qquad\text{(14.5)}
 ```
 
-The loss does not require evaluating $`Z(x)`$ or fitting a separate reward network. The current policy's implicit reward may be written
+Here $`\mathcal D_{\mathrm{pref}}`$ is the distribution that generates the comparisons; in training, the expectation is approximated by an average over the dataset $`D_{\mathrm{pref}}`$. The loss does not require evaluating $`Z(x)`$ or fitting a separate reward network. The current policy's implicit reward may be written
 
 ```math
 \widehat r_\theta(x,y)
@@ -124,15 +124,15 @@ C''(h)=\beta^2\sigma(\beta h)\left[1-\sigma(\beta h)\right]>0.
 
 Hence $`C`$ is strictly convex, and its unique minimum satisfies $`\beta h=\log(q/(1-q))`$. If preferences follow the Bradley–Terry model, that is, $`q=\sigma(R(x,y_1)-R(x,y_2))`$, the right-hand side is the reward difference $`R(x,y_1)-R(x,y_2)`$. One pair thus determines one reward difference.
 
-To determine the whole distribution, these differences must be linked. Draw each candidate response as a node, and join two responses by an edge if the data compare them with positive probability. This is the comparison graph. When it is connected, the reward difference between any two responses can be obtained by adding along a path, even if the two were never compared directly. Return to the grid with rewards $`(2,1,0)`$ and $`\beta=1`$, and compare only $`y_A`$ with $`y_B`$ and $`y_B`$ with $`y_C`$. After fitting, both margins are 1, and adding them shows that the margin between $`y_A`$ and $`y_C`$ is 2. Reweighting the reference probabilities $`(0.5,0.25,0.25)`$ by these margins and normalizing gives $`(0.799,0.147,0.054)`$, the policy computed in Section 12.4.2. If only $`y_A`$ and $`y_C`$ are compared, the probability of $`y_B`$ cannot be determined.
+To determine the whole distribution, these differences must be linked. Draw each possible response to the input $`x`$ as a node, and join two responses by an edge if the data compare them with positive probability. This is the comparison graph. When it is connected, the reward difference between any two responses can be obtained by adding along a path, even if the two were never compared directly. Return to the grid with rewards $`(2,1,0)`$ and $`\beta=1`$, and compare only $`y_A`$ with $`y_B`$ and $`y_B`$ with $`y_C`$. After fitting, both margins are 1, and adding them shows that the margin between $`y_A`$ and $`y_C`$ is 2. Reweighting the reference probabilities $`(0.5,0.25,0.25)`$ by these margins and normalizing gives $`(0.799,0.147,0.054)`$, the policy computed in Section 12.4.2. If only $`y_A`$ and $`y_C`$ are compared, the probability of $`y_B`$ cannot be determined.
 
 Collecting the conditions we have used gives the following theorem.
 
-**Theorem 14.1 (Conditions for the equivalence of DPO and the KL-regularized objective).** Let $`\beta>0`$. Suppose that every input has a finite set of candidate responses, strictly positive reference probabilities, and finite rewards. Suppose further that
+**Theorem 14.1 (Conditions for the equivalence of DPO and the KL-regularized objective).** Let $`\beta>0`$. Suppose that every input has a finite response space, strictly positive reference probabilities, and finite rewards. Suppose further that
 
 - preferences follow the Bradley–Terry model: $`y_1`$ is preferred to $`y_2`$ with probability $`\sigma(R(x,y_1)-R(x,y_2))`$;
-- the comparison graph of every input is connected;
-- the policy model assigns strictly positive probabilities and can represent the optimal policy $`\pi^*`$ of (14.1).
+- the comparison graph of every input contains all responses and is connected;
+- the policy model assigns strictly positive probabilities, and some setting of its parameters gives the optimal policy $`\pi^*`$ of (14.1) at every input.
 
 Then, over the population of preferences, $`\pi_\theta`$ minimizes the DPO loss (14.5) if and only if $`\pi_\theta(\cdot\mid x)=\pi^*(\cdot\mid x)`$ for every input $`x`$ that appears in the data.
 
@@ -156,7 +156,7 @@ Sum both sides over $`y`$. The left-hand side is 1, so $`e^{c(x)/\beta}=1/Z(x)`$
 
 If the graph is not connected, the last step fails. Each connected component has its own $`c(x)`$, normalization fixes only one combination of them, and the relative probabilities of the components remain free.
 
-The theorem compares minimizers of the population loss. In actual training the comparisons are finite in number, optimization may not reach the minimizer, and human preferences may not follow the Bradley–Terry model. DPO and a procedure that first fits a neural reward model and then runs finitely many PPO updates therefore differ in parameterization, data distribution, approximation error, and optimization path, and the resulting policies generally differ as well. The Bradley–Terry assumption, paired data, and the fixed reference policy can also be replaced; Appendix F offers optional reading on several such objectives.
+The theorem compares minimizers of the population loss. In actual training the comparisons are finite in number and come nowhere near linking all possible responses, optimization may not reach the minimizer, and human preferences may not follow the Bradley–Terry model. DPO and a procedure that first fits a neural reward model and then runs finitely many PPO updates therefore differ in parameterization, data distribution, approximation error, and optimization path, and the resulting policies generally differ as well. The Bradley–Terry assumption, paired data, and the fixed reference policy can also be replaced; Appendix F offers optional reading on several such objectives.
 
 ## 14.3 What does the DPO gradient change?
 
@@ -271,7 +271,7 @@ Goal: minimize the empirical version of (14.5).
 
 Teacher forcing here means evaluating each next-token probability on the supplied response prefix. It does not require generating the response again. Steps 1 and 2 insist on consistency because a changed chat template, truncation rule, or EOS convention can change the event whose probability is computed, even when the displayed text appears unchanged.
 
-Step 3 insists on independent evaluation because the loss has several limitations. Cyclic preferences (A beats B, B beats C, C beats A) violate the scalar Bradley–Terry assumption. Deterministic separable comparisons may encourage continually increasing log-ratio margins. Fixed data do not directly evaluate new responses generated later in training. Preference classification and generation quality must therefore be assessed separately [2, 5].
+Step 3 insists on independent evaluation because the loss has several limitations. Cyclic preferences (A beats B, B beats C, C beats A) violate the scalar Bradley–Terry assumption; Appendix F.3 discusses what to do then. Deterministic separable comparisons may encourage continually increasing log-ratio margins. Fixed data do not directly evaluate new responses generated later in training. Preference classification and generation quality must therefore be assessed separately [2, 5].
 
 ## 14.5 A deployed DPO recipe: Selection, anchoring, and fresh data
 

@@ -4,7 +4,7 @@
 
 **Figure 15.1** Where we are in this book.
 
-This chapter builds on Chapters 9 and 10 of the original book and Chapter 13 of this supplement. We will use one policy-gradient identity to understand methods that do not train a value model: how to construct a baseline, how leave-one-out estimation differs from subtracting a group mean, and how normalization and clipping change the resulting update.
+DPO in the previous chapter trains directly on comparisons and does not need to score new responses. This chapter returns to policy gradients driven by a reward, building on Chapters 9 and 10 of the original book and Chapter 13 of this supplement. We will use one policy-gradient identity to understand methods that do not train a value model: how to construct a baseline, how leave-one-out estimation differs from subtracting a group mean, and how normalization and clipping change the resulting update.
 
 ## 15.1 Motivating question: Does every token need a value estimate?
 
@@ -117,10 +117,10 @@ A gradient calculated from one random sample need not equal (15.5). Such a discr
 
 Equation (15.3) uses the reward itself as the coefficient. If we first subtract a reference value $`b(x)`$ from the reward, does the expected gradient change?
 
-**Lemma 15.1 (Baseline invariance).** Fix $`x`$ and $`\theta`$. If, conditional on $`x`$, $`b(x)`$ has a finite expectation and is independent of the current random response $`y`$, then
+**Lemma 15.1 (Baseline invariance).** Under the differentiation conditions of Section 15.2, fix $`x`$ and $`\theta`$. If, conditional on $`x`$, $`b(x)`$ has a finite expectation and is independent of the current random response $`y`$, then
 
 ```math
-\mathbb E_y[(R(x,y)-b(x))\nabla\log\pi_\theta(y\mid x)]
+\mathbb E[(R(x,y)-b(x))\nabla\log\pi_\theta(y\mid x)\mid x]
 =\nabla J_x.
 \qquad\text{(15.6)}
 ```
@@ -195,6 +195,8 @@ Several baselines can now be compared:
 | $`0.65`$ | Same | $`0.0875`$ |
 | $`2`$ | Same | $`1.2265625`$ |
 
+As a function of $`b`$, the total variance is an upward-opening parabola, shown in Figure 15.2.
+
 ![Figure 15.2: Total gradient variance as a function of the baseline](../../examples/figures/baseline-variance-en.svg)
 
 **Figure 15.2** Total gradient variance as a function of the baseline $`b`$, with the same values as the table. The lowest point is at $`b=0.65`$, close to the mean reward $`0.75`$. At $`b=1.3`$ the variance is back to its level without a baseline, and beyond that it is worse.
@@ -265,7 +267,7 @@ The resulting gradient estimate is
 
 LOO stands for *leave one out*. Why exclude the current response? Because the baseline is then independent of response $`i`$, conditional on the prompt, and Lemma 15.1 applies.
 
-**Theorem 15.1 (Unbiasedness of RLOO).** Let $`K\ge2`$. Suppose that, conditional on $`x`$, the responses $`y_1,\ldots,y_K`$ are drawn independently from the current policy $`\pi_\theta`$, that the reward function is fixed, and that the coefficients are neither clipped nor subjected to any further random normalization. Then (15.11) satisfies
+**Theorem 15.1 (Unbiasedness of RLOO).** Assume the differentiation conditions of Section 15.2, and let $`K\ge2`$. Suppose that, conditional on $`x`$, the responses $`y_1,\ldots,y_K`$ are drawn independently from the current policy $`\pi_\theta`$, that the reward function is fixed, and that the coefficients are neither clipped nor subjected to any further random normalization. Then (15.11) satisfies
 
 ```math
 \mathbb E[\widehat g_{\mathrm{LOO}}\mid x]=\nabla J_x.
@@ -301,7 +303,7 @@ The two coefficients differ only by a factor, which immediately gives the follow
 **Lemma 15.2 (Group mean including the current response).** Under the conditions of Theorem 15.1, subtracting the mean that includes the current response, without the correction factor, yields
 
 ```math
-\mathbb E\left[\frac1K\sum_i(R_i-\bar R)u_i\right]
+\mathbb E\left[\frac1K\sum_i(R_i-\bar R)u_i\,\middle|\,x\right]
 =\frac{K-1}{K}\nabla J_x.
 \qquad\text{(15.13)}
 ```
@@ -564,7 +566,7 @@ Consider a group of four responses with two rewards, each equal to $`0`$ or $`1`
 
 Response 2 is correct but badly formatted; response 4 is well formatted but wrong. When the rewards are added first, the two receive the same coefficient, and the update cannot tell what was wrong with either. Separate normalization distinguishes them: only one response in this group is wrong, so being wrong is pushed down harder.
 
-Different groups can also be confused. In a group with totals $`(1,1,0,0)`$, the first two responses are better only in correctness; in a group with totals $`(2,2,0,0)`$, they are better in both rewards. Adding first and then standardizing gives $`(1,1,-1,-1)`$ for both groups, for the same reason that standardization with $`K=2`$ removed the size of the reward gap in Section 15.5.1. Separate normalization gives $`(1,1,-1,-1)`$ and $`(2,2,-2,-2)`$.
+Different groups can also be confused. In a group with totals $`(1,1,0,0)`$, the first two responses are better only in correctness, and all four have the same format reward; in a group with totals $`(2,2,0,0)`$, they are better in both rewards. Adding first and then standardizing gives $`(1,1,-1,-1)`$ for both groups, for the same reason that standardization with $`K=2`$ removed the size of the reward gap in Section 15.5.1. Separate normalization gives $`(1,1,-1,-1)`$ and $`(2,2,-2,-2)`$.
 
 In general, suppose that there are $`M`$ rewards. Let $`\bar R^{(m)}`$ and $`\sigma_m`$ be the group mean and group standard deviation of reward $`m`$, and let $`w_m`$ be its weight. Normalizing separately and then adding gives
 
@@ -581,9 +583,13 @@ Which step makes the difference? Centering is linear:
 =R_i-\bar R,\qquad R_i=\sum_{m=1}^{M}R_i^{(m)}.
 ```
 
-If we only subtract means, it therefore does not matter whether the rewards are added before or after. The two methods differ only in the denominator: the first uses one standard deviation, that of the total, while the second uses a separate one for each reward. This amounts to multiplying reward $`m`$ by the group-dependent weight $`w_m/\sigma_m`$. The benefit is that a reward with a large range does not drown out one with a small range. The price is that the original weighted sum is no longer what we optimize. By (15.18), applied to each reward separately, the rarer a success is within the group, the larger its coefficient.
+If we only subtract means, it therefore does not matter whether the rewards are added before or after. The two methods differ only in the denominator: the first uses one standard deviation, that of the total, while the second uses a separate one for each reward. This amounts to multiplying reward $`m`$ by the group-dependent weight $`w_m/\sigma_m`$. The benefit is that a reward with a large range does not drown out one with a small range. The price is that the original weighted sum is no longer what we optimize. For rewards equal to $`0`$ or $`1`$, (15.18) applies to each reward separately: the rarer a success is within the group, the larger its coefficient.
 
-This method comes from GDPO [13]. After (15.21), it standardizes the advantages once more over the whole batch, so that the size of the coefficients does not grow with the number of rewards. Nor can weights always express priorities: a reward that is easy to satisfy may still be learned first even when its weight is small. The authors suggest granting a secondary reward only when the primary one is met; for example, a wrong answer earns nothing for being short enough. In training with one reward for correctness and one for staying within 4,000 tokens, GDPO's AIME accuracy exceeded GRPO's by 6.3 percentage points (DeepSeek-R1-1.5B) and 2.3 percentage points (Qwen3-4B-Instruct), with fewer overlength responses [13].
+This method comes from GDPO [13]. After (15.21), it standardizes the advantages once more over the whole batch, so that the size of the coefficients does not grow with the number of rewards.
+
+Nor can weights always express priorities: a reward that is easy to satisfy may still be learned first even when its weight is small. The authors suggest granting a secondary reward only when the primary one is met; for example, a wrong answer earns nothing for being short enough [13].
+
+The authors compared GRPO and GDPO using one reward for correctness and one for staying within 4,000 tokens [13, Table 3]. On AIME, the accuracy of DeepSeek-R1-1.5B after training with the two methods was 23.1% and 29.4%, respectively, and that of Qwen3-4B-Instruct was 54.6% and 56.9%. GDPO also left fewer overlength responses. Before training, the two models scored 29.8% and 63.7%, but most of their responses exceeded 4,000 tokens. On AIME, then, GDPO lost less accuracy than GRPO while shortening the responses, but it did not exceed the level before training.
 
 ## 15.6 Equal-reward groups and exploration
 
@@ -721,7 +727,7 @@ Four responses in a group have correctness rewards $`(1,0,1,0)`$ and style score
 10. Qwen Team. *Qwen3 Technical Report*. arXiv:2505.09388v1, 2025, Section 4.2. The initial reasoning stage uses GRPO. [Official technical report](https://arxiv.org/html/2505.09388v1).
 11. DeepSeek-AI. *DeepSeek-V3.2: Pushing the Frontier of Open Large Language Models*. arXiv:2512.02556v1, 2025, Section 3.1. Group centering and the importance-corrected KL estimator are separately specified. [Official technical report](https://arxiv.org/html/2512.02556v1).
 12. Cohere. *Command A: An Enterprise-Ready Large Language Model*. arXiv:2504.00698, 2025, Section 3.2.2.2. Reports offline and online on-policy CoPG and its on-policy equivalence to RLOO. [Official technical report](https://arxiv.org/pdf/2504.00698).
-13. Liu et al. *GDPO: Group reward-Decoupled Normalization Policy Optimization for Multi-reward RL Optimization*. arXiv:2601.05242v1, 8 January 2026, Sections 2–3, Equations (4)–(8), and Section 4.2. Separate normalization of each reward, batch normalization, and conditioned rewards. [Versioned paper](https://arxiv.org/html/2601.05242v1).
+13. Liu et al. *GDPO: Group reward-Decoupled Normalization Policy Optimization for Multi-reward RL Optimization*. arXiv:2601.05242v1, 8 January 2026, Sections 2–3, Equations (4)–(8), and Section 4.2 with Table 3. Separate normalization of each reward, batch normalization, and conditioned rewards. [Versioned paper](https://arxiv.org/html/2601.05242v1).
 
 The examples, exercises, and KL differentiation in this chapter are teaching constructions.
 

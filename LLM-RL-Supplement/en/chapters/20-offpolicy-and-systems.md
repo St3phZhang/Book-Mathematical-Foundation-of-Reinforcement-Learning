@@ -114,7 +114,7 @@ Old tool versions, different initial task distributions, or different selection 
 
 With trajectory weights in hand, we can state in full what old trajectories tell us about a new policy.
 
-**Theorem 20.1 (Trajectory importance sampling).** Suppose that the action set and the horizon are finite, the reward $`R(\tau)`$ is bounded and does not depend on $`\theta`$, $`\pi_\theta`$ is differentiable in $`\theta`$, and the behavior policy $`\mu_t`$ is held fixed during the update. Suppose also that the target and behavior processes share the same initial task distribution, environment transitions, and ending convention, and that $`\mu_t(a_t\mid s_t)>0`$ whenever $`\pi_\theta(a_t\mid s_t)>0`$. Then
+**Theorem 20.1 (Trajectory importance sampling).** Suppose that there are finitely many tasks, actions, and observations, the horizon is finite, the reward $`R(\tau)`$ does not depend on $`\theta`$, $`\pi_\theta`$ is differentiable in $`\theta`$, and the behavior policy $`\mu_t`$ is held fixed during the update. Suppose also that the target and behavior processes share the same initial task distribution, environment transitions, and ending convention, and that $`\mu_t(a_t\mid s_t)>0`$ whenever $`\pi_\theta(a_t\mid s_t)>0`$. Then
 
 ```math
 J(\theta)=\mathbb E_{\tau\sim\mu}[w(\tau)R(\tau)],
@@ -166,7 +166,7 @@ the sample estimator in (20.6). Minimizing the local loss thus ascends the estim
 
 ## 20.4 Why exact trajectory weights are difficult for long sequences
 
-Equation (20.4) multiplies many ratios. Small deviations can accumulate: $`1.02^{100}\approx7.24`$, whereas $`0.98^{100}\approx0.133`$. These examples use one fixed ratio at every step for illustration; actual ratios are correlated, so their variance needs its own analysis.
+Equation (20.4) is clean in theory but hard to use on long sequences. It multiplies many ratios, and small deviations keep accumulating: $`1.02^{100}\approx7.24`$, whereas $`0.98^{100}\approx0.133`$. These examples use one fixed ratio at every step for illustration; actual ratios are correlated, so their variance needs its own analysis.
 
 For numerical stability, one usually accumulates
 
@@ -385,7 +385,7 @@ If behavior and target policies agree and both caps are at least one, all ratios
 
 The price of truncation shows up in the fixed point. If we keep updating the values toward their V-trace targets, where do they settle? Replace $`V_\phi`$ in (20.17) by an arbitrary value function $`V`$, collect a fragment of $`n`$ steps from state $`s`$ under $`\mu`$, bootstrap with $`V`$ at its end, and let $`(\mathcal TV)(s)`$ denote the expectation of the resulting target. A fixed point is a value function with $`\mathcal TV=V`$.
 
-**Theorem 20.2 (Fixed point of V-trace).** Suppose that the states and actions are finite, the values are represented by a table, $`0\le\gamma\lt1`$, and $`\bar\rho,\bar c>0`$. Let the target policy $`\pi_\theta`$ and the behavior policy $`\mu`$ be fixed and stationary, with $`\mu(a\mid s)>0`$ whenever $`\pi_\theta(a\mid s)>0`$. Then, for every fragment length $`n\ge1`$, $`\mathcal T`$ has a unique fixed point, and it is the value function of the policy
+**Theorem 20.2 (Fixed point of V-trace).** Suppose that the states and actions are finite, the rewards are bounded, the values are represented by a table, $`0\le\gamma\lt1`$, and $`\bar\rho,\bar c>0`$. Let the target policy $`\pi_\theta`$ and the behavior policy $`\mu`$ be fixed and stationary, with $`\mu(a\mid s)>0`$ whenever $`\pi_\theta(a\mid s)>0`$. Then, for every fragment length $`n\ge1`$, $`\mathcal T`$ has a unique fixed point, and it is the value function of the policy
 
 ```math
 \pi_{\bar\rho}(a\mid s)=
@@ -413,9 +413,9 @@ V(s)=\sum_a\pi_{\bar\rho}(a\mid s)\,
 \mathbb E\left[r_t+\gamma_tV(s_{t+1})\mid s,a\right],
 ```
 
-which is the Bellman equation of the policy $`\pi_{\bar\rho}`$. Its solution is unique, as Chapter 2 of the original book explains. Hence $`g`$ is zero at every state if and only if $`V`$ is the value function of $`\pi_{\bar\rho}`$.
+which is the Bellman equation of the policy $`\pi_{\bar\rho}`$. Its solution is unique, as Section 2.7 of the original book explains. Hence $`g`$ is zero at every state if and only if $`V`$ is the value function of $`\pi_{\bar\rho}`$.
 
-Now consider several steps. Let $`P_c`$ be the matrix over states with entries $`P_c(s'\mid s)=\sum_a\min\{\bar c\mu(a\mid s),\pi_\theta(a\mid s)\}p(s'\mid s,a)`$. The policies are stationary and the environment is Markovian, so however a state was reached, the conditional expectation of the next residual is the value of $`g`$ at that state. Therefore
+Now consider several steps. Let $`P_c`$ be the matrix over states with entries $`P_c(s'\mid s)=\sum_a\min\{\bar c\mu(a\mid s),\pi_\theta(a\mid s)\}p(s'\mid s,a)`$. This is the expectation under $`\mu`$ of $`c_t\mathbf1\{s_{t+1}=s'\}`$ for one step from $`s`$. In the sum of (20.17), term $`k+1`$ is a product of $`k`$ factors $`\gamma_ic_i`$ and one residual. The policies are stationary and the environment is Markovian, so however a state was reached, the conditional expectation of the next residual is the value of $`g`$ at that state. Take the expectation of that last residual first and then work backwards; each step back multiplies by one more $`\gamma P_c`$. Therefore
 
 ```math
 \mathcal TV-V=\sum_{k=0}^{n-1}(\gamma P_c)^kg.
@@ -429,7 +429,7 @@ Every row of $`P_c`$ sums to at most one, so all eigenvalues of $`\gamma P_c`$ h
 
 both $`I-\gamma P_c`$ and the matrix on the right are invertible, and so the matrix given by the sum is invertible too. It follows that $`\mathcal TV=V`$ if and only if $`g=0`$, that is, if and only if $`V`$ is the value function of $`\pi_{\bar\rho}`$. This completes the proof.
 
-The proof also shows how the two caps divide the work. The cap $`\bar\rho`$ appears in $`g`$ and determines where the residual is zero. The cap $`\bar c`$ appears only in $`P_c`$; it determines how residuals propagate and does not move the zero. Without truncating $`\widetilde\rho`$, that is, as $`\bar\rho\to\infty`$, the policy $`\pi_{\bar\rho}`$ becomes $`\pi_\theta`$. A finite $`\bar\rho`$ generally changes the fixed point. IMPALA further proves that, when $`\bar\rho\ge\bar c`$, the corresponding infinite-horizon operator is a contraction mapping, so repeated application converges to this fixed point, with $`\bar c`$ affecting the speed [1].
+The proof also shows how the two caps divide the work. The cap $`\bar\rho`$ appears in $`g`$ and determines where the residual is zero. The cap $`\bar c`$ appears only in $`P_c`$; it determines how residuals propagate and does not move the zero. As long as $`\bar\rho`$ is at least as large as every ratio that can occur, $`\widetilde\rho_t`$ is never truncated and $`\pi_{\bar\rho}`$ is $`\pi_\theta`$ itself. A smaller $`\bar\rho`$ generally changes the fixed point. IMPALA further proves that, when $`\bar\rho\ge\bar c`$, the corresponding infinite-horizon operator is a contraction mapping, so repeated application converges to this fixed point, with $`\bar c`$ affecting the speed [1].
 
 Earlier sections allowed a different $`\mu_t`$ at each step. Recorded probabilities still support stepwise corrections, but (20.19) describes a fixed problem with one stationary behavior policy and does not carry over directly to a sequence of changing behavior distributions. Neural-network training also involves function approximation, changing target policies, finite samples, and insufficient state information, so its convergence requires separate analysis.
 
@@ -604,7 +604,7 @@ This has the same form as (20.22), except that there the selection acts on tasks
 
 For example, suppose a short response ends after one segment and a long one takes ten. The policy writes each with probability $`0.5`$, and every segment is interrupted with probability $`0.1`$. Then $`c`$ equals $`0.9`$ and $`0.9^{10}\approx0.349`$, respectively, and short responses make up $`0.9/(0.9+0.349)\approx0.721`$ of those kept. Suppose both responses are correct and earn one. Whatever the policy prefers, its expected reward is one, so the true gradient is zero. If the kept samples are treated as on-policy and no baseline is subtracted, however, the derivative with respect to the logit of the short response is $`0.721\times0.5-0.279\times0.5=0.221`$. The reward does not favor short responses, yet the policy writes shorter and shorter ones. In this example a baseline would remove the push. It no longer does so when the rewards differ; see Exercise 20.9.
 
-The correct approach is to continue writing. Save each token as it is generated, and resume sampling from the point of interruption. The time of an interruption has nothing to do with the tokens not yet written, and both the prefix and the rest are sampled from $`\mu`$, so the whole response still follows $`\mu`$. The sampling service of DeepSeek-V4 writes every generated token to a log and saves the KV cache when a job is preempted. If a hardware failure destroys the cache, it is recomputed from the tokens in the log. The report adds that, if inference is fully deterministic, one can also regenerate with the same random seed and obtain the original response, at the cost of decoding it a second time [15].
+The correct approach is to continue writing. Save each token as it is generated, and resume sampling from the point of interruption. The time of an interruption has nothing to do with the tokens not yet written, and both the prefix and the rest are sampled from $`\mu`$, so the whole response still follows $`\mu`$. The sampling service of DeepSeek-V4 writes every generated token to a log and saves the KV cache when a job is preempted. If a hardware failure destroys the cache, it is recomputed from the tokens in the log. The report adds that, if inference is fully deterministic and unaffected by the other requests in the batch, one can also regenerate with the same random seed and obtain the original response, at the cost of decoding it a second time [15].
 
 ### 20.9.3 Dynamic batching must preserve the intended denominator
 
@@ -812,13 +812,15 @@ Take the two distributions of Section 20.4, with draft $`\nu=(0.8,0.2)`$ and tar
 
 To go faster, we can relax the rule and accept with probability $`\min\{1,\ell\pi(a)/\nu(a)\}`$, where $`\ell>1`$. The identity above then fails. With $`\ell=2`$ in this example, both actions are always accepted, and the output is the draft distribution $`(0.8,0.2)`$, whatever $`\pi`$ prefers.
 
-SPEC-RL uses the relaxed rule [17]. Instead of a separate draft model, it takes the response to the same prompt from the previous training epoch as the draft, because responses from consecutive epochs overlap heavily. Its treatment of a rejection is also simpler: according to Algorithm 1 of the paper, the current policy continues directly from the rejected position, without the residual distribution. Even with $`\ell=1`$, this would give, in our example,
+SPEC-RL uses the relaxed rule [17]. Instead of a separate draft model, it takes the response to the same prompt from the previous training epoch as the draft, because responses from consecutive epochs overlap heavily. With $`\ell>1`$, the responses are only approximately on-policy. To correct them, the denominator of the importance weight should be the actual output distribution, which is in general neither $`\pi`$ nor $`\nu`$. What the approximation buys is speed. In GRPO training of Qwen3-1.7B-Base, sampling became 1.22 times as fast with $`\ell=1`$ and 2.29 times as fast with $`\ell=e^{0.5}`$, where the average score over the benchmarks was 37.3, compared with 34.9 without drafts. Accepting the old responses in full made sampling 14.86 times as fast, but the average score fell to 29.2 [17].
+
+It also matters which distribution is used after a rejection. The paper says that $`\ell=1`$ recovers the strict rule and agrees exactly with the current policy. By (20.30), this requires drawing from the residual distribution at the rejected position. Algorithm 1 of the paper, however, writes this step as a direct continuation by the current policy and does not mention the residual distribution [17]. Implemented literally, it would redistribute the rejected $`0.4`$ according to $`\pi`$, and even with $`\ell=1`$ the output in our example would be
 
 ```math
-(0.4,0.2)+0.4\times(0.4,0.6)=(0.56,0.44).
+(0.4,0.2)+0.4\times(0.4,0.6)=(0.56,0.44),
 ```
 
-Responses obtained in this way are therefore only approximately on-policy. To correct them, the denominator of the importance weight should be the actual output distribution, which is neither $`\pi`$ nor $`\nu`$. What the approximation buys is speed. In GRPO training of Qwen3-1.7B-Base, sampling became 1.22 times as fast with $`\ell=1`$ and 2.29 times as fast with $`\ell=e^{0.5}`$, where the average score over the benchmarks was 37.3, compared with 34.9 without drafts. Accepting the old responses in full made sampling 14.86 times as fast, but the average score fell to 29.2 [17].
+which still leans toward the draft. An implementation should check this step.
 
 ---
 
@@ -833,7 +835,7 @@ This chapter studied one problem: when data generated by one policy are used to 
 - Sections 20.6 and 20.7, which are optional, introduced the classical V-trace method. Its two truncation coefficients play different roles: one determines the fixed point of the value function, and the other controls how strongly later residuals propagate to earlier states. Theorem 20.2 identifies the policy whose value is the fixed point.
 - Sections 20.8 and 20.9 returned to the training system. With partial rollouts, an update need not wait for the slowest interaction, but a single trajectory may then contain several policy versions. The system must therefore keep the actual inputs, action masks, behavior probabilities, and ending reasons. It must also check whether the queue has changed the task distribution and whether gradients from different devices are combined with the intended denominator. After an interruption, generation should continue from where it stopped, because regenerating the whole response biases the samples toward short ones.
 - Section 20.10 studied mixture-of-experts models. Selecting experts is a discrete decision, so even a small numerical error can change the probability of a token severalfold. Importance weights can correct the resulting gradient bias. Routing replay makes the ratios steadier, but it also changes the objective being optimized.
-- Section 20.11 separated throughput from learning speed. The effective sample size diagnoses whether the weights are too concentrated. Whether learning is actually faster depends on the time needed to reach the same independent evaluation level. The optional part showed that speculative decoding leaves the sampling distribution unchanged under the strict acceptance rule, and becomes an approximation once the rule is relaxed.
+- Section 20.11 separated throughput from learning speed. The effective sample size diagnoses whether the weights are too concentrated. Whether learning is actually faster depends on the time needed to reach the same independent evaluation level. The optional part showed that speculative decoding leaves the sampling distribution unchanged if it uses the strict acceptance rule and redraws rejected tokens from the residual distribution. Once the rule is relaxed, it is only an approximation.
 
 The update methods of Chapters 13, 16, and 19 all depend on the answer to one question: which policy generated the data? By applying the importance sampling of Section 10.3 of the original book to large-model training systems, this chapter showed how to answer it. The next chapter continues to ask where the data come from. There, samples and training signals may also come from a fixed corpus, a stronger teacher, or the model itself.
 
@@ -947,7 +949,7 @@ The numerical examples, selection-bias derivation, and exercises are teaching co
 14. Jianhao Yan et al. **Learning to Reason under Off-Policy Guidance.** arXiv:2504.14945v5, 22 June 2025. Section 3.1 defines the mixed group and sets the expert probability to one; Section 3.2 introduces the shaping function; Section 5 and Table 1 report experiments. [Paper](https://arxiv.org/abs/2504.14945v5).
 15. DeepSeek-AI. **DeepSeek-V4: Towards Highly Efficient Million-Token Context Intelligence.** arXiv:2606.19348v1, 26 April 2026. Section 5.2.3 describes the preemptible, fault-tolerant sampling service and points out the length bias caused by regenerating from scratch. [Official technical report](https://arxiv.org/html/2606.19348v1).
 16. Penghui Qi et al. **Defeating the Training-Inference Mismatch via FP16.** arXiv:2510.26788v1, 30 October 2025. Section 3 compares the two formats, with the KL values in Figure 2; Sections 4 and 5 report RL experiments. [Paper](https://arxiv.org/abs/2510.26788v1).
-17. Bingshuai Liu et al. **SPEC-RL: Accelerating On-Policy Reinforcement Learning with Speculative Rollouts.** arXiv:2509.23232v3, 12 January 2026. Section 3.1 and Algorithm 1 define the relaxed acceptance rule, and Table 3 compares degrees of relaxation. [Paper](https://arxiv.org/abs/2509.23232v3).
+17. Bingshuai Liu et al. **SPEC-RL: Accelerating On-Policy Reinforcement Learning with Speculative Rollouts.** arXiv:2509.23232v3, 12 January 2026. Section 3.1 and Algorithm 1 define the relaxed acceptance rule and the continuation after a rejection, and Table 3 compares degrees of relaxation. [Paper](https://arxiv.org/abs/2509.23232v3).
 18. Yaniv Leviathan, Matan Kalman, and Yossi Matias. **Fast Inference from Transformers via Speculative Decoding.** ICML 2023; arXiv:2211.17192v2, 18 May 2023. Algorithm 1 and Appendix A.1 give the strict acceptance rule and the residual distribution. [Paper](https://arxiv.org/abs/2211.17192v2).
 
 ---

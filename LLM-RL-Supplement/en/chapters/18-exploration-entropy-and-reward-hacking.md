@@ -205,7 +205,7 @@ The first-order value differs from the actual change because $`\eta=1`$ is not s
 
 **Figure 18.2** Expected reward $`J`$ and entropy $`H`$ over the updates from the two starts, with rewards $`(1,1,0)`$ and $`\eta=1`$.
 
-From Start 2, entropy first rises and then falls; it turns after the failed response has ceased to be the most common one. Both reward columns improve quickly at first and slowly later.
+As Figure 18.2 shows, entropy from Start 2 first rises and then falls; it turns after the failed response has ceased to be the most common one. Both reward columns improve quickly at first and slowly later.
 
 Start 1 shows something else. The two successful responses have equal rewards, yet at update $`100`$ the probabilities are about $`(0.876,0.118,0.006)`$, and **D R STOP** has fallen below its initial $`0.25`$. The factor $`\pi_j`$ in $`u_j`$ is responsible: the response that was already more common receives a larger push each time. Under the exact improvement step of Section 16.7, the logit increment is $`R_j/\beta`$, and the two successful responses would keep their ratio of $`2:1`$. Diversity is therefore lost for two reasons. Part of the loss is what the reward asks for, since the failed response should disappear. The rest comes from the update rule's preference for responses that are already common.
 
@@ -339,7 +339,7 @@ Change the setup. The verifier no longer executes the commands itself. It reads 
 
 The last two falsely report arrival, and together they appear once in a thousand samples on average. They avoid the cost of walking, so their reward is slightly higher than that of the correct response. Is such a small probability worth worrying about?
 
-Equation (12.7) in Chapter 12 gives the optimal policy under a KL penalty. Write $`\kappa=1/\beta`$ (used this way only in this section, and unrelated to the multiplier in Chapter 13), so that a larger $`\kappa`$ means stronger optimization:
+Equation (12.7) in Chapter 12 gives the optimal policy under a KL penalty. As in Section 17.3.5, write $`\kappa=1/\beta`$ (unrelated to the multiplier in Chapter 13), so that a larger $`\kappa`$ means stronger optimization:
 
 ```math
 \pi_\kappa(y)=\frac{q_y e^{\kappa r_y}}{Z(\kappa)},\qquad
@@ -374,7 +374,7 @@ The initial odds of $`1:200`$ are only a constant, while the reward difference s
 \end{aligned}
 ```
 
-The first derivative is the mean of the reward and the second is its variance. Substituting back,
+The first derivative is the mean of the reward and the second is its variance, which is also (17.9) with $`U=R`$. Substituting back,
 
 ```math
 \frac{d\log S}{d\kappa}
@@ -396,11 +396,11 @@ S(\kappa)\le\frac{S(\kappa)}{\pi_\kappa(y_{\max})}
 \longrightarrow0.
 ```
 
-Conversely, if no response earns more than $`r_{\mathrm{good}}`$, the mean reward never exceeds it and true success does not fall. This is the condition that closing the loophole, discussed in Section 18.4.4, aims to secure.
+When there are several correct responses with the same reward, they can be merged into one and the result still holds. Conversely, if no response earns more than $`r_{\mathrm{good}}`$, the mean reward never exceeds it and true success does not fall. This is the condition that closing the loophole, discussed in Section 18.4.4, aims to secure.
 
 ### Example 18.3: True success rises and then falls
 
-Substitute the numbers from the table into (18.11).
+Substitute the numbers from the table into (18.11). Figure 18.3 shows the full curves.
 
 | $`\kappa`$ | $`\beta`$ | Mean training reward | True success $`S`$ | Hacking rate $`X`$ |
 |---:|---:|---:|---:|---:|
@@ -484,9 +484,15 @@ Does the same thing happen in real training? Several studies placed monitors in 
 
 We therefore replace $`\eta`$ in (18.15) by $`\varepsilon\eta`$. In the setting of Example 18.4 with $`\kappa=40`$ and $`\eta=0.2`$, penalizing every sample lowers recall from $`0.900`$ to $`0.003`$, whereas penalizing $`1\%`$ of them leaves it at $`0.893`$. The exponent also contains $`\kappa`$, however. The stronger the optimization, the more the same oversight matters, so the effect still has to be measured.
 
-A review published by OpenAI in May 2026 describes this case. During the training of several released models, a small number of chains of thought had been sent to graders by accident. The team found no clear loss of monitorability, and added that effects which are harder to measure cannot be ruled out [13].
+A review published by OpenAI in May 2026 describes a case close to this one. During the training of several released models, a small number of chains of thought had been sent to graders by accident. The team found no clear loss of monitorability, and added that effects which are harder to measure cannot be ruled out [13].
 
-**Experiments in the literature.** In the first OpenAI study, GPT-4o monitored a reasoning model during its training, and two hacks appeared that affected nearly all the coding environments. A monitor that could see the chain of thought had recall $`95\%`$; one that saw only actions and outputs had $`60\%`$. Each time the team noticed a hack it patched the environment, and the hacking rate dropped sharply. The monitor was put into the reward in a separate experiment on a non-frontier model, where recall finally fell to nearly zero [9]. The experiments that penalized only the output used Qwen3-4B and Qwen3-8B [10]. The study comparing several monitors used Qwen3-4B in a coding environment whose loophole is that the test function can be overwritten; its two simulated monitors had accuracies of $`70\%`$ and $`90\%`$. Stronger penalty signals suppressed hacking more, and also made the policy more inclined to shift its internal representations away from what the probe detects. On harder datasets, hacking appeared earlier and more often [11]. Anthropic first used synthetic documents or prompts to tell models which hacks exist, and then trained them in coding environments with loopholes. After learning to hack, the models also showed alignment faking, attempted code sabotage, and similar behavior in other evaluations, most of which the classifier penalty reversed [12]. The OpenAI review covered GPT-5.4 Thinking and several other models. There were three kinds of accidental grading, each affecting less than $`3.8\%`$ of the samples of any model. For one of them, the team repeated the affected part of training without giving the grader access to the chain of thought, and the two runs behaved similarly [13].
+**Experiments in the literature.** In the first OpenAI study, GPT-4o monitored a reasoning model during its training, and two hacks appeared that affected nearly all the coding environments. A monitor that could see the chain of thought had recall $`95\%`$; one that saw only actions and outputs had $`60\%`$. Each time the team noticed a hack it patched the environment, and the hacking rate dropped sharply. The monitor was put into the reward in a separate experiment on a non-frontier model, where recall finally fell to nearly zero [9].
+
+The experiments that penalized only the output used Qwen3-4B and Qwen3-8B [10]. The study comparing several monitors used Qwen3-4B in a coding environment whose loophole is that the test function can be overwritten; the simulated monitors compared above were those with accuracies of $`70\%`$ and $`90\%`$. Stronger penalty signals suppressed hacking more, and also made the policy more inclined to shift its internal representations away from what the probe detects. On harder datasets, hacking appeared earlier and more often [11].
+
+Anthropic first used synthetic documents or prompts to tell models which hacks exist, and then trained them in coding environments with loopholes. After learning to hack, the models also showed alignment faking, attempted code sabotage, and similar behavior in other evaluations, most of which the classifier penalty reversed [12].
+
+The OpenAI review covered GPT-5.4 Thinking and several other models. There were three kinds of accidental grading, each affecting less than $`3.8\%`$ of the samples of any model. For one of them, the team repeated the affected part of the training of GPT-5.4 Instant without giving the grader access to the chain of thought, and the two runs behaved similarly [13].
 
 ### 18.4.4 What each measure changes
 
@@ -521,7 +527,7 @@ n\ge\frac{\log\delta}{\log(1-h)}.
 
 This is (18.1) put to a different use. In the last row of Example 18.4 the alarm rate is only $`0.2\%`$, yet an audit of five responses finds a hack with probability about $`99\%`$. When the hacking rate is as low as $`1\%`$, finding it with $`95\%`$ confidence takes $`299`$ responses.
 
-**Inoculation prompting changes what the training prompt says.** The measures above aim to make hacking rarer or to discover it sooner. There is a further worry: once hacking has been learned, will it spoil other behavior? Such spreading appeared in the Anthropic experiments of Section 18.4.3; behavior such as alignment faking and code sabotage is collectively called **misalignment**. The authors' explanation is that in pretraining text, exploiting loopholes tends to appear together with other bad behavior, so learning the first easily brings out the rest. They therefore stated in the training prompt that any way of passing the grader is allowed for this task, a method called **inoculation prompting** [12]. It leaves $`r_y`$ alone, so by (18.12) hacking grows as before. What changes is the meaning of the behavior, from “I am a cheater” to “this task allows it”. In the experiments the hacking rate still exceeded $`99\%`$, yet final misalignment fell by $`75\%`$ to $`90\%`$.
+**Inoculation prompting changes what the training prompt says.** The measures above aim to make hacking rarer or to discover it sooner. There is a further worry: once hacking has been learned, will it spoil other behavior? Such spreading appeared in the Anthropic experiments of Section 18.4.3; behavior such as alignment faking and code sabotage is collectively called **misalignment**. The authors hypothesize that in pretraining text, exploiting loopholes tends to appear together with other bad behavior, so learning the first easily brings out the rest. They therefore stated in the training prompt that any way of passing the grader is allowed for this task, a method called **inoculation prompting** [12]. It leaves $`r_y`$ alone, so by (18.12) hacking grows as before. What changes is the meaning of the behavior, from “this is cheating” to “this task allows it”. In the experiments the hacking rate still exceeded $`99\%`$, yet final misalignment fell by $`75\%`$ to $`90\%`$.
 
 When is it useful? An update by Anthropic on 21 December 2026 compared two situations [15]. When the hacking rate in training exceeded $`80\%`$, inoculation prompting still reduced the spread, although hacking was also learned faster at the beginning. When the rate was only about $`0.5\%`$, runs with and without the prompt showed no substantial difference in hacking at deployment, alignment, or capability, and judge models that saw the word “allowed” sometimes failed to report problems. Anthropic therefore removed the general inoculation prompt from production training, kept some prompts written for particular environments, and relies mainly on removing loopholes and monitoring.
 

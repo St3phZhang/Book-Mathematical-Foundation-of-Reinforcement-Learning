@@ -121,26 +121,45 @@ def check_sharpening(out):
 
 
 def check_change(out):
-    """Example 21.6: KL from the start at success 0.99, by three routes."""
+    """Example 21.6: KL from the start at success 0.99, by gradient flow on three objectives."""
     start, reward = (0.5, 0.25, 0.25), (1, 1, 0)
-    z = [LOG(x) for x in start]
-    while True:
-        p = softmax(z)
+
+    def flow(direction, target, rate):
+        z = [LOG(x) for x in start]
+        while True:
+            p = softmax(z)
+            if p[0] + p[1] >= target:
+                return p, z
+            z = [a + rate * d for a, d in zip(z, direction(p))]
+
+    def fit(q):  # ascent direction of E_q[log p] in the logits
+        return lambda p: [a - b for a, b in zip(q, p)]
+
+    def gradient(p):  # exact policy gradient of the success rate
         success = p[0] + p[1]
-        if success >= 0.99:
-            break
-        z = [a + 0.02 * q * (r - success) for a, q, r in zip(z, p, reward)]
-    assert all(abs(a - b) < 6e-4 for a, b in zip(p, (0.849, 0.141, 0.010)))
-    # Continuous-time invariant: exp(-z1) - exp(-z2) stays constant along the flow.
-    assert abs((math.exp(-z[0]) - math.exp(-z[1])) - (2 - 4)) < 0.02
-    values = [kl0(q, start) for q in ((0.66, 0.33, 0.01), p, (0.005, 0.985, 0.01))]
-    assert all(abs(a - b) < 6e-4 for a, b in zip(values, (0.243, 0.337, 1.295)))
-    out["change"] = values
+        return [q * (r - success) for q, r in zip(p, reward)]
+
+    own, _ = flow(fit((2 / 3, 1 / 3, 0)), 0.99, 0.002)
+    pg, z = flow(gradient, 0.99, 0.002)
+    demo, _ = flow(fit((0, 1, 0)), 0.99, 0.0002)
+    expected = ((0.662, 0.328, 0.010), (0.849, 0.141, 0.010), (0.012, 0.978, 0.010))
+    for got, want in zip((own, pg, demo), expected):
+        assert all(abs(a - b) < 6e-4 for a, b in zip(got, want))
+    values = [kl0(q, start) for q in (own, pg, demo)]
+    assert all(abs(a - b) < 6e-4 for a, b in zip(values, (0.243, 0.337, 1.260)))
+    reversed_values = [kl0(start, q) for q in (own, pg, demo)]
+    assert all(abs(a - b) < 6e-4 for a, b in zip(reversed_values, (0.597, 0.684, 2.350)))
+    out["change"], out["change_reversed"] = values, reversed_values
+    # Optional block: exp(-z1) - exp(-z2) is constant, so the common route finally takes all.
+    assert abs((math.exp(-z[0]) - math.exp(-z[1])) - (2 - 4)) < 0.005
+    late, _ = flow(gradient, 0.99999, 0.2)
+    assert late[0] > 0.99 and values[1] < kl0(late, start) < LOG(2)
     accepted = (2 / 3, 1 / 3)
     for q in ((0.0, 1.0), (0.4, 0.6)):  # (21.29)
         left = kl0(q + (0.0,), start)
         assert abs(left - (kl0(q, accepted) - LOG(0.75))) < 1e-12
-    assert abs(0.25 * (1 - 0.75) - 0.0625) < 1e-15 and abs(0.75 / 0.0625 - 12) < 1e-12
+    first = gradient(start)
+    assert abs(first[0] - 0.125) < 1e-15 and abs(first[1] - 0.0625) < 1e-15
 
 
 def check_random_reward(out):

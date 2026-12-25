@@ -4,7 +4,7 @@
 
 **Figure 13.1** Where we are in this book.
 
-Chapter 12 gave us a reward and a regularized objective. This chapter shows how to update a language model with them. The basic framework is the actor–critic method in Chapter 10 of the original book: a value model evaluates and a policy improves. We will derive generalized advantage estimation, distinguish exact importance sampling from a local surrogate, explain trust-region and clipped updates, assemble these components into a complete round of language model RLHF, and finally ask how a value model can be made accurate when responses are long. Readers should be familiar with Chapters 9 and 10 of the original book and the KL-regularized rewards in Chapter 12.
+Chapter 12 gave us a reward and a regularized objective. This chapter shows how to update a language model with them. The basic framework is the actor-critic method in Chapter 10 of the original book: a value model evaluates and a policy improves. We will derive generalized advantage estimation, distinguish exact importance sampling from a local surrogate, explain trust-region and clipped updates, assemble these components into a complete round of language model RLHF, and finally ask how a value model can be made accurate when responses are long. Readers should be familiar with Chapters 9 and 10 of the original book and the KL-regularized rewards in Chapter 12.
 
 ## 13.1 Three separate problems
 
@@ -365,7 +365,7 @@ What happens away from the sampling point? Equation (13.10) retains the old-poli
 
 An exact identity shows what is missing.
 
-**Lemma 13.2 (Performance difference between two policies).** Suppose that the rewards are fixed and do not depend on the policy parameters, that trajectories are complete with a finite horizon, and that both policies have the same initial-state distribution. With the exact old-policy advantage,
+**Lemma 13.2 (Performance difference between two policies).** Let $`\gamma=1`$. Suppose that the rewards are fixed and do not depend on the policy parameters, that trajectories are complete with a finite horizon, and that both policies have the same initial-state distribution. With the exact old-policy advantage,
 
 ```math
 J(\pi)-J(\pi_{\mathrm{old}})
@@ -681,7 +681,8 @@ Repeat for several rollout rounds:
        A_hat_t    ← δ_t + λ A_hat_{t+1},
        V_target_t ← A_hat_t + V_old(s_t).
   6. Repeat a limited number of updates (the B responses may be
-     split into minibatches):
+     split into minibatches; B below is then the number of
+     responses in the minibatch):
        a. Compute log πθ(a_t|s_t) on the stored prefixes.
        b. ρ_t ← exp(log πθ(a_t|s_t) - log π_old(a_t|s_t)).
        c. L_clip ← (1/B) Σ_i Σ_t min( ρ_t A_hat_t,
@@ -827,7 +828,7 @@ The second term does not depend on $`\phi`$, so the minimizer is the true value.
 \qquad\text{(13.24)}
 ```
 
-In Algorithm 13.1 this changes only step 5, which now makes two backward passes, one for the value targets and one for the policy advantages. With only a final reward, the value target at $`\lambda_V=1`$ is simply $`R`$.
+VC-PPO uses $`\lambda_\pi=0.95`$ [7]. In Algorithm 13.1 the change affects only step 5, which now makes two backward passes, one for the value targets and one for the policy advantages. With only a final reward, the value target at $`\lambda_V=1`$ is simply $`R`$.
 
 **Length-adaptive $`\lambda`$.** What remains is the problem of Section 13.9.1: one $`\lambda_\pi`$ does not suit both short and long responses. The coefficients of the TD residuals in (13.7) sum to about $`1/(1-\lambda)`$, which can be read roughly as how many tokens ahead the advantage looks. At $`\lambda=0.95`$ that is 20. VAPO makes this range proportional to the length $`T`$ of the whole response, so all positions in one response share the same $`\lambda_\pi`$:
 
@@ -840,7 +841,7 @@ In Algorithm 13.1 this changes only step 5, which now makes two backward passes,
 
 Here $`\alpha_{\mathrm{len}}`$ is a hyperparameter. With $`\alpha_{\mathrm{len}}=0.05`$, the advantage always looks ahead over 5% of the response. At $`T=400`$, $`\lambda_\pi`$ is exactly $`0.95`$; at $`T=2000`$ it is $`0.99`$; at $`T=8000`$ it is $`0.9975`$. For responses shorter than 20 tokens the formula turns negative, and an implementation must clip it at 0.
 
-Does the reward now reach the beginning directly? Still no. Its share $`\lambda_\pi^{T-t}`$ is now approximately $`\exp[-(T-t)/(\alpha_{\mathrm{len}}T)]`$. At a distance of 5% of the length from the end, about $`0.37`$ remains; at the beginning, only $`e^{-20}\approx2\times10^{-9}`$. After this change to $`\lambda_\pi`$, every response has a final stretch, proportional to its length, that receives the reward directly; earlier tokens still depend on the value model. The first two measures therefore cannot be skipped: tuning $`\lambda_\pi`$ makes sense only once the value model is accurate.
+Does the reward now reach the beginning directly? With $`\alpha_{\mathrm{len}}=0.05`$ as before, still no. Its share $`\lambda_\pi^{T-t}`$ is now approximately $`\exp[-(T-t)/(\alpha_{\mathrm{len}}T)]`$. At a distance of 5% of the length from the end, about $`0.37`$ remains; at the beginning, only $`e^{-20}\approx2\times10^{-9}`$. After this change to $`\lambda_\pi`$, every response has a final stretch, proportional to its length, that receives the reward directly; earlier tokens still depend on the value model. The first two measures therefore cannot be skipped: tuning $`\lambda_\pi`$ makes sense only once the value model is accurate. A larger $`\alpha_{\mathrm{len}}`$ lengthens the stretch that receives the reward directly, but the variance of the advantages grows with it.
 
 ### 13.9.4 Keep the value model or replace it?
 
@@ -853,7 +854,7 @@ Another idea is to train no value model and estimate values directly by sampling
 \qquad\text{(13.26)}
 ```
 
-This estimate has no fitting error. At the grid prefix `R`, a continuation earns 2 with probability $`2/3`$ and 0 with probability $`1/3`$, which averages to $`4/3`$, so the expected gradient at the root is $`0.0625`$ even with $`K=1`$. The price is $`K`$ extra continuations at every position to be valued. VinePPO therefore values reasoning steps rather than individual tokens. Section 17.4 will use the same continuation success rates to label reasoning steps.
+This estimate has no fitting error. At the grid prefix `R`, a continuation earns 2 with probability $`2/3`$ and 0 with probability $`1/3`$, which averages to $`4/3`$, so the expected gradient at the root is $`0.0625`$ even with $`K=1`$. The price is $`K`$ extra continuations at every position to be valued. VinePPO therefore values reasoning steps rather than individual tokens, with $`K=9`$ by default [9]. Section 17.4 will use the same continuation success rates to label reasoning steps.
 
 Repeated continuations have another use: they tell us how accurate a value model is. A common metric is the explained variance, which is 1 minus the ratio of the squared prediction errors to the squared deviations of the true values from their mean. A perfect model scores 1. Yet a high explained variance does not make the advantages reliable. Here is a small example. Take two adjacent prefixes from each of two problems, with true values $`(0.1,0.2)`$ and $`(0.8,0.9)`$, and suppose the value model outputs $`(0.15,0.15)`$ and $`(0.85,0.85)`$. The squared errors sum to $`4\times0.05^2=0.01`$ and the squared deviations to $`2\times(0.4^2+0.3^2)=0.5`$, so the explained variance is $`0.98`$. Within each problem, however, the model gives both prefixes the same number, and the gain of $`0.1`$ from the step between them is invisible. Problems differ greatly in difficulty, and telling hard ones from easy ones is enough for a high explained variance, whereas an advantage needs the small differences between adjacent prefixes of one response. When checking a value model, then, look beyond the value loss: sample several continuations from a few prefixes and compare the results with its predictions.
 
@@ -865,12 +866,32 @@ A group mean also takes one thing for granted: the samples being compared start 
 
 What happens if we still subtract the group mean? Suppose a group has mean reward $`0.5`$, and one trajectory had finished most of the work when it was compressed, so that continuing from its summary succeeds with probability $`0.9`$. If the later segment succeeds, the group mean gives it an advantage of $`0.5`$, although it is only $`0.1`$ better than average. If it fails, the group mean gives $`-0.5`$, whereas the correct value is $`-0.9`$. An accurate value model can evaluate the prefix containing the summary directly, with no other trajectory for comparison. CompactionRL does exactly this. Instead of comparing within a group, it goes back to PPO with a trained value model and samples a single trajectory per prompt. The authors give two reasons. Normalization within a group does not account for the different intermediate states of the segments. Compression also makes the running times of trajectories more uneven, so a group must wait for its slowest member and the data become more outdated [11]. Section 19.8.5 explains how advantages are joined across segments and how the summaries themselves are trained.
 
-**Experimental results.** We end by collecting the experiments for the methods in Sections 13.9.3 and 13.9.4.
+**Experimental results.** Finally, we use experiments to answer three questions.
 
-- VC-PPO uses $`\lambda_\pi=0.95`$ for the policy advantage [7], and VAPO uses $`\alpha_{\mathrm{len}}=0.05`$. VAPO trains from the Qwen2.5-32B base model and is evaluated on AIME 2024 by the pass rate averaged over 32 samples. The full method scores 60. Without value pretraining the score is 11, without decoupling 33, and without length adaptation 45; plain PPO reaches 5 [8]. This agrees with the analysis above: until the value model is accurate, the later adjustments cannot help. VAPO also includes asymmetric clipping, token-level averaging, and other changes, which belong to Chapter 16.
-- VinePPO uses $`K=9`$ by default. The authors examined PPO's value model with DeepSeekMath 7B on MATH, taking 256 continuations from each reasoning step as ground truth. Its errors grew toward the later part of the reasoning, and when asked to pick the best of five candidate next steps, it did about as well as random choice for most of training. Its explained variance nevertheless reached $`0.7`$–$`0.9`$ across tasks, which looks well trained [9].
-- Seed1.5-Thinking pursues both routes, VAPO with a value model and DAPO without. In its AIME comparison, the two score 60% and 50% on Qwen-32B, and 79% and 73% on a 150B MoE model trained for a limited number of steps [10].
-- CompactionRL is compared, on a GLM-4.5-Air model after SFT, with a GRPO method that uses group comparison; both train task execution and summaries together. On 200 tasks drawn at random from SWE-bench Verified, the pass rates for a single attempt are 66.4% and 61.8%, and on Terminal-Bench 2.0 they are 26.2% and 21.3%. Without token-level averaging of the loss, the first figure falls to 60.0%, so a value model alone is not enough. The authors report that the method is used in the RL training of GLM-5.2 [11].
+First, how much does each of the three measures in Section 13.9.3 contribute? VAPO trains from the Qwen2.5-32B base model with $`\alpha_{\mathrm{len}}=0.05`$. Its authors remove one measure at a time and evaluate on AIME 2024; the score is the pass rate averaged over 32 samples [8].
+
+| Method | Score on AIME 2024 |
+|---|---:|
+| Plain PPO | 5 |
+| VAPO without value pretraining | 11 |
+| VAPO without decoupled GAE | 33 |
+| VAPO without length adaptation | 45 |
+| Full VAPO | 60 |
+
+Without value pretraining, the score falls almost back to that of plain PPO. This agrees with the analysis above: until the value model is accurate, the later adjustments cannot help. VAPO also includes asymmetric clipping, token-level averaging, and other changes, which are discussed in Chapter 16.
+
+Second, how accurate is the value model of PPO in practice? The VinePPO authors examined it with DeepSeekMath 7B on MATH. They sampled 256 continuations from each reasoning step and took the mean reward as ground truth. The errors of the value model grew toward the later part of the reasoning. When asked to pick the best of five candidate next steps, it did about as well as random choice for most of training. Its explained variance nevertheless reached $`0.7`$–$`0.9`$ across tasks, which looks well trained [9]. This is consistent with the small example above.
+
+Third, which does better, a value model or group comparison? The first two rows below come from the Seed1.5-Thinking report, where the 150B MoE model was trained for a limited number of steps [10]. The last two rows come from the CompactionRL experiments on a GLM-4.5-Air model after SFT. The baseline there is a GRPO method that uses group comparison, and both methods train task execution and summaries together. SWE-bench Verified is represented by 200 randomly drawn tasks, and the scores are pass rates for a single attempt [11].
+
+| Model and benchmark | With a value model | Group comparison |
+|---|---:|---:|
+| Qwen-32B, AIME | VAPO, 60% | DAPO, 50% |
+| 150B MoE, AIME | VAPO, 79% | DAPO, 73% |
+| GLM-4.5-Air, SWE-bench Verified | CompactionRL, 66.4% | GRPO method, 61.8% |
+| GLM-4.5-Air, Terminal-Bench 2.0 | CompactionRL, 26.2% | GRPO method, 21.3% |
+
+The method with a value model scores higher in all four rows. The methods in each pair, however, differ in more than the value model. CompactionRL also averages its loss over tokens, for example, and without this its score on SWE-bench Verified falls to 60.0%, so a value model alone is not enough. It also uses the measures of Section 13.9.3: it pretrains the value model and lets $`\lambda`$ depend on length, with $`\alpha_{\mathrm{len}}`$ set to $`1.5`$. The authors report that the method is used in the RL training of GLM-5.2 [11].
 
 ## 13.10 Summary
 
@@ -885,7 +906,7 @@ This chapter introduced PPO and used it to complete the training procedure of RL
 - Sections 13.9.1 and 13.9.2 examined long responses. The share of the final reward in GAE decays with distance from the end, so the advantages at most positions depend on the value model, and more samples do not remove the bias caused by its errors.
 - Sections 13.9.3 and 13.9.4 introduced the remedies. We can pretrain the value model, use separate $`\lambda`$ values for the value target and the policy advantage, and adjust $`\lambda`$ with length. We can also estimate values by sampling, or use no intermediate values at all. When context compression cuts trajectories into different numbers of segments, group comparison loses its common starting point, and a value model becomes useful again.
 
-This chapter combined the actor–critic method of the original book with the regularized reward of Chapter 12. The resulting procedure needs a reward model, a value model, and repeated sampling. The next two chapters simplify it in two directions: Chapter 14 updates the policy directly with preference data, and Chapter 15 removes the value model.
+This chapter combined the actor-critic method of the original book with the regularized reward of Chapter 12. The resulting procedure needs a reward model, a value model, and repeated sampling. The next two chapters simplify it in two directions: Chapter 14 updates the policy directly with preference data, and Chapter 15 removes the value model.
 
 ## 13.11 Questions and answers
 
@@ -951,9 +972,9 @@ and use it to explain (13.11).
 
 ### Exercise 13.5: Two roles for KL
 
-A model changes little relative to the preceding round but has moved far from its initial SFT checkpoint. Does this contradict PPO clipping?
+In every round, the KL of a model relative to the preceding round is small, but its KL relative to the initial SFT model has become large. Does this contradict PPO clipping?
 
-**Solution.** No. Local changes can accumulate, and clipping itself is not a hard bound on every round's KL. The fixed-reference regularizer and independent quality metrics must also be monitored.
+**Solution.** No. Small changes in each round can accumulate into a large overall change, and clipping does not put a hard bound on the KL of a round either. The KL relative to the fixed reference policy and independent quality metrics must therefore be monitored as well.
 
 ### Exercise 13.6: Underestimated values and early stopping
 

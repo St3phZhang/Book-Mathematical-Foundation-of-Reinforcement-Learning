@@ -10,6 +10,7 @@
 | Bradley–Terry 奖励模型 | 成对回答偏好 | 奖励差的 logistic 似然 | 奖励加性偏移的不可识别性与分布偏移 | [12](../chapters/12-reward-and-kl.md) |
 | KL 正则化策略优化 | 标量奖励 | 期望奖励减去 KL | 参考策略支持集及奖励／KL 的相对尺度 | [12](../chapters/12-reward-and-kl.md) |
 | Soft Bellman 方程 | 逐步奖励 | 参考分布加权的 log-sum-exp | 充分状态、终止与折扣 | [12](../chapters/12-reward-and-kl.md) |
+| 带安全约束的 RLHF（Safe RLHF） | 有用性与危害各自的比较，以及回答是否有害的标签 | 奖励取 $`R-\lambda C`$，平均危害超过上限时增大 $`\lambda`$，有余地时减小 | 约束的是平均危害，个别回答仍可能越线；代价的零点要靠标签确定 | [12.9.1](../chapters/12-reward-and-kl.md) |
 | GAE | 奖励与价值预测 | TD 残差的加权和 | 自举误差、$`\lambda`$ 与终止条件 | [13](../chapters/13-ppo-rlhf.md) |
 | TRPO | 优势 | 信赖域内的替代目标优化 | KL 方向与近似约束 | [13](../chapters/13-ppo-rlhf.md) |
 | PPO | 优势 | 按优势符号处理的局部比率裁剪 | 旧状态分布；裁剪不会硬性限制 KL | [13](../chapters/13-ppo-rlhf.md) |
@@ -19,6 +20,7 @@
 | REINFORCE | 标量回报 | 得分函数乘以回报 | 方差与完整回答概率 | [11](../chapters/11-language-model-as-policy.md)、[15](../chapters/15-reinforce-rloo-grpo.md) |
 | RLOO | 同一输入的多个回报 | 留一基线 | 条件独立性、组大小与采样快照 | [15](../chapters/15-reinforce-rloo-grpo.md) |
 | GRPO | 组内回报 | 标准化组系数与裁剪 | 难度／长度加权、恒定奖励组及 KL | [15](../chapters/15-reinforce-rloo-grpo.md) |
+| GDPO | 同一组回答的多个奖励 | 各奖励分别在组内标准化，再按权重相加 | 每个奖励的实际权重随组变化，优化的不再是固定的加权和 | [15.5.3](../chapters/15-reinforce-rloo-grpo.md) |
 | 归一化分析（Dr. GRPO 案例） | 组内回报 | 去掉长度和组内标准差归一化 | 包含自身样本的均值带来的缩放，以及裁剪，仍需考虑 | [16](../chapters/16-stable-reasoning-optimization.md) |
 | DAPO | 正确性与长度反馈 | 非对称裁剪和 token 聚合 | 动态采样、长回答与采集成本 | [16](../chapters/16-stable-reasoning-optimization.md) |
 | GSPO | 组内回报 | 回答级几何比率与裁剪 | 几何比率不构成精确的轨迹重要性采样 | [16](../chapters/16-stable-reasoning-optimization.md) |
@@ -30,17 +32,23 @@
 | 过程奖励／奖励塑形 | 步骤反馈或势函数 | 修改逐步回报 | 策略不变性需要条件，包括终止势函数条件 | [17](../chapters/17-verifiable-rewards-and-search.md) |
 | Best-of-N / MCTS / PUCT | 候选或过程分数 | 推理时搜索与选择 | 用固定模型搜索不会更新模型参数 | [17](../chapters/17-verifiable-rewards-and-search.md)、[21](../chapters/21-pretraining-distillation.md) |
 | 多轮策略训练 | 环境奖励与成本 | 轨迹回报与轮级优势 | 部分可观测、工具掩码和压缩历史 | [19](../chapters/19-multiturn-agent-rl.md) |
+| GiGPO | 同一任务多条轨迹的回报 | 把状态相同的时刻另编一组，步级系数与整条回报的系数相加 | 状态要会重复，而且能够辨认；只出现一次的状态没有步级信号 | [19.6.1](../chapters/19-multiturn-agent-rl.md) |
+| CompactionRL | 任务结果与价值预测 | 把摘要也当作动作，用带价值模型的 PPO，让优势跨过压缩的边界向前传 | 价值模型能否看懂压缩后的上下文；跨段的优势采用近似算法 | [13.9.4](../chapters/13-ppo-rlhf.md)、[19.8.5](../chapters/19-multiturn-agent-rl.md) |
 | 轨迹重要性采样 | 行为概率与目标概率 | 轨迹上的精确换测度 | 支持集覆盖，以及可能很大的方差 | [20](../chapters/20-offpolicy-and-systems.md) |
+| 混入专家轨迹（LUFFY） | 组内回报，其中一条回答来自专家 | 用整组奖励的均值作基线，专家的 token 按整形后的概率加权 | 专家轨迹不是当前策略的样本，更新里含有模仿的成分 | [20.5.1](../chapters/20-offpolicy-and-systems.md) |
 | V-trace（选读） | 离策略 TD 残差 | 使用截断比率的多步价值目标 | 固定点依赖截断方式；还需覆盖条件 | [20](../chapters/20-offpolicy-and-systems.md) |
 | MoE 路由重放 | 采样时记录的专家选择 | 在给定路由下计算概率比与梯度 | 重放哪个引擎的路由；优化的是给定路由下的替代目标 | [20.10](../chapters/20-offpolicy-and-systems.md) |
 | 筛选后 SFT（STaR / ReST-EM 分析） | 接受或筛选反馈 | 生成、筛选，再拟合似然目标 | 任务接受率、支持集和近似 EM | [21](../chapters/21-pretraining-distillation.md) |
 | 序列蒸馏 / GKD | 教师回答或分布 | 似然或分布匹配 | 教师／学生前缀，以及采样过程的求导约定 | [21](../chapters/21-pretraining-distillation.md) |
-| 生成式反馈与评分准则反馈 | 评分准则、已观测的证据和 AI 比较 | 将评判结果转为标量分数或偏好 | 评判者能力、汇总方式与独立验证 | [12](../chapters/12-reward-and-kl.md)、[17](../chapters/17-verifiable-rewards-and-search.md) |
+| 生成式反馈与评分准则奖励 | 评分准则、已观测的证据和 AI 比较 | 将评判结果转为标量分数或偏好；逐条判定时，可以加权平均，也可以一票否决 | 评判者能力、汇总方式与独立验证；准则没有问到的方面可能越训越差 | [12.7](../chapters/12-reward-and-kl.md)、[17.3.5](../chapters/17-verifiable-rewards-and-search.md) |
 | Kimi 从 KL 推导的更新 | 组中心化奖励与变化的参考策略 | 使对数策略比率回归到相对奖励目标 | 配分函数近似与局部替代目标 | [16.7](../chapters/16-stable-reasoning-optimization.md) |
+| Kimi K2.5 的逐 token 更新 | 组中心化奖励 | 裁剪后的 token 概率比乘以奖励，再减去对数比的平方 | 比率超出区间后，不论优势正负，都只剩平方项往回拉 | [16.7.2](../chapters/16-stable-reasoning-optimization.md) |
 | 可调推理投入 | 任务奖励与回答长度 | 奖励随提示中的投入级别变化：按 token 收费、指定长度或相对长度 | 价格与上限怎样定；整组失败时，相减的惩罚会鼓励更短的错误回答 | [16.8](../chapters/16-stable-reasoning-optimization.md) |
 | PARL（代表性案例） | 任务结果与编排反馈 | 冻结子智能体，更新编排器 | 委派激励与关键路径成本 | [19](../chapters/19-multiturn-agent-rl.md) |
 | 多教师同策略蒸馏 | 指定专家在学生前缀上的分布 | 全词表局部 KL，或采样 token 的对数比反馈 | 教师分配、状态访问、裁剪与数据新鲜度 | [21](../chapters/21-pretraining-distillation.md) |
 | 同策略自蒸馏 | 参考解答、报错信息等训练时才有的信息 | 同一模型看过这些信息后，在学生前缀上给出的概率 | 学生看不到这些信息；只能学到对它们取平均的策略 | [21.4.5](../chapters/21-pretraining-distillation.md) |
+| 多领域训练 | 各领域自己的奖励 | 逐领域串行、混合训练，或先分别训练再蒸馏 | 领域之间的梯度是否冲突；串行看次序，混合看奖励尺度与采样比例，蒸馏看教师在学生前缀上是否可靠 | [21.6](../chapters/21-pretraining-distillation.md) |
+| Nash-MD（选读） | 成对比较的胜率 | 以当前策略与参考策略的几何混合为对手，逐步提高胜率高的回答 | 比较概率互补；不要求偏好能用分数表示 | [附录 F.3](dpo-variants.md) |
 
 各方法的出处见相应章节的参考文献。反馈相同的方法，优化的目标和计算成本仍可能不同，比较时要看“学习信号”和“主要假设或选择”两列。
 
@@ -49,12 +57,13 @@
 表中的内容可以按三类安排顺序。
 
 - **核心**：使用广泛的机制，以及理解它们所需的预备知识。包括第 11—13 章的策略梯度、奖励模型、KL 正则化、GAE 和 PPO，第 14 章的 DPO，第 15 章的 RLOO 和 GRPO，第 17 章的可验证奖励，第 18 章的探索与奖励投机，第 19 章的多轮策略训练，第 20 章的重要性采样，以及第 21 章的多教师同策略蒸馏。PPO、DPO 和 GRPO 都已用于多个重要的模型家族；DeepSeek-V4、Kimi K3 和 MiniMax M4 都采用了多教师同策略蒸馏，阅读时注意区分全词表 KL 与经过裁剪的采样 token 两种实现。
-- **代表性案例**：重要模型公开过的具体做法，适合在掌握核心内容后阅读。例如第 16 章的 GSPO（后续 Qwen3）、CISPO（MiniMax）、Soft Adaptive Policy Optimization（Qwen3-VL）和 Kimi 的更新，以及第 19 章的 PARL。DAPO 的动态采样和长度惩罚也用在 MiniMax-M1 中。第 12 章还简要介绍了 Constitutional AI、deliberative alignment 和 Gemma 3 的奖励模型路线。
+- **代表性案例**：重要模型公开过的具体做法，适合在掌握核心内容后阅读。例如第 16 章的 GSPO（后续 Qwen3）、CISPO（MiniMax）、Soft Adaptive Policy Optimization（Qwen3-VL）和 Kimi 的更新，以及第 19 章的 PARL 和 CompactionRL（GLM-5.2）。DAPO 的动态采样和长度惩罚也用在 MiniMax-M1 中。第 12 章还简要介绍了 Constitutional AI、deliberative alignment 和 Gemma 3 的奖励模型路线。
 - **选读**：用来加深理解的比较和经典分析，初读可以跳过，见下表。
 
 | 选读内容 | 能学到什么 | 位置 |
 |---|---|---|
 | IPO；KTO/ORPO/SimPO | 有限间隔的目标；改变标签、分数和参考策略会怎样 | [附录 F](dpo-variants.md) |
+| 偏好循环与 Nash-MD | 没有分数能表示偏好时，怎样改求一个对任何对手都不吃亏的策略 | [附录 F.3](dpo-variants.md) |
 | ReMax / REINFORCE++ | 其他的基线或归一化方式 | 第 15 章 |
 | 过程估计器、势函数塑形、树搜索 | 信用分配、策略不变性与推理时计算 | 第 17 章 |
 | 多数投票奖励、自己出题 | 没有标准答案时信号从哪里来，什么时候会把策略推错 | [附录 G](label-free-rewards.md) |

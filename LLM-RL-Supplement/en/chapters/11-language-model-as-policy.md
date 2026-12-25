@@ -38,7 +38,7 @@ The commands `R`, `D`, `L`, and `U` move right, down, left, and up. An attempted
 
 Readers may recognize the 2×2 grid of Figure 4.2 in the original book. The cells $`(0,0),(0,1),(1,0),(1,1)`$ are $`s_1,s_2,s_3,s_4`$ there, and the commands `U`, `R`, `D`, and `L` are the actions $`a_1,a_2,a_3,a_4`$. The rules differ in four respects.
 
-- In the original book, $`s_2`$ is a forbidden cell, and entering it or hitting the boundary gives $`-1`$. Here there is no forbidden cell, and an attempted move outside the grid costs nothing; the position simply does not change.
+- In the original book, $`s_2`$ is a forbidden cell, and entering it or hitting the boundary gives $`-1`$. Here there is no forbidden cell, and an attempted move outside the grid costs nothing; the position simply does not change. From $`s_1`$, only going down and then right is optimal in the original book, whereas going right and then down succeeds equally well here.
 - In the original book, every step has a reward. Here a reward is given only once, after the whole response has been written.
 - In the original book, $`a_5`$ means staying still. The process does not end, and staying at the target collects the reward again and again. Here `STOP` ends the response.
 - In the original book, a state is a cell. Here a state is the prefix written so far, so `R D` and `D R` lead to the same cell but are two different states. Section 11.3 gives the formal definition.
@@ -224,7 +224,7 @@ J(\theta)=\mathbb E_{x\sim\mathcal D}
 
 The gradient of this objective can be written as an expectation over responses.
 
-**Theorem 11.1 (Policy gradient for a language model).** Suppose that there are finitely many inputs and responses, the reward function and the input distribution do not depend on $`\theta`$, and all probabilities whose logarithms we differentiate are positive. Then the gradient of (11.10) is
+**Theorem 11.1 (Policy gradient for a language model).** Suppose that there are finitely many inputs and responses, every response has positive probability, the policy is differentiable in $`\theta`$, and the reward function and the input distribution do not depend on $`\theta`$. Then the gradient of (11.10) is
 
 ```math
 \nabla_\theta J(\theta)
@@ -258,7 +258,7 @@ This theorem says the same thing as Theorem 9.1 of the original book. Given $`(s
 \sum_a\pi_\theta(a\mid s)\,\nabla_\theta\log\pi_\theta(a\mid s)\,q_\pi(s,a).
 ```
 
-This has exactly the shape of (9.8) in the original book: weight the states, then sum over the actions, with $`\pi_\theta\nabla_\theta\log\pi_\theta`$ equal to $`\nabla_\theta\pi_\theta`$. The state distribution $`\eta(s)`$ is replaced by the probability of reaching prefix $`s`$, summed over positions. It is not normalized; its total is the average response length. The action value is not known in advance, and estimating it by the return of a complete response is the REINFORCE algorithm of Section 9.4 [4].
+This has exactly the shape of (9.8) in the original book: weight the states, then sum over the actions, with $`\pi_\theta\nabla_\theta\log\pi_\theta`$ equal to $`\nabla_\theta\pi_\theta`$. The state distribution $`\eta(s)`$ is replaced by the probability of reaching prefix $`s`$, summed over positions. It is not normalized; its total is the average response length. The action value is not known in advance, and estimating it by the return of a complete response is the REINFORCE algorithm of Section 9.4 of the original book [4].
 
 The differentiated quantity is always the policy probability, so the reward need not be differentiable. A discrete outcome such as successful navigation or a passed program test can serve directly as a reward.
 
@@ -445,7 +445,7 @@ Maximum likelihood can be given various reward or control interpretations, but t
 
 **Q: Generation is sequential. Does every language model training method therefore optimize an MDP objective?**
 
-Not necessarily. The generation process can be modeled as sequential decision-making, while training may still use imitation, preference classification, or another criterion. The model's representation and its training objective should be described separately.
+Not necessarily. The generation process can be modeled as sequential decision-making, while training may still use imitation, preference classification, or another criterion. How the model generates and what its training optimizes are two different matters and should be described separately.
 
 **Q: If only the final answer is scored, do earlier tokens receive no gradient?**
 

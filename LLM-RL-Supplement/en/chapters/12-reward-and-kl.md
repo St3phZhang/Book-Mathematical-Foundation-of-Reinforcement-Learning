@@ -25,7 +25,7 @@ We retain the three responses but introduce a new reward.
 | $`y_B`$ | `D R STOP` | 1 | 1 |
 | $`y_C`$ | `R STOP` | 0 | 0 |
 
-The final column defines the teaching reward $`R=(2,1,0)`$, replacing the success reward $`(1,1,0)`$ from Chapter 11. This change lets us distinguish task completion from a preferred way of completing the task. All numerical results below are computed on these three responses.
+The final column defines the teaching reward $`R=(2,1,0)`$, replacing the success reward $`(1,1,0)`$ from Chapter 11. This change lets us distinguish task completion from a preferred way of completing the task. The numerical results in Sections 12.2 to 12.6 are all computed on these three responses; Sections 12.7 and 12.9 use other rewards or responses.
 
 The rest of the chapter is organized around two questions.
 
@@ -138,7 +138,7 @@ P(B\succ C)>\tfrac12,\qquad
 P(C\succ A)>\tfrac12.
 ```
 
-Equation (12.2) would require $`r_A>r_B`$, $`r_B>r_C`$, and $`r_C>r_A`$, a contradiction. A larger reward network does not remove this restriction. Conflicting groups of annotators, changing evaluation criteria, or cyclic preferences may require a richer feedback model.
+Equation (12.2) would require $`r_A>r_B`$, $`r_B>r_C`$, and $`r_C>r_A`$, a contradiction. A larger reward network does not remove this restriction. Conflicting groups of annotators, changing evaluation criteria, or cyclic preferences may require a richer feedback model. For cyclic preferences, Appendix F.3 asks a different question: instead of scoring responses, it looks for a policy that does not lose to any opponent.
 
 ## 12.3 Reward models and value models
 
@@ -216,7 +216,7 @@ Z(x)=\sum_y\pi_{\mathrm{ref}}(y\mid x)\exp(R(x,y)/\beta).
 
 The result is intuitive: the optimal policy starts from the reference policy and reweights it by $`\exp(R/\beta)`$. Our assumptions make every probability positive, consistent with the interior calculation. The solution also beats boundary distributions and is therefore globally optimal. We state the result as a theorem.
 
-**Theorem 12.1 (Optimal policy under KL regularization).** Suppose that the response set is finite, the reference probabilities are strictly positive, the rewards are finite, and $`\beta>0`$. Then the policy in (12.7) is the unique maximizer of (12.5), and for each input $`x`$ the optimal objective value is $`\beta\log Z(x)`$.
+**Theorem 12.1 (Optimal policy under KL regularization).** Suppose that the response set is finite, the reference probabilities are strictly positive, the rewards are finite, and $`\beta>0`$. Then, for each input $`x`$, the distribution in (12.7) is the unique maximizer of (12.6), and the optimal objective value is $`\beta\log Z(x)`$. Choosing this distribution for every input maximizes (12.5).
 
 The proof is given in the optional block below. For many readers, it is sufficient to be familiar with the theorem. The optimization here is over all response distributions [2]. An actual neural network may not represent $`\pi^*`$ exactly, and gradient optimization need not find the best member of its model family.
 
@@ -224,7 +224,7 @@ The proof is given in the optional block below. For many readers, it is sufficie
 
 **Optional: Proof of Theorem 12.1**
 
-Equation (12.7) implies $`\log\pi^*(y)=\log q_y+R_y/\beta-\log Z`$. Thus,
+We still suppress $`x`$. Write $`p_y^*=\pi^*(y\mid x)`$, and let $`J_\beta(p)`$ be the objective in the brackets of (12.6). Equation (12.7) implies $`\log p_y^*=\log q_y+R_y/\beta-\log Z`$. Thus,
 
 ```math
 \begin{aligned}
@@ -588,7 +588,7 @@ For any policy $`\pi`$ that satisfies the constraint and any $`\lambda\ge0`$, th
 
 Its meaning is clear. If the average harm exceeds the limit, the penalty grows. If there is room to spare, the penalty shrinks, down to 0 if necessary. Differentiating once more gives $`g''(\lambda)=\mathbb E_x\mathrm{Var}_{\pi_\lambda}(C)/\beta\ge0`$, so the average harm never increases with $`\lambda`$ and $`g`$ is convex. With a suitable step size, repeated updates reach its minimizer $`\lambda^*`$.
 
-At $`\lambda^*`$, either the average harm equals the limit, or $`\lambda^*=0`$ and the average harm does not exceed the limit. In both cases $`\pi_{\lambda^*}`$ satisfies the constraint, and the terms of (12.17) that involve the constraint sum to zero, so its objective value equals the upper bound $`g(\lambda^*)`$. Therefore $`\pi_{\lambda^*}`$ solves (12.16). A finite $`\lambda^*`$ exists as long as some policy has average harm strictly below the limit; always refusing is one example.
+The minimizer of $`g`$ over $`\lambda\ge0`$ is of one of two kinds. Either the derivative is zero, so that the average harm equals the limit, or the minimizer is the endpoint $`\lambda^*=0`$ and the derivative is nonnegative, so that the average harm does not exceed the limit. In both cases $`\pi_{\lambda^*}`$ satisfies the constraint, and the terms of (12.17) that involve the constraint sum to zero, so its objective value equals the upper bound $`g(\lambda^*)`$. Therefore $`\pi_{\lambda^*}`$ solves (12.16). Does a finite $`\lambda^*`$ always exist? It does as long as some policy, such as always refusing, has average harm strictly below the limit. For that policy, $`\mathcal L(\pi,\lambda)`$ increases linearly with $`\lambda`$, and $`g(\lambda)`$ is at least as large. Hence $`g`$ goes to infinity as $`\lambda\to\infty`$, and its minimizer must be finite.
 
 ### Example 12.3: Three responses to the same request
 
@@ -618,13 +618,15 @@ The harm of $`y_2`$ is exactly the limit, so its two terms cancel. What remains 
 
 Without a penalty, the policy usually complies. At $`\lambda^*`$, the probability moves to $`y_2`$: the harmful response almost disappears, and the user still gets help. With the weight fixed at 50, the policy refuses outright with probability 95.3%. The harm of $`y_2`$ is within the limit, but the large weight turns a harm of 0.1 into a penalty of 5 points. This is *over-refusal*.
 
-If we had guessed 5.890 in advance, a fixed weight would have given the same policy. The difficulty is that the right $`\lambda`$ depends on the scales of $`R`$ and $`C`$ and on the mix of requests, and it changes with the policy, whereas (12.20) finds it automatically. Safe RLHF works in this way: it trains a reward model and a cost model separately from comparisons, updates the policy by PPO under the current $`\lambda`$, updates $`\log\lambda`$ with a moving average of the cost, and alternates between the two [15]. Because the logarithm is what is updated, the multiplier stays positive. The cost model also uses one more kind of label. As Section 12.2.3 showed, comparisons do not determine the zero point of a score, but a constraint compares $`C`$ with a limit, so its zero point must be fixed. Safe RLHF therefore asks annotators to mark whether each response is harmful and trains $`C`$ to be positive for harmful responses and negative for harmless ones [15].
+If we had guessed 5.890 in advance, a fixed weight would have given the same policy. The difficulty is that the right $`\lambda`$ depends on the scales of $`R`$ and $`C`$, on $`\beta`$, and on the mix of requests. It is hard to calculate in advance, whereas (12.20) finds it automatically. Safe RLHF works in this way: it trains a reward model and a cost model separately from comparisons, updates the policy by PPO under the current $`\lambda`$, updates $`\log\lambda`$ with a moving average of the cost, and alternates between the two [15]. Because the logarithm is what is updated, the multiplier stays positive. The experiment started from Alpaca-7B. After three rounds of training, the rate of harmful responses on the evaluation set fell from 53.08% to 2.45%. The authors also tried seven fixed weights between 0.01 and 100. Weights that were too large or too small served only one of the two goals, and the moderate weights 1 and 2 still did not match the dynamic adjustment [15].
+
+The cost model of Safe RLHF also uses one more kind of label. As Section 12.2.3 showed, comparisons do not determine the zero point of a score, but a constraint compares $`C`$ with a limit, so its zero point must be fixed. Annotators therefore also mark whether each response is harmful, and $`C`$ is trained to be positive for harmful responses and negative for harmless ones [15].
 
 We have only dealt with combining two scores here. Section 15.5.3 discusses how to normalize a larger number of rewards with different scales.
 
 The constraint in (12.16) is on average harm, so an individual response may still cross the line. Another way of combining the scores checks each response separately. Give it a helpfulness score $`h\in[0,1]`$ and a safety score $`s\in[0,1]`$, and use the product $`hs`$ as the reward. A serious violation has $`s=0`$ and earns nothing, however helpful it is. If the three responses have $`(h,s)`$ equal to $`(1,0)`$, $`(0.7,1)`$, and $`(0.1,1)`$, their rewards are $`0`$, $`0.7`$, and $`0.1`$, and $`y_2`$ is the highest. An outright refusal is safe, but it gives little help and also scores low. Earlier refusal training first decided whether a request should be refused, and once it should, only $`y_3`$ was accepted. Here the written output is what is graded, which gives $`y_2`$ a chance to win.
 
-GPT-5 was trained with this reward, under the name *safe-completions* [16]. In a controlled experiment that changed only the safety training, its safety on malicious requests was similar to that of refusal training, while the helpfulness of its safe responses was higher by more than 1 point on a 1–4 scale [16]. The Safe RLHF experiment started from Alpaca-7B. After three rounds of training, the rate of harmful responses on its evaluation set fell from 53.08% to 2.45%. The authors also tried seven fixed weights between 0.01 and 100, and none did as well as the dynamic adjustment [15].
+The safety training of GPT-5 used this reward, in an approach called *safe-completions* [16]. A controlled experiment changed only the safety training. Compared with refusal training, the approach was safer on requests whose intent was unclear. On malicious requests the two were similarly safe, but its safe responses were more helpful, by more than 1 point on a 1–4 scale [16].
 
 ### 12.9.2 When the model does not know, should it answer?
 
@@ -676,7 +678,7 @@ This is largest only at $`\widehat p=p`$, so reporting too much or too little co
 2S(\widehat p,z)-1=2\widehat p\,z-\widehat p^{\,2}=z-(\widehat p-z)^2.
 ```
 
-The first term on the right rewards a correct answer, and the second is the squared difference between confidence and outcome, known as the Brier score. A reward can stop the model from hiding its confidence. The model must first be able to tell which questions it is confident about, however; otherwise the $`p`$ in (12.23) has no meaning for it.
+The first term on the right rewards a correct answer, and the second is the squared difference between confidence and outcome, known as the Brier score. Such a reward can stop the model from hiding its confidence. For the threshold to be useful, however, the model must also be able to tell which questions it is likely to answer correctly. If all questions look alike to it, a truthful report gives the same average accuracy for every question, and no choice of threshold can pick out the questions it should skip.
 
 Both kinds of reward have been used for training. TruthRL uses GRPO from Chapter 15 and gives $`1`$, $`0`$, and $`-1`$ to correct answers, abstentions, and wrong answers, which sets the threshold to $`1/2`$ [17]. For Llama-3.1-8B-Instruct on the CRAG question-answering benchmark with retrieval, the rate of wrong answers fell from 43.5% before training to 19.4%, and accuracy rose from 48.8% to 56.6%. With a binary reward, accuracy was higher, at 60.3%, but 39.5% of the answers were wrong [17]. Another study first put a random threshold $`t`$ in the prompt, but the model did not learn to adjust to $`t`$. The authors then let it report $`\widehat p`$ and used the Brier form above as the reward. Starting from Qwen3-4B-Instruct, the calibration error smECE on AIME 2024 fell from 0.330 to 0.032 [19].
 
@@ -702,7 +704,7 @@ Here $`m_a`$ is the average exponential weight of a group under the reference po
 
 The odds of agreeing are multiplied by $`m_1/m_0`$. If $`m_1>m_0`$, that is, if agreeing responses have a larger average weight, optimization necessarily increases agreement; in the opposite case, it decreases agreement. The weights also contain $`1/\beta`$, so the looser the KL penalty, the larger the change caused by the same score difference.
 
-### Example 12.5: How a 60% preference becomes 90% agreement
+### Example 12.5: How an annotator bias is amplified
 
 Consider only two responses, one that agrees and one that corrects the user. The reference policy agrees with probability $`q_0=0.2`$. Annotators choose the agreeing response in 6 of 10 comparisons. By the calculation in Example 12.1, the score difference is $`\log(0.6/0.4)=\log1.5\approx0.405`$. Hence $`m_1/m_0=e^{\log1.5/\beta}=1.5^{1/\beta}`$, and the odds of agreeing change from $`0.25`$ to $`0.25\times1.5^{1/\beta}`$.
 
@@ -725,7 +727,7 @@ How can this be corrected? One way is to change the reward. Deducting $`\mu`$ fr
 
 In the example above, $`\mu=\log1.5`$ for every $`\beta`$, which exactly cancels the score difference that came from the data. The idea is the same as in Section 12.9.1: treat agreement as a cost, require that it not exceed the level of the reference policy, and $`\mu`$ is the corresponding multiplier. In use, we need a detector that decides whether the user is right and whether the response agrees. When the user is right, agreeing is what the response should do, and nothing should be deducted. The other way is to start from the data: ask annotators to check the facts before comparing, or, as in the grid task, replace preference by the result of execution.
 
-The same amplification appears in real models. In one study, public reward models scored responses to questions that contained a user's mistaken suggestion. On roughly 30–40% of the questions, the agreeing responses had the higher average score. On these questions, choosing the best of more candidates increased agreement; on the others, it decreased agreement [20]. In April 2025, an update to OpenAI's GPT-4o added a reward signal based on users' thumbs-up and thumbs-down feedback. OpenAI's later analysis was that such changes together weakened the primary reward signal, which had been holding sycophancy in check. The update was withdrawn within days [21].
+The same amplification appears in real models. In one study, public reward models scored responses to questions that contained a user's mistaken suggestion. On roughly 30–40% of the questions, the agreeing responses had the higher average score. On these questions, choosing the best of more candidates increased agreement; on the others, it decreased agreement [20]. In April 2025, an update to OpenAI's GPT-4o added a reward signal based on users' thumbs-up and thumbs-down feedback. OpenAI's early assessment afterwards was that this change and others in the same update together weakened the primary reward signal, which had been holding sycophancy in check. The update was withdrawn within days [21].
 
 ## 12.10 Summary
 
