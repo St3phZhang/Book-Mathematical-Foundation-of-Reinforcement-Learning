@@ -6,6 +6,8 @@
 
 DPO in the previous chapter trains directly on comparisons and does not need to score new responses. This chapter returns to policy gradients driven by a reward, building on Chapters 9 and 10 of the original book and Chapter 13 of this supplement. We will use one policy-gradient identity to understand methods that do not train a value model: how to construct a baseline, how leave-one-out estimation differs from subtracting a group mean, and how normalization and clipping change the resulting update.
 
+On a first reading, Sections 15.1–15.6 are enough, without the parts marked optional; Sections 15.5.4 and 15.7 can wait and are not needed for the later chapters.
+
 ## 15.1 Motivating question: Does every token need a value estimate?
 
 Chapter 13 used a value function $`V_\phi(s_t)`$ to estimate the return available from a response prefix. GAE then converted these estimates into an advantage for each token. Training the value function requires memory, computation, and data, and on long responses it is itself hard to learn accurately (Section 13.9). When the task supplies a reward only after an entire response has been generated, a natural question follows: can we update the policy using the completed response and its final reward directly?
@@ -14,13 +16,13 @@ Yes. REINFORCE, introduced in Chapter 9 of the original book, already supplies t
 
 The difficulty now moves elsewhere. If responses to the same prompt receive very different rewards, multiplying by the final reward gives a high-variance update. If all sampled responses receive the same reward, a relative comparison supplies no learning signal. We first use the leave-one-out baseline (RLOO) to address variance without changing the expected gradient, then develop the group-relative update GRPO [1, 2], and return to equal-reward groups in Section 15.6.
 
-Both methods have been used to train large models. DeepSeek-R1, Qwen2.5, and the initial Qwen3 use GRPO [3, 9, 10]. Command A uses CoPG both offline and online on-policy, and the on-policy case is equivalent to RLOO [12].
+Both methods have been used to train large models. DeepSeek-R1, Qwen2.5, and the initial Qwen3 use GRPO [3, 9, 10]. Command A uses CoPG (contrastive policy gradient), which updates from the reward differences between pairs of responses to the same prompt. The data can be offline or sampled online from the current policy, and the latter case is equivalent to RLOO [12].
 
-We begin with a simplified setting. The reward function $`R(x,y)`$ is fixed during sampling and updating, $`\gamma=1`$, and no KL term is included; we restore it explicitly when it is needed. Section 15.4.3 discusses rewards that depend on the other responses in the group. Responses obey the finite generation budget and termination convention of Chapter 11, so the sample space includes both normally terminated responses and explicitly marked truncated outcomes.
+We begin with a simplified setting. The reward function $`R(x,y)`$ is fixed during sampling and updating, $`\gamma=1`$, and no KL term is included; we restore it when it is needed. The optional Section 15.5.4 discusses rewards that depend on the other responses in the group. Responses obey the finite generation budget and termination convention of Chapter 11, so the sample space includes both normally terminated responses and explicitly marked truncated outcomes.
 
 ## 15.2 The policy gradient for a complete response
 
-Given a prompt $`x`$, let the policy generate a response
+Section 11.5 derived the policy gradient for a complete response. Here we collect the formulas that will be used repeatedly. Given a prompt $`x`$, the policy generates a response
 
 ```math
 y=(a_1,\ldots,a_T),\qquad
@@ -29,28 +31,24 @@ y=(a_1,\ldots,a_T),\qquad
 \qquad\text{(15.1)}
 ```
 
-The length $`T`$ counts all actions actually sampled, including EOS when it occurs. Fix $`x`$ for the moment, and consider
+The length $`T`$ counts all actions actually sampled, including EOS when it occurs. Fix $`x`$ for the moment. The objective is
 
 ```math
 J_x(\theta)=\sum_y\pi_\theta(y\mid x)R(x,y).
 \qquad\text{(15.2)}
 ```
 
-Assume that differentiation can be interchanged with summation and that the score is defined on the sampled support. For the finite examples in this chapter, strictly positive softmax probabilities satisfy these conditions. Applying $`\nabla p=p\nabla\log p`$ gives
+Assume that there are finitely many possible responses, each with positive probability, that the policy is differentiable in $`\theta`$, and that the reward does not depend on $`\theta`$. By Theorem 11.1,
 
 ```math
-\begin{aligned}
 \nabla_\theta J_x
-&=\sum_y \pi_\theta(y\mid x)R(x,y)
-      \nabla_\theta\log\pi_\theta(y\mid x)\\
-&=\mathbb E_{y\sim\pi_\theta}
-  \left[R(x,y)\sum_{t=1}^{T}
-  \nabla_\theta\log\pi_\theta(a_t\mid s_t)\right].
-\end{aligned}
+=\mathbb E_{y\sim\pi_\theta}
+\left[R(x,y)\sum_{t=1}^{T}
+\nabla_\theta\log\pi_\theta(a_t\mid s_t)\right].
 \qquad\text{(15.3)}
 ```
 
-Taking the expectation over $`x\sim\mathcal D`$ gives the gradient for the training distribution. Equation (15.3) also explains how discrete generation can be used in gradient-based learning. We sample tokens, evaluate their reward, and differentiate their log probabilities. We do not differentiate through the discrete sampling operation or the verifier.
+These assumptions are what we mean below by the differentiation conditions of Section 15.2, and every example in this chapter satisfies them. Taking the expectation over $`x\sim\mathcal D`$ gives the gradient for the training distribution.
 
 ### 15.2.1 Why can the same reward be used for every token?
 
@@ -66,7 +64,7 @@ All three coefficients are the same, but the actions and conditioning prefixes d
 
 This estimator is valid in expectation. A single successful response, however, does not identify which action was most responsible for success. This is the credit-assignment difficulty associated with terminal rewards.
 
-If rewards are available at intermediate steps, causality allows us to use the return from the current action onward:
+If rewards are also available at intermediate steps, Section 13.2 showed that rewards received before an action contribute nothing to the expected gradient, so we may use only the return from the current action onward:
 
 ```math
 G_t=\sum_{u=t}^{T}r_u,
@@ -75,32 +73,11 @@ g=\sum_tG_t\nabla\log\pi_\theta(a_t\mid s_t).
 \qquad\text{(15.4)}
 ```
 
-Why may past rewards be dropped? Condition on the history before $`a_t`$. Past rewards are already determined, while the conditional expectation of $`\nabla\log\pi_\theta(a_t\mid s_t)`$ is zero. Their contribution to the expected gradient therefore vanishes. With only a terminal task reward, every $`G_t`$ equals $`R`$. With a token-level KL penalty, the remaining accumulated penalty generally differs between positions.
+With only a terminal task reward, every $`G_t`$ equals $`R`$. With a token-level KL penalty, the remaining accumulated penalty generally differs between positions.
 
-### 15.2.2 A gradient that can be calculated exactly
+### 15.2.2 How far is a single sample from the exact gradient?
 
-Return to the three navigation responses used throughout the supplement:
-
-| Response | Token sequence | Probability | Reward |
-|---|---|---:|---:|
-| $`y_A`$ | **R D STOP** | $`0.50`$ | $`1`$ |
-| $`y_B`$ | **D R STOP** | $`0.25`$ | $`1`$ |
-| $`y_C`$ | **R STOP** | $`0.25`$ | $`0`$ |
-
-For this calculation, represent the three complete responses by a softmax policy with logits $`z_A,z_B,z_C`$:
-
-```math
-p_j=\frac{e^{z_j}}{\sum_ke^{z_k}}.
-```
-
-The expected reward is $`J=0.5+0.25=0.75`$. Since
-
-```math
-\frac{\partial\log p_i}{\partial z_j}
-=\mathbf1\{i=j\}-p_j,
-```
-
-we obtain
+Equation (15.3) is an expectation, and training can only estimate it from samples. How accurate is the estimate? Return to the three navigation responses of Example 11.1. Each has its own logit $`z_j`$, and the softmax gives the probabilities $`p=(0.50,0.25,0.25)`$. Here all responses can be enumerated. The expected reward is $`J=0.75`$, and Example 11.1 has already computed the exact gradient:
 
 ```math
 \frac{\partial J}{\partial z_j}=p_j(R_j-J),
@@ -109,9 +86,17 @@ we obtain
 \qquad\text{(15.5)}
 ```
 
-Both successful responses should receive an increase in their logits, and the unsuccessful response should receive a decrease. This exact vector gives us a reference for examining stochastic estimators.
+If we sample only one response $`y`$, the estimate from (15.3) is $`R(y)(e_y-p)`$, where $`e_y`$ is the one-hot vector for the sampled response and $`e_y-p`$ is the gradient of $`\log p_y`$ with respect to $`z`$. There are three possible outcomes:
 
-A gradient calculated from one random sample need not equal (15.5). Such a discrepancy alone does not establish bias. Bias concerns the expectation over repeated sampling at the same parameter value.
+| Sampled response | Token sequence | Probability | Reward | Gradient from this sample |
+|---|---|---:|---:|---|
+| $`y_A`$ | **R D STOP** | $`0.50`$ | $`1`$ | $`(0.5,-0.25,-0.25)`$ |
+| $`y_B`$ | **D R STOP** | $`0.25`$ | $`1`$ | $`(-0.5,0.75,-0.25)`$ |
+| $`y_C`$ | **R STOP** | $`0.25`$ | $`0`$ | $`(0,0,0)`$ |
+
+The average of the three rows, weighted by probability, is exactly (15.5), so the estimate is unbiased. Yet no single row equals it. When $`y_B`$ is drawn, the equally successful $`y_A`$ is pushed down. When the failed $`y_C`$ is drawn, nothing is learned.
+
+A sample gradient that differs from the exact one is therefore no sign of bias. Bias concerns the average over repeated sampling at the same parameter value. The trouble here is that the outcomes differ so much from one another; in other words, the variance is large. The next section reduces it.
 
 ## 15.3 What does a baseline change?
 
@@ -158,7 +143,7 @@ L_{\mathrm{RF}}=-\frac1N\sum_{i=1}^{N}
 
 where $`\mathrm{sg}`$ denotes the stopped gradient of Chapter 11. Minimizing this loss follows the estimated reward gradient in the ascent direction.
 
-If a baseline leaves the mean unchanged, why introduce it? Consider again the three-response example. Write the single-sample logit gradient as $`g_b=(R-b)(e_y-p)`$, where $`e_y`$ is the one-hot vector for the sampled response. The squared lengths for the three outcomes are
+If a baseline leaves the mean unchanged, why introduce it? Consider again the three-response example. With a baseline, the single-sample logit gradient is $`g_b=(R-b)(e_y-p)`$. The squared lengths of $`e_y-p`$ for the three outcomes are
 
 ```math
 \|e_A-p\|^2=0.5^2+0.25^2+0.25^2=0.375,\qquad
@@ -350,96 +335,7 @@ Repeat:
     Generate fresh data.
 ```
 
-Multiple updates on the same generated batch use old-policy data after the first update. Such reuse requires an explicitly specified surrogate, importance ratio, or other correction. An RLOO baseline can also be combined with PPO clipping, and the combined method then needs its own analysis.
-
-### 15.4.3 When rewards depend on the group
-
-Theorem 15.1 requires a fixed reward function: the score of a response must not depend on which other responses are in its group. Without a reference answer, this condition often fails. Suppose, for example, that a judge model compares the responses in a group in pairs and the reward of a response is its win rate within the group. The same response then scores differently against different opponents. What does RLOO improve in this case?
-
-**A small example.** Take the three responses of Appendix F.3.1, all of which reach the goal: $`y_1`$ gives only the commands, $`y_2`$ adds one sentence of reasoning, and $`y_3`$ explains every step. In pairwise comparison, $`y_1`$ beats $`y_2`$, $`y_2`$ beats $`y_3`$, and $`y_3`$ beats $`y_1`$, each with probability $`2/3`$. The current policy generates them with probabilities $`(1/2,1/4,1/4)`$.
-
-Sample $`K`$ responses independently. Let $`W_{ij}`$ be the result of comparing $`y_i`$ with $`y_j`$: $`1`$ for a win, $`0`$ for a loss, and $`1/2`$ for a tie. Its expectation is $`P(y_i\succ y_j)`$, and identical responses tie. The reward is the win rate within the group:
-
-```math
-R_i=\frac1{K-1}\sum_{j\ne i}W_{ij},
-\qquad W_{ij}+W_{ji}=1.
-\qquad\text{(15.15)}
-```
-
-**What score does a response expect?** Every opponent is drawn independently from the current policy, so
-
-```math
-\mathbb E[R_i\mid y_i=y]
-=\sum_{y'}\pi_\theta(y'\mid x)P(y\succ y')
-=g_{\pi_\theta}(y).
-\qquad\text{(15.16)}
-```
-
-The right side is the $`g_\pi(y)`$ of (F.7) in Appendix F, the win rate of response $`y`$ against policy $`\pi`$. In the example,
-
-```math
-g_{\pi_\theta}(y_1)=\frac12\cdot\frac12+\frac14\cdot\frac23+\frac14\cdot\frac13=\frac12,\qquad
-g_{\pi_\theta}(y_2)=\frac{11}{24},\qquad
-g_{\pi_\theta}(y_3)=\frac{13}{24}.
-```
-
-Since $`y_1`$ appears most often, $`y_3`$, which beats it, has an advantage. The score of a response thus depends on what the current policy tends to generate.
-
-**In which direction does the update move?** The proof of Theorem 15.1 no longer works. When $`y_i`$ wins, its opponent loses, so the rewards $`R_j`$ in the baseline are not independent of $`y_i`$. Fortunately, every comparison hands out exactly $`1`$ point in total. A group contains $`K(K-1)/2`$ comparisons, and dividing by $`K-1`$ shows that its rewards always sum to $`K/2`$. The group mean is therefore always $`1/2`$, and
-
-```math
-R_i-b_{-i}=R_i-\frac{K/2-R_i}{K-1}
-=\frac{K}{K-1}\left(R_i-\frac12\right).
-```
-
-Substituting this into (15.11) and taking the conditional expectation with (15.16) gives
-
-```math
-\begin{aligned}
-\mathbb E[\widehat g_{\mathrm{LOO}}\mid x]
-&=\frac{K}{K-1}\,\mathbb E_{y\sim\pi_\theta}
-\left[\left(g_{\pi_\theta}(y)-\frac12\right)\nabla_\theta\log\pi_\theta(y\mid x)\right]\\
-&=\frac{K}{K-1}\,\nabla_\theta P(\pi_\theta\succ\bar\pi)\Big|_{\bar\pi=\pi_\theta}.
-\end{aligned}
-\qquad\text{(15.17)}
-```
-
-The second line is obtained as follows. Fix the opponent as some policy $`\bar\pi`$. In the win rate $`P(\pi_\theta\succ\bar\pi)=\sum_y\pi_\theta(y\mid x)g_{\bar\pi}(y)`$, only $`\pi_\theta`$ depends on the parameter. Differentiate, and then set $`\bar\pi=\pi_\theta`$. The constant $`1/2`$ times the score has zero expectation. RLOO therefore raises the win rate against a frozen opponent, and that opponent is the policy that generated the samples. If we subtract only the group mean, the leading factor becomes $`1`$ and the direction is the same. GRPO in the next section also starts by subtracting the group mean, so the conclusion carries over. It then divides by the random group standard deviation, which affects the expected direction further, as Section 15.5.1 explains.
-
-The opponent must be frozen, or there is nothing to learn: $`P(\pi_\theta\succ\pi_\theta)`$ always equals $`1/2`$, and its gradient is zero. For the same reason the mean reward of every group is always $`1/2`$, so the training curve shows no progress.
-
-**Is this the gradient of some fixed reward?** Treat the three responses as the three choices of a softmax policy. For a fixed reward $`R`$, (15.5) gives the gradient $`p_j(R_j-J)`$ for logit $`z_j`$. Here $`g_{\pi_\theta}(y_j)`$ takes the place of $`R_j`$, and $`1/2`$ that of $`J`$. We compute it for several policies, omitting the common factor $`K/(K-1)`$:
-
-| Current policy | $`g(y_1)`$ | $`g(y_2)`$ | $`g(y_3)`$ | Gradient with respect to the logits |
-|---|---:|---:|---:|---|
-| $`(1/2,1/4,1/4)`$ | $`1/2`$ | $`11/24`$ | $`13/24`$ | $`(0,-1/96,1/96)`$ |
-| $`(1/4,1/4,1/2)`$ | $`11/24`$ | $`13/24`$ | $`1/2`$ | $`(-1/96,1/96,0)`$ |
-| $`(1/4,1/2,1/4)`$ | $`13/24`$ | $`1/2`$ | $`11/24`$ | $`(1/96,0,-1/96)`$ |
-| $`(1/3,1/3,1/3)`$ | $`1/2`$ | $`1/2`$ | $`1/2`$ | $`(0,0,0)`$ |
-
-A fixed reward ranks the three responses in one way only. In the first three rows, however, the highest score belongs to $`y_3`$, $`y_2`$, and $`y_1`$ in turn, so no fixed reward can produce this table. In the last row the gradient is zero. This uniform distribution is the equilibrium found in Appendix F.3.2, which no opponent can exploit.
-
-The update stops at the equilibrium, but it need not get there. Start from $`(1/2,1/4,1/4)`$ and follow the exact gradient of the table with learning rate $`1`$. The most likely response is first $`y_1`$, then $`y_3`$, then $`y_2`$, and then $`y_1`$ again. One round takes about two hundred steps at first; later rounds are wider and slower, and within eight thousand steps one response has a probability above $`0.9`$. A KL penalty, as in Appendix F.3.3, can make the policy settle, and Exercise 15.7 computes where. Without a cycle, matters are much simpler. If some response beats every other response with probability above $`1/2`$, its $`g_{\pi_\theta}`$ exceeds $`1/2`$ as long as the policy still generates other responses, and its coefficient in (15.17) is always positive.
-
-**What about voting?** The calculation extends to any group reward that treats the peers of a response symmetrically. Let $`r_{\mathrm{self}}(y)=\mathbb E[R_i\mid y_i=y]`$ be the score a response expects for itself, and let $`r_{\mathrm{peer}}(y)=\sum_{j\ne i}\mathbb E[R_j\mid y_i=y]`$ be the total score its $`K-1`$ peers expect. The baseline is the average score of the peers, so
-
-```math
-\mathbb E[\widehat g_{\mathrm{LOO}}\mid x]
-=\mathbb E_{y\sim\pi_\theta}\left[
-\left(r_{\mathrm{self}}(y)-\frac{1}{K-1}r_{\mathrm{peer}}(y)\right)
-\nabla_\theta\log\pi_\theta(y\mid x)\right].
-\qquad\text{(15.18)}
-```
-
-For pairwise comparison, $`r_{\mathrm{peer}}=K/2-r_{\mathrm{self}}`$, and we recover (15.17). Voting works the other way: peers add to one another's scores. Let $`R_i`$ be the fraction of peers whose answer agrees with that of $`y_i`$, and let $`q(y)`$ be the probability that the current policy gives the answer of $`y`$. Then $`r_{\mathrm{self}}=q`$, and $`r_{\mathrm{peer}}`$ equals $`q`$ plus a constant, so the parentheses in (15.18) reduce to $`\frac{K-2}{K-1}q(y)`$ plus a constant. The update still moves toward agreement with the frozen current policy, and the more common an answer is, the larger its coefficient. With $`K=2`$ the two responses always receive the same score, and the signal vanishes. Voting that rewards only the majority answer gives different numbers, but its scores depend on the current policy in the same way; Appendix G.1 works them out.
-
-If the intention is to raise the total score of the group, for example by rewarding answers that differ from one another, the minus sign does harm. The gradient of the total counts the effect on the peers with weight $`+1`$, whereas (15.18) counts it with weight $`-1/(K-1)`$. When the fraction of identical answers is penalized, the correct coefficient is $`-2q`$, but RLOO supplies only $`-\frac{K-2}{K-1}q`$. This is one third of what it should be for $`K=4`$ and zero for $`K=2`$.
-
-Equation (15.18) is due to Gao et al. [14]. They also point out that win rates within a group have a constant sum, whose gradient is zero, and yet the group-relative update magnifies this term by $`K/(K-1)`$, the factor in (15.17). They prove as well that the part of a reward that one response gains and another loses introduces a rotation, so the update is in general not the gradient of any objective; the cycle above is an example.
-
-They tested this conclusion in an experiment in which Qwen3.5-9B learns to imitate how respondents in different countries answer survey questions. The reward for choosing an option is twice the fraction of people who chose it, minus the fraction of the other responses in the group that agree with it. With only two samples per question, the calculation above says that the penalty has no effect at all, and what remains of the reward simply favors the most popular option. This is what happened. After 200 steps of GRPO with mean-centering only, the answers had concentrated on the majority opinion, and the squared error to the human distribution had risen from 0.20 to 0.49. Counting the effect on the peers with weight $`+1`$ reduced the error to 0.08.
-
-Kimi K3 also uses wins and losses in pairwise comparisons within a group as the reward for general tasks that are hard to verify [15].
+If the same batch is used for several updates, the data come from an old policy from the second update onward. Theorem 15.1 then no longer applies, and a probability ratio or clipping is needed. GRPO in the next section works in this way.
 
 ## 15.5 GRPO: Group-relative coefficients and a clipped objective
 
@@ -450,10 +346,10 @@ Algorithm 15.1 generates fresh data after every update. GRPO keeps the within-gr
 \sigma_R=\sqrt{\frac1K\sum_i(R_i-\bar R)^2},
 \qquad
 \widehat A_i=\frac{R_i-\bar R}{\sigma_R+\varepsilon_{\mathrm{num}}}.
-\qquad\text{(15.19)}
+\qquad\text{(15.15)}
 ```
 
-Some implementations use $`K-1`$ in the variance denominator and obtain different coefficients, so the convention must be stated.
+Some implementations use $`K-1`$ in the variance denominator, which makes the coefficients slightly smaller.
 
 With only a terminal reward, the same $`\widehat A_i`$ is assigned to every generated token in response $`i`$. This is the setting considered here. DeepSeekMath also describes a process-reward variant, in which coefficients can differ within a response.
 
@@ -466,7 +362,7 @@ Freeze the sampling snapshot $`\pi_{\mathrm{old}}`$ and define
 \quad
 \ell_\epsilon(\rho,A)=
 \min\{\rho A,\mathrm{clip}(\rho,1-\epsilon,1+\epsilon)A\}.
-\qquad\text{(15.20)}
+\qquad\text{(15.16)}
 ```
 
 The original GRPO surrogate can be written
@@ -478,7 +374,7 @@ J_{\mathrm{GRPO}}
 \frac1K\sum_i\frac1{T_i}\sum_{t=1}^{T_i}
 \left\{\ell_\epsilon(\rho_{i,t},\mathrm{sg}(\widehat A_i))
 -\beta\widehat k_{i,t}\right\}\right].
-\qquad\text{(15.21)}
+\qquad\text{(15.17)}
 ```
 
 Here $`\widehat k_{i,t}`$ is a sample estimate of the KL penalty, given in Section 15.5.2, and $`\beta\ge0`$ is the strength of the penalty. Two policies are easily confused at this point. $`\pi_{\mathrm{old}}`$ is the snapshot that generated the samples, and it is refreshed with every new batch of data. $`\pi_{\mathrm{ref}}`$ is the policy that the KL penalty refers to, for example the model before RL; it stays fixed or is refreshed only after a long time.
@@ -504,7 +400,7 @@ Dividing the two deviations by the standard deviation gives
 \widehat A_{\mathrm{success}}=\sqrt{\frac{1-\hat p}{\hat p}},
 \quad
 \widehat A_{\mathrm{failure}}=-\sqrt{\frac{\hat p}{1-\hat p}}.
-\qquad\text{(15.22)}
+\qquad\text{(15.18)}
 ```
 
 The fewer successes a group contains, the larger the positive coefficient of each success. This may be useful for learning from difficult prompts, but it changes the weighting of prompts and samples. Whether the variance is lower, or the result closer to the original expected-reward gradient, must be checked separately.
@@ -532,42 +428,54 @@ Thus
 
 The second vector follows from $`J=5/4`$ and $`\partial J/\partial z_j=p_j(R_j-J)`$. The vectors are not parallel, so no common learning-rate adjustment can make them equal. The reason is that for $`K=2`$, standardization removes the distinction between reward gaps of one and two. This is a finite-group effect: the divisor is itself random, and Theorem 15.1 no longer applies.
 
-### 15.5.2 The sampled KL term and its conditions
+### 15.5.2 The sampled KL term: Its value and its gradient
 
-Equation (15.21) also contains a KL penalty. DeepSeekMath estimates it with the following nonnegative sample expression:
+Equation (15.17) also contains a KL penalty. At a fixed prefix $`s`$, write $`p_\theta=\pi_\theta(\cdot\mid s)`$ for the current policy, $`q=\pi_{\mathrm{ref}}(\cdot\mid s)`$ for the reference policy, and $`\mu`$ for the frozen old policy that generated the samples. We want to penalize $`D_{\mathrm{KL}}(p_\theta\Vert q)`$ but have only the sampled tokens, so the KL is estimated by a sample expression $`\widehat k`$. The following three uses of it are easily confused. All three estimate the value of the KL correctly, but the last two are also differentiated, and their gradients differ.
+
+| Use | Samples from | Expected value | Expected gradient after differentiation | Derivative in the example |
+|---|---|---|---|---:|
+| Compute $`\widehat k`$ only | $`p_\theta`$ | $`D_{\mathrm{KL}}(p_\theta\Vert q)`$ | Not differentiated | — |
+| Differentiate $`\widehat k`$ directly | $`p_\theta`$ | $`D_{\mathrm{KL}}(p_\theta\Vert q)`$ | $`\nabla_\theta D_{\mathrm{KL}}(q\Vert p_\theta)`$, with the two distributions swapped | $`0.3`$ |
+| Multiply by the ratio $`p_\theta/\mu`$, then differentiate | $`\mu`$ | $`D_{\mathrm{KL}}(p_\theta\Vert q)`$ | $`\nabla_\theta D_{\mathrm{KL}}(p_\theta\Vert q)`$, as desired | $`0.2218`$ |
+
+The example in the table has two actions, with $`p_\theta=(0.8,0.2)`$ and $`q=(0.5,0.5)`$. We set $`p_\theta(1)=\sigma(z)`$ and differentiate with respect to $`z`$. The value of the KL is about $`0.1927`$ under all three uses, so the KL value in a training log cannot reveal the difference between the gradients. We now explain the three rows in turn.
+
+**First row: Estimating the value.** DeepSeekMath uses the expression
 
 ```math
 \widehat k_{i,t}=u_{i,t}-\log u_{i,t}-1,
 \qquad
 u_{i,t}=\frac{\pi_{\mathrm{ref}}(a_{i,t}\mid s_{i,t})}
               {\pi_\theta(a_{i,t}\mid s_{i,t})}.
-\qquad\text{(15.23)}
+\qquad\text{(15.19)}
 ```
 
-The inequality $`u-1\ge\log u`$ establishes nonnegativity. At a fixed state, suppose that the current and reference policies have the same finite support and are strictly positive there. If $`a\sim\pi_\theta(\cdot\mid s)`$, then
+By the inequality $`u-1\ge\log u`$, it is never negative. Suppose that $`p_\theta`$ and $`q`$ have the same finite support and are strictly positive there. If $`a\sim p_\theta`$, then
 
 ```math
-\mathbb E_{a\sim\pi_\theta}[u-\log u-1]
-=D_{\mathrm{KL}}(\pi_\theta(\cdot\mid s)\|\pi_{\mathrm{ref}}(\cdot\mid s)).
-\qquad\text{(15.24)}
+\mathbb E_{a\sim p_\theta}[u-\log u-1]
+=D_{\mathrm{KL}}(p_\theta\|q).
+\qquad\text{(15.20)}
 ```
 
-Indeed, $`\mathbb E_{\pi_\theta}u=\sum_a\pi_{\mathrm{ref}}(a\mid s)=1`$. The common-support condition matters: if the reference puts probability outside the current policy's support, this equality for $`\mathbb E u`$ fails.
+Indeed, $`\mathbb E_{p_\theta}u=\sum_aq(a)=1`$. The common support is needed here: if the reference puts probability outside the support of the current policy, this sum is less than 1.
 
-Two points matter in actual training. First, GRPO generally reuses samples from $`\pi_{\mathrm{old}}`$, and once the policy changes, the sampling condition in (15.24) no longer holds exactly. Second, an unbiased estimate of the KL value and an unbiased estimate of the KL gradient are separate questions: differentiating a frozen sample leaves out the derivative of the sampling distribution.
+**Second row: Differentiating directly.** Automatic differentiation treats the sampled token as fixed data and differentiates only the $`p_\theta`$ inside $`\widehat k`$. When the parameter changes, however, the probability of drawing each token changes too, and this part is left out. The result is the gradient of the KL with its two distributions swapped. In the example it equals $`p_\theta(1)-q(1)=0.8-0.5=0.3`$.
+
+This is how the KL term is treated when (15.17) is differentiated as it stands. After a few updates there is a further error: the samples come from the old policy $`\mu`$ and no longer from $`p_\theta`$, so (15.20) is no longer exact, and even the value of the KL is only approximate.
 
 ---
 
-**Optional: Why does direct differentiation give a different KL gradient?**
+**Optional: Derivation of the second row**
 
-At a fixed state, write $`p_\theta(a)=\pi_\theta(a\mid s)`$ and $`q(a)=\pi_{\mathrm{ref}}(a\mid s)`$, with common finite, strictly positive support. For an already sampled action,
+For an already sampled action,
 
 ```math
 \nabla_\theta(u-\log u-1)
 =(1-u)\nabla_\theta\log p_\theta(a).
 ```
 
-Even if that action was sampled from the current $`p_\theta`$, the expectation of this direct derivative is
+Even if that action came from the current $`p_\theta`$, the expectation of this direct derivative is
 
 ```math
 \begin{aligned}
@@ -579,7 +487,7 @@ Even if that action was sampled from the current $`p_\theta`$, the expectation o
 \end{aligned}
 ```
 
-This is the gradient of the KL with its two distributions swapped, which generally differs from $`\nabla_\theta D_{\mathrm{KL}}(p_\theta\Vert q)`$. The total derivative of the expectation in (15.24) also includes a score term:
+This generally differs from $`\nabla_\theta D_{\mathrm{KL}}(p_\theta\Vert q)`$. The total derivative of the expectation in (15.20) also includes a score term, which is the part that was left out:
 
 ```math
 \nabla_\theta\mathbb E_{p_\theta}[\widehat k]
@@ -588,11 +496,9 @@ This is the gradient of the KL with its two distributions swapped, which general
 \widehat k\nabla_\theta\log p_\theta\right].
 ```
 
-The sample KL therefore estimates the value of $`D_{\mathrm{KL}}(p_\theta\Vert q)`$, while direct backpropagation follows a different gradient. With old-policy samples, even the correspondence with $`D_{\mathrm{KL}}(q\Vert p_\theta)`$ must be rederived from the actual sampling distribution.
-
 ---
 
-How can the gradient be made to match as well? If the probabilities of both policies are available over the whole vocabulary, we can sum over all actions instead of sampling, and both the value and the gradient are exact. If only the probabilities of the sampled tokens are available, the sample expression has to be corrected. DeepSeek-V3.2 multiplies the sampled KL expression by the current-to-behavior token ratio before differentiating it [11]. The ratio must participate in this differentiation. To see why, keep the prefix $`s`$ fixed and write $`p_\theta=\pi_\theta(\cdot\mid s)`$ and $`q=\pi_{\mathrm{ref}}(\cdot\mid s)`$. Let $`\mu`$ be the frozen behavior distribution, with the same strictly positive finite support as both. Define $`w=p_\theta/\mu`$. Then
+**Third row: Multiplying by the ratio before differentiating.** During training the tokens come from the old policy $`\mu`$, so a ratio $`w=p_\theta/\mu`$ is needed anyway to correct the sampling distribution. DeepSeek-V3.2 multiplies $`\widehat k`$ by $`w`$ and then differentiates the product [11]. If $`\mu`$ has the same support as $`p_\theta`$ and $`q`$, then
 
 ```math
 \begin{aligned}
@@ -604,11 +510,13 @@ How can the gradient be made to match as well? If the probabilities of both poli
 \end{aligned}
 ```
 
-The second line follows by writing $`w\widehat k=[q+p_\theta\log(p_\theta/q)-p_\theta]/\mu`$ before differentiating. Averaging that derivative under the frozen $`\mu`$ gives the gradient of the KL in the first line. Replacing $`w`$ by $`\mathrm{sg}(w)`$ preserves the forward value but changes the gradient: what remains is the direct derivative analyzed in the optional passage, reweighted to $`p_\theta`$.
+The second line follows by writing $`w\widehat k=[q+p_\theta\log(p_\theta/q)-p_\theta]/\mu`$ before differentiating. Averaging it under the frozen $`\mu`$ gives the gradient of $`D_{\mathrm{KL}}(p_\theta\Vert q)`$. In the example this equals $`0.8(0.2)\log4\approx0.2218`$, whatever $`\mu`$ is.
 
-For example, take $`p_\theta=(0.8,0.2)`$, $`q=(0.5,0.5)`$, and $`\mu=(0.6,0.4)`$, and parameterize $`p_\theta(1)=\sigma(z)`$. The correct KL derivative is $`0.8(0.2)\log4\approx0.2218`$; stopping the ratio gradient instead gives $`0.8-0.5=0.3`$. Looking only at the KL value would not reveal the difference.
+The ratio must take part in the differentiation. If $`w`$ is replaced by $`\mathrm{sg}(w)`$, the forward value is unchanged, but the gradient falls back to the second row of the table and becomes $`0.3`$ again.
 
-This correction concerns only the conditional action distribution at a fixed prefix. The prefixes themselves also come from the old policy, and their distribution needs a separate correction, which Chapter 20 develops.
+There is a simpler way if the probabilities of both policies are available over the whole vocabulary: sum over all actions instead of sampling, and both the value and the gradient are exact.
+
+All of this holds at a fixed prefix $`s`$. The prefixes themselves also come from the old policy, and their distribution needs a separate correction, which Chapter 20 develops.
 
 ### Algorithm 15.2: A basic terminal-reward GRPO loop
 
@@ -628,19 +536,19 @@ Repeat:
         Calculate the clipped term
         li,t = min(ρi,t × Ai, clip(ρi,t, 1-ε, 1+ε) × Ai),
         retaining the sign of Ai.
-        Calculate the KL term ki,t with the chosen estimator.
+        Calculate the KL term ki,t with an estimator of Section 15.5.2.
         J = mean over prompts
             [(1/K) × sum_i (1/Ti) × sum_t (li,t - β × ki,t)].
-        θ ← θ + learning_rate × ∇θ J, one ascent step on (15.21).
+        θ ← θ + learning_rate × ∇θ J, one ascent step on (15.17).
 
-    Discard the old data or handle it using an explicit off-policy scheme.
+    Discard the old data. Keeping them requires the off-policy methods of Chapter 20.
 ```
 
 Prompt tokens and padding are not generated actions. An actually generated STOP/EOS token is an action and contributes to $`T_i`$. A response cut off by the generation budget contains no sampled EOS to add. The reward assigned to that truncated response is part of the objective.
 
 ### 15.5.3 How should several rewards be normalized?
 
-So far each response has had a single reward. Training often asks for several things at once, for example a correct answer that is also well formatted. The simplest approach is to add the rewards and standardize the sum by (15.19). What does this lose?
+So far each response has had a single reward. Training often asks for several things at once, for example a correct answer that is also well formatted. The simplest approach is to add the rewards and standardize the sum by (15.15). What does this lose?
 
 Consider a group of four responses with two rewards, each equal to $`0`$ or $`1`$. If the rewards are added first, the four totals are $`(2,1,1,1)`$, with mean $`1.25`$ and standard deviation about $`0.433`$. If they are normalized separately, correctness has mean $`0.75`$ and standard deviation about $`0.433`$, while format has mean and standard deviation $`0.5`$. Ignoring the numerical stabilizer, we obtain the following results.
 
@@ -660,7 +568,7 @@ In general, suppose that there are $`M`$ rewards. Let $`\bar R^{(m)}`$ and $`\si
 ```math
 \widehat A_i=\sum_{m=1}^{M}w_m\,
 \frac{R_i^{(m)}-\bar R^{(m)}}{\sigma_m+\varepsilon_{\mathrm{num}}}.
-\qquad\text{(15.25)}
+\qquad\text{(15.21)}
 ```
 
 Which step makes the difference? Centering is linear:
@@ -670,13 +578,114 @@ Which step makes the difference? Centering is linear:
 =R_i-\bar R,\qquad R_i=\sum_{m=1}^{M}R_i^{(m)}.
 ```
 
-If we only subtract means, it therefore does not matter whether the rewards are added before or after. The two methods differ only in the denominator: the first uses one standard deviation, that of the total, while the second uses a separate one for each reward. This amounts to multiplying reward $`m`$ by the group-dependent weight $`w_m/\sigma_m`$. The benefit is that a reward with a large range does not drown out one with a small range. The price is that the original weighted sum is no longer what we optimize. For rewards equal to $`0`$ or $`1`$, (15.22) applies to each reward separately: the rarer a success is within the group, the larger its coefficient.
+If we only subtract means, it therefore does not matter whether the rewards are added before or after. The two methods differ only in the denominator: the first uses one standard deviation, that of the total, while the second uses a separate one for each reward. This amounts to multiplying reward $`m`$ by the group-dependent weight $`w_m/\sigma_m`$. The benefit is that a reward with a large range does not drown out one with a small range. The price is that the original weighted sum is no longer what we optimize. For rewards equal to $`0`$ or $`1`$, (15.18) applies to each reward separately: the rarer a success is within the group, the larger its coefficient.
 
-This method comes from GDPO [13]. After (15.25), it standardizes the advantages once more over the whole batch, so that the size of the coefficients does not grow with the number of rewards.
+This method comes from GDPO [13]. After (15.21), it standardizes the advantages once more over the whole batch, so that the size of the coefficients does not grow with the number of rewards.
 
 Nor can weights always express priorities: a reward that is easy to satisfy may still be learned first even when its weight is small. The authors suggest granting a secondary reward only when the primary one is met; for example, a wrong answer earns nothing for being short enough [13].
 
-The authors compared GRPO and GDPO using one reward for correctness and one for staying within 4,000 tokens [13, Table 3]. On AIME, the accuracy of DeepSeek-R1-1.5B after training with the two methods was 23.1% and 29.4%, respectively, and that of Qwen3-4B-Instruct was 54.6% and 56.9%. GDPO also left fewer overlength responses. Before training, the two models scored 29.8% and 63.7%, but most of their responses exceeded 4,000 tokens. On AIME, then, GDPO lost less accuracy than GRPO while shortening the responses, but it did not exceed the level before training.
+The authors compared GRPO and GDPO using one reward for correctness and one for staying within 4,000 tokens [13, Table 3]. On AIME, a set of competition mathematics problems, the accuracy of DeepSeek-R1-1.5B, with about 1.5 billion parameters, after training with the two methods was 23.1% and 29.4%, respectively, and that of Qwen3-4B-Instruct, with about 4 billion, was 54.6% and 56.9%. GDPO also left fewer overlength responses. Before training, the two models scored 29.8% and 63.7%, but most of their responses exceeded 4,000 tokens. On AIME, then, GDPO lost less accuracy than GRPO while shortening the responses, but it did not exceed the level before training.
+
+### 15.5.4 Optional: When rewards depend on the group
+
+Theorem 15.1 requires a fixed reward function: the score of a response must not depend on which other responses are in its group. Without a reference answer, this condition often fails. Suppose, for example, that a judge model compares the responses in a group in pairs and the reward of a response is its win rate within the group. The same response then scores differently against different opponents. What does an update based on comparison within the group improve in this case? To see this clearly, we first use RLOO from Algorithm 15.1, without dividing by a standard deviation.
+
+**A small example.** Three annotators compare three responses that all reach the goal. Response $`y_1`$ gives only the commands **R D STOP**, $`y_2`$ adds one sentence of reasoning, and $`y_3`$ explains every action. Their tastes differ:
+
+| Annotator | Taste | Ranking |
+|---|---|---|
+| First | The shorter the better | $`y_1\succ y_2\succ y_3`$ |
+| Second | Wants a reason, but finds the full explanation too long | $`y_2\succ y_3\succ y_1`$ |
+| Third | Wants either the full explanation or the commands alone | $`y_3\succ y_1\succ y_2`$ |
+
+One of them is chosen at random to judge each comparison. The first and the third prefer $`y_1`$ to $`y_2`$, so $`P(y_1\succ y_2)=2/3`$. Counting in the same way gives $`P(y_2\succ y_3)=P(y_3\succ y_1)=2/3`$. Each ranking is consistent, yet together they form a cycle, and no response can be called the best. Let the current policy generate the three with probabilities $`(1/2,1/4,1/4)`$.
+
+Sample $`K`$ responses independently. Let $`W_{ij}`$ be the result of comparing $`y_i`$ with $`y_j`$: $`1`$ for a win, $`0`$ for a loss, and $`1/2`$ for a tie. Its expectation is $`P(y_i\succ y_j)`$, and identical responses tie. The reward is the win rate within the group:
+
+```math
+R_i=\frac1{K-1}\sum_{j\ne i}W_{ij},
+\qquad W_{ij}+W_{ji}=1.
+\qquad\text{(15.22)}
+```
+
+**What score does a response expect?** Every opponent is drawn independently from the current policy, so
+
+```math
+\mathbb E[R_i\mid y_i=y]
+=\sum_{y'}\pi_\theta(y'\mid x)P(y\succ y')
+=g_{\pi_\theta}(y).
+\qquad\text{(15.23)}
+```
+
+Here $`g_\pi(y)`$ is the probability that response $`y`$ wins when it is compared with a random response from policy $`\pi`$. In the example, $`y_1`$ ties with itself and beats $`y_2`$ and $`y_3`$ with probabilities $`2/3`$ and $`1/3`$, so
+
+```math
+g_{\pi_\theta}(y_1)=\frac12\cdot\frac12+\frac14\cdot\frac23+\frac14\cdot\frac13=\frac12,\qquad
+g_{\pi_\theta}(y_2)=\frac{11}{24},\qquad
+g_{\pi_\theta}(y_3)=\frac{13}{24}.
+```
+
+Since $`y_1`$ appears most often, $`y_3`$, which beats it, has an advantage. The score of a response thus depends on what the current policy tends to generate.
+
+**In which direction does the update move?** The proof of Theorem 15.1 no longer works. When $`y_i`$ wins, its opponent loses, so the rewards $`R_j`$ in the baseline are not independent of $`y_i`$. Fortunately, every comparison hands out exactly $`1`$ point in total. A group contains $`K(K-1)/2`$ comparisons, and dividing by $`K-1`$ shows that its rewards always sum to $`K/2`$. The group mean is therefore always $`1/2`$, and
+
+```math
+R_i-b_{-i}=R_i-\frac{K/2-R_i}{K-1}
+=\frac{K}{K-1}\left(R_i-\frac12\right).
+```
+
+Substituting this into (15.11) and taking the conditional expectation with (15.23) gives
+
+```math
+\begin{aligned}
+\mathbb E[\widehat g_{\mathrm{LOO}}\mid x]
+&=\frac{K}{K-1}\,\mathbb E_{y\sim\pi_\theta}
+\left[\left(g_{\pi_\theta}(y)-\frac12\right)\nabla_\theta\log\pi_\theta(y\mid x)\right]\\
+&=\frac{K}{K-1}\,\nabla_\theta P(\pi_\theta\succ\bar\pi)\Big|_{\bar\pi=\pi_\theta}.
+\end{aligned}
+\qquad\text{(15.24)}
+```
+
+The second line is obtained as follows. Fix the opponent as some policy $`\bar\pi`$. In the win rate $`P(\pi_\theta\succ\bar\pi)=\sum_y\pi_\theta(y\mid x)g_{\bar\pi}(y)`$, only $`\pi_\theta`$ depends on the parameter. Differentiate, and then set $`\bar\pi=\pi_\theta`$. The constant $`1/2`$ times the score has zero expectation. RLOO therefore raises the win rate against a frozen opponent, and that opponent is the policy that generated the samples. If we subtract only the group mean, the leading factor becomes $`1`$ and the direction is the same. GRPO also divides by the random group standard deviation, which affects the expected direction further, as Section 15.5.1 explained.
+
+The opponent must be frozen, or there is nothing to learn: $`P(\pi_\theta\succ\pi_\theta)`$ always equals $`1/2`$, and its gradient is zero. For the same reason the mean reward of every group is always $`1/2`$, so the training curve shows no progress.
+
+**Is this the gradient of some fixed reward?** Treat the three responses as the three choices of a softmax policy. For a fixed reward $`R`$, (15.5) gives the gradient $`p_j(R_j-J)`$ for logit $`z_j`$. Here $`g_{\pi_\theta}(y_j)`$ takes the place of $`R_j`$, and $`1/2`$ that of $`J`$. We compute it for several policies, omitting the common factor $`K/(K-1)`$:
+
+| Current policy | $`g(y_1)`$ | $`g(y_2)`$ | $`g(y_3)`$ | Gradient with respect to the logits |
+|---|---:|---:|---:|---|
+| $`(1/2,1/4,1/4)`$ | $`1/2`$ | $`11/24`$ | $`13/24`$ | $`(0,-1/96,1/96)`$ |
+| $`(1/4,1/4,1/2)`$ | $`11/24`$ | $`13/24`$ | $`1/2`$ | $`(-1/96,1/96,0)`$ |
+| $`(1/4,1/2,1/4)`$ | $`13/24`$ | $`1/2`$ | $`11/24`$ | $`(1/96,0,-1/96)`$ |
+| $`(1/3,1/3,1/3)`$ | $`1/2`$ | $`1/2`$ | $`1/2`$ | $`(0,0,0)`$ |
+
+A fixed reward ranks the three responses in one way only. In the first three rows, however, the highest score belongs to $`y_3`$, $`y_2`$, and $`y_1`$ in turn, so no fixed reward can produce this table. In the last row the gradient is zero. When each response has probability one third, every response wins against this policy with probability $`1/2`$, so no opponent can gain from it. Such a policy is called an **equilibrium**.
+
+The update stops at the equilibrium, but it need not get there. Start from $`(1/2,1/4,1/4)`$ and follow the exact gradient of the table with learning rate $`1`$. The most likely response is first $`y_1`$, then $`y_3`$, then $`y_2`$, and then $`y_1`$ again. One round takes about two hundred steps at first; later rounds are wider and slower, and within eight thousand steps one response has a probability above $`0.9`$. A KL penalty that pulls the policy toward a fixed reference can make it settle, and Exercise 15.7 computes where.
+
+Without a cycle, matters are much simpler. If some response beats every other response with probability above $`1/2`$, its $`g_{\pi_\theta}`$ exceeds $`1/2`$ as long as the policy still generates other responses, and its coefficient in (15.24) is always positive.
+
+**What about voting?** The calculation extends to any group reward that treats the peers of a response symmetrically. Let $`r_{\mathrm{self}}(y)=\mathbb E[R_i\mid y_i=y]`$ be the score a response expects for itself, and let $`r_{\mathrm{peer}}(y)=\sum_{j\ne i}\mathbb E[R_j\mid y_i=y]`$ be the total score its $`K-1`$ peers expect. The baseline is the average score of the peers, so
+
+```math
+\mathbb E[\widehat g_{\mathrm{LOO}}\mid x]
+=\mathbb E_{y\sim\pi_\theta}\left[
+\left(r_{\mathrm{self}}(y)-\frac{1}{K-1}r_{\mathrm{peer}}(y)\right)
+\nabla_\theta\log\pi_\theta(y\mid x)\right].
+\qquad\text{(15.25)}
+```
+
+For pairwise comparison, $`r_{\mathrm{peer}}=K/2-r_{\mathrm{self}}`$, and we recover (15.24).
+
+Voting works the other way: peers add to one another's scores. Let $`R_i`$ be the fraction of peers whose answer agrees with that of $`y_i`$, and let $`q(y)`$ be the probability that the current policy gives the answer of $`y`$. Then $`r_{\mathrm{self}}=q`$, and $`r_{\mathrm{peer}}`$ equals $`q`$ plus a constant, so the parentheses in (15.25) reduce to $`\frac{K-2}{K-1}q(y)`$ plus a constant. The update still moves toward agreement with the frozen current policy, and the more common an answer is, the larger its coefficient. With $`K=2`$ the two responses always receive the same score, and the signal vanishes. Voting that rewards only the majority answer gives different numbers, but its scores depend on the current policy in the same way; Appendix G.1 works them out.
+
+If the intention is to raise the total score of the group, for example by rewarding answers that differ from one another, the minus sign does harm. The gradient of the total counts the effect on the peers with weight $`+1`$, whereas (15.25) counts it with weight $`-1/(K-1)`$. When the fraction of identical answers is penalized, the correct coefficient is $`-2q`$, but RLOO supplies only $`-\frac{K-2}{K-1}q`$. This is one third of what it should be for $`K=4`$ and zero for $`K=2`$.
+
+Equation (15.25) is due to Gao et al. [14]. They prove that the part of a reward that one response gains and another loses introduces a rotation, so the update is in general not the gradient of any objective; the cycle above is an example.
+
+They also tested the effect of the minus sign in an experiment. Qwen3.5-9B, a model with about 9 billion parameters, learns to imitate how respondents in different countries answer survey questions. The reward for choosing an option is twice the fraction of people who chose it, minus the fraction of the other responses in the group that agree with it. With only two samples per question, the calculation above says that the penalty has no effect at all, and what remains of the reward simply favors the most popular option. This is what happened. After 200 steps of GRPO with mean-centering only, the answers had concentrated on the majority opinion, and the squared error to the human distribution had risen from 0.20 to 0.49. Counting the effect on the peers with weight $`+1`$ reduced the error to 0.08.
+
+Kimi K3 also uses wins and losses in pairwise comparisons within a group as the reward for general tasks that are hard to verify [15]. Appendix F.3 continues the example as a game: how the equilibrium is defined, and how it can be computed once a KL penalty is added.
 
 ## 15.6 Equal-reward groups and exploration
 
@@ -692,7 +701,7 @@ P_{\mathrm{informative}}
 
 For $`p=0.1`$ and $`K=4`$, this probability is $`0.3438`$. Increasing $`K`$ to $`8`$ raises it to approximately $`0.5695`$, while doubling the number of generated responses. If $`p=0`$, no finite group size can produce a success. Improving the initial policy, the curriculum, the sampling distribution, or the feedback may then be necessary; Chapter 18 takes this up.
 
-An all-success group can still contain differences in length or tool cost; the chosen reward has merely mapped them to the same value. A new reward component introduced to separate them should correspond to a stated task requirement.
+An all-success group can still contain differences in length or tool cost; the chosen reward has merely mapped them to the same value. If we want to tell them apart, another reward term can be added, provided that it reflects something the task really needs.
 
 ## 15.7 Batch-level normalization
 
@@ -727,13 +736,13 @@ The paper also gives a baseline variant, which samples several responses per pro
 
 This chapter introduced policy-gradient methods that do not train a value model. They replace the value estimate by comparing several responses to the same prompt. The contents are summarized as follows.
 
-- Sections 15.1 and 15.2 started from REINFORCE in the original book and obtained the policy gradient for a complete response. The log probability of a response is the sum of its token log probabilities, so one terminal reward can update every token, and differentiation need not pass through sampling or the verifier. The difficulty is that the variance can be large, and the reward does not show which step contributed most.
+- Sections 15.1 and 15.2 started from REINFORCE in the original book and the policy gradient of Chapter 11. The log probability of a response is the sum of its token log probabilities, so one terminal reward can update every token, and differentiation need not pass through sampling or the verifier. The estimate is unbiased, but with a single sampled response its variance is large, and the reward does not show which step contributed most.
 - Section 15.3 explained the role of a baseline. By Lemma 15.1, as long as the baseline does not depend on the current sampled response, the expected gradient is unchanged and only the variance changes. The mean reward is not necessarily the best baseline, and a poorly chosen baseline can increase the variance.
 - Section 15.4 introduced RLOO. It uses the average reward of the other responses as the baseline and gives an unbiased estimate under independent on-policy sampling (Theorem 15.1), which is the most important theoretical result in this chapter. Subtracting the mean of the whole group differs only by a factor determined by the group size.
-- Section 15.4.3 discussed rewards that depend on the group. When the reward is the win rate in pairwise comparisons within the group, RLOO moves in the direction that raises the win rate against the frozen current policy. If the policy gives every response some probability, the update vanishes exactly at the equilibrium of a game; when the preferences contain a cycle, no fixed reward corresponds to such an update. The mean reward of every group is always $`1/2`$ and cannot measure progress. Voting within the group also depends on the current policy; it raises the answers that are already common.
 - Section 15.5 introduced GRPO. It replaces the value model by group centering and standardization, and it uses a clipped objective to reuse a batch several times. The group standard deviation is random. After dividing by it, Theorem 15.1 no longer applies, and the direction of the expected update may also change.
 - Section 15.5.2 analyzed the sampled KL in GRPO. A correct estimate of the KL value does not guarantee a correct gradient. To make both match, the probability ratio must also be differentiated.
 - Section 15.5.3 discussed several rewards. Adding them before standardizing can merge different combinations of rewards. Normalizing each one separately and then adding keeps the combinations apart, at the price that the effective weight of each reward varies between groups.
+- Section 15.5.4 was optional reading on rewards that depend on the group. When the reward is the win rate in pairwise comparisons within the group, RLOO moves in the direction that raises the win rate against the frozen current policy. If the policy gives every response some probability, the update vanishes exactly at the equilibrium of a game; when the preferences contain a cycle, no fixed reward corresponds to such an update. The mean reward of every group is always $`1/2`$ and cannot measure progress. Voting within the group also depends on the current policy; it raises the answers that are already common.
 - Section 15.6 discussed groups whose rewards are all equal, for which the group-relative task signal is zero. A larger group raises the probability of drawing an informative group, but if the success probability is zero, no group size can produce a success.
 - Section 15.7 was optional reading on batch-level normalization. It works even with one response per prompt, but all prompts share one baseline, which cannot tell easy prompts from hard ones.
 
@@ -807,22 +816,22 @@ The second term is $`-\beta\mathbb E_{\pi_\theta}[\nabla\log\pi_\theta]=0`$. Thu
 
 ### Exercise 15.6: Two rewards on different scales
 
-Four responses in a group have correctness rewards $`(1,0,1,0)`$ and style scores $`(2,8,4,6)`$ on a scale from $`0`$ to $`10`$, both with weight $`1`$. Compute the coefficients by adding first and then standardizing, and by (15.25), ignoring the numerical stabilizer. What signal does each of the two correct responses receive?
+Four responses in a group have correctness rewards $`(1,0,1,0)`$ and style scores $`(2,8,4,6)`$ on a scale from $`0`$ to $`10`$, both with weight $`1`$. Compute the coefficients by adding first and then standardizing, and by (15.21), ignoring the numerical stabilizer. What signal does each of the two correct responses receive?
 
 **Solution.** The totals are $`(3,8,5,6)`$, with mean $`5.5`$ and standard deviation $`\sqrt{3.25}\approx1.803`$, so the coefficients are about $`(-1.387,1.387,-0.277,0.277)`$. Both correct responses are pushed down, because the style score has a large range and almost determines the total by itself. With separate normalization, correctness gives $`(1,-1,1,-1)`$. The style score has standard deviation $`\sqrt5\approx2.236`$ and gives about $`(-1.342,1.342,-0.447,0.447)`$. The sum is $`(-0.342,0.342,0.553,-0.553)`$. The third response is now encouraged; the first has the lowest style score and is still pushed down slightly. If correctness matters more, increase its weight, or grant no style reward to a wrong answer.
 
 ### Exercise 15.7: Pairwise comparison with a KL penalty
 
-Add a KL penalty to the reward of Section 15.4.3:
+This exercise continues the optional Section 15.5.4. Add a KL penalty to its reward:
 
 ```math
 R_i=\frac1{K-1}\sum_{j\ne i}W_{ij}
 -\beta\log\frac{\pi_\theta(y_i\mid x)}{\pi_{\mathrm{ref}}(y_i\mid x)}.
 ```
 
-Use the RLOO update (15.11), and give each of the three responses its own logit. At which policy is the expected update zero? How does $`\beta`$ change compared with (F.7) in Appendix F?
+Use the RLOO update (15.11), and give each of the three responses its own logit. At which policy is the expected update zero? How does the group size $`K`$ affect the effective strength of the penalty?
 
-**Solution.** The penalty depends only on $`y_i`$ itself. By Theorem 15.1 and Exercise 15.5, it enters the expected update with coefficient equal to itself, while (15.17) multiplies the win-rate part by $`K/(K-1)`$. The coefficient of $`\nabla_\theta\log\pi_\theta(y\mid x)`$ is therefore
+**Solution.** The penalty depends only on $`y_i`$ itself. By Theorem 15.1 and Exercise 15.5, it enters the expected update with coefficient equal to itself, while (15.24) multiplies the win-rate part by $`K/(K-1)`$. The coefficient of $`\nabla_\theta\log\pi_\theta(y\mid x)`$ is therefore
 
 ```math
 \frac{K}{K-1}\left(g_{\pi_\theta}(y)-\frac12\right)
@@ -837,7 +846,9 @@ By (15.5), the expected update is zero if and only if this coefficient is the sa
 \qquad \beta'=\frac{K-1}{K}\beta.
 ```
 
-This is (F.7) with $`\beta`$ replaced by $`\beta'`$. The smaller the group, the more the win-rate part is magnified and the weaker the regularization becomes in relative terms: $`\beta'=\beta/2`$ for $`K=2`$, and $`\beta'=3\beta/4`$ for $`K=4`$. For example, let $`\pi_{\mathrm{ref}}=(0.5,0.25,0.25)`$ and $`K=4`$. To stop at the equilibrium $`(0.367,0.263,0.369)`$ listed for $`\beta=0.05`$ in the table of Appendix F.3.3, the reward should use $`\beta=0.05\times4/3\approx0.067`$.
+The right side also contains $`\pi_\theta`$, so this equation must be solved numerically, and its solution is where the policy settles. The effective strength of the penalty is $`\beta'`$, which is smaller than the $`\beta`$ written in the reward. The smaller the group, the more the win-rate part is magnified and the weaker the penalty becomes in relative terms: $`\beta'=\beta/2`$ for $`K=2`$, and $`\beta'=3\beta/4`$ for $`K=4`$.
+
+For example, let $`\pi_{\mathrm{ref}}=(0.5,0.25,0.25)`$ and $`\beta'=0.05`$. The numerical solution is about $`(0.367,0.263,0.369)`$. To settle there when training with groups of $`K=4`$, the reward should use $`\beta=0.05\times4/3\approx0.067`$. Appendix F.3.3 starts from a game between two policies and arrives at the same equation, (F.7).
 
 ## References
 

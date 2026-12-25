@@ -206,7 +206,7 @@ With $`\eta_t=2/(\beta(t+2))`$ for $`t=0,1,\ldots`$, they prove that $`D_{\mathr
 
 For a language model, the responses cannot be enumerated. Instead, the current policy and the mixture policy each write a response, a pairwise preference model gives the win rate, and the win rate minus $`1/2`$, less the KL penalty, serves as the reward in a policy gradient. Munos et al. compared such methods on the TL;DR summarization task with T5X-L policies, using PaLM 2 Large as the judge. The opponent was a geometric mixture of the current policy and the reference policy. When the exponent of the reference was between 0.125 and 0.375, the results were better than playing directly against oneself and better than always playing against the reference [5].
 
-The paired comparisons within a group in Section 15.4.3 belong to the same game. With the win rate within the group as the reward, RLOO improves the win rate against the frozen current policy. Without a KL penalty, the update is zero at the equilibrium but may circle around it; Exercise 15.7 finds where the updates stop once the penalty is added.
+The paired comparisons within a group in Section 15.5.4 belong to the same game. With the win rate within the group as the reward, RLOO improves the win rate against the frozen current policy. Without a KL penalty, the update is zero at the equilibrium but may circle around it; Exercise 15.7 finds where the updates stop once the penalty is added.
 
 ## F.4 Questions and answers
 

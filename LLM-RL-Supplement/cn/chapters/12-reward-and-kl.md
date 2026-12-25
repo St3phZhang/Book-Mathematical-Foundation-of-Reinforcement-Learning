@@ -6,6 +6,8 @@
 
 第 11 章的奖励由验证器给出，而在许多语言任务里，能收集到的只是两条回答之间的比较。本章说明怎样把这种比较变成可训练的奖励模型，优化这个奖励时为什么需要参考策略，KL 正则化下的最优回答分布是什么，以及怎样把这个结果落实到逐 token 的决策上。第 12.9 至 12.11 节再看一个学来的分数会在哪些地方不够用：要求不止一条，奖励模型会出错，不同的人想法也不同。阅读本章需要熟悉第 11 章的策略表示，以及原书第 2–3 章的价值函数与 Bellman 方程。
 
+初读时可以先读第 12.1 至 12.8 节；第 12.9 至 12.11 节需要时再读，不影响后面各章。
+
 ## 12.1 为什么需要另一个评价标准？
 
 第 11 章将回答概率写为
@@ -32,7 +34,7 @@
 1. 能否利用回答比较，学习一个描述偏好的标量函数 $`r_\psi(x,y)`$？
 2. 学到这个函数以后，策略是否应无限制地提高高分回答的概率？
 
-第一个问题引出奖励建模（第 12.2、12.3 节），第二个问题引出 KL 正则化（第 12.4 至 12.6 节）。第 12.7 节讨论比较改由 AI 给出时会有什么变化，第 12.8 节把奖励建模和正则化奖励合成一个算法。本章的主线到这里为止，读完就可以接着读第 13 章。
+第一个问题引出奖励建模（第 12.2、12.3 节），第二个问题引出 KL 正则化（第 12.4 至 12.6 节）。第 12.7 节讨论比较改由 AI 给出时会有什么变化，第 12.8 节把奖励建模和正则化奖励合成一个算法。本章的主线到这里为止。
 
 第 12.9 至 12.11 节是主线的延伸。前面一直用一个学来的分数代表我们想要的东西，这三节依次检查它会在哪里出问题：要求不止一条，或者奖励漏写了一条；奖励模型自己打错了分；不同的人想要的不一样。主要的工具仍是第 12.4 节的最优策略公式：换一个奖励代进去，看概率怎样变化。
 
@@ -429,17 +431,17 @@ V^*(R)=\log\left(\tfrac23e^2+\tfrac13e^0\right)\approx1.660011.
 
 RLHF 中的 H 表示人类反馈。如果比较改由另一个模型给出，仍可用损失式 (12.3) 训练奖励模型，用目标式 (12.5) 训练策略。这是基于 AI 反馈的强化学习（RLAIF）的一种形式。公式不变，需要重新考虑的是反馈怎样得到、在哪些地方可信。
 
-### 12.7.1 已公开的训练应用
+### 12.7.1 一个公开的例子
 
-AI 反馈可以用在训练流程的不同位置。Constitutional AI 用了两次：先让模型依据一组原则修订回答，用修订后的回答做监督学习；再用 AI 给出的比较训练偏好模型，供 RL 使用 [4]。Anthropic 记录了该方法在 Claude 中的应用 [12]。在原始方案里，AI 替代的只是无害性标签，有用性比较仍来自人类，宪法原则也由人选定。有用与无害冲突时怎样取舍，第 12.9 节再展开。
+AI 可以替人做哪一部分？Constitutional AI 是一个公开的例子 [4]。先由人选定一组原则，也就是所谓的“宪法”，然后在两处用 AI 反馈。第一处用来造数据：让模型依据原则修订自己的回答，再用修订后的回答做监督学习。第二处用来给奖励：由 AI 比较两条回答哪条更无害，用这些比较训练奖励模型，供 RL 使用。有用性的比较仍来自人类。Anthropic 把这一方法用在了 Claude 上 [12]。有用与无害冲突时怎样取舍，第 12.9 节再展开。
 
-OpenAI 的 deliberative alignment 同样分成监督学习和 RL 两步，围绕的是同一份规范：先用合成样例做 SFT，教模型依据规范推理；再用了解规范的奖励模型指导 o 系列的 RL [11]。规范既影响数据又影响奖励，但两步的学习规则不同：SFT 提高给定推理与回答样例的似然，RL 则评价策略自己采样的结果。
+AI 反馈用在这两处，学习规则并不相同。造数据时，训练提高的是给定样例的似然；给奖励时，评价的是策略自己采样的结果。OpenAI 的 deliberative alignment 也是这样分成两步，两步围绕同一份规范：先用合成样例做 SFT，教模型依据规范推理；再由了解规范的奖励模型打分，对 o 系列做 RL [11]。
 
-Gemini 2.5 把几种反馈合在一起使用：除了由人类偏好训练的奖励模型，还有一个通过提示、按评分准则打分的 Critic，以及可验证奖励和生成式模型奖励 [10]。这里的 *Critic* 评价的是写完的回答，不要与第 12.3 节的价值模型混淆。这类生成式评估器可以直接给出判定，也可以提供比较数据，用来训练奖励模型或做 DPO [5]。
+AI 反馈也不限于比较。生成式的评判模型可以直接给出判定 [5]，Gemini 2.5 就把这类打分与人类偏好的奖励一起使用 [10]。它写出来的是文字，要用于训练，还得先变成分数。
 
 ### 12.7.2 从生成的判断到奖励
 
-生成式评估器输出的是文字，怎样变成训练用的奖励？我们给网格任务换一个新的教学目标：既要到达目标，又要清楚地解释路线。设 $`e`$ 是网格模拟器产生的执行记录，$`u`$ 是解释部分的评分准则。评估器读入 $`(x,y,e,u)`$，先写一段评述 $`c`$，再给出二元判定 $`v`$。由此定义一个有界的分数：
+评判模型写出的文字，怎样变成训练用的奖励？我们给网格任务换一个新的教学目标：既要到达目标，又要清楚地解释路线。设 $`e`$ 是网格模拟器产生的执行记录，$`u`$ 是解释部分的评分准则。评判模型（下面也称评估器）读入 $`(x,y,e,u)`$，先写一段评述 $`c`$，再给出二元判定 $`v`$。由此定义一个有界的分数：
 
 ```math
 p_\psi(x,y,e,u)
@@ -481,8 +483,6 @@ R_{\mathrm{judge}}(c,v)=\mathbf1\{v=v^*\}.
 ### 12.7.3 条件与限制
 
 从上面的例子可以看出，评判模型只能依据提供给它的证据。评述写得再连贯，也不能代替没有运行的测试，不能确认它看不到的事实，也不能逐一证明中间的推理步骤。此外，AI 的判断还可能受展示顺序和回答长短的影响 [5,9]。常用的应对办法有三种：交换两条回答的顺序再评一次；用独立的人类评审或程序测试，检查当前策略的输出；把评判模型的错误与策略得到的奖励分开跟踪。第 23 章将展开评估循环。
-
-Gemma 3 的报告给出了一个组合多种反馈的实例。它的 RL 基于改进版的 BOND、WARM 和 WARP，并结合人类、代码执行和数学反馈 [13]。这里又出现了两种“平均”：WARM 平均的是奖励模型的权重，WARP 平均的是经奖励优化后的策略权重，而式 (12.13) 平均的是评估器的判定。平均参数为什么有用，见第 12.10.2 节和第 12.11.2 节。BOND 则让策略去接近从多条候选中选优得到的分布，它的推导见第 21.2.3 节。
 
 ## 12.8 算法：从比较构造奖励
 
@@ -693,9 +693,9 @@ S(\widehat p,z)=\int_0^{\widehat p}z\,dt+\int_{\widehat p}^{1}t\,dt
 
 右边第一项奖励答对，第二项是把握与结果之差的平方，即 Brier 分数。这样的奖励能让模型不再隐瞒把握。不过，门槛要起作用，模型还得分得清哪些题有把握。如果在它看来所有题都一样，如实报告就是每道题都报同一个平均正确率，再怎么调门槛，也挑不出该放弃的题。
 
-这两种奖励都有人训练过。TruthRL 用第 15 章的 GRPO，答对、弃答、答错分别得 $`1`$、$`0`$、$`-1`$ 分，也就是门槛 $`1/2`$ [17]。对 Llama-3.1-8B-Instruct，在带检索的 CRAG 问答上，答错的比例从训练前的 43.5% 降到 19.4%，正确率从 48.8% 升到 56.6%；换成二值奖励，正确率更高，为 60.3%，答错的比例却有 39.5% [17]。
+给弃答一个中间分，在真实模型上有多大作用？TruthRL 给答对、弃答、答错分别打 $`1`$、$`0`$、$`-1`$ 分，也就是把门槛设为 $`1/2`$，再用策略梯度训练 Llama-3.1-8B-Instruct [17]。评测题来自 CRAG，这是一组考查事实的问答题，作答前会先把检索到的资料交给模型。训练之后，答错的比例从 43.5% 降到 19.4%，正确率从 48.8% 升到 56.6%。如果换成二值奖励，正确率更高，为 60.3%，但几乎不再弃答，答错的比例也就高达 39.5% [17]。
 
-另一项工作先试过在提示中给出随机的门槛 $`t`$，模型学不会随 $`t`$ 调整，于是改让它报告 $`\widehat p`$，用上面的 Brier 形式作奖励。效果用校准误差 smECE 衡量，它反映报告的把握与实际正确率相差多少，越小越好。以 Qwen3-4B-Instruct 为基础模型，在数学竞赛题 AIME 2024 上，这个误差从 0.330 降到 0.032 [19]。
+让模型报告把握的做法也有人训练过：用上面的 Brier 形式作奖励，报告的把握就明显更接近实际正确率 [19]。
 
 ### 12.9.3 偏好数据偏爱附和时
 
@@ -808,7 +808,7 @@ r_{\min}=\min_m\widehat r_m.
 
 Coste 等人检验了式 (12.27) 的两种做法，只是扣的是方差而非标准差，真实奖励则由一个大得多的奖励模型充当。他们关心的是*过度优化*：训练所用的奖励模型给出的分数（称为代理分数）还在上升，真实奖励却已经下降。从许多候选中选优时，两种做法都避免了过度优化。用 PPO 训练时，再加上系数仅为 0.01 的 KL 惩罚，也能避免。如果只用一个奖励模型，单靠 KL 惩罚来防，在标签含 25% 噪声的实验里系数要加到 0.2，最终成绩也明显受损 [22]。
 
-**平均参数。** 另一项代价是计算：每条回答都要运行 $`M`$ 个奖励模型。如果只想要平均分，有一个省事的办法：不平均分数，改为平均参数，这就是第 12.7.3 节提到的 WARM。设各模型都从同一个 $`\psi_0`$ 微调而来，而且离它不远，$`\bar\psi=\frac1M\sum_m\psi_m`$，那么一阶展开给出
+**平均参数。** 另一项代价是计算：每条回答都要运行 $`M`$ 个奖励模型。如果只想要平均分，有一个省事的办法：不平均分数，改为平均参数。这种做法称为 WARM（weight averaged reward models）。设各模型都从同一个 $`\psi_0`$ 微调而来，而且离它不远，$`\bar\psi=\frac1M\sum_m\psi_m`$，那么一阶展开给出
 
 ```math
 r_{\bar\psi}\approx r_{\psi_0}+(\bar\psi-\psi_0)^\top\nabla r_{\psi_0}
@@ -817,7 +817,7 @@ r_{\bar\psi}\approx r_{\psi_0}+(\bar\psi-\psi_0)^\top\nabla r_{\psi_0}
 \qquad\text{(12.28)}
 ```
 
-这样只需运行一个模型，结果接近平均分。若各模型的误差相互独立、方差相同，平均后的方差是 $`\sigma^2/M`$，由式 (12.26)，虚高也缩小到原来的 $`1/M`$。不过参数一平均，分歧就看不见了，也就无从扣除。在 WARM 的摘要实验中，作者用六个模型的平均参数作奖励模型来训练策略，它与用其中最好的单个模型训练的策略相比，在 AI 评判下的胜率为 79.4% [23]。
+这样只需运行一个模型，结果接近平均分。若各模型的误差相互独立、方差相同，平均后的方差是 $`\sigma^2/M`$，由式 (12.26)，虚高也缩小到原来的 $`1/M`$。不过参数一平均，分歧就看不见了，也就无从扣除。在 WARM 的摘要实验中，作者用六个模型的平均参数作奖励模型来训练策略，它与用其中最好的单个模型训练的策略相比，在 AI 评判下的胜率为 79.4% [23]。Gemma 3 的 RL 也用到了改进版的 WARM [13]。
 
 ### 12.10.3 几个模型错在同一处：以长度为例
 
@@ -1021,16 +1021,16 @@ V_w(R)=\log\left(\tfrac23e^{1.5}+\tfrac13e^{1.5}\right)=1.5,\qquad
 7. Geist, M., Scherrer, B., and Pietquin, O. *A Theory of Regularized Markov Decision Processes*. ICML 2019, PMLR 97, 2160–2169。正则化 Bellman 算子的基础论述。[会议论文](https://proceedings.mlr.press/v97/geist19a.html)。
 8. Gao, L., Schulman, J., and Hilton, J. *Scaling Laws for Reward Model Overoptimization*. ICML 2023, PMLR 202, 10835–10866。在合成的真实奖励与代理奖励设置下，对奖励过度优化的实证分析。[会议论文](https://proceedings.mlr.press/v202/gao23h.html)。
 9. Zheng et al. *Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena*. NeurIPS 2023 Datasets and Benchmarks。关于位置、冗长程度及其他评判偏差的原始研究。[会议论文](https://proceedings.neurips.cc/paper_files/paper/2023/hash/91f18a1287b398d378ef22505bf41832-Abstract-Datasets_and_Benchmarks.html)。
-10. Gemini Team. *Gemini 2.5: Pushing the Frontier with Advanced Reasoning, Multimodality, Long Context, and Next Generation Agentic Capabilities*. 2025；核对版本：arXiv v1。第 2.4–2.5 节与第 5.3 节记录了可验证奖励、生成式奖励，以及人类与按评分准则评判的 Critic 共同提供的反馈。[官方报告](https://arxiv.org/html/2507.06261v1)。
+10. Gemini Team. *Gemini 2.5: Pushing the Frontier with Advanced Reasoning, Multimodality, Long Context, and Next Generation Agentic Capabilities*. 2025；核对版本：arXiv v1。第 2.4–2.5 节与第 5.3 节记录了可验证奖励、生成式奖励，以及人类与按评分准则评判的 Critic 共同提供的反馈。报告中的 Critic 评价写完的回答，与第 12.3 节的价值模型不同。[官方报告](https://arxiv.org/html/2507.06261v1)。
 11. Guan et al. *Deliberative Alignment: Reasoning Enables Safer Language Models*. 2024；核对版本：arXiv v2，2025 年 1 月。论文方法与官方说明明确将合成数据 SFT、依据规范的 RL 与 o 系列模型联系起来。[论文](https://arxiv.org/abs/2412.16339v2) · [官方说明](https://openai.com/index/deliberative-alignment/)。
 12. Anthropic. *Claude's constitution*. 2023 年 5 月 9 日。“What is Constitutional AI?”部分将监督学习和基于 AI 反馈的 RL 流程与已部署的 Claude 联系起来。[官方文章](https://www.anthropic.com/news/claudes-constitution)。[2026 年更新](https://www.anthropic.com/news/claude-new-constitution)记录了继续使用依据宪法原则生成的合成数据。
-13. Gemma Team. *Gemma 3 Technical Report*. 2025；核对版本：arXiv v1。第 3 节在已采用的训练方案中列出改进版 BOND、WARM、WARP，并说明奖励来源；参考文献列出原始方法。[官方报告](https://arxiv.org/html/2503.19786v1)。
+13. Gemma Team. *Gemma 3 Technical Report*. 2025；核对版本：arXiv v1。第 3 节列出所用的改进版 BOND、WARM、WARP，奖励来自人类、代码执行和数学反馈。WARP 平均的是经奖励优化后的策略权重，与第 12.11.2 节的参数插值相近；BOND 见第 21.2.3 节。[官方报告](https://arxiv.org/html/2503.19786v1)。
 14. Stiennon et al. *Learning to summarize from human feedback*. NeurIPS 2020；核对版本：arXiv v3，2022 年 2 月。人类对摘要的比较、奖励学习与策略训练。[论文](https://arxiv.org/abs/2009.01325v3)。
 15. Dai et al. *Safe RLHF: Safe Reinforcement Learning from Human Feedback*. 2023；核对版本：arXiv v1。第 3.2–3.3 节与附录 B.3：奖励模型、代价模型与乘子更新；第 4.2 节：与固定权重的比较。[论文](https://arxiv.org/abs/2310.12773v1)。
 16. Yuan et al. *From Hard Refusals to Safe-Completions: Toward Output-Centric Safety Training*. 2025；核对版本：arXiv v1。第 2.2 节：有用分与安全分相乘的奖励；第 3.2 节：对照实验与生产模型的结果。[论文](https://arxiv.org/abs/2508.09224v1)。
-17. Wei et al. *TruthRL: Incentivizing Truthful LLMs via Reinforcement Learning*. 首次发表于 2025 年；核对版本：arXiv v2，2026 年 6 月。第 3.2 节：三值奖励；表 1：各基准上的结果。[论文](https://arxiv.org/abs/2509.25760v2)。
+17. Wei et al. *TruthRL: Incentivizing Truthful LLMs via Reinforcement Learning*. 首次发表于 2025 年；核对版本：arXiv v2，2026 年 6 月。第 3.2 节：三值奖励；表 1：各基准上的结果。训练使用第 15 章的 GRPO。[论文](https://arxiv.org/abs/2509.25760v2)。
 18. Kalai et al. *Why Language Models Hallucinate*. 2025；核对版本：arXiv v1。二值评分怎样鼓励猜测，以及按门槛 $`t`$ 扣分的规则。[论文](https://arxiv.org/abs/2509.04664v1)。
-19. Wu et al. *Mitigating LLM Hallucination via Behaviorally Calibrated Reinforcement Learning*. 首次发表于 2025 年；核对版本：arXiv v3，2026 年 1 月。第 3.2 节：由门槛奖励推出适当评分规则；表 2：AIME 上的校准结果。[论文](https://arxiv.org/abs/2512.19920v3)。
+19. Wu et al. *Mitigating LLM Hallucination via Behaviorally Calibrated Reinforcement Learning*. 首次发表于 2025 年；核对版本：arXiv v3，2026 年 1 月。第 3.2 节：由门槛奖励推出适当评分规则。作者先试过在提示中给出随机的门槛，模型学不会随之调整，才改为让它报告把握。表 2：以 Qwen3-4B-Instruct 为基础模型，在数学竞赛题 AIME 2024 上，校准误差 smECE（反映报告的把握与实际正确率相差多少，越小越好）从 0.330 降到 0.032。[论文](https://arxiv.org/abs/2512.19920v3)。
 20. Shapira, I., Benade, G., and Procaccia, A. D. *How RLHF Amplifies Sycophancy*. 首次发表于 2026 年；核对版本：arXiv v2，2026 年 10 月。第 3–5 节：放大的条件与附和惩罚；第 6 节：公开奖励模型上的测量。[论文](https://arxiv.org/abs/2602.01002v2)。
 21. OpenAI. *Expanding on what we missed with sycophancy*. 2025 年 5 月。对 GPT-4o 四月更新及其撤回的说明。[官方文章](https://openai.com/index/expanding-on-sycophancy/)。
 22. Coste et al. *Reward Model Ensembles Help Mitigate Overoptimization*. ICLR 2024；核对版本：arXiv v2，2024 年 3 月。第 3 节：最小值与“均值减方差”两种保守奖励；第 5 节：选优与 PPO 的结果。[论文](https://arxiv.org/abs/2310.02743v2)。

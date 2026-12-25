@@ -48,7 +48,7 @@ The supplement was written independently with AI assistance; it is not written o
 2. **Preference learning and RLHF:** review original Chapters 9–10, then read Chapters 11–14, 20, and 23. Continue with Appendix F to compare further preference losses.
 3. **Reasoning and tool agents:** read Chapters 11–13 and 15–23, returning to Chapter 14 when direct preference losses come up.
 
-Passages marked "Optional" and Appendices E, F, and G can be skipped at first with little effect on later chapters. Section 22.5.2 refers back to the optional V-trace material in Chapter 20, which you can read at that point.
+Each chapter opens by saying which sections to read first. Passages marked "Optional" and Appendices E, F, and G can be skipped at first with little effect on later chapters. Section 22.5.2 refers back to the optional V-trace material in Chapter 20, which you can read at that point.
 
 ## The running example: grid commands, responses, and tool actions
 

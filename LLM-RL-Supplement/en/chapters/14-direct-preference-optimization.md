@@ -6,6 +6,8 @@
 
 The RLHF procedure of Chapter 13 needs a reward model, a value model, and repeated sampling, which makes it long and costly. This chapter introduces direct preference optimization (DPO), which in its basic form avoids these components. It starts from the regularized optimal policy of Chapter 12 and updates the policy directly with preference comparisons. We first derive DPO from the optimization problem, then examine what its gradient changes and what an implementation must get right. Next we see how an actual training recipe adds a supervised anchor and refreshes its data. The chapter ends with online and iterative variants and the choice of an objective.
 
+All sections are best read in order. In Section 14.2.3, it is enough at first to understand the conditions and the conclusion of Theorem 14.1; the proof can wait.
+
 ## 14.1 Can comparisons update a policy directly?
 
 The previous chapter first fitted a reward model, then generated responses, and finally updated a policy using their rewards. Now suppose we already have comparison data
@@ -285,7 +287,7 @@ The analysis so far leaves two gaps: a relative margin does not control the pref
 
 Consider the change to the loss first. Llama 3 modifies the DPO loss in two ways [6]. The first is to mask formatting tokens, the special tokens that mark the beginning and end of a message. Without the mask, the authors observed that the model might repeat itself at the end of a response or terminate abruptly. They conjecture that the cause is a conflict: the same tokens appear in both the preferred and the dispreferred response, so the loss asks for their probabilities to go up and down at once. The second is to add a negative log-likelihood (NLL) term for the preferred response, with the aim of keeping its probability from falling.
 
-Now write both changes into a formula. Let $`M_t`$ be the declared response mask and write $`\ell_M(y)=\sum_t M_t\log\pi_\theta(a_t\mid s_t)`$. Define the reference score with the same mask. With a supervised term added, the objective can be written
+Now write both changes into a formula. Let $`M_t`$ be the response mask, equal to 1 at scored positions and 0 at masked ones, and write $`\ell_M(y)=\sum_t M_t\log\pi_\theta(a_t\mid s_t)`$. Define the reference score with the same mask. With a supervised term added, the objective can be written
 
 ```math
 L_{\mathrm{pair+anchor}}
@@ -296,23 +298,24 @@ L_{\mathrm{pair+anchor}}
 \qquad\text{(14.9)}
 ```
 
-A common mask keeps the example simple; an implementation can declare the DPO and NLL masks independently.
+A common mask keeps the example simple; an implementation can also use a separate mask for each term.
 
 The extra term directly encourages fitting the preferred response. Does it close the gap found in Section 14.3.1? Return to the two distributions there, assume every response position is included, and choose $`\alpha=0.2`$. Their DPO term is equal, but their anchor terms are $`-0.2\log0.6\approx0.1022`$ and $`-0.2\log0.4\approx0.1833`$. The combined loss now favors the distribution with the higher preferred-response probability. This compares two fixed distributions. Neural-network parameters are shared, so after a single update the probability of an individual preferred response can still fall.
 
-The published Llama 3 NLL coefficient is indeed 0.2, and its $`\beta`$ for DPO is 0.1 [6]. The numerical effect in a reproduction also depends on token reduction and masking. In particular, excluding generated formatting or termination tokens from $`\ell_M`$ makes it a masked score rather than the full response log probability in (14.8). The reparameterization argument of Section 14.2 therefore does not carry over unchanged.
+The published Llama 3 NLL coefficient is indeed 0.2, and its $`\beta`$ for DPO is 0.1 [6]. The same 0.2 can have very different effects, however, depending on how the losses of individual tokens are combined into one NLL number. If they are summed, as in $`\ell_M`$, a response of 300 tokens contributes a sum of 300 terms. If they are averaged, the term is only $`1/300`$ as large, and the supervision is much weaker. (In code, this is the choice between `sum` and `mean` for the `reduction` argument.) Before copying a published coefficient, we should therefore check whether the loss is summed or averaged and which positions are masked. The mask also affects the theory. Excluding generated formatting or termination tokens from $`\ell_M`$ makes it a masked score rather than the full response log probability in (14.8). The reparameterization argument of Section 14.2 therefore does not carry over unchanged.
 
 Now consider refreshing the data. For DPO, Llama 3 mainly uses the most recent batches of preference data. Their responses come from the best models of the preceding rounds and are therefore closer to the policy being optimized [6]. Put into a loop, the steps look roughly as follows.
 
 ### Algorithm 14.2: Teaching loop inspired by iterative model recipes
 
 ```text
-1. Freeze a candidate-generation checkpoint and record its version.
+1. Save a copy of the current model for generating candidates.
 2. Obtain fresh prompts, sampled responses, and comparison judgments.
 3. Use selected high-quality responses for SFT where required.
-4. Initialize the preference-training policy and record its reference.
-5. Fit preference pairs with declared masks and any preferred-response
-   likelihood term; keep candidate generation and labels detached.
+4. Choose the reference policy and initialize the policy to be trained.
+5. Fit the preference pairs with (14.9); α = 0 removes the supervised
+   term. Treat candidates and labels as fixed data and do not
+   differentiate through them.
 6. Evaluate new generations independently before refreshing the data.
 ```
 
@@ -368,23 +371,23 @@ Practical online DPO often stops gradients through candidate generation and labe
 
 ### 14.6.2 Fixed and updated reference policies
 
-Iteration also requires a decision about the reference policy. With one fixed $`\pi_{\mathrm{ref}}`$, the objective retains its meaning across rounds; OAIF, for example, always uses the SFT model as its reference [3]. Replacing the reference after every round with the preceding policy creates a sequence of local-reference objectives. Small changes at each stage can accumulate into a large overall change. Both are called “iterative DPO,” so a report should say which one it means.
+Iteration also requires a decision about the reference policy. With one fixed $`\pi_{\mathrm{ref}}`$, the objective retains its meaning across rounds; OAIF, for example, always uses the SFT model as its reference [3]. Replacing the reference after every round with the preceding policy creates a sequence of local-reference objectives. Small changes at each stage can accumulate into a large overall change. Both are called “iterative DPO,” so check which one a paper means.
 
 The feedback model may change too. A rising score can then mean a better policy or a changed criterion, and the two are hardest to separate when a model scores itself. Independent held-out evaluation, external verifiable tasks, and a fixed comparator help tell them apart.
 
 ## 14.7 Choosing an objective to study or implement
 
-The discussion so far can be organized by training decision:
+We have seen several options: original DPO, a supervised term, refreshed data, and online sampling. Which should we try first on a given task? The table below starts from the situation at hand.
 
-| Training decision | Mechanism to inspect | Evaluation needed |
+| Situation | What to try first | How to check the effect |
 |---|---|---|
-| Fit an available comparison dataset | DPO, its reference distribution, and pair coverage | Held-out comparisons and independently judged fresh generations |
-| Preserve the fit to preferred responses | Explicit supervised likelihood term with its own mask and reduction | Preferred-response likelihood, formatting, task success and preference quality |
-| Refresh comparisons across rounds | Candidate policy, judge, retention rule, and reference-update schedule | Separate effects of data freshness and changed objectives |
-| Combine online RL with preference fitting | Stage-specific reward, data and optimizer | Stage ablations under comparable data and compute budgets |
-| Change a feedback assumption | The optional objectives in Appendix F | Whether the new information or score fits the actual task |
+| Human comparisons are available, quality is hard to express as a program, and repeated sampling is unwelcome | Original DPO, Algorithm 14.1 | Let the models before and after training answer the same new questions, and have people or an independent judge compare the answers |
+| After training, the probability of the preferred responses themselves has fallen, or responses keep repeating at the end | Add the NLL of the preferred response and mask formatting tokens, (14.9) | See whether the log probability of the preferred responses recovers and whether responses end normally |
+| After several rounds, the model's responses no longer resemble the old data | Generate and compare again with the current model, Algorithm 14.2 or 14.3 | Compare the models before and after the data change on the same new questions |
+| A program can decide right from wrong, as in the grid task or a mathematics problem | Train the policy directly with rewards, Chapters 13 and 15 | Look at the task success rate |
+| There are no pairs, only approval or disapproval of single responses | KTO, Appendix F.2 | Same as the first row |
 
-A useful comparison holds initialization, prompts, feedback, token budget and evaluation fixed where possible. Changing the data and the loss together cannot isolate the effect of the loss. Studies of online and offline alignment provide controlled examples [5]. The stages can also complement one another, as in the sequence that Meta published for Llama 4: lightweight SFT, online RL, and then lightweight DPO, which handles corner cases in response quality [7].
+When two objectives are compared, the initial model, prompts, feedback data, and compute should be the same where possible. If the data and the loss change together, we cannot tell which one produced the effect. The comparison of online and offline alignment by Tang et al. is a controlled experiment of this kind [5]. These options can also be used one after another. The sequence that Meta published for Llama 4, for example, is lightweight SFT, online RL, and then lightweight DPO, which handles corner cases in response quality [7].
 
 ## 14.8 Summary
 
@@ -396,7 +399,7 @@ This chapter introduced direct preference optimization (DPO), which updates a po
 - Section 14.4 gave the algorithm for a fixed dataset. In code it resembles ordinary supervised training, but the conventions for templates, truncation, and EOS must be consistent, and newly generated responses must be evaluated independently.
 - Section 14.5 used Llama 3 to show how an actual recipe fills the two gaps left by the analysis. The supervised term encourages a higher absolute probability of the preferred response, and data refreshed in every round keep up with the changing policy.
 - Section 14.6 discussed online and iterative variants. Although the responses come from the current policy, gradients through sampling are usually stopped, so the update is generally not a policy gradient. Whether the reference policy is fixed or replaced in every round also changes the meaning of the objective.
-- Section 14.7 organized the choice of an objective by training decision. When two objectives are compared, the data and other conditions should be the same where possible.
+- Section 14.7 suggested which option to try first, given the data and feedback at hand. When a program can decide right from wrong, training the policy with rewards is the more direct choice.
 
 DPO starts from the regularized optimal policy of Chapter 12. It uses feedback differently from the PPO of Chapter 13, and the two can also be used one after the other in a training pipeline. The next chapter returns to policy gradients driven by rewards and asks how to construct an update without training a value model.
 
@@ -410,13 +413,13 @@ That depends on the definition. It has a precise mathematical connection to KL-r
 
 No. Implicit rewards and preference losses still reflect finite samples, distribution shift, and incorrect labels. Removing a network does not remove the statistical assumptions of preference modeling.
 
-**Q: Does online DPO replace PPO or GRPO?**
+**Q: Does online DPO replace PPO?**
 
 The methods use different feedback and update mechanisms. Verifiable rewards, costly comparisons, multi-turn environments, and sampling budgets affect the choice. The answer depends on the task. The finding in Section 14.5 that DPO worked better than PPO for Llama 3 was obtained on human preference data. For reasoning tasks with verifiable answers, the policy gradient methods from Chapter 15 onward are more common.
 
 **Q: Can SFT and preference optimization be combined?**
 
-Yes. Llama 3 adds a preferred-response NLL during DPO [6]. Section 14.5 shows how that term supplies information absent from a single relative margin. Report the combined objective, masks and loss reductions so the effect is not attributed solely to unmodified DPO.
+Yes. Llama 3 adds a preferred-response NLL during DPO [6]. Section 14.5 shows how that term supplies information absent from a single relative margin. The effect then comes from both terms together and should not be credited to DPO alone.
 
 ## 14.10 Exercises and solutions
 

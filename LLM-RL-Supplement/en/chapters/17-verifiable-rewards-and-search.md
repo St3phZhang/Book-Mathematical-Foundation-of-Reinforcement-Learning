@@ -6,6 +6,8 @@
 
 Chapters 15 and 16 explained how to update a policy once we have a group of responses and their rewards. This chapter turns to the rewards themselves. Where do they come from? What happens when they are wrong? Should we look only at the final result or also at the intermediate process? How can a response be scored when there is no reference answer? When does dense feedback leave the original objective unchanged? We then separate inference-time search from parameter training and finish with a complete training procedure.
 
+On a first reading, Sections 17.1, 17.2, 17.3.1–17.3.3, 17.5, and 17.7 are enough; Sections 17.3.4, 17.3.5, 17.4, and 17.6 can wait and are not needed for the later chapters.
+
 ## 17.1 From how to update to what to optimize
 
 Return to the four-cell navigation task. The model generates a command sequence and a verifier executes it. The reward is $`1`$ if the agent stops at the goal and $`0`$ otherwise. No human has to rank the responses and no reward model has to be trained first: the task rules themselves provide the feedback.
@@ -40,7 +42,7 @@ If $`C=R_\star`$, increasing $`J_C`$ improves success under that specification. 
 
 A formal proof checker is an especially clean verifier. Once a proof is written in a formal language such as Lean, a program can check every step by fixed logical rules. As long as the checker has no defect, acceptance shows that the statement written in Lean holds under the given assumptions; no reference answer is needed, and no input is left untested. Whether that statement faithfully expresses the original problem is not something the checker examines, and it must be ensured when the problem is written. DeepSeek-Prover-V2 was trained to prove theorems with GRPO, and its main reward is 1 if the proof is accepted and 0 otherwise [18]. The checking program itself may still have loopholes. The authors once reported that their 7B model had solved 13 problems that the 671B model had not. The cause turned out to be a defect in Lean 4.9.0: in some cases the program gave no sign that a proof was unfinished, and the 7B model had exploited this [18].
 
-Training recipes combine these sources according to the task. DeepSeek-R1 begins with checkable reasoning rewards and later adds broader alignment feedback [1]; QwQ-32B similarly moves from mathematics and code verification to a general RL stage [9]. Qwen3's general RL combines rule-based checks with model-based feedback, some of it with reference answers and some without [10].
+Training recipes combine these sources according to the task. DeepSeek-R1 and QwQ-32B both begin with tasks that can be checked, such as mathematics and code, and later add broader feedback [1, 9]; the general stage of Qwen3 combines rule-based checks with scores from judge models [10].
 
 The first four sources in the table apply rules and the last makes a prediction, but the same questions follow for all of them. Section 17.2 asks where training goes when the reward is wrong. Sections 17.3 and 17.4 compare supervision of the outcome with supervision of the process; Section 17.3.5 discusses how to score a response item by item when there is no reference answer. Section 17.5 asks how intermediate rewards can be added without changing the original objective. Section 17.6 separates inference-time search from parameter training, and Section 17.7 writes out the complete procedure. Rare success, premature concentration, and exploited rewards appear only once the procedure is running; Chapter 18 takes them up.
 
@@ -193,7 +195,7 @@ A mathematical answer can be compared with a reference, and a program can be tes
 
 A clearer method is to take “well written” apart first. For each problem, list several criteria that can be answered with yes or no, called a **rubric**. A judge model decides them one by one, and the decisions are combined into a single number.
 
-**Where do the criteria come from?** Experts can write them, or a large model can generate them for each problem from a reference answer, with human spot checks. A good criterion asks about one thing only and can be decided from the problem and the response alone; together, the criteria should cover the main aspects we care about. “States the direction of every step and the reason for it” asks about two things and should be split. Criteria also differ in importance, and the ones that must be satisfied should be marked. Something undesirable can be phrased positively, as in “does not invent obstacles that are not there”, so that satisfying a criterion is always good.
+**Where do the criteria come from?** Experts can write them, or a large model can generate them for each problem from a reference answer, with human spot checks. *Rubrics as Rewards* takes the second route and generates 7 to 20 criteria per problem [13]. A good criterion asks about one thing only and can be decided from the problem and the response alone; together, the criteria should cover the main aspects we care about. “States the direction of every step and the reason for it” asks about two things and should be split. Criteria also differ in importance, and the ones that must be satisfied should be marked. Something undesirable can be phrased positively, as in “does not invent obstacles that are not there”, so that satisfying a criterion is always good.
 
 For the directions, four criteria will do: (i) executing the commands ends at the goal, which is required and has weight $`2`$; (ii) the start and the goal are stated; (iii) the direction of every step is stated; (iv) the total number of steps is stated. The last three have weight $`1`$ each. A program can check (i) by execution, and the judge model decides the others.
 
@@ -268,18 +270,11 @@ Now let the judge be wrong. Suppose a criterion requires both the direction and 
 
 The two problems are also detected differently. Let a stronger judge that takes no part in the reward score the responses again with the same rubric. If the two curves separate, the training judge is making mistakes. Then let it compare overall quality without seeing the rubric. If the rubric score rises while the overall assessment falls, the rubric is missing something. In the first case, split the ambiguous criteria or use a stronger judge. In the second, add criteria, especially ones that check for errors and verbosity.
 
-**Experiments in the literature.** The table below summarizes two studies; all the results in it come from 7B Qwen2.5 models.
+**Experiments in the literature.** Both problems appeared in one study [14]. The authors trained a 7B model on medical problems with rubrics, and a judge model decided the criteria one by one. They first used a weak judge, GPT-4o-mini. The training score kept rising. When three stronger judges scored the responses again with the same rubric, and only criteria that all three accepted were counted, the score rose much less. Among the criteria newly judged as satisfied in training, the fraction that all three rejected grew from 39% to 65%. Here the judge was making mistakes.
 
-| What is compared | Judge used in training | Result |
-|---|---|---|
-| A rubric against a direct overall score, on medical and science problems [13] | GPT-4o-mini | Relative gains of up to 31% on HealthBench and 7% on GPQA-Diamond |
-| The training score against the unanimous decisions of three stronger judges, on medical problems [14] | GPT-4o-mini | The training score kept rising, while the score from the unanimous decisions rose much less; among criteria newly judged as satisfied, the fraction unanimously rejected grew from 39% to 65% |
-| As above [14] | GPT-OSS-120B | The fraction unanimously rejected stayed between 15% and 21% |
-| Responses after and before training, compared directly without the rubric, on medical problems [14] | GPT-OSS-120B | Mostly in favor of the model before training; on a seven-point scale, completeness was 1.07 higher, conciseness 2.91 lower, and factual correctness 0.85 lower |
+With a stronger judge, GPT-OSS-120B, this fraction stayed between 15% and 21%. Yet when the responses before and after training were compared directly, without the rubric, those from before training were preferred most of the time. On a seven-point scale, the responses after training were 1.07 higher in completeness, 2.91 lower in conciseness, and 0.85 lower in factual correctness. The judge was now strong enough, and what became worse was exactly what the rubric did not ask about. Here the rubric had omissions.
 
-The study in the first row, *Rubrics as Rewards*, generated 7 to 20 criteria for each problem from its reference answer and trained with GRPO. Its best variant gave the judge the whole rubric and let it arrive at one score, which worked better than a weighted average with fixed weights. The HealthBench scores were also assigned by GPT-4o-mini, the same model that served as the judge in training. The two middle rows show a judge making wrong decisions, and a stronger judge helps a great deal. The last row shows omissions in the rubric: the judge was already the stronger one, and the responses still became worse in aspects that the rubric did not ask about.
-
-**Use in training large models.** DeepSeek-V4 uses a rubric-guided generative reward model for tasks that are hard to verify [12]. In Kimi K3, the judge first writes a rubric and then uses it to compare the responses in a group in pairs, and wins and losses determine the reward; to keep responses from growing longer and longer, one that exceeds its length budget loses automatically [15]. Such a reward depends on the other responses in the group. Section 15.4.3 explains what it optimizes.
+**Use in training large models.** The simplest way to combine the criteria is to give the judge the whole rubric and let it arrive at one score; in the experiments of *Rubrics as Rewards*, this worked better than a weighted average with fixed weights [13]. DeepSeek-V4 also uses a rubric-guided generative reward model for tasks that are hard to verify [12]. In Kimi K3, the judge first writes a rubric and then uses it to compare the responses in a group in pairs, and wins and losses determine the reward; to keep responses from growing longer and longer, one that exceeds its length budget loses automatically [15]. Such a reward depends on the other responses in the group. Section 15.5.4 explains what it optimizes.
 
 Rubrics can also be combined with executable checks. On some coding tasks, all the responses in a group often pass the tests, and the tests alone then give no signal (Section 15.6). For a subset of tasks with high pass rates, MiMo-V2.6 multiplies the test result by two rubric scores, one for the quality of the implementation and one for the way the problem was solved [19]. A response that fails the tests still receives zero, as if the tests held the veto of (17.8). When all responses pass, the rubric scores can still tell better from worse.
 
@@ -287,7 +282,7 @@ Rubrics can also be combined with executable checks. On some coding tasks, all t
 
 Where do process labels come from? Human review of every reasoning step is expensive. If final answers can be verified automatically, there is a cheaper way: fix a policy that writes continuations, generate several from a given prefix, and score the prefix by the fraction that succeed.
 
-This fraction estimates the success rate of that continuation policy from the current prefix, that is, the value of the prefix. The optional part below derives its mean and variance. Training with outcome rewards alone does not need these derivations, and they can be skipped on a first reading.
+This fraction estimates the success rate of that continuation policy from the current prefix, that is, the value of the prefix. The optional part below derives its mean and variance. Training with outcome rewards alone does not need these derivations.
 
 ---
 
@@ -347,7 +342,7 @@ Math-Shepherd compares the two kinds of estimate and trains its reward model on 
 
 In RL terms, with binary terminal rewards and $`\gamma=1`$, $`q^\mu(s)=V^\mu(s)`$, so a soft label estimates the value of the prefix under the continuation policy $`\mu`$. It answers whether success can be reached from here, which differs from whether the latest step is logically valid: a weak continuation policy may fail from a correct prefix, while a stronger one may repair an incorrect prefix.
 
-As the policy changes during training, old labels continue to describe the continuation policy that generated them. They can remain useful training data, but for the new policy they are only approximate values. Record the version of the continuation model, refresh the data when appropriate, and check the labels against independently assessed steps.
+As the policy changes during training, old labels continue to describe the continuation policy that generated them. They can remain useful training data, but for the new policy they are only approximate values, so from time to time the labels should be refreshed with continuations from a more recent policy.
 
 ---
 
@@ -409,7 +404,7 @@ If these token rewards are added to the terminal reward, does the original objec
 
 ## 17.5 When does dense feedback preserve the objective?
 
-A terminal reward arrives only after the response is finished, so earlier actions receive little guidance. Intermediate rewards can help credit assignment, but arbitrary ones can change the optimal policy, as the previous section showed. Is there a safe way to add them?
+A terminal reward arrives only after the response is finished, so earlier actions receive little guidance. Intermediate rewards can help credit assignment, but arbitrary ones can change the optimal policy. If every move earns $`1`$, for instance, a response that takes a detour scores higher. Is there a safe way to add them?
 
 For a fixed state potential $`\Phi(s)`$, change the reward to
 
@@ -493,7 +488,11 @@ The potential at the cut cancels against the bootstrap adjustment. Using the uns
 
 General PRM scores do not have the difference form in (17.14), so Theorem 17.1 does not cover them. Even with the right form, individual parameter updates may differ with and without shaping when samples are finite and estimates have errors; what is preserved is the ranking of policies. If a learned value model provides the potential, freeze it during the update and treat termination and truncation separately as above.
 
-**Do implicit process rewards change the objective?** The rewards $`r_{\psi,t}`$ of Section 17.4.1 have exactly the difference form: with $`\gamma=1`$ and $`\Phi=\Phi_\psi`$, we have $`r_{\psi,t}=\Phi_\psi(s_{t+1})-\Phi_\psi(s_t)`$ and $`\Phi_\psi(s_1)=0`$. What fails is the terminal condition. When the response is complete, the prefix score equals the score $`r_\psi(x,y)`$ of the whole response, which is generally not zero. By (17.15),
+---
+
+**Optional: Do implicit process rewards change the objective?**
+
+This part continues Section 17.4.1. The rewards $`r_{\psi,t}`$ defined there have exactly the difference form: with $`\gamma=1`$ and $`\Phi=\Phi_\psi`$, we have $`r_{\psi,t}=\Phi_\psi(s_{t+1})-\Phi_\psi(s_t)`$ and $`\Phi_\psi(s_1)=0`$. What fails is the terminal condition. When the response is complete, the prefix score equals the score $`r_\psi(x,y)`$ of the whole response, which is generally not zero. By (17.15),
 
 ```math
 G'_1=R(x,y)+r_\psi(x,y).
@@ -503,9 +502,11 @@ Adding these rewards therefore changes the objective from the success rate to th
 
 To leave the objective completely unchanged, set the terminal potential to zero, that is, subtract $`r_\psi(x,y)`$ once more at the last token. For **R STOP**, the shaping rewards change from $`(-0.069,-0.847)`$ to $`(-0.069,0.069)`$, whose sum is zero. The return from step $`t`$ is then $`R(x,y)-\Phi_\psi(s_t)`$, and the prefix score serves only as a baseline.
 
-PRIME compared the two uses in experiments: adding the scores to the reward worked much better than using them only as a baseline [17]. This does not conflict with Theorem 17.1, which guarantees an unchanged objective and says nothing about which version learns faster. An appendix of the paper views the process rewards as potential-based shaping and concludes that the optimal policy does not change [17]. By the calculation above, that would also require a zero potential at the terminal state, and adding the scores to the reward does not subtract $`r_\psi(x,y)`$.
+PRIME compared the two uses in experiments: adding the scores to the reward worked much better than using them only as a baseline [17]. This does not conflict with Theorem 17.1, which guarantees an unchanged objective and says nothing about which version learns faster.
 
 Because the objective has changed, the reward model must keep up with the policy. In every iteration, PRIME therefore updates $`\pi_\psi`$ on fresh responses from the current policy with labels from the verifier, and it subtracts a leave-one-out baseline from the process and terminal rewards separately before adding them. The authors fine-tuned Qwen2.5-Math-7B-Base with SFT and then trained it with PRIME. The method was about 2.5 times as sample-efficient as RLOO with terminal rewards only, and its final training reward was 6.9% higher [17].
+
+---
 
 ## 17.6 Inference-time selection and tree search
 
@@ -519,7 +520,7 @@ We have been discussing how to train a model. Success can also be improved by sp
 
 **Optional: Selection, expansion, evaluation, and backup in MCTS**
 
-Let a state $`s`$ be a token prefix and an action $`a`$ be the next token. A full reasoning step can also be treated as an action, provided the candidate-step generation process and prior probabilities are specified. During search, policy and value-model parameters are fixed; only tree statistics change.
+Let a state $`s`$ be a token prefix and an action $`a`$ be the next token. A full reasoning step can also be treated as an action; we must then also decide how candidate steps are generated and what prior probabilities they receive. During search, policy and value-model parameters are fixed; only tree statistics change.
 
 For each edge $`(s,a)`$, store the prior probability $`P`$, the visit count $`N`$, the sum $`W`$ of evaluations backed up through the edge, and the average evaluation $`Q`$:
 
@@ -680,7 +681,7 @@ No. We also need a way to extract answers and judge equivalence, and useful lear
 
 **Q: Is process feedback always preferable to outcome feedback?**
 
-Not always. Process feedback can locate errors more precisely, but may introduce ambiguous step definitions, annotation noise, and length preferences. A comparison should control the data and compute budget and state where the PRM is used.
+Not always. Process feedback can locate errors more precisely, but may introduce ambiguous step definitions, annotation noise, and length preferences. A comparison should give both the same data and compute; otherwise we cannot tell whether a difference comes from the kind of feedback or from the budget.
 
 **Q: Can implicit process rewards show which step is logically wrong?**
 
@@ -764,11 +765,11 @@ Continue the example of Section 17.4.1 with $`\beta=1`$, but let $`\pi_\psi`$ gi
 10. Qwen Team. *Qwen3 Technical Report*. arXiv:2505.09388v1, 2025, Sections 4.1–4.4. Learnable reasoning-task selection and general reward sources. [Official technical report](https://arxiv.org/html/2505.09388v1).
 11. Shao et al. *DeepSeekMath-V2: Towards Self-Verifiable Mathematical Reasoning*. arXiv:2511.22570v1, 2025, Sections 2.1–2.3. Verifier, meta-verification and proof-generation training. [Original paper](https://arxiv.org/html/2511.22570v1).
 12. DeepSeek-AI. *DeepSeek-V4: Towards Highly Efficient Million-Token Context Intelligence*. arXiv:2606.19348v1, 2026, Section 5.1.1, “Generative Reward Model”. Rubric-guided generative reward modeling. [Official technical report](https://arxiv.org/html/2606.19348v1).
-13. Gunjal et al. *Rubrics as Rewards: Reinforcement Learning Beyond Verifiable Domains*. arXiv:2507.17746v2, 2025, Sections 2.2, 3.2, 4, and 5. Rubrics generated per problem, and aggregation by weighted sum or by an overall judgment. [Versioned paper](https://arxiv.org/abs/2507.17746v2).
-14. Mahmoud et al. *Reward Hacking in Rubric-Based Reinforcement Learning*. arXiv:2605.12474v1, 2026, Sections 2–4 and Table 11. Wrong credit under weak judges, and hacking caused by omissions in the rubric. [Versioned paper](https://arxiv.org/abs/2605.12474v1).
+13. Gunjal et al. *Rubrics as Rewards: Reinforcement Learning Beyond Verifiable Domains*. arXiv:2507.17746v2, 2025, Sections 2.2, 3.2, 4, and 5. Rubrics generated per problem, and aggregation by weighted sum or by an overall judgment. With Qwen2.5-7B, the relative gains over a direct overall score were up to 31% on the medical benchmark HealthBench and 7% on the science benchmark GPQA-Diamond; the same judge, GPT-4o-mini, supplied both the HealthBench scores and the training rewards. [Versioned paper](https://arxiv.org/abs/2507.17746v2).
+14. Mahmoud et al. *Reward Hacking in Rubric-Based Reinforcement Learning*. arXiv:2605.12474v1, 2026, Sections 2–4 and Table 11. Experiments with Qwen2.5-7B: wrong credit under weak judges, and hacking caused by omissions in the rubric. [Versioned paper](https://arxiv.org/abs/2605.12474v1).
 15. Kimi Team. *Kimi K3: Open Frontier Intelligence*. arXiv:2607.24653v2, 2026, Section 4.1.2, “Agentic Generative Reward Model”. Rewards from rubric-based pairwise comparison within a group. [Versioned paper](https://arxiv.org/abs/2607.24653v2).
 16. Bai et al. *Qwen3-VL Technical Report*. arXiv:2511.21631v2, 2025, Sections 4.4 and 4.5. Verifiable rewards for multimodal tasks and the tool-calling reward. [Versioned paper](https://arxiv.org/abs/2511.21631v2).
-17. Cui et al. *Process Reinforcement through Implicit Rewards*. arXiv:2502.01456v2, 26 September 2025, Sections 3.1, 3.2, 4.3, 5.4, and Appendix C. Implicit process rewards, online updates, and a comparison of their use as rewards and as a baseline. [Versioned paper](https://arxiv.org/html/2502.01456v2).
+17. Cui et al. *Process Reinforcement through Implicit Rewards*. arXiv:2502.01456v2, 26 September 2025, Sections 3.1, 3.2, 4.3, 5.4, and Appendix C. Implicit process rewards, online updates, and a comparison of their use as rewards and as a baseline. Appendix C views the process rewards as potential-based shaping and concludes that the optimal policy is unchanged; by the calculation in Section 17.5, that also requires zero potential at the terminal state. [Versioned paper](https://arxiv.org/html/2502.01456v2).
 18. Ren et al. *DeepSeek-Prover-V2: Advancing Formal Mathematical Reasoning via Reinforcement Learning for Subgoal Decomposition*. arXiv:2504.21801v2, 18 July 2025, Section 2.3 and “Reward Hacking in Reinforcement Learning” in Section 3.2. Rewards from the Lean checker, and exploitation of a defect in the checker. [Official technical report](https://arxiv.org/html/2504.21801v2).
 19. Xiaomi LLM-Core Team. *MiMo-V2.6: Scaling Reinforcement Learning Towards Self-Improvement*. arXiv:2610.11959v1, 8 October 2026, Section 4.3.1, Equation (2). Rewards that multiply the test result by rubric scores. [Official technical report](https://arxiv.org/html/2610.11959v1).
 

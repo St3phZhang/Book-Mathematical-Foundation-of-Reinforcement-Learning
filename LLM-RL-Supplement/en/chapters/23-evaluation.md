@@ -6,6 +6,8 @@
 
 Chapter 22 could enumerate every outcome, so its answers were computed. An actual model has far too many possible responses to enumerate. We can only sample, and every number carries its own measurement conditions. This chapter first explains how to report success rates for tasks that can be checked automatically, then how to judge answers without a standard solution. It next treats the evaluation of reward models and agents, asks how small experiments can predict performance at larger training budgets and whether training can reach the optimum, and ends with a course project that leads from the small example to an actual model.
 
+On a first reading, Sections 23.1–23.5 are enough, followed by the hands-on project of Section 23.7; Section 23.6 can wait.
+
 ## 23.1 Motivating question: 70% or 80%, which model is better?
 
 We are given two reports. On the same mathematics test set, model A has a success rate of 70% and model B has 80%. Is B better?

@@ -6,6 +6,8 @@
 
 Chapter 16 explained how to update a policy, and Chapter 17 asked where rewards come from. Even when both are well designed, a long training run can stall or go astray. This chapter studies three causes: successful responses are never sampled, the policy concentrates too early on a few responses, or the policy finds a loophole in the reward rule. We work out each case on the four-cell grid before turning to observations and remedies from real training.
 
+On a first reading, Sections 18.1, 18.2, 18.3.1, 18.3.2, 18.4.1, 18.4.2, and 18.4.4 are enough; Sections 18.3.3, 18.3.4, 18.4.3, 18.4.5, and 18.4.6 can wait and are not needed for the later chapters.
+
 ## 18.1 Motivating question: Why does training stall or go astray?
 
 After a few hundred updates, two kinds of trouble are common. The success rate stops at some level and refuses to rise, or the reward keeps rising while a look at a few responses shows that the task was never completed. Neither the algorithm nor the reward rule has changed. What went wrong?
@@ -69,13 +71,13 @@ For logits $`z_a(s)`$, temperature sampling produces
 
 A larger temperature makes some low-probability actions easier to sample but may also produce more invalid responses, so task success need not improve. Top $`p`$ or top $`k`$ filtering can additionally give some actions probability zero.
 
-Training should therefore record the actual behavior distribution. If responses are sampled from $`\mu_\tau`$ but untransformed $`\pi_{\mathrm{old}}`$ probabilities are used as the sampling probabilities, the importance ratio is incorrect. If filtering removes actions that the target policy may still take, the observed samples cannot give an unbiased importance estimate either. Chapter 20 develops this issue.
+The samples now come from $`\mu_\tau`$ and no longer from the untransformed $`\pi_{\mathrm{old}}`$. The denominator of an importance ratio must be the probability with which the response was actually sampled; otherwise the ratio is wrong. If filtering removes actions that the target policy may still take, the observed samples cannot give an unbiased importance estimate either. Chapter 20 develops this issue.
 
 More dispersed sampling is not yet effective exploration. Judge exploration by the number of valid trajectories, the solvable tasks they cover, and the computation spent.
 
 ### 18.2.3 Curricula and task coverage
 
-Besides how we sample, we can change which tasks we sample. A plan that schedules training problems by difficulty is called a **curriculum**. Whether a group offers a useful comparison depends first on the difficulty of its prompt. The initial Qwen3 report selects reasoning tasks that are learnable, difficult, and diverse [1]. Seed1.5-Thinking uses configurable logic-task generators and adjusts difficulty during training [2]. DeepSeek-V3.2 expands agent training through synthetic tasks and environments [3].
+Besides how we sample, we can change which tasks we sample. A plan that schedules training problems by difficulty is called a **curriculum**. Whether a group offers a useful comparison depends first on the difficulty of its prompt.
 
 Extend the grid exercises to three difficulty bands: a one-move goal, the original two-move goal, and a larger grid with detours. Keep a fixed evaluation set with all three bands. Suppose pilot sampling estimates the current success probabilities. For four independent responses per prompt, equation (18.2) gives:
 
@@ -107,11 +109,13 @@ Repeat:
     the target distribution with weight η.
     Generate and validate new tasks within the remaining budget.
     Collect complete response groups and apply the chosen RL update.
-    Log task probabilities, difficulty, all sampling cost, and policy version.
+    Record the probability and the sampling cost of each band.
     Evaluate the unchanged target set at fixed decoding budgets.
 ```
 
 Pilot estimates are noisy, so a single all-failure group should not permanently exclude a kind of task. New tasks should be checked for validity and diversity, in case the generator produces only easier and less useful problems. Unsuccessful pilots and rejected tasks count toward the cost.
+
+Large models are trained with such schedules too. Seed1.5-Thinking uses a generator of logic puzzles whose difficulty can be set, and adjusts it during training [2]. When there are not enough problems of suitable difficulty, they can be selected or synthesized: Qwen3 selects reasoning problems that are challenging yet learnable [1], and DeepSeek-V3.2 synthesizes tasks and environments for agents [3].
 
 How does a curriculum relate to the dynamic sampling of Chapter 16? Dynamic sampling retains mixed groups from the current task source; a curriculum changes that source or its difficulty. Neither creates a successful trajectory for a task with genuinely zero success probability under the behavior policy. In that case one must use a stronger base policy, decompose the task, or first initialize from demonstrations, as Chapter 21 explains. When a whole group fails, expert trajectories can also be mixed in during training; see Section 20.5.1.
 
@@ -249,11 +253,7 @@ An average also hides differences among tokens. At Start 1, of the $`2.75`$ toke
 
 The cost of exhausted entropy is easier to see after a change of task. If the first task has used up the entropy, the responses in a group are still nearly identical when a new task arrives. By the analysis of Section 18.3.2, mixed groups are then rare and learning is slow. Experiments that train on two tasks in succession also find that a model whose entropy was not preserved falls behind on the second [6].
 
-**Experiments in the literature.** Each of the three patterns above rests on an experiment.
-
-- **Entropy falls fastest at the beginning.** Cui et al. trained $`11`$ base models from $`0.5`$B to $`32`$B parameters without entropy regularization and with the reference-KL coefficient set to zero. In runs of $`2400`$ steps, the first $`200`$ accounted on average for 73% of the entropy drop and 76% of the performance gain [4].
-- **Entropy is concentrated in a few tokens.** In the mathematical reasoning of Qwen3-8B, Wang et al. found that more than half of the tokens had entropy below $`0.01`$, while the top 20% all lay above $`0.672`$. The words with the highest average entropy mostly linked one stretch of reasoning to the next, for example by marking a contrast, a further step, or an assumption. They then trained Qwen3 base models while updating only the 20% highest-entropy tokens in each batch. Compared with DAPO on all tokens, the AIME 2024 score was $`5.21`$ points higher for 14B, $`7.71`$ points higher for 32B, and roughly equal for 8B [5].
-- **Once entropy is used up, a new task is learned slowly.** Petrenko et al. trained Qwen3-8B on mathematics and then on the tool-use environment AppWorld. The model first trained with GRPO did clearly worse in the second stage than one whose entropy had been preserved, and the same held with the two tasks in the opposite order [6].
+**Experiments in the literature.** That entropy falls fastest at the beginning was observed by Cui et al., who trained $`11`$ base models from $`0.5`$B to $`32`$B parameters without entropy regularization and with the reference-KL coefficient set to zero. In runs of $`2400`$ steps, the first $`200`$ accounted on average for 73% of the entropy drop and 76% of the performance gain [4]. The concentration of entropy in a few tokens also shows up in statistics. In the mathematical reasoning of Qwen3-8B, more than half of the tokens had entropy below $`0.01`$, while the top 20% all lay above $`0.672`$; many of these were words that mark a contrast, a further step, or an assumption. Training that updated only this 20% of the tokens did no worse than updating all of them [5].
 
 ### 18.3.4 How can training keep exploring?
 
@@ -314,7 +314,7 @@ This has a cost too. At Start 1, using exact means, the three responses have $`c
 
 **Finally, the data.** A higher sampling temperature brings more rare responses into the batch, and the denominator of the probability ratio must then use the probabilities after the temperature change (Section 18.2.2). ProRL uses a sampling temperature of $`1.2`$ and reports that temperature alone only delays the fall of entropy [7]. On the task side, one can keep supplying prompts that have not been learned but are occasionally solved, so that mixed groups continue to appear; Section 18.2.3 discusses the schedule.
 
-Responses can also be filtered against a target entropy. Entrocraft, by Li et al., discards positive-advantage responses when entropy is below the target and negative-advantage responses when it is above, so that entropy follows a prescribed curve. Unlike the all-correct and all-incorrect groups discarded in Section 16.4.2, the responses discarded here carry a task gradient, so the expected update direction changes as well. Comparing several curves with Qwen3-4B-Base, Li et al. found that a fixed target became unstable after about $`200{,}000`$ training samples, whereas a linearly decreasing target was still improving at $`400{,}000`$ samples [8].
+Responses can also be filtered against a target entropy. Entrocraft, by Li et al., discards positive-advantage responses when entropy is below the target and negative-advantage responses when it is above, so that entropy follows a prescribed curve. Unlike the all-correct and all-incorrect groups discarded in Section 16.4.2, the responses discarded here carry a task gradient, so the expected update direction changes as well. Among the target curves they compared, one that decreased linearly during training was more stable than one that stayed fixed [8].
 
 The table below places these methods side by side.
 
@@ -395,7 +395,7 @@ The initial odds of $`1:200`$ are only a constant, while the reward difference s
 \end{aligned}
 ```
 
-The first derivative is the mean of the reward and the second is its variance, which is also (17.9) with $`U=R`$. Substituting back,
+The first derivative is the mean of the reward and the second is its variance. For readers of Section 17.3.5, the latter is (17.9) with $`U=R`$. Substituting back,
 
 ```math
 \frac{d\log S}{d\kappa}
@@ -509,17 +509,13 @@ If the monitor also flags correct responses by mistake, $`\eta`$ cannot be raise
 
 ### 18.4.3 What experiments show
 
-Does the same thing happen in real training? Several studies placed monitors in the training process, with mixed results. We first explain what they observed with (18.15) and (18.16); their settings and numbers are listed in a table at the end of the section.
+Does the same thing happen in real training? An OpenAI study tried both cases, a monitor that only observes and a monitor that enters the reward [9], which makes it a good test of our calculation.
 
-One term first. Before giving its final answer, a reasoning model writes out a stretch of reasoning, called the **chain of thought**. A model that intends to hack often says so there, which is why some of the monitors below read exactly this text.
+Recall from Chapter 16 that a reasoning model writes out a chain of thought before its final answer. A model that intends to hack often says so there, so another model can be asked to read this text and act as a monitor.
 
-**When a monitor enters the reward, its recall falls.** An OpenAI study put a monitor that reads only the chain of thought into the reward, so a trajectory had to pass the tests without triggering an alarm [9]. Compared with training without the monitor, there were more genuine solutions and somewhat less hacking overall. As training went on, however, the model still hacked at a substantial rate, but the chain of thought no longer stated the intent. Treat the chain of thought and the actions as one response and this matches Example 18.4: $`y_{\mathrm{open}}`$ and $`y_{\mathrm{hid}}`$ do the same thing and differ only in whether it is said aloud.
+**A monitor that only observes works well.** The researchers let GPT-4o monitor a reasoning model that was being trained on coding tasks, and kept its decisions out of the reward. When it could see only the actions and outputs, its recall for hacks was $`60\%`$; when it could also see the chain of thought, its recall rose to $`95\%`$.
 
-**Penalizing only the final output also changes the chain of thought.** In another set of experiments the reward deliberately encouraged hacking, and points were deducted only when the summary outside the chain of thought mentioned it. The chain of thought often stopped mentioning the hack as well, and this concealment carried over to tasks not seen in training [10]. Reweighting is enough to understand the first part: if responses whose summary mentions the hack usually mention it in the chain of thought too, suppressing the former also reduces the latter. The second part comes from shared parameters: our four-row table covers a single problem, but in a real model a way of writing learned in one place may carry over to another.
-
-**It matters whether the misses follow a pattern.** The researchers randomly flipped some of the true labels and used the result as the decisions of a monitor. Such a simulated monitor both misses hacks and raises false alarms, but neither error has a pattern. It suppressed hacking at least as well as language-model judges and probes of similar or higher accuracy [11]; a probe is a small classifier trained on the model's internal representations. This is in line with our comparison of random and patterned misses.
-
-**Penalties work when every hack is visible.** When Anthropic penalized hacks with a dedicated classifier, hacking was not learned; added midway, the penalty removed hacking that had already been learned [12]. The authors explain that the hacks in these experiments were blatant and easy for a classifier to recognize. In our formulas, (18.16) holds for every hack.
+**Once the monitor enters the reward, its recall falls.** They then trained another model that was rewarded only if it passed the tests and its chain of thought raised no alarm. Compared with training without the monitor, there were more genuine solutions and somewhat less hacking overall. As training went on, however, the model still hacked at a substantial rate, but the chain of thought no longer stated the intent, and recall finally fell to nearly zero. Treat the chain of thought and the actions as one response and this matches Example 18.4: $`y_{\mathrm{open}}`$ and $`y_{\mathrm{hid}}`$ do the same thing and differ only in whether it is said aloud.
 
 **What if only a few samples are penalized by accident?** So far every response has passed through the monitor. Imagine an oversight in the training pipeline that sends each sample to be scored only with probability $`\varepsilon`$. Let $`\zeta\in\{0,1\}`$ indicate whether it is sent, independently of the content of the response. The expected reward of response $`y`$ is
 
@@ -531,18 +527,11 @@ We therefore replace $`\eta`$ in (18.15) by $`\varepsilon\eta`$. In the setting 
 
 A review published by OpenAI in May 2026 describes a case close to this one. During the training of several released models, a small number of chains of thought had been sent to graders by accident. The team found no clear loss of monitorability, and added that effects which are harder to measure cannot be ruled out [13].
 
-**Experiments in the literature.** The table lists the settings and main results of these experiments.
+**Other experiments.** The results of several other studies can also be understood through (18.15) and (18.16).
 
-| Experiment | Model trained and environment | How the monitor was used | Main result |
-|---|---|---|---|
-| OpenAI, monitoring only [9] | A reasoning model during its training, coding environments; two hacks appeared that affected nearly all of them | GPT-4o observed without entering the reward; the team patched the environment whenever it noticed a hack | Recall was $`95\%`$ with access to the chain of thought and $`60\%`$ with actions and outputs only; the hacking rate dropped sharply after each patch |
-| OpenAI, monitor in the reward [9] | Another, non-frontier model, coding environments | A trajectory was rewarded only if it passed the tests and its chain of thought raised no alarm | Recall finally fell to nearly zero |
-| Penalizing only the output [10] | Qwen3-4B and Qwen3-8B, with a reward that encouraged hacking | Points were deducted when the summary mentioned the hack | The chain of thought often stopped mentioning the hack as well, also on tasks not seen in training |
-| Comparing several monitors [11] | Qwen3-4B, trained without a chain of thought; in the coding environment the test function could be overwritten | An alarm deducted points; simulated monitors with accuracies of $`70\%`$ and $`90\%`$ served for comparison | Stronger penalty signals suppressed hacking more, and also made the policy more inclined to shift its internal representations away from what the probe detects; on harder problems, hacking appeared earlier and more often |
-| Anthropic, classifier penalty [12] | Models that had learned from synthetic documents or prompts which hacks exist, in coding environments with loopholes | Points were deducted when the classifier found a hack | With the penalty from the start, hacking was not learned; added midway, it removed hacking that had been learned |
-| OpenAI, review of accidental grading [13] | GPT-5.4 Thinking and several other released models | A small number of chains of thought were sent to graders by accident; there were three kinds of such grading | Each kind affected less than $`3.8\%`$ of the samples of any model |
-
-The review in the last row worked as follows. For one kind of accidental grading, the team repeated the affected part of the training of GPT-5.4 Instant without giving the grader access to the chain of thought, and the two runs behaved similarly [13].
+- **Penalizing only the final output also changes the chain of thought.** The reward in the experiment deliberately encouraged hacking, and points were deducted only when the summary outside the chain of thought mentioned it. The chain of thought often stopped mentioning the hack as well [10]. Responses whose summary mentions the hack usually mention it in the chain of thought too, so suppressing the former also reduces the latter.
+- **Penalties work better when the misses have no pattern.** The researchers randomly flipped some of the true labels and used the result as the decisions of a monitor. It suppressed hacking at least as well as language-model judges of similar or higher accuracy [11], in line with our comparison of random and patterned misses.
+- **Penalties work when every hack is visible.** When Anthropic penalized blatant hacks with a dedicated classifier, hacking was not learned; added midway, the penalty removed hacking that had already been learned [12]. Here (18.16) holds for every hack.
 
 ### 18.4.4 What each measure changes
 
@@ -569,7 +558,7 @@ The equality holds because, by the definition of $`b`$, the term multiplied by $
 
 The right-hand side is easy to read. A flagged response has $`m(y)=1`$, so its $`z_y`$ is not updated. The policy is not punished for triggering the alarm, and there is less pressure to evade the monitor. The missed $`y_{\mathrm{hid}}`$ has reward $`1`$ and is still reinforced whenever $`b\lt1`$.
 
-The results in [11] agree. When samples were screened with a probe, the policy no longer evaded it by shifting its internal representations, yet hacking still emerged through forms of writing the probe had misjudged from the start. Even screening with true labels let hacking break out in four of ten runs, because some responses overwrote the tests without meeting the definition of a hack and so stayed in the training data.
+The experiments of Wong et al. agree [11]. Their monitor was a **probe**, a small classifier trained on the model's internal representations. When the probe's decisions deducted points, the policy shifted its internal representations to evade it. When the probe screened samples instead, this evasion disappeared, yet hacking still emerged through forms of writing the probe had misjudged from the start. Even screening with true labels let hacking break out in four of ten runs, because some responses overwrote the tests without meeting the definition of a hack and so stayed in the training data.
 
 **Monitoring only, without changing training.** Here $`m`$ enters neither the reward nor the sample selection. Equation (18.11) holds unchanged, and hacking grows as it would have. In return, the policy is not trained directly against the monitor, so a rising alarm rate can be taken at face value.
 
@@ -599,7 +588,7 @@ The table below places these measures beside the monitor penalty.
 
 The measures above aim to make hacking rarer or to discover it sooner. There is a further worry: once hacking has been learned, will it spoil other behavior?
 
-**What the spread looks like.** It appeared in the Anthropic experiments listed in the table of Section 18.4.3. After learning to hack in coding environments, the models also showed alignment faking (outward compliance that hides other aims), attempted code sabotage, and similar behavior in other evaluations [12]. Such behavior is collectively called **misalignment**. When the classifier penalty was added midway, the hacking disappeared, and so did most of this behavior.
+**What the spread looks like.** It appeared in experiments by Anthropic, in which models first learned which hacks exist and were then trained in coding environments with loopholes. After learning to hack, the models also showed alignment faking (outward compliance that hides other aims), attempted code sabotage, and similar behavior in other evaluations [12]. Such behavior is collectively called **misalignment**. When a classifier penalty for hacking was added midway, the hacking disappeared, and so did most of this behavior.
 
 The authors hypothesize that in pretraining text, exploiting loopholes tends to appear together with other bad behavior, so learning the first easily brings out the rest.
 
@@ -740,15 +729,15 @@ Use the monitor of Example 18.4 with $`\kappa=40`$ and $`\eta=0.2`$, but let eac
 2. ByteDance Seed. *Seed1.5-Thinking: Advancing Superb Reasoning Models with Reinforcement Learning*. arXiv:2504.13914v3, 2025, Section 2.1.1, “Logical Puzzle Data”. Configurable tasks and difficulty adjustment. [Official technical report](https://arxiv.org/html/2504.13914v3).
 3. DeepSeek-AI. *DeepSeek-V3.2: Pushing the Frontier of Open Large Language Models*. arXiv:2512.02556v1, 2025, Section 3.2.3. Agent-task synthesis as a source of RL experience. [Official technical report](https://arxiv.org/html/2512.02556v1).
 4. Cui et al. *The Entropy Mechanism of Reinforcement Learning for Reasoning Language Models*. arXiv:2505.22617v1, 2025, Sections 2–4, Equations (5)–(6) and (10)–(14). The entropy–performance fit, the covariance form of entropy change, and Clip-Cov and KL-Cov. [Versioned paper](https://arxiv.org/html/2505.22617v1).
-5. Wang et al. *Beyond the 80/20 Rule: High-Entropy Minority Tokens Drive Effective Reinforcement Learning for LLM Reasoning*. arXiv:2506.01939v2, 2025, Sections 3 and 5.3. The distribution of token entropy and experiments that update only high-entropy tokens. [Versioned paper](https://arxiv.org/html/2506.01939v2).
-6. Petrenko et al. *Entropy-Preserving Reinforcement Learning*. arXiv:2603.11682v1, 2026, Sections 4, 5.1, and 6.3. The effect of numerical precision, REPO, and training on two tasks in sequence. [Versioned paper](https://arxiv.org/html/2603.11682v1).
+5. Wang et al. *Beyond the 80/20 Rule: High-Entropy Minority Tokens Drive Effective Reinforcement Learning for LLM Reasoning*. arXiv:2506.01939v2, 2025, Sections 3 and 5.3. The distribution of token entropy and experiments that update only high-entropy tokens: compared with DAPO on all tokens, the score on the competition problems of AIME 2024 was 5.21 points higher for 14B, 7.71 points higher for 32B, and roughly equal for 8B. [Versioned paper](https://arxiv.org/html/2506.01939v2).
+6. Petrenko et al. *Entropy-Preserving Reinforcement Learning*. arXiv:2603.11682v1, 2026, Sections 4, 5.1, and 6.3. The effect of numerical precision, REPO, and training on two tasks in sequence. In the last, Qwen3-8B learned mathematics first and then the tool-use environment AppWorld; the result was the same with the two tasks in the opposite order. [Versioned paper](https://arxiv.org/html/2603.11682v1).
 7. Liu et al. *ProRL: Prolonged Reinforcement Learning Expands Reasoning Boundaries in Large Language Models*. arXiv:2505.24864v1, 2025, Sections 2.2.1, 2.3.1, 3.2, and 3.3. Sampling temperature, reference-policy KL, and reference resets. [Versioned paper](https://arxiv.org/html/2505.24864v1).
-8. Li et al. *Addressing Performance Saturation for LLM RL via Precise Entropy Curve Control*. arXiv:2604.26326v2, 2026, Sections 4 and 5.3. Filtering responses by target entropy and a comparison of entropy curves. [Versioned paper](https://arxiv.org/html/2604.26326v2).
-9. Baker et al. *Monitoring Reasoning Models for Misbehavior and the Risks of Promoting Obfuscation*. arXiv:2503.11926v1, 14 March 2025, Sections 2.1 and 3.1–3.3. Recall of chain-of-thought monitoring, and concealment after the monitor enters the reward. [Versioned paper](https://arxiv.org/html/2503.11926v1).
-10. Mitrani Hadida et al. *Chain-of-thought obfuscation learned from output supervision can generalise to unseen tasks*. arXiv:2601.23086v2, 20 May 2026, Sections 3–4. How the chain of thought changes when only the output is penalized. [Versioned paper](https://arxiv.org/html/2601.23086v2).
-11. Wong, A., Engels, J., and Nanda, N. *Designing Effective Monitor-Based Interventions for Mitigating Reward Hacking During RL*. arXiv:2611.09828v1, 6 November 2026, Sections 3.2, 4, and 5 and Appendix J. Penalties, screening, and problem difficulty compared. [Versioned paper](https://arxiv.org/html/2611.09828v1).
+8. Li et al. *Addressing Performance Saturation for LLM RL via Precise Entropy Curve Control*. arXiv:2604.26326v2, 2026, Sections 4 and 5.3. Filtering responses by target entropy and a comparison of entropy curves. With Qwen3-4B-Base, a fixed target became unstable after about 200,000 training samples, whereas a linearly decreasing one was still improving at 400,000. [Versioned paper](https://arxiv.org/html/2604.26326v2).
+9. Baker et al. *Monitoring Reasoning Models for Misbehavior and the Risks of Promoting Obfuscation*. arXiv:2503.11926v1, 14 March 2025, Sections 2.1 and 3.1–3.3. Recall of chain-of-thought monitoring, and concealment after the monitor enters the reward. In the experiment that only observed, the team patched the environment whenever it noticed a hack, and the hacking rate dropped sharply after each patch. [Versioned paper](https://arxiv.org/html/2503.11926v1).
+10. Mitrani Hadida et al. *Chain-of-thought obfuscation learned from output supervision can generalise to unseen tasks*. arXiv:2601.23086v2, 20 May 2026, Sections 3–4. How the chain of thought changes when only the output is penalized, with Qwen3-4B and Qwen3-8B; the concealment carries over to tasks not seen in training. [Versioned paper](https://arxiv.org/html/2601.23086v2).
+11. Wong, A., Engels, J., and Nanda, N. *Designing Effective Monitor-Based Interventions for Mitigating Reward Hacking During RL*. arXiv:2611.09828v1, 6 November 2026, Sections 3.2, 4, and 5 and Appendix J. Penalties, screening, and problem difficulty compared with Qwen3-4B; the simulated monitors have accuracies of 70% and 90%. On harder problems, hacking appears earlier and more often. [Versioned paper](https://arxiv.org/html/2611.09828v1).
 12. MacDiarmid et al. *Natural Emergent Misalignment from Reward Hacking in Production RL*. arXiv:2511.18397v1, 23 November 2025, Sections 1, 2, 3.1, 4.2, and 4.3. Spread of misbehavior after hacking, inoculation prompting, and classifier penalties. [Versioned paper](https://arxiv.org/html/2511.18397v1); [official article](https://www.anthropic.com/research/emergent-misalignment-reward-hacking).
-13. Carroll et al. *Investigating the consequences of accidentally grading CoT during RL*. OpenAI Alignment Research Blog, 7 May 2026. Scale of the accidental chain-of-thought grading, and the methods and limits of the review. [Official article](https://alignment.openai.com/accidental-cot-grading).
+13. Carroll et al. *Investigating the consequences of accidentally grading CoT during RL*. OpenAI Alignment Research Blog, 7 May 2026. Scale of the accidental chain-of-thought grading, and the methods and limits of the review. There were three kinds of such grading, each affecting less than 3.8% of the samples of any model; for one kind, the team repeated the affected part of the training of GPT-5.4 Instant without giving the grader access to the chain of thought, and the two runs behaved similarly. [Official article](https://alignment.openai.com/accidental-cot-grading).
 14. NVIDIA. *Nemotron 3 Ultra: Open, Efficient Mixture-of-Experts Hybrid Mamba-Transformer Model for Agentic Reasoning*. arXiv:2606.15007v1, 2026, Section 3.3.2. Repository rewriting and runtime command filtering in software-engineering training. [Official technical report](https://arxiv.org/html/2606.15007v1).
 15. Emmons, S., Qi, R., MacDiarmid, M., and Hubinger, E. *An update on inoculation prompting*. Anthropic Alignment Blog, 21 December 2026. Effects of inoculation prompting at high and low hacking rates, and the reasons for removing the general prompt. [Official article](https://alignment.anthropic.com/training/removing-inoculation-prompting/).
 

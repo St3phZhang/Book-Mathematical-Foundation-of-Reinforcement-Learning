@@ -1,4 +1,4 @@
-"""Checks for Sections 15.3-15.7 and Exercises 15.6-15.7 (standard library only)."""
+"""Checks for Sections 15.2-15.7 and Exercises 15.6-15.7 (standard library only)."""
 from fractions import Fraction as F
 from itertools import product
 from math import exp, log, prod, sqrt
@@ -6,7 +6,7 @@ import json
 
 P = (F(1, 2), F(1, 4), F(1, 4))
 R = (1, 1, 0)
-# WIN[i][j]: probability that response i beats response j in the cycle of Section 15.4.3.
+# WIN[i][j]: probability that response i beats response j in the cycle of Section 15.5.4.
 WIN = ((F(1, 2), F(2, 3), F(1, 3)), (F(1, 3), F(1, 2), F(2, 3)), (F(2, 3), F(1, 3), F(1, 2)))
 
 
@@ -80,7 +80,11 @@ def softmax(z):
 
 
 def group_dependent():
-    """Section 15.4.3 and Exercise 15.7."""
+    """Section 15.5.4 and Exercise 15.7."""
+    # Three annotators, one drawn at random, produce the cycle of win rates.
+    rankings = ((0, 1, 2), (1, 2, 0), (2, 0, 1))
+    for i, j in ((0, 1), (1, 2), (2, 0)):
+        assert WIN[i][j] == F(sum(r.index(i) < r.index(j) for r in rankings), 3)
     out = {}
     q = F(1, 4)
     table = {
@@ -117,7 +121,7 @@ def group_dependent():
     assert 180 < leaders[6][0] - leaders[3][0] < 230 and 4000 < step < 7999
     out["steps_until_0.9"] = step
 
-    # Exercise 15.7: K=4 and beta = 0.05 * 4/3 stop at the Appendix F equilibrium for 0.05.
+    # Exercise 15.7: K=4 and beta = 0.05 * 4/3 stop at the solution for an effective 0.05.
     ref, k, beta = (0.5, 0.25, 0.25), 4, 0.05 * 4 / 3
     z = [log(x) for x in ref]
     for _ in range(20000):
@@ -130,11 +134,32 @@ def group_dependent():
     return out
 
 
+def kl_terms():
+    """Table of Section 15.5.2: one KL value, two different derivatives."""
+    sigmoid = lambda z: 1 / (1 + exp(-z))
+    z0, h, q, mu = log(4), 1e-6, (0.5, 0.5), (0.6, 0.4)
+    policy = lambda z: (sigmoid(z), 1 - sigmoid(z))
+    k = lambda z, a: q[a] / policy(z)[a] - log(q[a] / policy(z)[a]) - 1
+    diff = lambda f: (f(z0 + h) - f(z0 - h)) / (2 * h)
+    p = policy(z0)
+    value = sum(p[a] * k(z0, a) for a in (0, 1))
+    direct = sum(p[a] * diff(lambda z: k(z, a)) for a in (0, 1))
+    weighted = sum(mu[a] * diff(lambda z: policy(z)[a] / mu[a] * k(z, a)) for a in (0, 1))
+    assert abs(value - sum(x * log(x / y) for x, y in zip(p, q))) < 1e-12
+    assert close((value, direct, weighted), (0.1927, 0.3, 0.2218), 6e-5)
+    return {"value": value, "direct": direct, "ratio_weighted": weighted}
+
+
 def main():
     out = group_dependent()
+    out["kl_terms"] = kl_terms()
     value = sum(p * r for p, r in zip(P, R))
     exact = [p * (r - value) for p, r in zip(P, R)]
     assert exact == [F(1, 8), F(1, 16), F(-3, 16)]
+
+    # Section 15.2.2: the three single-sample gradients average to the exact one.
+    single = [[float(R[j] * s) for s in score(j)] for j in range(3)]
+    assert single == [[0.5, -0.25, -0.25], [-0.5, 0.75, -0.25], [0, 0, 0]]
 
     # Total variance of the single-sample gradient, by enumeration.
     for b, expected in ((0, 0.3515625), (F(3, 4), 0.09375), (F(13, 20), 0.0875), (2, 1.2265625)):

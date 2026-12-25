@@ -1,4 +1,4 @@
-"""Checks for Section 21.2.3, Lemma 21.1, Examples 21.2, 21.4-21.8, Sections 21.8-21.9 and Exercises 21.3, 21.6-21.10 (standard library only)."""
+"""Checks for Section 21.2.3, the optional part of Section 21.7, Lemma 21.1, Examples 21.2, 21.4-21.8, Sections 21.8-21.9 and Exercises 21.3, 21.5-21.10 (standard library only)."""
 import itertools
 import json
 import math
@@ -276,6 +276,35 @@ def check_online(out):
     assert abs(known - 0.69) < 1e-12
 
 
+def check_one_problem(out):
+    """Optional part of Section 21.7 and Exercise 21.5; all gradients by finite differences."""
+    start, reward = [0.5] + [0.05] * 10, [0.8, 1.0] + [0.0] * 9
+    base = [LOG(p) for p in start]
+
+    def slope(f, i, h=1e-5):
+        up, down = base[:], base[:]
+        up[i] += h; down[i] -= h
+        return (f(softmax(up)) - f(softmax(down))) / (2 * h)
+    mean = lambda p: sum(a * r for a, r in zip(p, reward))
+    tilted = lambda k: lambda p: LOG(sum(a * math.exp(k * r) for a, r in zip(p, reward)))
+    assert abs(mean(start) - 0.45) < 1e-12
+    average = [slope(mean, i) for i in (0, 1)]
+    high = [slope(tilted(20), i) for i in (0, 1)]
+    assert abs(average[0] - 0.175) < 1e-8 and abs(average[1] - 0.0275) < 1e-8
+    assert abs(high[0] + 0.35) < 6e-3 and abs(high[1] - 0.80) < 6e-3
+    total = sum(p * math.exp(20 * r) for p, r in zip(start, reward))
+    weights = [math.exp(20 * r) / total for r in reward]
+    assert abs(weights[0] - 0.31) < 5e-3 and abs(weights[1] - 16.9) < 5e-2
+    moved = softmax([z + 0.01 * slope(mean, i) for i, z in enumerate(base)])
+    assert moved[1] < start[1]  # the perfect response becomes harder to sample
+    assert abs(tilted(1e-6)(start) / 1e-6 - 0.45) < 1e-5 and 0.98 < tilted(200)(start) / 200 < 1
+    out["one_problem_push"] = average + high
+    visit = lambda a: 1 / (1 + math.exp(-a)) * 1.0  # average KL when the local KLs are 1 and 0
+    a, h = 0.3, 1e-6
+    p = visit(a)
+    assert abs((visit(a + h) - visit(a - h)) / (2 * h) - p * (1 - p)) < 1e-8
+
+
 def main():
     out = {}
     check_lemma(out)
@@ -285,6 +314,7 @@ def main():
     check_random_reward(out)
     check_best_of_n(out)
     check_online(out)
+    check_one_problem(out)
     teachers = [(0.9, 0.05, 0.05), (0.05, 0.9, 0.05)]
     start = (0.2, 0.2, 0.6)
     forward, floor = minimise(lambda p: sum(kl(q, p) for q in teachers) / 2, 3)

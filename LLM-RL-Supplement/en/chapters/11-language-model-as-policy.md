@@ -6,6 +6,8 @@
 
 Chapter 9 of the original book replaced tabular policies with parameterized functions, and Chapter 10 added value estimation to the policy update. A language model is also a parameterized function that outputs probabilities, so it can be studied as a policy too. This chapter shows how to describe language generation as a decision problem, how a target token supplied by a dataset differs from an action sampled by a policy, and what pretraining, supervised fine-tuning, preference learning, and reinforcement learning each optimize. Readers should be familiar with the states, actions, and trajectories in Chapter 1 of the original book and the policy gradient in Chapter 9.
 
+All sections are best read in order; later chapters use the notation introduced here and the result of Section 11.5 throughout.
+
 ## 11.1 Motivation: Why does one model need several training methods?
 
 Consider a task in which a model must describe a route from the upper-left corner of a small grid to the lower-right corner. It may produce either of two successful routes, or it may stop before reaching the goal. We would like the model to understand the task, produce valid commands, and choose a preferred route when several routes are valid.
@@ -133,7 +135,7 @@ G_t=\sum_{k=t}^{T}\gamma^{k-t}r_k.
 
 Throughout this supplement, $`r_t`$ denotes the reward received **after** action $`a_t`$. The original book often writes that reward as $`r_{t+1}`$; this is only an index shift. In our finite-horizon example, the objective is final success, and we take $`\gamma=1`$. Every generated position then has the same return $`R(x,y)`$. Long responses make sampling and credit assignment harder, but introducing $`\gamma\lt1`$ changes the objective and needs its own justification.
 
-**Response-level and token-level descriptions.** We can also treat the entire response $`y`$ as one action in a contextual bandit. This description is useful for DPO, group baselines, and response-level KL divergence. The token-level description retains prefixes, stopping decisions, intermediate values, and process rewards. When both describe the same response distribution and terminal objective, they are consistent. Length normalization, local clipping, and other approximations can make their implemented update rules differ.
+**Response-level and token-level descriptions.** We can also treat the entire response $`y`$ as one action. The problem then has a single step: observe the input $`x`$, choose an action $`y`$, receive the reward $`R(x,y)`$, and stop. A problem of this kind, with one decision and no later states, is called a *contextual bandit*, and the input is its “context.” This view is convenient in Chapter 12, which studies the optimal distribution over whole responses. To discuss prefixes, when to stop, and intermediate values, we must return to the token level. When both describe the same response distribution and terminal objective, they are consistent. Length normalization, local clipping, and other approximations can make their implemented update rules differ.
 
 ## 11.4 The objectives of conventional pretraining and supervised fine-tuning
 
@@ -177,7 +179,7 @@ Pretraining teaches the model how its corpus continues, whereas we want it to re
 \qquad\text{(11.7)}
 ```
 
-The mask $`m_t`$ specifies whether a position contributes to the loss. For example, a training procedure may score assistant responses while excluding user inputs, padding, and selected template positions. The mask is part of the training objective and must be specified together with the data format.
+The mask $`m_t`$ specifies whether a position contributes to the loss. For example, a training procedure may score assistant responses while excluding user inputs, padding, and selected template positions. A different mask gives a different training objective.
 
 Comparing (11.5) with (11.7) shows that pretraining and SFT both use maximum likelihood. They differ in their data sources, task distributions, formatting, and loss masks. Whether a training procedure is reinforcement learning does not depend on using Adam or SGD; it depends on the objective and on who samples the data.
 
@@ -249,6 +251,8 @@ The proof takes only a few lines. Fix an input $`x`$ and let $`J_x`$ be the expe
 ```
 
 The third line uses $`\nabla p=p\nabla\log p`$, and the last line uses (11.3). Taking the expectation over $`x`$ gives (11.11).
+
+The quantity $`\nabla_\theta\log\pi_\theta(a_t\mid s_t)`$ will appear again and again. In statistics it is called the *score function*. It is a vector with the same dimension as $`\theta`$, and it points in the direction in which the log probability of action $`a_t`$ rises fastest. Despite its name, it is determined by the policy alone and has nothing to do with the reward, that is, with how well a response scores. By (11.3), the score function of a whole response, $`\nabla_\theta\log\pi_\theta(y\mid x)`$, is the sum of the score functions of its tokens. Equation (11.11) can therefore be read as follows: the policy gradient is the expectation of the reward times the score function. An estimate of such an expectation from samples is a *score-function estimator*.
 
 This theorem says the same thing as Theorem 9.1 of the original book. Given $`(s_t,a_t)`$, the conditional expectation of $`R(x,y)`$ is the action value $`q_\pi(s_t,a_t)`$. Expanding the expectation above by position and prefix therefore gives
 
@@ -333,50 +337,19 @@ Under the present policy, choosing `D` first always succeeds. The update therefo
 
 ## 11.6 Locating the stages of a training pipeline
 
-We now have two basic updates. SFT increases the log probability of responses supplied by a dataset. REINFORCE increases the log probability of responses sampled by the model itself, weighted by reward. Real pipelines combine such updates in different orders and insert reward models and preference learning between them. With many stages, the names are easily confused. For an unfamiliar stage, ask four questions: Where do the data come from? What feedback is available? Which objective is optimized? How are samples generated and parameters updated? The table below lists the common stages by these questions. Some of the names appear here for the first time. For now, it is enough to see which data each row uses and what it aims for; the methods themselves come later: reward modeling in Chapter 12, reinforcement learning from human feedback (RLHF) and its usual optimizer PPO in Chapter 13, direct preference optimization (DPO) in Chapter 14, RLVR in Chapter 17, multi-turn agents in Chapter 19, and filtering and distillation in Chapter 21.
+We now have two basic updates. SFT increases the log probability of responses supplied by a dataset. REINFORCE increases the log probability of responses sampled by the model itself, weighted by reward. Real pipelines apply such updates several times in a row and insert other steps between them. With many stages, the names are easily confused. For an unfamiliar stage, ask four questions: Where do the data come from? What feedback is available? Which objective is optimized? How are samples generated and parameters updated?
 
-| Stage or method | Typical data or feedback | Main objective | Relationship to RL |
-|---|---|---|---|
-| Conventional and continued pretraining | Next tokens in raw text | Cross-entropy or maximum likelihood | Usually self-supervised learning |
-| SFT and cold-start demonstrations | Instructions and high-quality responses | Negative log-likelihood of response tokens | Usually supervised learning |
-| Reward modeling | Human or AI comparisons | Predict comparison outcomes | Trains a possible feedback model for RL |
-| PPO-based RLHF | Policy-generated responses scored by a reward model | Regularized expected reward | Direct policy optimization |
-| Direct preference optimization | Preferred and dispreferred responses | Fit policy-relative preference scores | Connected to regularized reward maximization; original offline DPO has no rollout-and-policy-gradient loop |
-| RL with verifiable rewards, or RLVR | Generated responses scored by a verifier | Expected task reward | A reward category; the policy optimizer is a separate choice |
-| Tool use and multi-turn agent RL | Actions, observations, and trajectory rewards | Expected interaction return | Requires histories and credit assignment across turns |
-| Filtering, self-training, and distillation | Selected responses or teacher distributions | Weighted likelihood or distribution matching | Can alternate with RL; each update has its own objective |
+Let us try this on a documented example. Starting from a pretrained model, InstructGPT learns to follow instructions in three steps [2].
 
-How do actual models combine these stages? Here are four documented examples.
+| Step | Where the data come from | Feedback | Objective | Sampling and updating |
+|---|---|---|---|---|
+| 1. Imitate demonstrations | Demonstrations written by people | The demonstration itself is the label | Likelihood of the demonstrations, (11.7) | No sampling; the model is updated by supervised learning |
+| 2. Learn to score | Several responses written by the model | A ranking given by people | Predict the human comparisons | A scoring model is trained; the policy is not updated |
+| 3. Improve by the score | New responses written by the policy | The score given by the model of step 2 | Expected score, minus a cost for departing from the model of step 1 | Sample from the current policy and update by reward |
 
-| Documented model | Post-training arrangement relevant here | What the example teaches |
-|---|---|---|
-| InstructGPT | Demonstration SFT → comparison reward model → PPO, with a pretraining-likelihood mixture in PPO-ptx [2] | Learning the evaluator and optimizing the policy are separate steps |
-| Llama 3 | Repeated reward-ranked selection, SFT, and DPO on refreshed data [1] | DPO can coexist with a reward model used elsewhere in the pipeline |
-| Llama 4 | Lightweight SFT → online RL → lightweight DPO [5] | Preference fitting and online reward optimization can serve different stages |
-| DeepSeek-R1 | Cold-start SFT, reasoning RL, selected-data SFT, and a later mixed-task RL stage [3] | Successful RL outputs can become the next stage's supervised data |
+The first step is the supervised fine-tuning of Section 11.4.2. The second prepares for the third. Whether a response is well written can hardly be checked by a program, as it can in the grid task, so a score must first be learned from human comparisons. Only the third step is reinforcement learning, and (11.11) is its starting point. Chapter 12 covers the second step, and Chapter 13 covers the third.
 
-The “cold start” of DeepSeek-R1 is a round of SFT on a few thousand demonstrations before RL, which teaches the model to write out its reasoning in a clear and readable form. The R1-Zero experiment, in contrast, omits this step [3]. Chapter 21 explains in detail which data each R1 stage uses and which model it continues from.
-
-Public descriptions sometimes name only a class of methods. Llama 4's official description, for example, states that online RL is used but does not identify the optimizer [5]. When a closed-model report says “reasoning RL,” we should likewise not equate it with a familiar algorithm.
-
-```mermaid
-flowchart TD
-    A["Text and pretraining"] --> B["Base model"]
-    B --> C["SFT or cold start"]
-    C --> D["Preference data"]
-    D --> E["Reward modeling and PPO"]
-    D --> J["Direct preference optimization"]
-    C --> F["Verifiable tasks and environments"]
-    B --> F
-    F --> G["RLVR or multi-turn policy optimization"]
-    E --> H["Evaluation and data selection"]
-    J --> H
-    G --> H
-    H --> I["Distillation or another training round"]
-    I --> C
-```
-
-The diagram connects these stages; each edge indicates one possible data or model dependency. The main path starts from conventional pretraining. Continued training on raw text with an RL objective remains a research direction; see the brief introduction in Chapter 21 and Appendix E.
+The same questions can be asked whenever a new stage name appears. The optional block after the summary lists the training sequences of several other documented models; it is best read after the methods involved have been introduced.
 
 ## 11.7 From equations to training tensors
 
@@ -431,11 +404,27 @@ This chapter described language generation as a sequential decision-making proce
 - Section 11.3 described generation in the notation of the original book. An action is a token, a state is the input together with the tokens generated so far, and the response probability is the product of the token probabilities along the way. With this description, the policy gradient method applies directly to language models.
 - Section 11.4 introduced pretraining and supervised fine-tuning. Both are maximum likelihood: the dataset supplies the prefixes and the target tokens. They differ in their data and in which positions are scored.
 - Section 11.4.3 compared maximum likelihood with a reward for matching a sampled label. The two use the same labels but have different optima, so we cannot tell from the data alone which objective is being optimized.
-- Section 11.5 derived the policy gradient from response rewards and stated it as Theorem 11.1. This is the most important result in this chapter. It is the form that Theorem 9.1 of the original book takes for a language model. Only the policy probability is differentiated, so a discrete outcome such as success or failure can serve as the reward.
-- Section 11.6 placed the training stages of real models side by side. The names vary, but each stage can be understood by asking about its data, feedback, objective, and method of sampling and updating.
+- Section 11.5 derived the policy gradient from response rewards and stated it as Theorem 11.1. This is the most important result in this chapter. It is the form that Theorem 9.1 of the original book takes for a language model: the expectation of the reward times the score function $`\nabla_\theta\log\pi_\theta`$. Only the policy probability is differentiated, so a discrete outcome such as success or failure can serve as the reward.
+- Section 11.6 gave four questions for understanding a training pipeline: where the data come from, what the feedback is, which objective is optimized, and how samples are generated and parameters updated. In the example of InstructGPT, only the last of the three steps is reinforcement learning.
 - Section 11.7 turned the gradient estimator into Algorithm 11.1. Two details must be handled correctly: only tokens generated by the model count as actions, and replacing a sum over tokens by an average within each response generally changes the objective.
 
 In this chapter, the reward was given by a verifier. Many language tasks have no such verifier, and it is easier to say which of two responses is better. The next chapter shows how to learn a reward from such comparisons and how far the policy should pursue it.
+
+---
+
+**Optional: The training sequences of several documented models**
+
+This block uses names from later chapters and is easier to read after Chapter 17. DPO updates a policy directly from comparison data (Chapter 14). Reasoning RL uses as its reward a right-or-wrong result that a program can check (Chapter 17). Selecting good responses for supervised training is covered in Chapter 21.
+
+| Model | Order of post-training | What to notice |
+|---|---|---|
+| Llama 3 | Repeated reward-ranked selection, SFT, and DPO on refreshed data [1] | The reward model selects data and can coexist with DPO |
+| Llama 4 | Lightweight SFT → online RL → lightweight DPO [5] | Online reward optimization and preference fitting serve different stages |
+| DeepSeek-R1 | Cold-start SFT → reasoning RL → SFT on selected data → RL on mixed tasks [3] | Good responses obtained by RL become the supervised data of the next stage |
+
+The “cold start” of DeepSeek-R1 is a round of SFT on a few thousand demonstrations before RL, which teaches the model to write out its reasoning in a clear and readable form. The R1-Zero experiment, in contrast, omits this step [3]. Chapter 21 explains in detail which data each R1 stage uses and which model it continues from.
+
+---
 
 ## 11.9 Questions and answers
 
@@ -445,7 +434,7 @@ Maximum likelihood can be given various reward or control interpretations, but t
 
 **Q: Generation is sequential. Does every language model training method therefore optimize an MDP objective?**
 
-Not necessarily. The generation process can be modeled as sequential decision-making, while training may still use imitation, preference classification, or another criterion. How the model generates and what its training optimizes are two different matters and should be described separately.
+Not necessarily. The generation process can be modeled as sequential decision-making, while training may still use imitation, preference classification, or another criterion. How the model generates and what its training optimizes are two different matters.
 
 **Q: If only the final answer is scored, do earlier tokens receive no gradient?**
 
@@ -490,7 +479,7 @@ $`1-q+p(2q-1)`$, so its optimum is $`p=1`$ if $`q>1/2`$ and $`p=0`$ if $`q\lt1/2
 2. Ouyang et al. *Training language models to follow instructions with human feedback*. NeurIPS 2022; checked version: arXiv v1, 4 March 2022. Section 3 and Figure 2 describe the demonstration, reward-model, and policy-optimization stages. [Paper](https://arxiv.org/abs/2203.02155v1).
 3. DeepSeek-AI et al. *DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning*. First released in 2025; checked version: arXiv v2, 4 January 2026. Describes R1-Zero, cold-start R1, and distillation. [Paper](https://arxiv.org/abs/2501.12948v2).
 4. Williams, R. J. *Simple Statistical Gradient-Following Algorithms for Connectionist Reinforcement Learning*. *Machine Learning* 8, 229–256, 1992. The original REINFORCE paper. [Published article](https://doi.org/10.1007/BF00992696).
-5. Meta. *The Llama 4 herd: The beginning of a new era of natively multimodal AI innovation*. 2025. “Post-training our new models” documents the lightweight SFT, online RL, and lightweight DPO sequence. [Official article](https://ai.meta.com/blog/llama-4-multimodal-intelligence/).
+5. Meta. *The Llama 4 herd: The beginning of a new era of natively multimodal AI innovation*. 2025. “Post-training our new models” documents the lightweight SFT, online RL, and lightweight DPO sequence, without naming the algorithm used for online RL. [Official article](https://ai.meta.com/blog/llama-4-multimodal-intelligence/).
 
 The grid, probability tables, and numerical derivations in this chapter are teaching constructions.
 

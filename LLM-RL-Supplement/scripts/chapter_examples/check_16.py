@@ -1,5 +1,6 @@
-"""Checks for Sections 16.7-16.8, Example 16.1 and Exercises 16.6-16.8 (standard library only)."""
+"""Checks for Lemma 16.1, Theorem 16.1, Sections 16.7-16.8, Example 16.1 and Exercises 16.6-16.8 (standard library only)."""
 from math import exp, log
+from itertools import product
 import json
 
 
@@ -76,8 +77,45 @@ def check_turns():
     return {"output_tokens": total, "thinking_only": thinking, "thinking_and_turns": both}
 
 
+def check_filtering(k=4):
+    """Lemma 16.1: two prompts with separate logits, success rates 0.5 and 0.1."""
+    rates, full, kept_prob, kept, per_prompt = (0.5, 0.1), [], 0.0, [], []
+    for p in rates:
+        total = chance = 0.0
+        for group in product((0, 1), repeat=k):
+            weight = 1.0
+            for r in group:
+                weight *= p if r else 1 - p
+            g = sum(a * (r - p) for a, r in zip(centered(group), group)) / k
+            total += weight * g
+            if 0 < sum(group) < k:
+                chance += weight
+            else:
+                assert g == 0
+        assert abs(chance - (1 - p ** k - (1 - p) ** k)) < 1e-12
+        full.append(total / 2)
+        kept_prob += chance / 2
+        per_prompt.append(1 / chance)
+    kept = [g / kept_prob for g in full]
+    assert abs(kept[0] / kept[1] - full[0] / full[1]) < 1e-12
+    assert abs(per_prompt[0] - 1.14) < 5e-3 and abs(per_prompt[1] - 2.91) < 5e-3
+    return {"per_prompt_factors": per_prompt}
+
+
+def check_common_price():
+    """Theorem 16.1 by enumeration, with success curves of no particular shape."""
+    curves = (0.1, 0.1, 0.6, 0.55, 0.9), (0.3, 0.2, 0.35, 0.8, 0.8), (0.0, 0.5, 0.6, 0.65, 0.66)
+    for price in (0.0, 0.05, 0.1, 0.2, 0.4):
+        best = [max(range(5), key=lambda n: s[n] - price * n) for s in curves]
+        top = sum(s[n] for s, n in zip(curves, best))
+        for plan in product(range(5), repeat=3):
+            if sum(plan) <= sum(best):
+                assert sum(s[n] for s, n in zip(curves, plan)) <= top + 1e-12
+
+
 def main():
-    out = {"regression": check_regression(), "turns": check_turns()}
+    out = {"regression": check_regression(), "turns": check_turns(), "filtering": check_filtering()}
+    check_common_price()
     table = {0.05: (1, 2, 0.900, 0.510), 0.01: (2, 6, 0.990, 0.882), 0.0025: (2, 10, 0.990, 0.972)}
     for price, (n_easy, n_hard, s_easy, s_hard) in table.items():
         got = best_passes(0.9, price), best_passes(0.3, price)

@@ -403,6 +403,8 @@ def main() -> dict:
     close(naive(), 0.08, 1e-8, "当作同策略的梯度")
     close(ex(math.inf), true, 1e-8, "比率修正恢复真实梯度")
     close(ex(2.0), 0.16, 1e-8, "比率截到 2 的梯度")
+    dropped = sum(mu[a] * (pi[a] / mu[a]) * R[a] * g[a] for a in range(2) if 0.5 - 1e-12 <= pi[a] / mu[a] <= 2)
+    close(dropped, 0.0, 1e-12, "比率超出 [1/2,2] 的 token 不参与更新时的梯度")
     bias = sum(mu[a] * (1 - pi[a] / mu[a]) * R[a] * g[a] for a in range(2))
     close(naive() - true, bias, 1e-8, "偏差项")
     out.update(grad_true=true, grad_naive=naive(), grad_cap2=ex(2.0), grad_bias=bias)
