@@ -1,6 +1,10 @@
 # Chapter 22: Checking Formulas with Finite Examples
 
-> The preceding chapters derived many formulas. This chapter tests them in a small environment where every outcome can be enumerated: it compares the end points and paths of two optimization procedures, checks the expectation of gradient estimators, and then examines termination, truncation, and off-policy corrections. By the end, you should be able to distinguish mathematical identities, properties of estimators, and optimization results in finite models, and to say what a numerical check establishes. The evaluation of actual language models is left to Chapter 23.
+![Figure 22.1: Where we are in this book](../../examples/figures/map-22-en.svg)
+
+**Figure 22.1** Where we are in this book.
+
+The preceding chapters derived many formulas. This chapter tests them in a small environment where every outcome can be enumerated: it compares the end points and paths of two optimization procedures, checks the expectation of gradient estimators, and then examines termination, truncation, and off-policy corrections. By the end, you should be able to distinguish mathematical identities, properties of estimators, and optimization results in finite models, and to say what a numerical check establishes. The evaluation of actual language models is left to Chapter 23.
 
 ## 22.1 Motivating question: What does an increasing reward show?
 
@@ -116,9 +120,11 @@ Both methods use learning rate 0.3 and start from the reference policy. The numb
 
 The endpoints agree. Do the paths agree as well? The first step already answers the question. At initialization, (22.3) gives ascent direction $`(0.375,-0.0625,-0.3125)`$. Negating (22.5) and averaging the three pairs instead gives approximately $`(0.203952,0,-0.203952)`$. These vectors are not parallel: DPO initially leaves the second logit unchanged, while the reward objective decreases it. What agrees in the table is the optimum; the same learning rate, or the same single update, represents different progress in the two methods.
 
-![Optimization of the finite candidate policy](../../examples/results/convergence.svg)
+![Figure 22.2: Objective value and distance to the optimum for the two methods](../../examples/figures/finite-convergence-en.svg)
 
-The left panel compares the KL-regularized objective for the two methods. The right panel shows their $`L_1`$ distance to the closed-form solution. DPO here satisfies the conditions for the correspondence in Chapter 14: a complete comparison graph, exact population preference probabilities, and a policy family that can represent the optimum. Sparse noisy labels, missing comparison edges, limited model capacity, or an inconsistent reward scale would require a new analysis.
+**Figure 22.2** Optimization by exact policy gradient and population DPO, recorded every 10 steps. Left: the KL-regularized objective over the first 100 steps. Right: the $`L_1`$ distance to the closed-form solution, on a logarithmic axis.
+
+In Figure 22.2, the two methods differ clearly over the first few dozen steps: the policy gradient raises the objective faster at first, and DPO gets closer to the optimum later. Both error curves end near $`10^{-15}`$, the precision of floating-point numbers. DPO here satisfies the conditions for the correspondence in Chapter 14: a complete comparison graph, exact population preference probabilities, and a policy family that can represent the optimum. Sparse noisy labels, missing comparison edges, limited model capacity, or an inconsistent reward scale would require a new analysis.
 
 ## 22.4 Experiment 2: Does a baseline preserve the gradient?
 
@@ -228,6 +234,14 @@ This chapter tested formulas derived in the preceding chapters in a small enviro
 The results checked here come from the preceding chapters: the closed-form optimum from Chapter 12, advantage estimation from Chapter 13, DPO from Chapter 14, group baselines from Chapter 15, and off-policy corrections from Chapter 20. The responses of an actual model cannot be enumerated and can only be sampled. How to draw reliable conclusions from samples is the subject of the next chapter.
 
 ## 22.8 Questions and answers
+
+**Q: What does it show when a numerical check passes once?**
+
+It shows that, for these parameters and this example, the formula agrees with an answer computed independently. How convincing this is depends on the point chosen for the check. For example, if all three responses have the same reward, the true gradient is zero, and a baseline that includes the current sample also gives an expected gradient of zero, so the missing factor $`3/4`$ goes unnoticed. The difference appears in Section 22.4 because the rewards there are $`(1,1,0)`$. We should therefore choose points where the gradient is nonzero and its components differ, and repeat the check with several sets of parameters. Even if every check passes, we have only failed to find an error. That the formula holds for all parameters still has to be derived.
+
+**Q: Why enumerate all 81 groups? Could we estimate the expectation by random sampling?**
+
+We could, but the error would be much larger. In the example of Section 22.4, the first component of the RLOO gradient estimate from one group has a standard deviation of approximately 0.114. Averaging $`N`$ groups gives a standard error of $`0.114/\sqrt N`$, so an error of $`10^{-4}`$ requires about 1.3 million groups. Enumeration computes only 81 groups, and the only remaining error is floating-point rounding, so even a small bias cannot hide. When there are too many outcomes to enumerate, we turn to sampling and report the standard error as well.
 
 **Q: What is the value of a small example if it cannot represent a real model?**
 

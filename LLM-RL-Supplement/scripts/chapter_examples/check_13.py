@@ -1,4 +1,4 @@
-"""Independent checks for Section 13.9 and its exercises (standard library only)."""
+"""Independent checks for Sections 13.2, 13.3, 13.5, 13.9 and the exercises (standard library only)."""
 import json
 import math
 import random
@@ -108,8 +108,85 @@ def near(x, y, msg, tol=1e-6):
     assert abs(x - y) < tol, f"{msg}: {x} != {y}"
 
 
+def check_derivations(out):
+    """Derivations written out in Sections 13.2, 13.3, 13.5, 13.9.1 and 13.9.4."""
+    # (13.3): a reward received at step 1 times the score at step 2 averages to zero.
+    first = {"R": 0.7, "D": -0.4}
+    m = sum(p * first[y[0]] * (score(("R",), y[1]) if y[0] == "R" else 0) for y, p in paths(Z))
+    near(m, 0, "past reward times current score", 1e-9)
+    # (13.5)-(13.7): mixture of n-step estimators against the backward recursion.
+    rnd = random.Random(1)
+    H, g, lam = 6, .9, .7
+    r = [rnd.random() for _ in range(H)]
+    V = [rnd.random() for _ in range(H)] + [0.0]
+
+    def nstep(V, n):
+        return sum(g ** l * r[l] for l in range(n)) + g ** n * V[n] - V[0]
+
+    def mixture(V, lam):
+        w = [(1 - lam) * lam ** (n - 1) for n in range(1, H)] + [lam ** (H - 1)]
+        near(sum(w), 1, "mixture weights sum to one", 1e-12)
+        return sum(a * nstep(V, n + 1) for n, a in enumerate(w))
+
+    def recursion(V, lam):
+        A = 0.0
+        for t in reversed(range(H)):
+            A = r[t] + g * V[t + 1] - V[t] + g * lam * A
+        return A
+    for l_ in (0.0, .5, lam, 1.0):
+        near(mixture(V, l_), recursion(V, l_), "mixture equals recursion", 1e-12)
+    w = [.5, .25, .25]
+    assert [sum(w[l:]) for l in range(3)] == [1, .5, .25]
+    # Value error identity, including the boundary term of a truncated segment.
+    for tail in (0.0, .37):
+        e = [rnd.uniform(-1, 1) for _ in range(H)] + [tail]
+        W = [v + d for v, d in zip(V, e)]
+        want = (-e[0] + g * (1 - lam) * sum((g * lam) ** (l - 1) * e[l] for l in range(1, H))
+                + g * (g * lam) ** (H - 1) * tail)
+        near(recursion(W, lam) - recursion(V, lam), want, "value error in GAE", 1e-12)
+    # Section 13.5: Hessian of KL(old || new) equals E[u u^T] (three-action softmax).
+    def pi(z):
+        q = [math.exp(v) for v in z]
+        return [v / sum(q) for v in q]
+    z0 = [.3, -.5, .9]
+    p0, h = pi(z0), 1e-4
+
+    def kl(z):
+        return sum(a * math.log(a / b) for a, b in zip(p0, pi(z)))
+    for i in range(3):
+        for j in range(3):
+            def at(a, b):
+                z = list(z0)
+                z[i] += a * h
+                z[j] += b * h
+                return kl(z)
+            hess = (at(1, 1) - at(1, -1) - at(-1, 1) + at(-1, -1)) / (4 * h * h)
+            fisher = sum(p0[a] * ((a == i) - p0[i]) * ((a == j) - p0[j]) for a in range(3))
+            near(hess, fisher, "KL Hessian equals Fisher matrix", 1e-5)
+    # Section 13.9.1: the exact value averages to 1.25 after one, two and three steps.
+    for l in (1, 2, 3):
+        x = sum(p * (VPI[y[:l]] if l < len(y) else REWARD[y]) for y, p in paths(Z))
+        near(x, 1.25, "exact value has constant expectation")
+        out[f"mean_exact_value_after_{l}"] = x
+    for lam in (0.0, .5, .95, 1.0):
+        for V, e in ((VPI, {s: 0 for s in TREE}),
+                     ({s: v + .1 * i - .2 for i, (s, v) in enumerate(VPI.items())},
+                      {s: .1 * i - .2 for i, s in enumerate(VPI)})):
+            lhs = sum(p * (gae(y, V, lam)[0] + V[()]) for y, p in paths(Z)) - VPI[()]
+            rhs = (1 - lam) * sum(p * sum(lam ** (l - 1) * e[y[:l]] for l in range(1, len(y)))
+                                  for y, p in paths(Z))
+            near(lhs, rhs, "(13.22) with random length", 1e-9)
+    # Section 13.9.4: high explained variance without any within-problem signal.
+    true, pred = (.1, .2, .8, .9), (.15, .15, .85, .85)
+    mean = sum(true) / 4
+    ev = 1 - sum((a - b) ** 2 for a, b in zip(true, pred)) / sum((a - mean) ** 2 for a in true)
+    near(ev, .98, "explained variance", 1e-9)
+    out["explained_variance_example"] = ev
+
+
 def main() -> dict:
     out = {}
+    check_derivations(out)
     near(J(Z), 1.25, "mean reward")
     near(VPI[("R",)], 4 / 3, "true value after R")
     # Weights in (13.21): perturb each input of the backward recursion.

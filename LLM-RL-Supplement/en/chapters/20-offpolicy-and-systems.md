@@ -1,6 +1,10 @@
 # Chapter 20: Behavior Policies, Asynchronous Sampling, and Training Systems
 
-> This chapter extends Section 10.3 of the original book and Chapters 13, 16, and 19 of this supplement. Starting from importance sampling, we examine how model versions, decoding rules, long sequences, and asynchronous execution change the training distribution. We connect these questions to partial rollouts and agent-training systems used by Kimi and MiniMax. In mixture-of-experts models, tiny numerical errors can also make two engines select different experts; we study the consequences and the remedies. A classical V-trace derivation is optional. The reader should learn to distinguish exact probability identities from stability-motivated approximations, and to identify the information a training system must retain.
+![Figure 20.1: Where we are in this book](../../examples/figures/map-20-en.svg)
+
+**Figure 20.1** Where we are in this book.
+
+This chapter extends Section 10.3 of the original book and Chapters 13, 16, and 19 of this supplement. Starting from importance sampling, we examine how model versions, decoding rules, long sequences, and asynchronous execution change the training distribution. We connect these questions to partial rollouts and agent-training systems used by Kimi and MiniMax. Training groups sometimes include trajectories written by an expert, and systems alter the generation process to speed up sampling; both practices come back to the question of which distribution the samples really follow. In mixture-of-experts models, tiny numerical errors can also make two engines select different experts; we study the consequences and the remedies. A classical V-trace derivation is optional. The reader should learn to distinguish exact probability identities from stability-motivated approximations, and to identify the information a training system must retain.
 
 ## 20.1 Motivating example: The model has changed before the data arrive
 
@@ -22,6 +26,8 @@ To answer that question, first separate the policies that coexist during trainin
 | $`\pi_{\mathrm{old}}`$ | Frozen snapshot defining one round of surrogate optimization | When the next snapshot is selected |
 | $`\pi_{\mathrm{ref}}`$ | Reference policy for KL regularization or preference modeling | Usually fixed; any update rule must be specified |
 | $`\mu`$ | Distribution that actually generated a recorded sample | With sampler weights, decoding, or execution state |
+
+The symbol $`\mu`$ in this table departs from the original book, which writes the behavior policy as $`\beta`$ in Section 10.3 and uses $`\mu`$ for a deterministic policy in Section 10.4. In this supplement $`\beta`$ is already the KL coefficient, so the behavior policy becomes $`\mu`$.
 
 In synchronous training with temperature one, no truncated decoding, and matching inference and training implementations, collection can satisfy $`\mu=\pi_{\mathrm{old}}`$. If any one of these conditions fails, the two can differ.
 
@@ -106,7 +112,9 @@ Old tool versions, different initial task distributions, or different selection 
 
 ### 20.3.3 An exact objective and gradient
 
-With a fixed reward, finite horizon, and the support condition,
+With trajectory weights in hand, we can state in full what old trajectories tell us about a new policy.
+
+**Theorem 20.1 (Trajectory importance sampling).** Suppose that the action set and the horizon are finite, the reward $`R(\tau)`$ is bounded and does not depend on $`\theta`$, $`\pi_\theta`$ is differentiable in $`\theta`$, and the behavior policy $`\mu_t`$ is held fixed during the update. Suppose also that the target and behavior processes share the same initial task distribution, environment transitions, and ending convention, and that $`\mu_t(a_t\mid s_t)>0`$ whenever $`\pi_\theta(a_t\mid s_t)>0`$. Then
 
 ```math
 J(\theta)=\mathbb E_{\tau\sim\mu}[w(\tau)R(\tau)],
@@ -123,7 +131,21 @@ and
 \qquad\text{(20.6)}
 ```
 
-The behavior distribution is held fixed during this update. Equation (20.6) shows how old trajectories can serve a new policy: each is weighted by its probability under the new policy relative to its probability at collection.
+The proof follows the same idea as (20.3), with the sum taken over trajectories. By the support condition, $`p_\mu(\tau)>0`$ whenever $`p_\theta(\tau)>0`$, so $`p_\theta=p_\mu w`$ and
+
+```math
+\begin{aligned}
+J(\theta)&=\sum_\tau p_\theta(\tau)R(\tau)
+=\sum_\tau p_\mu(\tau)w(\tau)R(\tau),\\
+\nabla_\theta J(\theta)
+&=\sum_\tau p_\theta(\tau)R(\tau)\nabla_\theta\log p_\theta(\tau)
+=\sum_\tau p_\mu(\tau)w(\tau)R(\tau)\nabla_\theta\log p_\theta(\tau).
+\end{aligned}
+```
+
+Trajectories with $`p_\theta(\tau)=0`$ contribute nothing to either line: the probability is at its minimum, zero, so its derivative with respect to $`\theta`$ is zero as well. The initial distribution and the environment transitions do not depend on $`\theta`$, so $`\nabla_\theta\log p_\theta(\tau)=\sum_t\nabla_\theta\log\pi_\theta(a_t\mid s_t)`$. Substituting this into the second line gives (20.6), which completes the proof.
+
+Equation (20.6) shows how old trajectories can serve a new policy: each is weighted by its probability under the new policy relative to its probability at collection.
 
 An implementation can differentiate the sample version of (20.5) directly. Alternatively, it can construct the local loss (with $`\mathrm{sg}`$ denoting stop-gradient, as before)
 
@@ -216,9 +238,86 @@ The following table compares three common operations:
 
 An expression containing $`\pi/\mu`$ and a minimum is not enough to identify the algorithm. We need to know whether the weight acts on returns, advantages, TD residuals, or an optimization objective.
 
+### 20.5.1 Mixing in expert trajectories
+
+The corrections so far assume that the samples contain something worth learning. Section 15.6 left us with a worse situation: every response in a group fails, all coefficients are zero after subtracting the group mean, and the task reward provides no gradient. If the current policy can hardly ever write a correct response, drawing a few more often does not help. A direct remedy is to put one trajectory that is known to be correct into the group. It may be written by a person or by a stronger model; let $`\mu_E`$ denote the distribution that wrote it. This trajectory is not a sample from the current policy, so how should it enter the gradient?
+
+### Example 20.1: Three responses, one from an expert
+
+Keep the grid above, with the lower-left cell blocked, and treat a whole response as one choice. There are only three possible responses: right and then down, which earns one; down first, which earns zero; and stopping at once, which also earns zero. In this order the current policy has probabilities $`\pi_\theta=(0.1,0.6,0.3)`$, given by a softmax over three logits. With three responses per group, the probability that all of them fail is $`0.9^3=0.729`$, so most groups teach nothing.
+
+Now draw only two responses from the policy, and suppose they are "down first" and "stop at once". The third is the expert's "right, then down". The rewards are $`(0,0,1)`$ and the group mean is $`1/3`$, so the centered coefficients of the three responses are $`(-1/3,-1/3,2/3)`$. With respect to the logits, the score function of a response is its one-hot vector minus $`\pi_\theta`$. The three coefficients sum to zero, so the parts containing $`\pi_\theta`$ cancel. After division by the group size of three, the update direction for the three logits is $`(2/9,-1/9,-1/9)`$, and the probability of "right, then down" increases.
+
+There is now a signal. But is it still the gradient of the expected reward?
+
+**Treating the trajectory as on-policy.** Let the group contain $`K`$ responses, the first $`K-1`$ drawn from the current policy and the last from $`\mu_E`$. To see the bias clearly, subtract a fixed baseline $`b`$ and write $`A(y)=R(y)-b`$. Averaging over the group and taking the expectation gives
+
+```math
+\begin{aligned}
+\mathbb E[\widehat G_{\mathrm{mix}}]
+&=\frac{K-1}{K}\mathbb E_{y\sim\pi_\theta}\left[A(y)\nabla_\theta\log\pi_\theta(y)\right]
++\frac1K\mathbb E_{y\sim\mu_E}\left[A(y)\nabla_\theta\log\pi_\theta(y)\right]\\
+&=\frac{K-1}{K}\nabla_\theta J
++\frac1K\nabla_\theta\mathbb E_{y\sim\mu_E}\left[A(y)\log\pi_\theta(y)\right].
+\end{aligned}
+\qquad\text{(20.11)}
+```
+
+The first term in the second line is the gradient of the expected reward. The second term is the gradient of a different objective, the weighted log likelihood of the expert data, or in other words weighted supervised fine-tuning. Mixing in expert trajectories directly therefore optimizes a combination of reinforcement learning and imitation.
+
+How large is the bias? Return to Example 20.1, let the expert's distribution be $`\mu_E=(0.8,0.1,0.1)`$, set $`b=0`$, and differentiate with respect to the logit of "right, then down". The gradient of the expected reward is $`0.1\times0.9=0.09`$, whereas the expert term is $`0.8\times0.9=0.72`$, eight times as large. Mixing them with $`K=3`$ gives $`(2/3)0.09+(1/3)0.72=0.30`$.
+
+**Multiplying by an importance weight.** By (20.3), weighting the expert's response by $`\pi_\theta/\mu_E`$ removes the bias: $`0.8\times(0.1/0.8)\times0.9=0.09`$. What happens to the variance? Consider the second moment of the weighted coefficient:
+
+```math
+\mathbb E_{y\sim\mu_E}\left[
+\left(\frac{\pi_\theta(y)}{\mu_E(y)}\right)^2A(y)^2\right]
+=\sum_y\frac{\pi_\theta(y)^2}{\mu_E(y)}A(y)^2.
+\qquad\text{(20.12)}
+```
+
+This blows up if the policy often writes a response that the expert almost never writes. Suppose there were another correct response, with probability $`0.3`$ under the policy but only $`0.001`$ under the expert. It would contribute $`0.3^2/0.001=90`$ to the second moment: it appears about once in a thousand expert trajectories, and then carries a weight of 300.
+
+Using the mixture distribution of the whole group as the denominator avoids this. Let the other $`K-1`$ responses be drawn from the behavior policy $`\mu`$, and use the same denominator for every response in the group, whoever wrote it:
+
+```math
+\widehat G_{\mathrm{bal}}=\frac1K\sum_{i=1}^{K}
+\frac{\pi_\theta(y_i)}{m(y_i)}A(y_i)\nabla_\theta\log\pi_\theta(y_i),
+\qquad
+m(y)=\frac{K-1}{K}\mu(y)+\frac1K\mu_E(y).
+\qquad\text{(20.13)}
+```
+
+The $`\pi_\theta`$ in the weight is detached. The expected number of times a response $`y`$ appears in a group is $`(K-1)\mu(y)+\mu_E(y)=K\,m(y)`$, which cancels the denominator, so
+
+```math
+\mathbb E[\widehat G_{\mathrm{bal}}]
+=\frac1K\sum_yK\,m(y)\frac{\pi_\theta(y)}{m(y)}A(y)\nabla_\theta\log\pi_\theta(y)
+=\mathbb E_{y\sim\pi_\theta}\left[A(y)\nabla_\theta\log\pi_\theta(y)\right]
+=\nabla_\theta J.
+```
+
+The last step is the usual baseline argument: subtracting a constant $`b`$ does not change the expectation. When the policy sampling the group is the current policy, $`m\ge\frac{K-1}{K}\pi_\theta`$, and no weight exceeds $`K/(K-1)`$. In Example 20.1, $`m=(0.333,0.433,0.233)`$ and the weights of the three responses are about $`(0.3,1.38,1.29)`$, so the expert's response counts as only $`0.3`$ of a response.
+
+**The more exact the correction, the less the expert contributes.** An unbiased estimate still gives $`\nabla_\theta J`$, and that gradient itself contains the factor $`\pi_\theta(y)`$. It is small to begin with when the policy can hardly write a correct response. For a long response, moreover, $`\pi_\theta/\mu_E`$ is a product of many token ratios. If each ratio is $`0.9`$, only $`2.7\times10^{-5}`$ is left after one hundred tokens, and the expert trajectory might as well not be there. To escape from groups that always fail, we have to accept the bias of the imitation term in (20.11) and then find a way to control it.
+
+This is what LUFFY does [14]. It computes the group mean from the rewards of the mixed group, and its updates use only local ratios at each token. The expert trajectory comes from another model, whose tokenization may differ and whose probabilities are often not recorded, so LUFFY simply sets $`\mu_E`$ to one. The local ratio then becomes $`p_t=\pi_\theta(a_t\mid s_t)`$ itself, and it is no longer clipped. The gradient of $`p_t`$ is $`p_t\nabla_\theta\log p_t`$. Tokens that the model already finds familiar therefore receive large weights, while unfamiliar ones, often the valuable part of an expert trajectory, are hardly learned. The authors observed that entropy falls quickly under this kind of training. Their remedy is to compress $`p_t`$ with a concave function:
+
+```math
+f(u)=\frac{u}{u+\zeta},\qquad
+\nabla_\theta f(p_t)
+=\frac{\zeta p_t}{(p_t+\zeta)^2}\nabla_\theta\log p_t,
+\qquad p_t=\pi_\theta(a_t\mid s_t).
+\qquad\text{(20.14)}
+```
+
+They use $`\zeta=0.1`$ (written $`\gamma`$ in the paper). For $`p_t`$ equal to $`0.01`$, $`0.1`$, and $`0.9`$, the gradient weight changes from $`0.01`$, $`0.1`$, and $`0.9`$ to about $`0.083`$, $`0.25`$, and $`0.09`$. Unfamiliar tokens count for more, and tokens already mastered count for less. The paper calls this regularized importance sampling. The derivation above shows, however, that it does not convert the expert distribution into $`\pi_\theta`$; in substance it is imitation weighted token by token. The strength of the imitation is set by comparison within the group. When all other responses fail, the expert's coefficient is largest. When the policy's own responses are all correct as well, the expert's reward equals the group mean and its coefficient becomes zero.
+
+On Qwen2.5-Math-7B, with seven of the model's own responses and one correct DeepSeek-R1 trajectory per group, LUFFY averaged 50.1 on six mathematics benchmarks, compared with 45.5 for on-policy training in the same setting and 48.2 for supervised fine-tuning followed by reinforcement learning. When Llama-3.1-8B was trained on a harder set of problems, the reward of on-policy training fell to zero, while that of LUFFY rose steadily [14].
+
 ## 20.6 Optional classical example: V-trace
 
-V-trace, the last row of the table, was introduced in IMPALA [1]. It shows clearly how truncating ratios changes the fixed point of a value function. Readers short of time can skip to Section 20.8; Chapter 22's finite-policy checks use the derivation and worked example given here.
+The last row of the table in Section 20.5 is V-trace, introduced in IMPALA [1]. It shows clearly how truncating ratios changes the fixed point of a value function. Readers short of time can skip to Section 20.8; Chapter 22's finite-policy checks use the derivation and worked example given here.
 
 ---
 
@@ -247,7 +346,7 @@ The symbol $`\varrho_t`$ distinguishes this ratio from the PPO snapshot ratio $`
 ```math
 \widetilde\rho_t=\min(\bar\rho,\varrho_t),
 \qquad c_t=\min(\bar c,\varrho_t).
-\qquad\text{(20.11)}
+\qquad\text{(20.15)}
 ```
 
 The weighted TD residual is
@@ -255,7 +354,7 @@ The weighted TD residual is
 ```math
 \delta_t^V=\widetilde\rho_t
 \left[r_t+\gamma_tV_\phi(s_{t+1})-V_\phi(s_t)\right].
-\qquad\text{(20.12)}
+\qquad\text{(20.16)}
 ```
 
 The factor $`\widetilde\rho_t`$ weights this action's contribution to the residual. The trace coefficient $`c_t`$ controls how strongly later residuals propagate to earlier states.
@@ -267,7 +366,7 @@ For a starting index $`s`$, the target is
 ```math
 v_s=V_\phi(s_s)+\sum_{t=s}^{T}
 \left(\prod_{i=s}^{t-1}\gamma_ic_i\right)\delta_t^V,
-\qquad\text{(20.13)}
+\qquad\text{(20.17)}
 ```
 
 where an empty product is one. Separate the first residual and factor $`\gamma_sc_s`$ from the remaining terms:
@@ -275,7 +374,7 @@ where an empty product is one. Separate the first residual and factor $`\gamma_s
 ```math
 v_s=V_\phi(s_s)+\delta_s^V
 +\gamma_sc_s\left[v_{s+1}-V_\phi(s_{s+1})\right].
-\qquad\text{(20.14)}
+\qquad\text{(20.18)}
 ```
 
 This equation is evaluated backwards. At a genuinely terminal endpoint, the continuation value is zero. At a collection-fragment boundary, initialize the continuation with the corresponding $`V_\phi`$. These are different boundary conditions.
@@ -284,22 +383,59 @@ If behavior and target policies agree and both caps are at least one, all ratios
 
 ### 20.6.3 Which policy defines the fixed point?
 
-For this subsection, fix a target policy $`\pi_\theta`$ and a stationary behavior policy $`\mu`$, assume that behavior support covers target support, and adopt the ideal tabular and discounted conditions of the theorem. The V-trace value fixed point corresponds to
+The price of truncation shows up in the fixed point. If we keep updating the values toward their V-trace targets, where do they settle? Replace $`V_\phi`$ in (20.17) by an arbitrary value function $`V`$, collect a fragment of $`n`$ steps from state $`s`$ under $`\mu`$, bootstrap with $`V`$ at its end, and let $`(\mathcal TV)(s)`$ denote the expectation of the resulting target. A fixed point is a value function with $`\mathcal TV=V`$.
+
+**Theorem 20.2 (Fixed point of V-trace).** Suppose that the states and actions are finite, the values are represented by a table, $`0\le\gamma\lt1`$, and $`\bar\rho,\bar c>0`$. Let the target policy $`\pi_\theta`$ and the behavior policy $`\mu`$ be fixed and stationary, with $`\mu(a\mid s)>0`$ whenever $`\pi_\theta(a\mid s)>0`$. Then, for every fragment length $`n\ge1`$, $`\mathcal T`$ has a unique fixed point, and it is the value function of the policy
 
 ```math
 \pi_{\bar\rho}(a\mid s)=
 \frac{\min\{\bar\rho\mu(a\mid s),\pi_\theta(a\mid s)\}}
 {\sum_b\min\{\bar\rho\mu(b\mid s),\pi_\theta(b\mid s)\}}.
-\qquad\text{(20.15)}
+\qquad\text{(20.19)}
 ```
 
-Without truncating $`\widetilde\rho`$, that is, as $`\bar\rho\to\infty`$, this policy becomes $`\pi_\theta`$. A finite $`\bar\rho`$ generally changes the fixed point. Under these theoretical conditions, the coefficients $`c_t`$ affect propagation, convergence behavior, and variance without further changing the policy in (20.15) [1].
+**Proof.** Consider a single step first. Treat true termination as entry into a state whose reward and value are always zero. Starting from $`s`$, the expected weighted TD residual is
 
-Earlier sections allowed a different $`\mu_t`$ at each step. Recorded probabilities still support stepwise corrections, but (20.15) describes a fixed problem with one stationary behavior policy and does not carry over directly to a sequence of changing behavior distributions. Neural-network training also involves function approximation, changing target policies, finite samples, and insufficient state information, so its convergence requires separate analysis.
+```math
+\begin{aligned}
+g(s)&=\sum_a\mu(a\mid s)\min\left\{\bar\rho,\frac{\pi_\theta(a\mid s)}{\mu(a\mid s)}\right\}
+\left(\mathbb E\left[r_t+\gamma_tV(s_{t+1})\mid s,a\right]-V(s)\right)\\
+&=\sum_a\min\{\bar\rho\mu(a\mid s),\pi_\theta(a\mid s)\}
+\left(\mathbb E\left[r_t+\gamma_tV(s_{t+1})\mid s,a\right]-V(s)\right).
+\end{aligned}
+\qquad\text{(20.20)}
+```
+
+By the support condition, $`\sum_a\min\{\bar\rho\mu,\pi_\theta\}>0`$. Dividing by this positive number turns $`g(s)=0`$ into
+
+```math
+V(s)=\sum_a\pi_{\bar\rho}(a\mid s)\,
+\mathbb E\left[r_t+\gamma_tV(s_{t+1})\mid s,a\right],
+```
+
+which is the Bellman equation of the policy $`\pi_{\bar\rho}`$. Its solution is unique, as Chapter 2 of the original book explains. Hence $`g`$ is zero at every state if and only if $`V`$ is the value function of $`\pi_{\bar\rho}`$.
+
+Now consider several steps. Let $`P_c`$ be the matrix over states with entries $`P_c(s'\mid s)=\sum_a\min\{\bar c\mu(a\mid s),\pi_\theta(a\mid s)\}p(s'\mid s,a)`$. The policies are stationary and the environment is Markovian, so however a state was reached, the conditional expectation of the next residual is the value of $`g`$ at that state. Therefore
+
+```math
+\mathcal TV-V=\sum_{k=0}^{n-1}(\gamma P_c)^kg.
+```
+
+Every row of $`P_c`$ sums to at most one, so all eigenvalues of $`\gamma P_c`$ have modulus less than one. In the identity
+
+```math
+(I-\gamma P_c)\sum_{k=0}^{n-1}(\gamma P_c)^k=I-(\gamma P_c)^n,
+```
+
+both $`I-\gamma P_c`$ and the matrix on the right are invertible, and so the matrix given by the sum is invertible too. It follows that $`\mathcal TV=V`$ if and only if $`g=0`$, that is, if and only if $`V`$ is the value function of $`\pi_{\bar\rho}`$. This completes the proof.
+
+The proof also shows how the two caps divide the work. The cap $`\bar\rho`$ appears in $`g`$ and determines where the residual is zero. The cap $`\bar c`$ appears only in $`P_c`$; it determines how residuals propagate and does not move the zero. Without truncating $`\widetilde\rho`$, that is, as $`\bar\rho\to\infty`$, the policy $`\pi_{\bar\rho}`$ becomes $`\pi_\theta`$. A finite $`\bar\rho`$ generally changes the fixed point. IMPALA further proves that, when $`\bar\rho\ge\bar c`$, the corresponding infinite-horizon operator is a contraction mapping, so repeated application converges to this fixed point, with $`\bar c`$ affecting the speed [1].
+
+Earlier sections allowed a different $`\mu_t`$ at each step. Recorded probabilities still support stepwise corrections, but (20.19) describes a fixed problem with one stationary behavior policy and does not carry over directly to a sequence of changing behavior distributions. Neural-network training also involves function approximation, changing target policies, finite samples, and insufficient state information, so its convergence requires separate analysis.
 
 ### 20.6.4 Why the fixed point differs from a clipped reward mean
 
-Again take $`\mu=(0.8,0.2)`$, $`\pi=(0.4,0.6)`$, rewards $`(0,1)`$, and $`\bar\rho=1`$. Equation (20.15) gives unnormalized masses $`(0.4,0.2)`$, hence
+Again take $`\mu=(0.8,0.2)`$, $`\pi=(0.4,0.6)`$, rewards $`(0,1)`$, and $`\bar\rho=1`$. Equation (20.19) gives unnormalized masses $`(0.4,0.2)`$, hence
 
 ```math
 \pi_{\bar\rho}=(2/3,1/3).
@@ -352,7 +488,7 @@ These are value-training targets. A corresponding actor coefficient is
 \widehat A_t^{\mathrm{VT}}=
 \widetilde\rho_t^{\mathrm{pg}}
 \left[r_t+\gamma_tv_{t+1}-V_\phi(s_t)\right],
-\qquad\text{(20.16)}
+\qquad\text{(20.21)}
 ```
 
 where the policy-gradient ratio $`\widetilde\rho_t^{\mathrm{pg}}`$ may have a separate cap. Taking it equal to $`\widetilde\rho_t`$ in this example gives
@@ -362,11 +498,11 @@ where the policy-gradient ratio $`\widetilde\rho_t^{\mathrm{pg}}`$ may have a se
 \widehat A_2^{\mathrm{VT}}=0.25.
 ```
 
-Why use $`v_{t+1}`$, the corrected target of the **next** state? Because $`r_t+\gamma_tv_{t+1}`$ approximates an action value, and subtracting the current baseline turns it into an advantage. In this particular example, $`v_t-V_\phi(s_t)`$ gives the same numbers because $`c_t=\widetilde\rho_t=\widetilde\rho_t^{\mathrm{pg}}`$; substituting these equal coefficients into (20.14) proves the equality. With different caps the two can separate. For example, change only $`\bar c`$ to $`0.5`$. Then $`v_2=0.75`$ and $`v_1=0.625`$, so $`v_1-V_\phi(s_1)=0.225`$, while (20.16) still gives $`\widehat A_1^{\mathrm{VT}}=0.35`$. The official RLax implementation explicitly distinguishes value errors, bootstrapped action-value estimates, and policy-gradient advantages [5].
+Why use $`v_{t+1}`$, the corrected target of the **next** state? Because $`r_t+\gamma_tv_{t+1}`$ approximates an action value, and subtracting the current baseline turns it into an advantage. In this particular example, $`v_t-V_\phi(s_t)`$ gives the same numbers because $`c_t=\widetilde\rho_t=\widetilde\rho_t^{\mathrm{pg}}`$; substituting these equal coefficients into (20.18) proves the equality. With different caps the two can separate. For example, change only $`\bar c`$ to $`0.5`$. Then $`v_2=0.75`$ and $`v_1=0.625`$, so $`v_1-V_\phi(s_1)=0.225`$, while (20.21) still gives $`\widehat A_1^{\mathrm{VT}}=0.35`$. The official RLax implementation explicitly distinguishes value errors, bootstrapped action-value estimates, and policy-gradient advantages [5].
 
-Returning to the original caps $`\bar c=\bar\rho=\bar\rho_{\mathrm{pg}}=1`$, this sample's full, untruncated trajectory weight is $`2(0.5)=1`$, giving a weighted total reward of one; its V-trace target $`v_1`$ is $`0.75`$. Different estimators need not coincide on an individual sample. Likewise, the truncated actor coefficient in (20.16) differs from the exact trajectory gradient in (20.6).
+Returning to the original caps $`\bar c=\bar\rho=\bar\rho_{\mathrm{pg}}=1`$, this sample's full, untruncated trajectory weight is $`2(0.5)=1`$, giving a weighted total reward of one; its V-trace target $`v_1`$ is $`0.75`$. Different estimators need not coincide on an individual sample. Likewise, the truncated actor coefficient in (20.21) differs from the exact trajectory gradient in (20.6).
 
-To implement this classical example, evaluate current values and behavior ratios, compute (20.14) backwards, and use detached $`v_t`$ as value targets. Compute the actor's detached coefficients from (20.16). A fragment boundary bootstraps; true termination does not. A system without a learned critic need not add one for this purpose: PipelineRL's reported configuration uses capped importance-weighted REINFORCE [2].
+To implement this classical example, evaluate current values and behavior ratios, compute (20.18) backwards, and use detached $`v_t`$ as value targets. Compute the actor's detached coefficients from (20.21). A fragment boundary bootstraps; true termination does not. A system without a learned critic need not add one for this purpose: PipelineRL's reported configuration uses capped importance-weighted REINFORCE [2].
 
 ---
 
@@ -434,6 +570,8 @@ In-flight weight updates may generate one response using several parameter versi
 
 Two engines with identical weights can differ because of numerical kernels or quantization. MiniMax-M1 reports a training/inference precision mismatch, and M4's engineering account explicitly addresses distribution alignment [8, 9]. In a toy calculation, a systematic probability ratio of $`1.01`$ across 100 sampled positions multiplies to about $`2.70`$. A discrepancy that looks small at one step can become substantial over a long trajectory.
 
+A different number format can shrink this discrepancy. The widely used BF16 has a 7-bit mantissa, while FP16 has 10 bits and hence smaller rounding errors. The price is a narrower numerical range, so training needs loss scaling. Qi et al. switched both training and inference from BF16 to FP16. On DeepSeek-R1-Distill-Qwen-1.5B, the response-level KL between the two engines fell from 7.64 to 0.32, and the subsequent RL training was also more stable [16].
+
 ### 20.9.2 Queues and completion times can select the data
 
 Let $`D(x)`$ be the intended task distribution. If the learner uses only tasks completed within a time window, and task $`x`$ completes in that window with probability $`c(x)`$, the distribution it actually receives is
@@ -441,7 +579,7 @@ Let $`D(x)`$ be the intended task distribution. If the learner uses only tasks c
 ```math
 D_{\mathrm{received}}(x)=
 \frac{D(x)c(x)}{\sum_{x'}D(x')c(x')}.
-\qquad\text{(20.17)}
+\qquad\text{(20.22)}
 ```
 
 Tasks with shorter responses or easier completion then receive more weight. For example, suppose half the intended tasks are short and half are long, but completion probabilities within the collection window are $`1`$ and $`0.1`$. The received proportions are then $`10/11`$ and $`1/11`$. This imbalance arises at the task level, so correcting action probabilities does not restore it.
@@ -449,6 +587,24 @@ Tasks with shorter responses or easier completion then receive more weight. For 
 What can be done? Consume all submitted tasks, state how timeouts are handled, and check progress on a fixed evaluation distribution. MiniMax M2.5's windowed-FIFO design limits how far completed tasks can overtake earlier unfinished ones [7]. Once the window, timeout, and discard rules are fixed, the actual learning distribution still has to be measured.
 
 Discarding failed calls, storing only verified responses, or repeatedly sampling until success also changes the data distribution. Such choices may be useful, but we should state which objective they correspond to.
+
+**After an interruption, can we regenerate the whole response?** A generation job on a cluster can be preempted at any time or hit a hardware failure. The easiest-looking remedy is to throw away the unfinished text and sample again from the same prompt until one response is completed. Every prompt then has a response, and nobody has selected by reward. The distribution has changed all the same: the longer a response, the more likely it is to be interrupted before it is finished, and the more often it is redrawn.
+
+Let $`\mu(y)`$ be the probability that the policy writes response $`y`$, and $`c(y)`$ the probability that it is written to the end without interruption. A single attempt writes and keeps $`y`$ with probability $`\mu(y)c(y)`$, and is interrupted with probability $`1-Z`$. If the attempts are independent, summing over the number of interruptions $`n`$ shows that the response finally kept follows
+
+```math
+P_{\mathrm{restart}}(y)
+=\sum_{n=0}^{\infty}(1-Z)^n\mu(y)c(y)
+=\frac{\mu(y)c(y)}{Z},
+\qquad Z=\sum_{y'}\mu(y')c(y').
+\qquad\text{(20.23)}
+```
+
+This has the same form as (20.22), except that there the selection acts on tasks, and here it acts on responses to the same prompt.
+
+For example, suppose a short response ends after one segment and a long one takes ten. The policy writes each with probability $`0.5`$, and every segment is interrupted with probability $`0.1`$. Then $`c`$ equals $`0.9`$ and $`0.9^{10}\approx0.349`$, respectively, and short responses make up $`0.9/(0.9+0.349)\approx0.721`$ of those kept. Suppose both responses are correct and earn one. Whatever the policy prefers, its expected reward is one, so the true gradient is zero. If the kept samples are treated as on-policy and no baseline is subtracted, however, the derivative with respect to the logit of the short response is $`0.721\times0.5-0.279\times0.5=0.221`$. The reward does not favor short responses, yet the policy writes shorter and shorter ones. In this example a baseline would remove the push. It no longer does so when the rewards differ; see Exercise 20.9.
+
+The correct approach is to continue writing. Save each token as it is generated, and resume sampling from the point of interruption. The time of an interruption has nothing to do with the tokens not yet written, and both the prefix and the rest are sampled from $`\mu`$, so the whole response still follows $`\mu`$. The sampling service of DeepSeek-V4 writes every generated token to a log and saves the KV cache when a job is preempted. If a hardware failure destroys the cache, it is recomputed from the tokens in the log. The report adds that, if inference is fully deterministic, one can also regenerate with the same random seed and obtain the original response, at the cost of decoding it a second time [15].
 
 ### 20.9.3 Dynamic batching must preserve the intended denominator
 
@@ -477,7 +633,7 @@ g=W_rh,\qquad
 Z=\mathrm{TopK}_k(g),\qquad
 o(h)=\sum_{i\in Z}\alpha_iF_i(h),\qquad
 \alpha_i=\frac{e^{g_i}}{\sum_{j\in Z}e^{g_j}}.
-\qquad\text{(20.18)}
+\qquad\text{(20.24)}
 ```
 
 Models normalize the weights in slightly different ways, which does not affect the discussion. The weights $`\alpha_i`$ vary continuously with the scores, but the set $`Z`$ changes all at once. Suppose expert $`i`$ is ranked $`k`$, expert $`j`$ is ranked $`k+1`$, and their scores are nearly equal, so that a rounding error swaps them. The normalizer and the other experts' weights barely move, yet the layer output jumps by
@@ -488,7 +644,7 @@ Models normalize the weights in slightly different ways, which does not affect t
 
 Smaller errors make flips rarer. Once a flip happens, though, the jump does not shrink with the error as long as the two experts' outputs differ; its size is set by the weight $`\alpha_i`$ and that difference. In other words, the layer output is discontinuous where ranks $`k`$ and $`k+1`$ tie, and varies continuously with $`h`$ elsewhere.
 
-### Example 20.1: The same weights, two routes
+### Example 20.2: The same weights, two routes
 
 Return to the grid of Chapter 11. The model has already written `R`, and we consider only `STOP` and `D` as the next token: stopping earns zero, while `D` reaches the goal and earns one. Suppose the model has a single MoE layer with two experts and $`k=1`$. In the order `STOP`, `D`, used throughout, expert 1 gives probabilities $`(0.8,0.2)`$ and expert 2 gives $`(0.4,0.6)`$. The inference engine computes gate scores $`(0.501,0.500)`$ and selects expert 1, so the sampling distribution is $`\mu=(0.8,0.2)`$.
 
@@ -505,7 +661,7 @@ A token passes through many layers, and the routes of earlier tokens reach the c
 
 ### 20.10.2 How large is the gradient bias if the data are treated as on-policy?
 
-The weights did not change in Example 20.1. During training they do, which gives routes a second reason to flip. The GSPO authors observed on Qwen3-30B-A3B-Base that, after each gradient update, roughly 10% of the experts activated for the same response differed from those before it [12].
+The weights did not change in Example 20.2. During training they do, which gives routes a second reason to flip. The GSPO authors observed on Qwen3-30B-A3B-Base that, after each gradient update, roughly 10% of the experts activated for the same response differed from those before it [12].
 
 An identity separates the two sources. Throughout this section, $`\pi`$ is a probability computed by the training engine and $`\mu`$ is the probability with which the inference engine sampled. Suppose sampling used the weights $`\theta_{\mathrm{old}}`$. Inserting $`\pi_{\mathrm{old}}`$, computed by the training engine from the same weights, gives
 
@@ -514,7 +670,7 @@ An identity separates the two sources. Throughout this section, $`\pi`$ is a pro
 =\frac{\pi_{\mathrm{old}}(a\mid s;z_{\mathrm{old}})}{\mu(a\mid s;z_\mu)}
 \times
 \frac{\pi_\theta(a\mid s;z_\theta)}{\pi_{\mathrm{old}}(a\mid s;z_{\mathrm{old}})}.
-\qquad\text{(20.19)}
+\qquad\text{(20.25)}
 ```
 
 The first factor compares two engines at the same weights; the second compares two sets of weights in the same engine [10]. A routing flip can appear in either.
@@ -532,12 +688,12 @@ A(a)\nabla_\theta\log\pi_\theta(a\mid s)\right]\\
 &=\sum_a\left[\mu(a\mid s)-\pi_\theta(a\mid s)\right]
 A(a)\nabla_\theta\log\pi_\theta(a\mid s).
 \end{aligned}
-\qquad\text{(20.20)}
+\qquad\text{(20.26)}
 ```
 
-The second line shows that each action contributes to the bias in proportion to the difference between its two probabilities. An action whose ratio is far from one but whose probability is tiny on both sides matters little. The flip in Example 20.1, however, moves `D` from $`0.2`$ to $`0.6`$, and the bias is large.
+The second line shows that each action contributes to the bias in proportion to the difference between its two probabilities. An action whose ratio is far from one but whose probability is tiny on both sides matters little. The flip in Example 20.2, however, moves `D` from $`0.2`$ to $`0.6`$, and the bias is large.
 
-Apply this to the flipped case of Example 20.1, with $`A`$ equal to the rewards $`(0,1)`$ and the derivative taken with respect to the logit of `D`. The derivative of the softmax log probability is $`1-0.6=0.4`$ at `D` and $`-0.6`$ at `STOP`. The true gradient is $`0.6\times0.4=0.24`$. Without correction we get $`0.2\times0.4=0.08`$, a third of what it should be.
+Apply this to the flipped case of Example 20.2, with $`A`$ equal to the rewards $`(0,1)`$ and the derivative taken with respect to the logit of `D`. The derivative of the softmax log probability is $`1-0.6=0.4`$ at `D` and $`-0.6`$ at `STOP`. The true gradient is $`0.6\times0.4=0.24`$. Without correction we get $`0.2\times0.4=0.08`$, a third of what it should be.
 
 Section 20.3 already supplied the remedy: multiply by $`\pi_\theta/\mu`$, which includes both factors, and recover $`0.2\times3\times0.4=0.24`$. The price is also familiar, since the few flipped tokens carry very large weights. Capping the weight at two gives $`0.2\times2\times0.4=0.16`$, with lower variance and a third of the gradient missing again.
 
@@ -554,7 +710,7 @@ J_{\mathrm{replay}}(\theta)=
 \mathbb E_{s\sim d_\mu,\,a\sim\mu}\left[
 \frac{\pi_\theta(a\mid s;z)}{\mu(a\mid s)}
 A_{\mathrm{old}}(s,a)\right],
-\qquad\text{(20.21)}
+\qquad\text{(20.27)}
 ```
 
 where $`z`$ is recorded for each $`s`$ and does not change with $`\theta`$. For fixed $`s`$ and $`z`$, (20.3) still applies, with the conditional policy $`\pi_\theta(\cdot\mid s;z)`$ as the new target. There are two places to record the route:
@@ -562,11 +718,11 @@ where $`z`$ is recorded for each $`s`$ and does not change with $`\theta`$. For 
 - **Replay the training engine's old route**, $`z=z_{\mathrm{old}}(s)`$, obtained from a forward pass of the training engine at $`\theta_{\mathrm{old}}`$. The GSPO authors had used this method [12], later abbreviated R2 [10].
 - **Replay the inference engine's route**, $`z=z_\mu(s)`$, recorded during sampling. The literature abbreviates this as R3 [11].
 
-Which factor of (20.19) does each one control?
+Which factor of (20.25) does each one control?
 
-### Example 20.2: What each kind of replay changes
+### Example 20.3: What each kind of replay changes
 
-Continue the flipped case of Example 20.1: the inference engine selected expert 1, but the training engine selects expert 2 at the old weights. Now make one update that multiplies the odds of `D` (its probability divided by that of `STOP`) by $`1.5`$ in both experts. The probability of `D` rises from $`0.2`$ to $`3/11\approx0.273`$ under expert 1 and from $`0.6`$ to $`9/13\approx0.692`$ under expert 2. Suppose the update also moves the gate, so that the training engine's natural route becomes expert 1. For a sampled `D`, the three calculations give:
+Continue the flipped case of Example 20.2: the inference engine selected expert 1, but the training engine selects expert 2 at the old weights. Now make one update that multiplies the odds of `D` (its probability divided by that of `STOP`) by $`1.5`$ in both experts. The probability of `D` rises from $`0.2`$ to $`3/11\approx0.273`$ under expert 1 and from $`0.6`$ to $`9/13\approx0.692`$ under expert 2. Suppose the update also moves the gate, so that the training engine's natural route becomes expert 1. For a sampled `D`, the three calculations give:
 
 | Route used in training (old → new) | $`\pi_{\mathrm{old}}/\mu`$ | $`\pi_\theta/\pi_{\mathrm{old}}`$ | $`\pi_\theta/\mu`$ |
 |---|---:|---:|---:|
@@ -576,7 +732,7 @@ Continue the flipped case of Example 20.1: the inference engine selected expert 
 
 The update made both experts favor `D` more, yet under natural routing the second factor is $`0.455`$: switching experts outweighs the change in parameters, and PPO-style clipping, which sees only this ratio, cannot tell the two apart. After replaying the old route, the factor reflects only the change in parameters, while the engine's $`3`$ stays in the first factor. Replaying the inference route removes the flip from both. In a real system the engines have other numerical differences, so the first factor only comes close to one.
 
-The price is a changed objective. At the same $`\theta`$, (20.10) exceeds (20.21) by $`\mathbb E_{s\sim d_\mu}\left[\sum_a\left(\pi_\theta(a\mid s)-\pi_\theta(a\mid s;z)\right)A_{\mathrm{old}}(s,a)\right]`$. When do the two agree? If the recorded $`z`$ equals the current natural route $`z_\theta(s)`$, the forward results are the same. Unless gate scores are exactly tied, the route also stays the same under a small parameter change, so the gradients agree as well. It follows that replaying the old route leaves the objective intact on the first minibatch and can alter it only from the second onward. Replaying the inference route alters it from the first minibatch wherever the two engines choose differently [10].
+The price is a changed objective. At the same $`\theta`$, (20.10) exceeds (20.27) by $`\mathbb E_{s\sim d_\mu}\left[\sum_a\left(\pi_\theta(a\mid s)-\pi_\theta(a\mid s;z)\right)A_{\mathrm{old}}(s,a)\right]`$. When do the two agree? If the recorded $`z`$ equals the current natural route $`z_\theta(s)`$, the forward results are the same. Unless gate scores are exactly tied, the route also stays the same under a small parameter change, so the gradients agree as well. It follows that replaying the old route leaves the objective intact on the first minibatch and can alter it only from the second onward. Replaying the inference route alters it from the first minibatch wherever the two engines choose differently [10].
 
 Once they differ, what does replay ignore? Take replay of the old route first. Let the parameters move from $`\theta`$ to $`\theta'`$ and the natural route from $`z`$ to $`z'`$. Then
 
@@ -584,20 +740,20 @@ Once they differ, what does replay ignore? Take replay of the old route first. L
 \pi_{\theta'}(a\mid s)-\pi_\theta(a\mid s)
 =\left[\pi_{\theta'}(a\mid s;z)-\pi_\theta(a\mid s;z)\right]
 +\left[\pi_{\theta'}(a\mid s;z')-\pi_{\theta'}(a\mid s;z)\right].
-\qquad\text{(20.22)}
+\qquad\text{(20.28)}
 ```
 
-The first bracket is the effect of the parameters with the route held fixed, and it is what replay optimizes. The second is the effect of switching experts, which replay ignores. With the numbers of Example 20.2, replaying the old route sees the probability of `D` rise from $`0.6`$ to $`0.692`$, a gain of $`0.092`$. Under natural routing it actually falls to $`0.273`$, and the second bracket is $`-0.420`$. Replaying the inference route differs even before the update: natural routing gives `D` probability $`0.6`$, and replay gives $`0.2`$.
+The first bracket is the effect of the parameters with the route held fixed, and it is what replay optimizes. The second is the effect of switching experts, which replay ignores. With the numbers of Example 20.3, replaying the old route sees the probability of `D` rise from $`0.6`$ to $`0.692`$, a gain of $`0.092`$. Under natural routing it actually falls to $`0.273`$, and the second bracket is $`-0.420`$. Replaying the inference route differs even before the update: natural routing gives `D` probability $`0.6`$, and replay gives $`0.2`$.
 
 The derivative of the top-$`k`$ step with respect to the parameters is zero almost everywhere, so even without replay, backpropagation yields no gradient for the second bracket. The forward pass, however, would then follow the new route, and the consequence of switching would show up on the next minibatch, where replay does not see it. Fortunately, routes are recorded batch by batch, so each set of old routes serves only one batch.
 
-Can the gating network still learn? With $`k\ge2`$ it can: gradients reach the scores of the selected experts through $`\alpha_i`$. With $`k=1`$ and the normalization in (20.18), $`\alpha`$ is always one, and this loss gives the gate scores no gradient.
+Can the gating network still learn? With $`k\ge2`$ it can: gradients reach the scores of the selected experts through $`\alpha_i`$. With $`k=1`$ and the normalization in (20.24), $`\alpha`$ is always one, and this loss gives the gate scores no gradient.
 
 Replay accepts a biased objective in return for steadier ratios. Whether that pays depends on how long each batch is used. In the Qwen team's experiments, replaying inference routes brought no gain with a single update per batch. With two minibatches per batch, replaying the old route did better. With four or eight, replaying the inference route did better, and training that replayed only the old route became unstable. In the comparisons with two and four minibatches, removing either clipping or replay made training collapse early [10].
 
 Ma et al. differ on one point: they found that replaying inference routes also helped with a single update per batch. They also measured that replay reduced the KL quoted above to $`7.5\times10^{-4}`$, close to the dense model [11]. The Qwen team suggests two possible reasons for the disagreement: Ma et al. trained for at most 180 steps, and their BF16 inference leaves a smaller gap between engines than the Qwen team's FP8 setting [10]. RL training for MiMo-V2-Flash replays inference routes [13].
 
-Another option is to shrink the first factor directly. Kimi K3 uses the same quantization scheme for rollout and training [6]. MiniMax M4 aims for bitwise agreement: it matches the router scoring logic on both sides and has the trainer call the inference engine's MoE kernel [8]. When agreement really is bitwise, $`z_\mu=z_{\mathrm{old}}`$ and the two kinds of replay coincide. Updates still move the routes, so the second factor must still be controlled by clipping or replay.
+Another option is to shrink the first factor directly. The FP16 format of Section 20.9.1 belongs here; Qi et al. found that it also made training more stable on Qwen3-30B-A3B-Base [16]. Kimi K3 uses the same quantization scheme for rollout and training [6]. MiniMax M4 aims for bitwise agreement: it matches the router scoring logic on both sides and has the trainer call the inference engine's MoE kernel [8]. When agreement really is bitwise, $`z_\mu=z_{\mathrm{old}}`$ and the two kinds of replay coincide. Updates still move the routes, so the second factor must still be controlled by clipping or replay.
 
 ### 20.10.4 Optional: Routes belong in the trajectory record
 
@@ -625,25 +781,59 @@ One common reason for lost sample efficiency is that importance weights concentr
 
 ```math
 \mathrm{ESS}=\frac{(\sum_{i=1}^{N}w_i)^2}{\sum_{i=1}^{N}w_i^2}.
-\qquad\text{(20.23)}
+\qquad\text{(20.29)}
 ```
 
 Equal nonzero weights give $`\mathrm{ESS}=N`$. Concentrating weight on a few samples reduces it. The normalized form is $`\mathrm{ESS}/N`$. If every recorded weight is zero, the denominator is zero; report that this batch has no positive target weight instead of a numerical ESS. That is a fact about one batch; whether the global support condition fails must be checked separately.
 
 ESS measures only how concentrated the weights are; do not read it as a count of independent samples. Duplicate trajectories, within-group dependence, reward variance, and value error also affect learning, and ESS does not reflect them. Therefore also inspect version-lag distributions, target-minus-behavior log probabilities, clipping rates, response lengths, zero-signal groups, and independent task success together. An average ratio near one can hide a small number of extreme weights, so quantiles are useful too.
 
+---
+
+**Optional: Does speculative decoding change the sampling distribution?**
+
+Sampling is slow because tokens have to be generated one after another. In speculative decoding, a cheap draft distribution $`\nu`$ first guesses the next few tokens. The current policy $`\pi`$ then computes the probabilities at all these positions in one parallel pass, and the guesses are accepted or rejected from front to back. The first rejected position is sampled again, and the rest of the draft is discarded [18]. This saves time, but is the result still a sample from $`\pi`$?
+
+Fix a prefix and write $`[x]_+=\max\{x,0\}`$. The strict rule accepts a draft token $`a\sim\nu`$ with probability $`\min\{1,\pi(a)/\nu(a)\}`$. If the token is rejected, a new one is drawn from the residual distribution proportional to $`[\pi(a)-\nu(a)]_+`$. The probability that the final output is $`a`$ is
+
+```math
+\begin{aligned}
+P(a)&=\min\{\nu(a),\pi(a)\}
++\left(1-\sum_b\min\{\nu(b),\pi(b)\}\right)
+\frac{[\pi(a)-\nu(a)]_+}{\sum_b[\pi(b)-\nu(b)]_+}\\
+&=\min\{\nu(a),\pi(a)\}+[\pi(a)-\nu(a)]_+=\pi(a).
+\end{aligned}
+\qquad\text{(20.30)}
+```
+
+The second line uses $`1-\sum_b\min\{\nu(b),\pi(b)\}=\sum_b[\pi(b)-\nu(b)]_+`$, which holds because $`\pi`$ sums to one and $`\pi-\min\{\nu,\pi\}=[\pi-\nu]_+`$. If $`\nu=\pi`$, nothing is ever rejected and the residual distribution is not needed. Every position follows $`\pi`$ exactly, and therefore so does the whole response. The quality of the draft affects only the speed.
+
+Take the two distributions of Section 20.4, with draft $`\nu=(0.8,0.2)`$ and target $`\pi=(0.4,0.6)`$. The acceptance probabilities are $`(0.5,1)`$, so direct acceptance produces $`(0.4,0.2)`$. The remaining $`0.4`$ all goes to the second action, and the result is exactly $`(0.4,0.6)`$.
+
+To go faster, we can relax the rule and accept with probability $`\min\{1,\ell\pi(a)/\nu(a)\}`$, where $`\ell>1`$. The identity above then fails. With $`\ell=2`$ in this example, both actions are always accepted, and the output is the draft distribution $`(0.8,0.2)`$, whatever $`\pi`$ prefers.
+
+SPEC-RL uses the relaxed rule [17]. Instead of a separate draft model, it takes the response to the same prompt from the previous training epoch as the draft, because responses from consecutive epochs overlap heavily. Its treatment of a rejection is also simpler: according to Algorithm 1 of the paper, the current policy continues directly from the rejected position, without the residual distribution. Even with $`\ell=1`$, this would give, in our example,
+
+```math
+(0.4,0.2)+0.4\times(0.4,0.6)=(0.56,0.44).
+```
+
+Responses obtained in this way are therefore only approximately on-policy. To correct them, the denominator of the importance weight should be the actual output distribution, which is neither $`\pi`$ nor $`\nu`$. What the approximation buys is speed. In GRPO training of Qwen3-1.7B-Base, sampling became 1.22 times as fast with $`\ell=1`$ and 2.29 times as fast with $`\ell=e^{0.5}`$, where the average score over the benchmarks was 37.3, compared with 34.9 without drafts. Accepting the old responses in full made sampling 14.86 times as fast, but the average score fell to 29.2 [17].
+
+---
+
 ## 20.12 Summary
 
 This chapter studied one problem: when data generated by one policy are used to improve another, what correction is needed, and what information must the training system keep to make it possible? The contents are summarized as follows.
 
 - Section 20.2 distinguished the four policies that coexist during training. Temperature and truncated decoding both change the behavior distribution, so the behavior policy may differ from the original model distribution even before any parameter update.
-- Section 20.3 extended the original book's importance sampling from a single action to a whole trajectory. If the behavior policy's support covers that of the target policy, and the environment and reward rule stay the same, the objective and gradient of a new policy can be expressed exactly using old trajectories.
+- Section 20.3 extended the original book's importance sampling from a single action to a whole trajectory. If the behavior policy's support covers that of the target policy, and the environment and reward rule stay the same, the objective and gradient of a new policy can be expressed exactly using old trajectories. Theorem 20.1 states this result.
 - Section 20.4 explained why this exact result is hard to use on long sequences: a product of many ratios can have high variance. Clipping the weights limits the influence of large ones, but it also introduces bias.
-- Section 20.5 compared local ratios with full-trajectory weights. The local ratio used by PPO corrects only the action distribution at a fixed prefix, not the probability of reaching that prefix. This gap can no longer be ignored once the policy has changed substantially.
-- Sections 20.6 and 20.7, which are optional, introduced the classical V-trace method. Its two truncation coefficients play different roles: one determines the fixed point of the value function, and the other controls how strongly later residuals propagate to earlier states.
-- Sections 20.8 and 20.9 returned to the training system. With partial rollouts, an update need not wait for the slowest interaction, but a single trajectory may then contain several policy versions. The system must therefore keep the actual inputs, action masks, behavior probabilities, and ending reasons. It must also check whether the queue has changed the task distribution and whether gradients from different devices are combined with the intended denominator.
+- Section 20.5 compared local ratios with full-trajectory weights. The local ratio used by PPO corrects only the action distribution at a fixed prefix, not the probability of reaching that prefix. This gap can no longer be ignored once the policy has changed substantially. The section also discussed mixing in expert trajectories. When a whole group fails, an expert trajectory provides a gradient, but treating it as on-policy adds an imitation term to the reinforcement learning. Importance weights remove this bias, and with it most of the expert's effect.
+- Sections 20.6 and 20.7, which are optional, introduced the classical V-trace method. Its two truncation coefficients play different roles: one determines the fixed point of the value function, and the other controls how strongly later residuals propagate to earlier states. Theorem 20.2 identifies the policy whose value is the fixed point.
+- Sections 20.8 and 20.9 returned to the training system. With partial rollouts, an update need not wait for the slowest interaction, but a single trajectory may then contain several policy versions. The system must therefore keep the actual inputs, action masks, behavior probabilities, and ending reasons. It must also check whether the queue has changed the task distribution and whether gradients from different devices are combined with the intended denominator. After an interruption, generation should continue from where it stopped, because regenerating the whole response biases the samples toward short ones.
 - Section 20.10 studied mixture-of-experts models. Selecting experts is a discrete decision, so even a small numerical error can change the probability of a token severalfold. Importance weights can correct the resulting gradient bias. Routing replay makes the ratios steadier, but it also changes the objective being optimized.
-- Section 20.11 separated throughput from learning speed. The effective sample size diagnoses whether the weights are too concentrated. Whether learning is actually faster depends on the time needed to reach the same independent evaluation level.
+- Section 20.11 separated throughput from learning speed. The effective sample size diagnoses whether the weights are too concentrated. Whether learning is actually faster depends on the time needed to reach the same independent evaluation level. The optional part showed that speculative decoding leaves the sampling distribution unchanged under the strict acceptance rule, and becomes an approximation once the rule is relaxed.
 
 The update methods of Chapters 13, 16, and 19 all depend on the answer to one question: which policy generated the data? By applying the importance sampling of Section 10.3 of the original book to large-model training systems, this chapter showed how to answer it. The next chapter continues to ask where the data come from. There, samples and training signals may also come from a fixed corpus, a stronger teacher, or the model itself.
 
@@ -656,6 +846,10 @@ No. Behavior support must cover target support, probabilities must be recorded c
 **Q: Does PPO's use of old data make arbitrarily large asynchronous lag acceptable?**
 
 PPO uses a local surrogate. The older the data, the further the state distribution, advantage estimates, and probability ratios may have drifted. Whether a particular lag is acceptable requires analysis and measurement.
+
+**Q: How does putting an expert trajectory into the group differ from supervised fine-tuning beforehand?**
+
+Both imitate the expert; the difference is what sets the strength of the imitation. Supervised fine-tuning treats all expert data alike and pulls the model toward the expert's wording even on problems it can already solve. Inside a group, the expert's coefficient is its reward minus the group mean. The worse the other responses, the larger the coefficient; if the others are all correct too, it is zero. Once the policy has learned the task, it therefore improves mainly from its own samples.
 
 **Q: Can the two V-trace caps be merged?**
 
@@ -711,7 +905,7 @@ Two devices contain 20 and 80 valid tokens. How should their local mean gradient
 
 ### Exercise 20.6: The jump when two experts are selected
 
-A layer has three experts, uses $`k=2`$, and normalizes as in (20.18). For simplicity, let its output be the logit of `D` minus the logit of `STOP`; the three experts output $`2,1,-3`$. The gate scores are $`(\ln2,0,0)`$, so the last two experts are tied. Rounding error makes the inference engine select experts 1 and 2 and the training engine experts 1 and 3. Find the probability of `D` on each side and their ratio, and check the result against the jump formula of Section 20.10.1.
+A layer has three experts, uses $`k=2`$, and normalizes as in (20.24). For simplicity, let its output be the logit of `D` minus the logit of `STOP`; the three experts output $`2,1,-3`$. The gate scores are $`(\ln2,0,0)`$, so the last two experts are tied. Rounding error makes the inference engine select experts 1 and 2 and the training engine experts 1 and 3. Find the probability of `D` on each side and their ratio, and check the result against the jump formula of Section 20.10.1.
 
 **Solution.** The weights are $`(2/3,1/3)`$ on both sides. The inference engine's logit difference is $`(2/3)2+(1/3)1=5/3`$, so the probability of `D` is about $`0.841`$. The training engine's is $`(2/3)2+(1/3)(-3)=1/3`$, giving about $`0.583`$. The ratio is about $`0.693`$. The logit difference jumps by $`1/3-5/3=-4/3`$, which equals $`\alpha[F_3-F_2]=(1/3)(-3-1)`$.
 
@@ -720,6 +914,18 @@ A layer has three experts, uses $`k=2`$, and normalizes as in (20.18). For simpl
 In the example of Section 20.10.2, $`\mu=(0.8,0.2)`$, $`\pi_\theta=(0.4,0.6)`$, the rewards are $`(0,1)`$, and derivatives are taken with respect to the logit of `D`. Subtract from the rewards the expected sample mean, $`b=0.2`$. Compute the expected gradient without weights and with weights $`\pi_\theta/\mu`$, and compare with the results without a baseline.
 
 **Solution.** With the baseline, the coefficients are $`(-0.2,0.8)`$ and the score-function values are $`(-0.6,0.4)`$. Without weights, $`0.8(-0.2)(-0.6)+0.2(0.8)(0.4)=0.096+0.064=0.16`$. With weights, $`0.4(-0.2)(-0.6)+0.6(0.8)(0.4)=0.048+0.192=0.24`$, the same as without a baseline. The unweighted result has moved from $`0.08`$ to $`0.16`$ and still differs from $`0.24`$. A baseline leaves the expected gradient unchanged because $`\mathbb E_{\pi_\theta}[\nabla_\theta\log\pi_\theta]=0`$. Under $`\mu`$, the expected score function is $`0.8(-0.6)+0.2(0.4)=-0.4`$, which is no longer zero.
+
+### Exercise 20.8: An expert who knows only one route
+
+Open the lower-left cell of the grid, so that "right, then down" and "down, then right" both earn one, while stopping at once earns zero. The current policy's probabilities are $`(0.1,0.6,0.3)`$ in this order, and the expert's are $`(0.98,0.01,0.01)`$. We estimate the current policy's expected reward with importance weights. Find the variance of a single-sample estimate under each of three sampling schemes: sampling from the current policy; sampling from the expert with weight $`\pi_\theta/\mu_E`$; and sampling from the equal mixture $`m`$ of the two with weight $`\pi_\theta/m`$.
+
+**Solution.** The expected reward is $`0.7`$, and all three schemes are unbiased. Under the current policy the variance is $`0.7(0.3)=0.21`$. Under the expert, the weights of the three responses are about $`(0.102,60,30)`$. By (20.12) the second moment is $`0.1^2/0.98+0.6^2/0.01\approx36.01`$, so the variance is about $`35.52`$. The mixture is $`(0.54,0.305,0.155)`$, with weights of about $`(0.185,1.967,1.935)`$, none above two. The second moment is $`0.1^2/0.54+0.6^2/0.305\approx1.199`$, and the variance is about $`0.709`$. The expert almost never writes the route that the policy prefers, so sampling from the expert alone has more than one hundred times the variance of on-policy sampling. With the mixture, the weights are bounded and the variance comes down.
+
+### Exercise 20.9: Regeneration after interruption, with a baseline
+
+Keep the regeneration example of Section 20.9.2, but suppose that only the long response is correct, earning one, while the short response earns zero. Differentiate with respect to the logit of the long response. Find the true gradient. Then find the expected gradient when interrupted responses are regenerated from scratch and the kept samples are treated as on-policy, both without a baseline and with the average reward of the kept samples subtracted.
+
+**Solution.** The true gradient is $`0.5\times0.5=0.25`$. Long responses make up $`0.279`$ of those kept, and the score function is $`0.5`$ for the long response and $`-0.5`$ for the short one. Without a baseline, the expected gradient is $`0.279\times0.5\approx0.140`$. The average reward is $`0.279`$, and subtracting it gives $`0.279(0.721)(0.5)+0.721(-0.279)(-0.5)\approx0.201`$. The baseline narrows the gap without closing it. The measured success rate has also moved from $`0.5`$ to $`0.279`$. Continuing from the point of interruption restores all three quantities.
 
 ## References
 
@@ -738,6 +944,11 @@ The numerical examples, selection-bias derivation, and exercises are teaching co
 11. Wenhan Ma et al. **Stabilizing MoE Reinforcement Learning by Aligning Training and Inference Routers.** arXiv:2510.11370v3, 9 November 2026. Section 3 measures routing differences, Section 4 defines R3, and Section 5 reports experiments; Appendices B, D, and G cover partial rollouts, a frozen router, and storage. [Paper](https://arxiv.org/html/2510.11370v3).
 12. Chujie Zheng et al. **Group Sequence Policy Optimization.** arXiv:2507.18071v2, 28 July 2025. Section 5.3 discusses MoE training and routing replay. [Paper](https://arxiv.org/html/2507.18071v2).
 13. Xiaomi LLM-Core Team. **MiMo-V2-Flash Technical Report.** arXiv:2601.02780v2, 8 January 2026. Section 4.6.1 describes routing replay and routes stored with the prefix cache. [Official technical report](https://arxiv.org/html/2601.02780v2).
+14. Jianhao Yan et al. **Learning to Reason under Off-Policy Guidance.** arXiv:2504.14945v5, 22 June 2025. Section 3.1 defines the mixed group and sets the expert probability to one; Section 3.2 introduces the shaping function; Section 5 and Table 1 report experiments. [Paper](https://arxiv.org/abs/2504.14945v5).
+15. DeepSeek-AI. **DeepSeek-V4: Towards Highly Efficient Million-Token Context Intelligence.** arXiv:2606.19348v1, 26 April 2026. Section 5.2.3 describes the preemptible, fault-tolerant sampling service and points out the length bias caused by regenerating from scratch. [Official technical report](https://arxiv.org/html/2606.19348v1).
+16. Penghui Qi et al. **Defeating the Training-Inference Mismatch via FP16.** arXiv:2510.26788v1, 30 October 2025. Section 3 compares the two formats, with the KL values in Figure 2; Sections 4 and 5 report RL experiments. [Paper](https://arxiv.org/abs/2510.26788v1).
+17. Bingshuai Liu et al. **SPEC-RL: Accelerating On-Policy Reinforcement Learning with Speculative Rollouts.** arXiv:2509.23232v3, 12 January 2026. Section 3.1 and Algorithm 1 define the relaxed acceptance rule, and Table 3 compares degrees of relaxation. [Paper](https://arxiv.org/abs/2509.23232v3).
+18. Yaniv Leviathan, Matan Kalman, and Yossi Matias. **Fast Inference from Transformers via Speculative Decoding.** ICML 2023; arXiv:2211.17192v2, 18 May 2023. Algorithm 1 and Appendix A.1 give the strict acceptance rule and the residual distribution. [Paper](https://arxiv.org/abs/2211.17192v2).
 
 ---
 

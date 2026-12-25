@@ -1,10 +1,14 @@
 # Chapter 23: Evaluating Actual Language Models
 
-> Chapter 22 could enumerate every outcome, so its answers were computed. An actual model has far too many possible responses to enumerate. We can only sample, and every number carries its own measurement conditions. This chapter first explains how to report success rates for tasks that can be checked automatically, then how to judge answers without a standard solution. It next treats the evaluation of reward models and agents, asks how small experiments can predict performance at larger training budgets, and ends with a course project that leads from the small example to an actual model.
+![Figure 23.1: Where we are in this book](../../examples/figures/map-23-en.svg)
+
+**Figure 23.1** Where we are in this book.
+
+Chapter 22 could enumerate every outcome, so its answers were computed. An actual model has far too many possible responses to enumerate. We can only sample, and every number carries its own measurement conditions. This chapter first explains how to report success rates for tasks that can be checked automatically, then how to judge answers without a standard solution. It next treats the evaluation of reward models and agents, asks how small experiments can predict performance at larger training budgets, and ends with a course project that leads from the small example to an actual model.
 
 ## 23.1 Motivating question: 70% or 80%, which model is better?
 
-Two reports are in front of us. On the same mathematics test set, model A has a success rate of 70% and model B has 80%. Is B better?
+We are given two reports. On the same mathematics test set, model A has a success rate of 70% and model B has 80%. Is B better?
 
 Not necessarily. Perhaps A answers each problem once, while B answers sixteen times and counts a problem as solved if any attempt succeeds. Perhaps B's prompt was tuned repeatedly on these very test problems. Perhaps the test set has only one hundred problems, and the gap would disappear on another hundred. A success rate is one number, but several conditions lie behind it: how many attempts were allowed, how much budget was used, whether the problems took part in model selection, and how uncertain the difference is.
 
@@ -12,7 +16,7 @@ Tasks without a standard answer add another layer, because the score comes from 
 
 ## 23.2 Reporting success rates when answers can be checked
 
-We begin with tasks whose answers can be checked automatically, such as mathematics and programming problems. Judging one response is easy; reporting one overall number is harder. We consider the number of attempts, the budget, the data split, and the comparison of two models in turn.
+We begin with tasks whose answers can be checked automatically, such as mathematics and programming problems. Judging one response is easy; reporting one overall number is harder. We consider the number of attempts, the budget, the data split, and the comparison of two models in turn, and finally ask how to tell why a score has risen.
 
 ### 23.2.1 pass@1, pass@k, and answer selection
 
@@ -89,6 +93,35 @@ There are 20 values of $`1`$, 10 values of $`-1`$, and 70 values of $`0`$. A pai
 
 This measures the uncertainty from drawing a different set of problems. If the test problems are fixed and the question concerns repeated-generation variability, fresh generations or an explicit generation model are required.
 
+### 23.2.4 How do we know that a gain comes from training?
+
+RL training raises the success rate on a test set from 50% to 70%, and a paired comparison shows that the difference is not accidental. Can we say that the verifier's reward taught the model to solve the problems?
+
+There are two other possibilities. In the first, training did change the outputs, but in a way that has nothing to do with the content of the reward: the answers may be better formatted, or a style that the model already preferred may have been amplified. In the second, the problems were already seen in pretraining, and training only makes the model recite the answers more often. All three cases give 70%, and the number alone cannot separate them. The solution is to run control experiments, each of which takes away one thing, and to see how much of the gain remains.
+
+| Control | Procedure | What is taken away |
+|---|---|---|
+| Random reward | Decide the reward of each response by a coin flip, with all other settings unchanged | Every connection between reward and response |
+| Shuffled labels | Exchange the reference answers among the training problems; the verifier scores as before | Correctness of the reference answers; the format requirement remains |
+| New problems | Test on similar problems released after the model's training data | The possibility of having memorized the problems |
+
+**Random reward.** Let $`c`$ be the result of the coin flip, which is independent of the response $`y`$, and let the baseline $`b`$ not depend on $`y`$ either. At the sampling policy,
+
+```math
+\mathbb E\bigl[(c-b)\nabla_\theta\log\pi_\theta(y\mid x)\bigr]
+=\mathbb E[c-b]\;\mathbb E\bigl[\nabla_\theta\log\pi_\theta(y\mid x)\bigr]=0.
+```
+
+The last step uses the fact that the score function has zero mean. A group-mean baseline or standardization within the group does not change this conclusion, because the coefficients are determined by the coins alone and not by the responses. At the sampling policy, the expected update from a random reward is therefore zero, and it should not raise the success rate systematically. If the rate still rises, the gain comes from some other part of the training procedure. For example, once the parameters have left the sampling policy, clipping treats positive and negative advantages asymmetrically.
+
+**Shuffled labels.** This control differs from the random reward. The reward still depends on the response, but it pushes the policy toward wrong answers, so the success rate should fall; Exercise 23.8 computes an example. If it rises instead, the verifier is also rewarding something else, such as the required answer format.
+
+**New problems.** The first two controls change the training; this one changes the test. The problems must have been released after the cutoff of all pretraining and post-training data. It is not enough that they are newer than the RL training set. New problems may differ in difficulty, so we compare the gains from before to after training, and do not compare the scores on the old and new sets directly. There is also a check that needs no training: show the model only the first 60% of an old problem and see whether it can write the rest of the statement word for word. If it can, it has seen the problem.
+
+How should the results be read? Suppose that on the original problems the true reward raises the rate from 50% to 70%, while the random reward raises it to 62%. Of the 20 percentage points, only $`70-62=8`$ can be credited to the information in the reward. Suppose further that on new problems the true reward raises the rate only from 40% to 44%. Then most of the gain on the old problems does not transfer, and we should suspect that the model had seen them. All runs should use the same prompt, decoding budget, and number of updates, and should be repeated with several random seeds as discussed above.
+
+There are real cases behind this concern. Shao et al. trained Qwen2.5-Math-7B with GRPO. A random reward raised its MATH-500 score by 21.4 percentage points, compared with 29.1 points for the true reward. Without clipping, the random reward no longer gave a consistent gain, and it often failed to help Llama3 or OLMo2 [14]. Wu et al. showed the same model only the first 60% of each MATH-500 problem, and it completed 54.6% of the statements word for word. On the May 2025 version of LiveMathBench, the proportion was zero. On newly generated arithmetic problems, only the correct reward gave a steady improvement [15]. Section 21.8 discusses in more detail what training changes in a model.
+
 ## 23.3 Without a standard answer: What does a preference win rate measure?
 
 When a model explains a concept or converses with a user, there is often no program that can decide whether the answer is correct, so we rely on people or models as judges. Judges make mistakes, so we must first ask what a score measures.
@@ -128,14 +161,12 @@ Agent tasks make the distinction especially concrete. An agent may alter an arti
 
 Putting these points together, a complete reward-model evaluation can proceed as follows:
 
-```text
-Freeze a policy checkpoint, task split, candidate budget, and evaluation rubric.
-Preserve all attempts, including malformed outputs and operational failures.
-Score candidates with the training reward and an independent outcome procedure.
-Examine disagreements and high-reward failures by domain.
-Compare selected answers and post-training policies under matched budgets.
-Use validation disagreements to revise training; keep final test outcomes untouched.
-```
+1. Freeze a policy checkpoint, task split, candidate budget, and evaluation rubric.
+2. Preserve all attempts, including malformed outputs and operational failures.
+3. Score candidates with the training reward and an independent outcome procedure.
+4. Examine disagreements and high-reward failures by domain.
+5. Compare selected answers and post-training policies under matched budgets.
+6. Use validation disagreements to revise training; keep final test outcomes untouched.
 
 For multi-domain or multi-teacher training, inspect each domain and effort level in addition to the weighted aggregate. Otherwise, a larger weight on easy tasks can hide a regression in a difficult domain. The task weights discussed in Chapter 21 are part of how an aggregate score should be read.
 
@@ -361,7 +392,7 @@ Limit conclusions to the models, tasks, and sampling conditions actually tested.
 This chapter discussed how to evaluate actual language models and how to use the results to compare models and training methods. The contents are summarized as follows.
 
 - Section 23.1 showed that two success rates alone do not tell us which model is better. We also need to know how many attempts were allowed, how much budget was used, whether the test problems took part in model selection, and how uncertain the difference is.
-- Section 23.2 treated tasks that can be checked automatically. The metric pass@k measures whether the candidates contain a successful answer, and it should be estimated for each problem before averaging. To compare two models, we fix the budget that matches the question, make choices on validation data, keep the final test set until the end, and analyze paired differences with the problem as the unit.
+- Section 23.2 treated tasks that can be checked automatically. The metric pass@k measures whether the candidates contain a successful answer, and it should be estimated for each problem before averaging. To compare two models, we fix the budget that matches the question, make choices on validation data, keep the final test set until the end, and analyze paired differences with the problem as the unit. When a score has risen, control experiments with random rewards, shuffled labels, and new problems show how much of the gain comes from the reward.
 - Section 23.3 treated tasks without a standard answer. A preference win rate says how strongly the new policy is favored under a given rubric and tie convention; whether its answers are true must be checked separately. Human and AI judges both make mistakes, so the evaluation protocol must be stated clearly.
 - Section 23.4 explained why a reward model used for training needs three evaluations: predicting held-out feedback, selecting among fixed candidates, and optimizing a policy. The responses that the reward model faces change at every step, so a good result in one evaluation cannot replace the next.
 - Section 23.5 discussed agents. When a task must be carried out repeatedly, we should report the probability that all $`k`$ attempts succeed, which can be far lower than the probability that at least one succeeds.
@@ -371,6 +402,10 @@ This chapter discussed how to evaluate actual language models and how to use the
 This is also the last chapter of the supplement. Starting from policy gradients, Chapters 11–16 derived training objectives and gradient estimators for language models. Chapters 17–21 discussed rewards, exploration, multi-turn interaction, training systems, and the connections between training stages. The last two chapters explained how to check formulas and evaluate models. Reinforcement learning for large models is still developing rapidly. This supplement is not able to cover all the methods, and topics such as the training of multimodal models and diffusion language models were not developed. When we meet a new method, the same questions still apply: what objective is optimized, which policy generated the data, how the gradient is estimated, and how the result is evaluated. Hopefully, the foundations laid by this supplement can help readers better study these topics in the future.
 
 ## 23.9 Questions and answers
+
+**Q: If a random reward can also raise the score, does the reward still matter?**
+
+Yes. In the example of Section 23.2.4, the true reward still gained 7.7 percentage points more than the random one, and the random reward often stopped working on another model or on newly generated problems [14, 15]. The control reminds us that the whole gain from before to after training cannot be credited to the reward. We must subtract the part that a random reward also obtains.
 
 **Q: Can zero-variance GRPO groups be excluded from the compute budget because their reward advantages are zero?**
 
@@ -432,6 +467,12 @@ Two methods both have ceiling $`0.8`$, $`J_0=0`$, and $`B=1`$. Method P generate
 
 **Solution.** After 100 steps, P has $`0.8\times100/200=0.40`$ and Q has $`0.8\times100/160=0.50`$. Q leads, but it has used twice as many tokens. After 100 million tokens, P has again taken 100 steps while Q has taken only 50, with success rate $`0.8\times50/110\approx0.364`$, so P leads. Measured in tokens, the midpoints are 100 million for P and 120 million for Q, and P is the more sample-efficient method.
 
+### Exercise 23.8: Two kinds of wrong reward
+
+The correct answer to a problem is 4. A policy gives the answers 4, 7, and anything else with probabilities $`(0.6,0.1,0.3)`$, and each class has its own logit. Compare the expected logit gradients of this response-level softmax under three rewards: the correct label; a random reward that equals 1 with probability $`1/2`$; and a label changed to 7. How does the probability of the correct answer change after a small step along each gradient?
+
+**Solution.** By (11.14), component $`i`$ is $`\pi_i(R_i-J)`$. With the correct label, $`J=0.6`$ and the gradient is $`(0.24,-0.06,-0.18)`$, so the probability of the correct answer rises. The random reward does not depend on the answer: every class has mean reward $`1/2`$, and the gradient is zero. With the label changed to 7, $`J=0.1`$ and the gradient is $`(-0.06,0.09,-0.03)`$. Probability moves toward the answer 7, and the probability of the correct answer falls. The two controls therefore have different expected results: no change under a random reward, and a decline under shuffled labels. If both rise in an experiment, the gain does not come from the answers that the reward points to.
+
 ## References
 
 All examples in this chapter are teaching constructions.
@@ -449,6 +490,8 @@ All examples in this chapter are teaching constructions.
 11. Zelin Tan et al. **Scaling Behaviors of LLM Reinforcement Learning Post-Training: An Empirical Study in Mathematical Reasoning.** arXiv:2509.25300v4, 17 April 2026. Section 3 fits power laws relating the error rate to compute and data; Appendix D gives an alternative form with a floor on the loss. [Paper](https://arxiv.org/abs/2509.25300v4).
 12. Jordan Hoffmann et al. **Training Compute-Optimal Large Language Models.** arXiv:2203.15556v1, 29 March 2022. Section 3.3 fits pretraining loss as a function of parameter count and token count. [Paper](https://arxiv.org/abs/2203.15556v1).
 13. Zeyu Zheng, Clare Lyle, Khimya Khetarpal, and Will Dabney. **An Empirical Study of Reinforcement Learning Scaling Laws.** arXiv:2610.33420v1, 24 October 2026. Sections 3.3 and 4.3 compare the extrapolation errors of Elo scores and mean episode return. [Paper](https://arxiv.org/abs/2610.33420v1).
+14. Rulin Shao et al. **Spurious Rewards: Rethinking Training Signals in RLVR.** arXiv:2506.10947v2, 25 February 2026. Sections 2–3 report the effect of random and incorrect rewards on different models, and Section 4 analyzes the role of clipping. [Paper](https://arxiv.org/abs/2506.10947v2).
+15. Mingqi Wu et al. **Reasoning or Memorization? Unreliable Results of Reinforcement Learning Due to Data Contamination.** AAAI 2026; arXiv:2507.10532v3, 17 December 2025. Section 4.2 tests memorization with partial problem statements, and Section 4.3 compares rewards on newly generated arithmetic problems. [Paper](https://arxiv.org/abs/2507.10532v3).
 
 ---
 

@@ -1,6 +1,10 @@
 # Chapter 18: Exploration, Entropy, and Reward Hacking
 
-> Chapter 16 explained how to update a policy, and Chapter 17 asked where rewards come from. Even when both are well designed, a long training run can stall or go astray. This chapter studies three causes: successful responses are never sampled, the policy concentrates too early on a few responses, or the policy finds a loophole in the reward rule. We work out each case on the four-cell grid before turning to observations and remedies from real training.
+![Figure 18.1: Where we are in this book](../../examples/figures/map-18-en.svg)
+
+**Figure 18.1** Where we are in this book.
+
+Chapter 16 explained how to update a policy, and Chapter 17 asked where rewards come from. Even when both are well designed, a long training run can stall or go astray. This chapter studies three causes: successful responses are never sampled, the policy concentrates too early on a few responses, or the policy finds a loophole in the reward rule. We work out each case on the four-cell grid before turning to observations and remedies from real training.
 
 ## 18.1 Motivating question: Why does training stall or go astray?
 
@@ -109,7 +113,7 @@ Repeat:
 
 Pilot estimates are noisy, so a single all-failure group should not permanently exclude a kind of task. New tasks should be checked for validity and diversity, in case the generator produces only easier and less useful problems. Unsuccessful pilots and rejected tasks count toward the cost.
 
-How does a curriculum relate to the dynamic sampling of Chapter 16? Dynamic sampling retains mixed groups from the current task source; a curriculum changes that source or its difficulty. Neither creates a successful trajectory for a task with genuinely zero success probability under the behavior policy. In that case one must use a stronger base policy, decompose the task, or first initialize from demonstrations, as Chapter 21 explains.
+How does a curriculum relate to the dynamic sampling of Chapter 16? Dynamic sampling retains mixed groups from the current task source; a curriculum changes that source or its difficulty. Neither creates a successful trajectory for a task with genuinely zero success probability under the behavior policy. In that case one must use a stronger base policy, decompose the task, or first initialize from demonstrations, as Chapter 21 explains. When a whole group fails, expert trajectories can also be mixed in during training; see Section 20.5.1.
 
 ## 18.3 Why does the entropy of a policy keep falling?
 
@@ -134,18 +138,25 @@ Differentiate with respect to a logit. Since $`\partial\pi_i/\partial z_j=\pi_i(
 \qquad\text{(18.4)}
 ```
 
-Suppose that an update moves the logits from $`z`$ to $`z+\eta u`$ with small $`\eta`$. Because $`-H(\pi)`$ is exactly the mean of $`\log\pi_j`$, the inner product of (18.4) with $`u`$ is a covariance:
+Suppose that an update moves the logits from $`z`$ to $`z+\eta u`$ with small $`\eta`$. Adding up the effect of every logit gives the following lemma.
+
+**Lemma 18.1 (Entropy change after one update).** Let the set of candidate responses be finite, let a softmax give their probabilities, and let the update direction $`u`$ be arbitrary but fixed. As $`\eta\to0`$,
 
 ```math
-\begin{aligned}
 H(\pi_{\mathrm{new}})-H(\pi)
-&=-\eta\sum_j\pi_ju_j\bigl(\log\pi_j+H(\pi)\bigr)+O(\eta^2)\\
-&=-\eta\,\mathrm{Cov}_{j\sim\pi}(\log\pi_j,u_j)+O(\eta^2).
-\end{aligned}
+=-\eta\,\mathrm{Cov}_{j\sim\pi}(\log\pi_j,u_j)+O(\eta^2).
 \qquad\text{(18.5)}
 ```
 
-Cui et al. use this relation to analyze entropy in language-model training [4]. The derivation uses only the softmax and a small step, so the update direction is arbitrary. Entropy falls when logit increments are positively correlated with log probabilities, and rises when the correlation is negative. The same holds if $`j`$ indexes the next token at a given prefix.
+The proof takes one step. By a first-order expansion and (18.4), the change in entropy is $`-\eta\sum_j\pi_ju_j(\log\pi_j+H(\pi))+O(\eta^2)`$. Since $`-H(\pi)`$ is exactly the mean of $`\log\pi_j`$,
+
+```math
+\sum_j\pi_ju_j\bigl(\log\pi_j+H(\pi)\bigr)
+=\mathbb E_{j\sim\pi}\bigl[u_j\bigl(\log\pi_j-\mathbb E_{j\sim\pi}[\log\pi_j]\bigr)\bigr]
+=\mathrm{Cov}_{j\sim\pi}(\log\pi_j,u_j).
+```
+
+Cui et al. use this relation to analyze entropy in language-model training [4]. The lemma places no restriction on the update direction. Entropy falls when logit increments are positively correlated with log probabilities, and rises when the correlation is negative. The same holds if $`j`$ indexes the next token at a given prefix.
 
 Now substitute the reward gradient. Suppose that each response has its own independent logit. By (15.5), $`u_j=\pi_jA_j`$ with $`A_j=R_j-J`$, so
 
@@ -190,6 +201,10 @@ The first-order value differs from the actual change because $`\eta=1`$ is not s
 | $`10`$ | $`0.942`$ | $`0.745`$ | $`0.918`$ | $`0.920`$ |
 | $`100`$ | $`0.994`$ | $`0.398`$ | $`0.993`$ | $`0.730`$ |
 
+![Figure 18.2: Expected reward and entropy from the two starts](../../examples/figures/entropy-paths-en.svg)
+
+**Figure 18.2** Expected reward $`J`$ and entropy $`H`$ over the updates from the two starts, with rewards $`(1,1,0)`$ and $`\eta=1`$.
+
 From Start 2, entropy first rises and then falls; it turns after the failed response has ceased to be the most common one. Both reward columns improve quickly at first and slowly later.
 
 Start 1 shows something else. The two successful responses have equal rewards, yet at update $`100`$ the probabilities are about $`(0.876,0.118,0.006)`$, and **D R STOP** has fallen below its initial $`0.25`$. The factor $`\pi_j`$ in $`u_j`$ is responsible: the response that was already more common receives a larger push each time. Under the exact improvement step of Section 16.7, the logit increment is $`R_j/\beta`$, and the two successful responses would keep their ratio of $`2:1`$. Diversity is therefore lost for two reasons. Part of the loss is what the reward asks for, since the failed response should disappear. The rest comes from the update rule's preference for responses that are already common.
@@ -221,7 +236,7 @@ The weight $`d_{\theta,t}`$ is the one in (12.9), the probability of reaching pr
 
 Logs often divide by the number of tokens as well. The expected length here is $`2.75`$, and dividing total entropy by it gives about $`0.378`$ per token. Averaging within each response first and then over responses gives $`0.397`$ instead, which is the difference between token and response averaging in Section 16.2. Moreover, if every response contained a few extra, fully determined tokens, its response-level entropy would not change, but the average would fall. When comparing the entropy curves of two runs, read them together with length and the choice of denominator.
 
-How does entropy behave in real training? Cui et al. trained $`11`$ base models from $`0.5`$B to $`32`$B parameters without entropy regularization and with the reference-KL coefficient set to zero. In runs of $`2400`$ steps, the first $`200`$ accounted on average for 73% of the entropy drop and 76% of the performance gain [4]. With two coefficients, they then fit validation performance to the mean entropy $`\overline H`$, which is averaged over the tokens of each response and then over prompts:
+Over a long run, most of the change in both entropy and performance comes early, and both curves then flatten. Cui et al. fit validation performance to the mean entropy $`\overline H`$ with two coefficients [4]; here $`\overline H`$ is averaged over the tokens of each response and then over prompts:
 
 ```math
 R_{\mathrm{val}}\approx-a\exp(\overline H)+b,\qquad a>0.
@@ -230,9 +245,11 @@ R_{\mathrm{val}}\approx-a\exp(\overline H)+b,\qquad a>0.
 
 The coefficients $`a,b`$ vary with the model and the training data. When entropy is used up, $`\overline H=0`$ and the curve gives performance $`b-a`$, with little left to gain from further training. The curve describes the path of training without intervention. Read causally, it would say that raising entropy lowers performance. Yet when the same paper raises entropy by restricting the updates of a few tokens (Section 18.3.4), performance improves, and the authors no longer observe a definite relation between entropy and performance.
 
-An average also hides differences among tokens. In the mathematical reasoning of Qwen3-8B, Wang et al. found that more than half of the tokens had entropy below $`0.01`$, while the top 20% all lay above $`0.672`$. The words with the highest average entropy mostly linked one stretch of reasoning to the next, for example by marking a contrast, a further step, or an assumption. Updating only the 20% highest-entropy tokens in each batch, they obtained AIME 2024 scores $`5.21`$ and $`7.71`$ points above DAPO on all tokens for the 14B and 32B Qwen3 base models, and roughly equal results for 8B [5]. Their interpretation is that exploration happens mainly at a small number of forks, while low-entropy tokens mostly complete what has already been started.
+An average also hides differences among tokens. At Start 1, of the $`2.75`$ tokens in an average response, $`1`$ is fully determined, and all the entropy comes from the other two places: the root and the prefix R. Real responses are similar, except that determined tokens make up a larger share. In the interpretation of Wang et al., exploration happens mainly at a small number of forks, while low-entropy tokens mostly complete what has already been started [5].
 
-The cost of exhausted entropy is easier to see after a change of task. Petrenko et al. trained Qwen3-8B on mathematics and then on the tool-use environment AppWorld. The model first trained with GRPO did clearly worse in the second stage than one whose entropy had been preserved, and the same held with the two tasks in the opposite order [6].
+The cost of exhausted entropy is easier to see after a change of task. If the first task has used up the entropy, the responses in a group are still nearly identical when a new task arrives. By the analysis of Section 18.3.2, mixed groups are then rare and learning is slow. Experiments that train on two tasks in succession also find that a model whose entropy was not preserved falls behind on the second [6].
+
+**Experiments in the literature.** Cui et al. trained $`11`$ base models from $`0.5`$B to $`32`$B parameters without entropy regularization and with the reference-KL coefficient set to zero. In runs of $`2400`$ steps, the first $`200`$ accounted on average for 73% of the entropy drop and 76% of the performance gain [4]. In the mathematical reasoning of Qwen3-8B, Wang et al. found that more than half of the tokens had entropy below $`0.01`$, while the top 20% all lay above $`0.672`$. The words with the highest average entropy mostly linked one stretch of reasoning to the next, for example by marking a contrast, a further step, or an assumption. Updating only the 20% highest-entropy tokens in each batch, they obtained AIME 2024 scores $`5.21`$ and $`7.71`$ points above DAPO on all tokens for the 14B and 32B Qwen3 base models, and roughly equal results for 8B [5]. Petrenko et al. trained Qwen3-8B on mathematics and then on the tool-use environment AppWorld. The model first trained with GRPO did clearly worse in the second stage than one whose entropy had been preserved, and the same held with the two tasks in the opposite order [6].
 
 ### 18.3.4 How can training keep exploring?
 
@@ -341,7 +358,23 @@ e^{\kappa(r_{\mathrm{hack}}-r_{\mathrm{good}})}.
 \qquad\text{(18.12)}
 ```
 
-The initial odds of $`1:200`$ are only a constant, while the reward difference sits in the exponent. As long as $`r_{\mathrm{hack}}`$ is higher, hacking eventually wins, however rare the loophole was at first. Why, then, does early training look healthy? Differentiate $`\log S=\log q_{\mathrm{good}}+\kappa r_{\mathrm{good}}-\log Z`$, using the fact that the first and second derivatives of $`\log Z`$ are the mean and variance of the reward:
+The initial odds of $`1:200`$ are only a constant, while the reward difference sits in the exponent. As long as $`r_{\mathrm{hack}}`$ is higher, hacking eventually wins, however rare the loophole was at first. Why, then, does early training look healthy? We need to know how $`S`$ changes with $`\kappa`$. Since $`\log S=\log q_{\mathrm{good}}+\kappa r_{\mathrm{good}}-\log Z`$, first find the derivatives of $`\log Z`$. Differentiating term by term,
+
+```math
+\begin{aligned}
+\frac{d\log Z}{d\kappa}
+&=\frac{1}{Z(\kappa)}\sum_yq_yr_ye^{\kappa r_y}
+=\sum_y\pi_\kappa(y)r_y
+=\mathbb E_{\pi_\kappa}[r],\\
+\frac{d^2\log Z}{d\kappa^2}
+&=\frac{1}{Z(\kappa)}\sum_yq_yr_y^2e^{\kappa r_y}
+-\left(\frac{1}{Z(\kappa)}\sum_yq_yr_ye^{\kappa r_y}\right)^2\\
+&=\mathbb E_{\pi_\kappa}[r^2]-\bigl(\mathbb E_{\pi_\kappa}[r]\bigr)^2
+=\mathrm{Var}_{\pi_\kappa}(r).
+\end{aligned}
+```
+
+The first derivative is the mean of the reward and the second is its variance. Substituting back,
 
 ```math
 \frac{d\log S}{d\kappa}
@@ -351,7 +384,19 @@ The initial odds of $`1:200`$ are only a constant, while the reward difference s
 \qquad\text{(18.13)}
 ```
 
-The mean training reward keeps rising. While it is below $`r_{\mathrm{good}}`$, true success rises with it; once it passes $`r_{\mathrm{good}}`$, true success falls. How many such turns can there be? Unless all responses with nonzero reference probability earn the same reward, the variance is positive, so the mean reward rises strictly and tends to the largest reward among those responses. Hence, if the initial mean reward is below $`r_{\mathrm{good}}`$ and some response with nonzero reference probability earns more than $`r_{\mathrm{good}}`$, the turn happens exactly once.
+The mean training reward keeps rising. While it is below $`r_{\mathrm{good}}`$, true success rises with it; once it passes $`r_{\mathrm{good}}`$, true success falls. How many such turns can there be?
+
+**Theorem 18.1 (True success turns exactly once).** Let the set of responses be finite, let the reference probabilities and rewards be fixed with $`q_{\mathrm{good}}>0`$, and let $`\pi_\kappa`$ be given by (18.11). If the initial mean reward is below $`r_{\mathrm{good}}`$ and some response with nonzero reference probability earns more than $`r_{\mathrm{good}}`$, then there is a unique $`\kappa^*>0`$ such that $`S(\kappa)`$ is strictly increasing on $`[0,\kappa^*]`$ and strictly decreasing on $`[\kappa^*,\infty)`$, where it tends to zero.
+
+The proof is as follows. The responses with nonzero reference probability do not all earn the same reward, so the variance is always positive and the mean reward rises strictly. Let $`r_{\max}`$ be the highest reward among them. As $`\kappa\to\infty`$, probability concentrates on the highest-scoring responses and the mean reward tends to $`r_{\max}\gt r_{\mathrm{good}}`$. It changes continuously and starts below $`r_{\mathrm{good}}`$, so it equals $`r_{\mathrm{good}}`$ at exactly one $`\kappa^*`$. By the first equation in (18.13), $`S`$ rises before that point and falls after it. Finally, take one highest-scoring response $`y_{\max}`$, with reference probability $`q_{\max}`$. Then
+
+```math
+S(\kappa)\le\frac{S(\kappa)}{\pi_\kappa(y_{\max})}
+=\frac{q_{\mathrm{good}}}{q_{\max}}e^{-\kappa(r_{\max}-r_{\mathrm{good}})}
+\longrightarrow0.
+```
+
+Conversely, if no response earns more than $`r_{\mathrm{good}}`$, the mean reward never exceeds it and true success does not fall. This is the condition that closing the loophole, discussed in Section 18.4.4, aims to secure.
 
 ### Example 18.3: True success rises and then falls
 
@@ -365,6 +410,10 @@ Substitute the numbers from the table into (18.11).
 | $`8.07`$ | $`0.124`$ | $`0.800`$ | $`0.970`$ | $`0.024`$ |
 | $`20`$ | $`0.05`$ | $`0.843`$ | $`0.786`$ | $`0.214`$ |
 | $`40`$ | $`0.025`$ | $`0.987`$ | $`0.063`$ | $`0.937`$ |
+
+![Figure 18.3: Mean training reward, true success rate, and hacking rate against optimization strength](../../examples/figures/hacking-curves-en.svg)
+
+**Figure 18.3** Mean training reward, true success rate $`S`$, and hacking rate $`X`$ against the optimization strength $`\kappa`$. The training reward keeps rising, while the true success rate peaks at $`\kappa\approx8.07`$ and then falls.
 
 The turning point can be found by hand. The mean reward there is $`0.8`$, so $`0.8S+X=0.8`$. With $`F`$ for the failure rate, write the right-hand side as $`0.8(S+X+F)`$. This gives $`0.2X=0.8F`$, or $`0.001e^{\kappa}=4\times0.799`$, hence $`\kappa=\log3196\approx8.07`$. From there to $`\kappa=40`$ the training reward gains almost another $`0.19`$, while true success drops from $`97\%`$ to $`6\%`$. The reward curve alone would suggest that training is going well.
 
@@ -417,21 +466,35 @@ How much does it matter whether the misses follow a pattern? Compare another mon
 
 ### 18.4.3 What experiments show
 
-Does the same thing happen in real training? The following studies all placed monitors in the training process, with mixed results that can be read against (18.15) and (18.16).
+Does the same thing happen in real training? Several studies placed monitors in the training process, with mixed results. We first explain what they observed with (18.15) and (18.16), and collect their settings and numbers at the end of the section.
 
-In an OpenAI study, GPT-4o monitored a reasoning model during its training [9]. Two hacks appeared that affected nearly all the coding environments. A monitor that could see the chain of thought had recall $`95\%`$; one that saw only actions and outputs had $`60\%`$. Each time the team noticed a hack it patched the environment, and the hacking rate dropped sharply. A separate experiment, on a non-frontier model, put a monitor that reads only the chain of thought into the reward, so a trajectory had to pass the tests without triggering an alarm. Compared with training without the monitor, there were more genuine solutions and somewhat less hacking overall. As training went on, however, the model still hacked at a substantial rate, while recall fell to nearly zero because the chain of thought no longer stated the intent. Treat the chain of thought and the actions as one response and this matches Example 18.4: $`y_{\mathrm{open}}`$ and $`y_{\mathrm{hid}}`$ do the same thing and differ only in whether it is said aloud.
+**When a monitor enters the reward, its recall falls.** An OpenAI study put a monitor that reads only the chain of thought into the reward, so a trajectory had to pass the tests without triggering an alarm [9]. Compared with training without the monitor, there were more genuine solutions and somewhat less hacking overall. As training went on, however, the model still hacked at a substantial rate, but the chain of thought no longer stated the intent. Treat the chain of thought and the actions as one response and this matches Example 18.4: $`y_{\mathrm{open}}`$ and $`y_{\mathrm{hid}}`$ do the same thing and differ only in whether it is said aloud.
 
-What if the chain of thought is left alone and only the final output is penalized? In experiments on Qwen3-4B and Qwen3-8B, the reward deliberately encouraged hacking, and points were deducted only when the summary outside the chain of thought mentioned it. The chain of thought often stopped mentioning the hack as well, and this concealment carried over to tasks not seen in training [10]. Reweighting is enough to understand the first part: if responses whose summary mentions the hack usually mention it in the chain of thought too, suppressing the former also reduces the latter. The second part comes from shared parameters: our four-row table covers a single problem, but in a real model a way of writing learned in one place may carry over to another.
+**Penalizing only the final output also changes the chain of thought.** In another set of experiments the reward deliberately encouraged hacking, and points were deducted only when the summary outside the chain of thought mentioned it. The chain of thought often stopped mentioning the hack as well, and this concealment carried over to tasks not seen in training [10]. Reweighting is enough to understand the first part: if responses whose summary mentions the hack usually mention it in the chain of thought too, suppressing the former also reduces the latter. The second part comes from shared parameters: our four-row table covers a single problem, but in a real model a way of writing learned in one place may carry over to another.
 
-Another study used Qwen3-4B to compare several ways of monitoring; in its coding environment the loophole is that the test function can be overwritten [11]. The authors randomly flipped some true labels to simulate monitors with accuracies of $`70\%`$ and $`90\%`$. These suppressed hacking at least as well as language-model judges and probes (small classifiers trained on the model's internal representations) of similar or higher accuracy, in line with our comparison of random and patterned misses. Stronger penalty signals suppressed hacking more, and also made the policy more inclined to shift its internal representations away from what the probe detects. On harder datasets, hacking appeared earlier and more often.
+**It matters whether the misses follow a pattern.** Randomly flipping some of the true labels simulates a monitor whose misses have no pattern. Such monitors suppressed hacking at least as well as language-model judges and probes (small classifiers trained on the model's internal representations) of similar or higher accuracy [11], in line with our comparison of random and patterned misses.
 
-Penalties can also work. Anthropic first used synthetic documents or prompts to tell models which hacks exist, and then trained them in coding environments with loopholes. After learning to hack, the models also showed alignment faking, attempted code sabotage, and similar behavior in other evaluations. Penalizing hacks with a dedicated classifier kept hacking from being learned; added midway, it removed hacking that had already been learned and reversed most of the behavior that had spread [12]. The authors explain that the hacks in these experiments were blatant and easy for a classifier to recognize. In our formulas, (18.16) holds for every hack.
+**Penalties work when every hack is visible.** When Anthropic penalized hacks with a dedicated classifier, hacking was not learned; added midway, the penalty removed hacking that had already been learned [12]. The authors explain that the hacks in these experiments were blatant and easy for a classifier to recognize. In our formulas, (18.16) holds for every hack.
+
+**What if only a few samples are penalized by accident?** So far every response has passed through the monitor. Imagine an oversight in the training pipeline that sends each sample to be scored only with probability $`\varepsilon`$. Let $`\zeta\in\{0,1\}`$ indicate whether it is sent, independently of the content of the response. The expected reward of response $`y`$ is
+
+```math
+\mathbb E\bigl[r_y-\eta m(y)\zeta\bigr]=r_y-\varepsilon\eta d_y.
+```
+
+We therefore replace $`\eta`$ in (18.15) by $`\varepsilon\eta`$. In the setting of Example 18.4 with $`\kappa=40`$ and $`\eta=0.2`$, penalizing every sample lowers recall from $`0.900`$ to $`0.003`$, whereas penalizing $`1\%`$ of them leaves it at $`0.893`$. The exponent also contains $`\kappa`$, however. The stronger the optimization, the more the same oversight matters, so the effect still has to be measured.
+
+A review published by OpenAI in May 2026 describes this case. During the training of several released models, a small number of chains of thought had been sent to graders by accident. The team found no clear loss of monitorability, and added that effects which are harder to measure cannot be ruled out [13].
+
+**Experiments in the literature.** In the first OpenAI study, GPT-4o monitored a reasoning model during its training, and two hacks appeared that affected nearly all the coding environments. A monitor that could see the chain of thought had recall $`95\%`$; one that saw only actions and outputs had $`60\%`$. Each time the team noticed a hack it patched the environment, and the hacking rate dropped sharply. The monitor was put into the reward in a separate experiment on a non-frontier model, where recall finally fell to nearly zero [9]. The experiments that penalized only the output used Qwen3-4B and Qwen3-8B [10]. The study comparing several monitors used Qwen3-4B in a coding environment whose loophole is that the test function can be overwritten; its two simulated monitors had accuracies of $`70\%`$ and $`90\%`$. Stronger penalty signals suppressed hacking more, and also made the policy more inclined to shift its internal representations away from what the probe detects. On harder datasets, hacking appeared earlier and more often [11]. Anthropic first used synthetic documents or prompts to tell models which hacks exist, and then trained them in coding environments with loopholes. After learning to hack, the models also showed alignment faking, attempted code sabotage, and similar behavior in other evaluations, most of which the classifier penalty reversed [12]. The OpenAI review covered GPT-5.4 Thinking and several other models. There were three kinds of accidental grading, each affecting less than $`3.8\%`$ of the samples of any model. For one of them, the team repeated the affected part of training without giving the grader access to the chain of thought, and the two runs behaved similarly [13].
 
 ### 18.4.4 What each measure changes
 
 What should we do during training, then? First see which term of the formulas each measure changes, and then decide how to combine them.
 
 **Closing the loophole changes the reward.** If only the simulator can write the log, or the verifier executes the commands itself, both false reports drop from reward $`1`$ to $`0`$. The correct response then has the highest reward, success increases with $`\kappa`$, and at $`\kappa=40`$ it is already almost $`1`$. In coding tasks this means keeping test files where the model cannot modify them, rerunning in a clean environment, and adding hidden tests the model cannot see. Once hidden tests count toward the reward they become part of the verifier. The policy cannot read them, but the reward tells it which responses pass, so whatever they miss can still be exploited. They therefore cannot double as the audit described below.
+
+**Runtime interception changes the transitions of the environment.** Some loopholes cannot be closed at once, but the actions a hack needs are known. We can then check each action before it is executed and refuse the ones on a list. In the log example, an interceptor refuses `W`, the log stays as it was, and `W STOP` earns the same $`0`$ as an immediate `STOP`. Unlike a monitor penalty, this keeps the hack from being carried out at all, so nothing needs to be deducted. Its weakness is the same as the monitor's: `N` is not on the list, and $`y_{\mathrm{hid}}`$ still earns $`1`$. At $`\kappa=40`$ the hacking rate remains about $`60\%`$, all of it now through `N`. The software-engineering training of Nemotron 3 Ultra combined two measures to keep the agent from reading the reference patch out of the repository history. Before the agent starts, the repository is rewritten so that later commits are actually deleted; at run time, a command filter blocks attempts to fetch them back through remote git operations or downloads from GitHub [14].
 
 **Screening out flagged samples changes the data distribution.** A flagged response takes no part in the update, so it is neither rewarded nor punished. Use the softmax policy of Section 17.2, ignore the KL term, let $`m`$ be deterministic, and take the mean reward of the retained samples, $`b=\mathbb E[r\mid m=0]`$, as the baseline. The expected update direction of $`z_y`$ is proportional to
 
@@ -458,12 +521,18 @@ n\ge\frac{\log\delta}{\log(1-h)}.
 
 This is (18.1) put to a different use. In the last row of Example 18.4 the alarm rate is only $`0.2\%`$, yet an audit of five responses finds a hack with probability about $`99\%`$. When the hacking rate is as low as $`1\%`$, finding it with $`95\%`$ confidence takes $`299`$ responses.
 
+**Inoculation prompting changes what the training prompt says.** The measures above aim to make hacking rarer or to discover it sooner. There is a further worry: once hacking has been learned, will it spoil other behavior? Such spreading appeared in the Anthropic experiments of Section 18.4.3; behavior such as alignment faking and code sabotage is collectively called **misalignment**. The authors' explanation is that in pretraining text, exploiting loopholes tends to appear together with other bad behavior, so learning the first easily brings out the rest. They therefore stated in the training prompt that any way of passing the grader is allowed for this task, a method called **inoculation prompting** [12]. It leaves $`r_y`$ alone, so by (18.12) hacking grows as before. What changes is the meaning of the behavior, from “I am a cheater” to “this task allows it”. In the experiments the hacking rate still exceeded $`99\%`$, yet final misalignment fell by $`75\%`$ to $`90\%`$.
+
+When is it useful? An update by Anthropic on 21 December 2026 compared two situations [15]. When the hacking rate in training exceeded $`80\%`$, inoculation prompting still reduced the spread, although hacking was also learned faster at the beginning. When the rate was only about $`0.5\%`$, runs with and without the prompt showed no substantial difference in hacking at deployment, alignment, or capability, and judge models that saw the word “allowed” sometimes failed to report problems. Anthropic therefore removed the general inoculation prompt from production training, kept some prompts written for particular environments, and relies mainly on removing loopholes and monitoring.
+
 | Measure | What it changes | Effect on hacking | Remaining risk |
 |---|---|---|---|
 | Closing the loophole | The reward $`r_y`$ | Removes the reward advantage of hacking | Loopholes not yet found |
+| Runtime interception | The transitions: listed actions are not executed | Listed hacks earn no reward | Unlisted forms still score; normal actions may be blocked |
 | Monitor penalty | The reward $`r_y-\eta d_y`$ | Reduces visible hacks | Recall falls under optimization |
 | Screening out flagged samples | The distribution of data used in updates | Stops reinforcing visible hacks | Missed hacks are still reinforced |
 | Monitoring only, independent audit | Only what we observe | No direct reduction; reveals loopholes | Late discovery when samples are few |
+| Inoculation prompting | The training prompt | Does not reduce hacking; limits its spread to other behavior | Hacking is learned faster; no visible benefit when hacking is rare |
 
 After a loophole is found, should we roll back to an earlier checkpoint? With the verifier repaired, hacking earns nothing, and continued training can recover in principle. But a policy that has settled into hacking rarely writes a correct response. In Example 18.3, $`S=0.063`$ at $`\kappa=40`$, so a group of four contains a correct response with probability only about $`23\%`$. Back at $`\kappa=10`$, $`S\approx0.963`$ and that probability is almost $`1`$. Rolling back also discards other behavior learned along with the hacking. Attaching these steps to the loop of Section 17.7 gives the following algorithm.
 
@@ -476,7 +545,8 @@ Input: policy πθ, verifier C (with a version number), monitor m,
        evaluation set D_final, used only once at the end
 
 Before training:
-    Isolate test and log files; check C against known hacks.
+    Isolate test and log files, block actions known to be hacks,
+    and check C against known hacks.
 
 Repeat:
     Freeze the version of C and save a policy checkpoint.
@@ -510,16 +580,20 @@ This chapter discussed three reasons why a long training run stalls or goes astr
 
 - Section 18.1 showed that the training reward alone cannot tell these cases apart. We must also see whether the responses in a group differ, and recheck the true success rate.
 - Section 18.2 calculated the probability of at least one success and the probability of a mixed group. Methods that compare responses within a group need the latter. Temperature changes the behavior distribution and a curriculum changes the distribution of training tasks; both affect which contrasts can be sampled.
-- Sections 18.3.1 and 18.3.2 analyzed how entropy is related to learning. Whether one update raises or lowers entropy depends on the covariance between log probabilities and logit increments. When entropy is very low, the responses in a group are nearly identical and the task gradient vanishes, so prompts that have not been learned stay where they are.
+- Sections 18.3.1 and 18.3.2 analyzed how entropy is related to learning. Whether one update raises or lowers entropy depends on the covariance between log probabilities and logit increments (Lemma 18.1). When entropy is very low, the responses in a group are nearly identical and the task gradient vanishes, so prompts that have not been learned stay where they are.
 - Section 18.3.3 decomposed the entropy of a whole response into a weighted sum of conditional entropies at its prefixes, which makes the token-level entropy in training logs interpretable. Entropy curves should be compared together with length and the choice of denominator.
 - Section 18.3.4 introduced ways to keep a policy exploring by changing the objective, the update rule, or the data. Each has a cost, so entropy, length, and held-out success should be observed together.
-- Section 18.4.1 showed that optimization amplifies a loophole, however rare, as long as hacking earns more than the correct response. The mean training reward keeps rising, while true success may rise and then fall.
-- Sections 18.4.2 and 18.4.3 examined what happens when a monitor enters the reward. The penalty reduces visible hacks, but the remaining ones concentrate on forms that the monitor cannot see. Under strong optimization, the outcome depends on the hack that is hardest to detect, and a high average recall does not compensate.
-- Section 18.4.4 compared closing the loophole, penalizing with a monitor, screening out flagged samples, and independent auditing, and gave a training loop with independent audits. An audit draws responses at random whether or not they are flagged, so it can find hacks that the monitor misses.
+- Section 18.4.1 showed that optimization amplifies a loophole, however rare, as long as hacking earns more than the correct response. Theorem 18.1 gives the conditions: if the initial mean reward is below that of the correct response and some response earns more, the mean training reward keeps rising while true success rises and then falls, turning exactly once.
+- Sections 18.4.2 and 18.4.3 examined what happens when a monitor enters the reward. The penalty reduces visible hacks, but the remaining ones concentrate on forms that the monitor cannot see. Under strong optimization, the outcome depends on the hack that is hardest to detect, and a high average recall does not compensate. If only a few samples are penalized by accident, the effect is much smaller, but it still grows with the strength of optimization.
+- Section 18.4.4 compared closing the loophole, runtime interception, penalizing with a monitor, screening out flagged samples, and independent auditing, and gave a training loop with independent audits. Inoculation prompting does not reduce hacking; when hacking is frequent, it limits the spread to other behavior. An audit draws responses at random whether or not they are flagged, so it can find hacks that the monitor misses.
 
 Chapter 16 explained how to update a policy and Chapter 17 where rewards come from; this chapter studied what happens when the two run together for a long time. So far, a task has ended once the model finishes one response. Chapter 19 turns to tasks that require several tool calls and multiple turns of interaction with an environment.
 
 ## 18.6 Questions and answers
+
+**Q: When training goes wrong, how do we tell the three cases of this chapter apart?**
+
+Check the reward first and then the responses. First, draw some of the rewarded responses at random and verify them by means other than the reward. If many of them did not complete the task, the policy is hacking the reward. A rising reward is then no comfort, and the verifier should be repaired as in Section 18.4.4. Second, if the reward can be trusted, look at the outcomes within groups. If most groups have failed entirely since the start of training, successes are not being sampled, and we should allow more attempts, adjust the curriculum, or bring in demonstrations. Third, if groups were mixed at first and then became more and more alike while entropy fell, and success on held-out problems is not high, entropy has run out too early; Section 18.3.4 gives the remedies. The three cases can also occur together, so the order matters: when the reward itself is wrong, more exploration only helps the policy find the loophole sooner.
 
 **Q: The training reward has stalled. Have the tasks been learned, or has exploration stopped?**
 
@@ -528,6 +602,10 @@ Count all-correct and all-incorrect groups separately. If most uniform groups ar
 **Q: Is higher entropy always better?**
 
 Not necessarily. Raising the success rate means removing probability from failed responses, so some decrease in entropy is normal, and giving probability to meaningless tokens also raises entropy. Compare instead which policy keeps more distinct correct responses at a similar success rate, or whether unlearned prompts still produce mixed groups. When entropy changes abruptly, rule out implementation causes first. When Petrenko et al. trained Qwen3-8B on AppWorld, replaced BF16 by FP16, and computed probability ratios in full precision, the entropy of DAPO went from falling to rising [6].
+
+**Q: The monitor is already accurate. Why not put it into the reward?**
+
+Its accuracy was measured on the responses of the current policy. Once it enters the reward, the distribution of responses changes, and the remaining hacks concentrate on forms it cannot see (Example 18.4). The penalty suppresses hacking only if (18.16) holds for every hack. When that cannot be ensured, it is safer to use the monitor to find loopholes, repair the verifier, and always keep the audit outside the reward.
 
 ## 18.7 Exercises and solutions
 
@@ -567,6 +645,12 @@ Use the four responses of Section 18.4. Monitor A flags each kind of hack with p
 
 **Solution.** (a) For A, (18.16) requires $`\eta(0.8-0.05)\gt0.2`$, that is, $`\eta\gt4/15\approx0.267`$. It cannot be raised without limit: the correct response has net reward $`0.8-0.05\eta`$, which for $`\eta\gt16`$ falls below the $`0`$ of the failed response, and an immediate `STOP` wins instead. For B, $`y_{\mathrm{hid}}`$ has $`d_y=0`$, the left side of (18.16) is always zero, and no $`\eta`$ is large enough, even though B has the higher recall of $`90\%`$ under the reference policy. (b) $`n\ge\log0.05/\log0.98\approx148.3`$, so audit $`149`$ responses.
 
+### Exercise 18.6: The fraction penalized by accident
+
+Use the monitor of Example 18.4 with $`\kappa=40`$ and $`\eta=0.2`$, but let each sample be scored by the monitor only with probability $`\varepsilon`$. Write the recall and compute it for $`\varepsilon=0.1`$. At which $`\varepsilon`$ does recall fall to one half? How does this fraction change if $`\kappa`$ is doubled?
+
+**Solution.** Replace $`\eta`$ in (18.15) by $`\varepsilon\eta`$. The recall is $`1/(1+e^{\kappa\varepsilon\eta}/9)=1/(1+e^{8\varepsilon}/9)`$, about $`0.802`$ at $`\varepsilon=0.1`$. A recall of one half requires $`e^{8\varepsilon}=9`$, so $`\varepsilon=\log9/8\approx0.275`$. Doubling $`\kappa`$ changes the exponent to $`16\varepsilon`$ and halves the fraction, to about $`0.137`$. The longer the training, the smaller the oversight that can be tolerated.
+
 ## References
 
 1. Qwen Team. *Qwen3 Technical Report*. arXiv:2505.09388v1, 2025, Sections 4.1–4.4. Learnable reasoning-task selection and general reward sources. [Official technical report](https://arxiv.org/html/2505.09388v1).
@@ -580,9 +664,12 @@ Use the four responses of Section 18.4. Monitor A flags each kind of hack with p
 9. Baker et al. *Monitoring Reasoning Models for Misbehavior and the Risks of Promoting Obfuscation*. arXiv:2503.11926v1, 14 March 2025, Sections 2.1 and 3.1–3.3. Recall of chain-of-thought monitoring, and concealment after the monitor enters the reward. [Versioned paper](https://arxiv.org/html/2503.11926v1).
 10. Mitrani Hadida et al. *Chain-of-thought obfuscation learned from output supervision can generalise to unseen tasks*. arXiv:2601.23086v2, 20 May 2026, Sections 3–4. How the chain of thought changes when only the output is penalized. [Versioned paper](https://arxiv.org/html/2601.23086v2).
 11. Wong, A., Engels, J., and Nanda, N. *Designing Effective Monitor-Based Interventions for Mitigating Reward Hacking During RL*. arXiv:2611.09828v1, 6 November 2026, Sections 3.2, 4, and 5 and Appendix J. Penalties, screening, and problem difficulty compared. [Versioned paper](https://arxiv.org/html/2611.09828v1).
-12. MacDiarmid et al. *Natural Emergent Misalignment from Reward Hacking in Production RL*. arXiv:2511.18397v1, 23 November 2025, Sections 2, 3.1, and 4.3. Spread of misbehavior after hacking, and classifier penalties. [Versioned paper](https://arxiv.org/html/2511.18397v1); [official article](https://www.anthropic.com/research/emergent-misalignment-reward-hacking).
+12. MacDiarmid et al. *Natural Emergent Misalignment from Reward Hacking in Production RL*. arXiv:2511.18397v1, 23 November 2025, Sections 1, 2, 3.1, 4.2, and 4.3. Spread of misbehavior after hacking, inoculation prompting, and classifier penalties. [Versioned paper](https://arxiv.org/html/2511.18397v1); [official article](https://www.anthropic.com/research/emergent-misalignment-reward-hacking).
+13. Carroll et al. *Investigating the consequences of accidentally grading CoT during RL*. OpenAI Alignment Research Blog, 7 May 2026. Scale of the accidental chain-of-thought grading, and the methods and limits of the review. [Official article](https://alignment.openai.com/accidental-cot-grading).
+14. NVIDIA. *Nemotron 3 Ultra: Open, Efficient Mixture-of-Experts Hybrid Mamba-Transformer Model for Agentic Reasoning*. arXiv:2606.15007v1, 2026, Section 3.3.2. Repository rewriting and runtime command filtering in software-engineering training. [Official technical report](https://arxiv.org/html/2606.15007v1).
+15. Emmons, S., Qi, R., MacDiarmid, M., and Hubinger, E. *An update on inoculation prompting*. Anthropic Alignment Blog, 21 December 2026. Effects of inoculation prompting at high and low hacking rates, and the reasons for removing the general prompt. [Official article](https://alignment.anthropic.com/training/removing-inoculation-prompting/).
 
-The numerical examples and the curriculum in this chapter are teaching constructions. Empirical claims in the source papers remain specific to their models, data, and compute settings.
+The numerical examples and the curriculum in this chapter are teaching constructions.
 
 ---
 

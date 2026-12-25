@@ -1,4 +1,5 @@
-"""Checks for Section 16.8, Example 16.1 and Exercises 16.6-16.7 (standard library only)."""
+"""Checks for Sections 16.7-16.8, Example 16.1 and Exercises 16.6-16.8 (standard library only)."""
+from math import exp, log
 import json
 
 
@@ -20,8 +21,57 @@ def centered(values):
     return [v - mean for v in values]
 
 
+def slope(objective, rho, h=1e-6):
+    """Derivative with respect to log(rho), the coefficient of the token score gradient."""
+    return (objective(rho * exp(h)) - objective(rho * exp(-h))) / (2 * h)
+
+
+def ppo(advantage, low=0.8, high=1.2):
+    return lambda rho: min(rho * advantage, min(max(rho, low), high) * advantage)
+
+
+def k25(advantage, tau=0.1, low=0.8, high=1.2):
+    return lambda rho: min(max(rho, low), high) * advantage - tau * log(rho) ** 2
+
+
+def check_regression():
+    """Section 16.7: squared-loss update, normalizer expansion, and token-level clipping."""
+    loss = lambda d, a=0.5, beta=1.0: (beta * d - a) ** 2
+    for d, expected in ((0.0, 0.5), (0.2, 0.3), (0.5, 0.0), (0.7, -0.2)):
+        assert abs(-(loss(d + 1e-6) - loss(d - 1e-6)) / 2e-6 / 2 - expected) < 1e-6
+    normalizer = lambda beta: beta * log((exp(1 / beta) + 1) / 2)
+    assert abs(normalizer(1) - 0.620) < 5e-4
+    assert abs(normalizer(100) - 0.5 - 0.25 / 200) < 1e-5
+    targets = 0.5 * exp(0.5), 0.5 * exp(-0.5)
+    assert abs(targets[0] - 0.824) < 5e-4 and abs(targets[1] - 0.303) < 5e-4
+    assert abs(sum(targets) - 1.128) < 5e-4
+    rows = {(1.1, 1): (1.1, 1.0809), (1.3, 1): (0, -0.0525), (1.3, -1): (-1.3, -0.0525),
+            (0.7, 1): (0.7, 0.0713), (0.7, -1): (0, 0.0713)}
+    for (rho, a), (clipped, token) in rows.items():
+        assert abs(slope(ppo(a), rho) - clipped) < 6e-5
+        assert abs(slope(k25(a), rho) - token) < 6e-5
+    assert abs(slope(k25(0.5), 1.0) - 0.5) < 1e-6
+    # Exercise 16.8.
+    assert abs(exp(0.5) - 1.649) < 5e-4
+    assert abs(slope(k25(0.5), 1.1999) - 0.5635) < 2e-4
+    assert abs(slope(k25(0.5), 1.2001) + 0.0365) < 2e-4
+    assert abs(100 * log(1.2) - 18.23) < 5e-3
+    return {"normalizer": normalizer(1), "targets": targets}
+
+
+def check_turns():
+    """Section 16.8.2: (thinking tokens per turn, turns), with three tokens per call."""
+    plans = (12, 1), (2, 4)
+    total = [(think + 3) * turns for think, turns in plans]
+    thinking = [0.01 * think * turns for think, turns in plans]
+    both = [cost + 0.02 * turns for cost, (_, turns) in zip(thinking, plans)]
+    assert total == [15, 20]
+    assert all(abs(a - b) < 1e-12 for a, b in zip(thinking + both, (0.12, 0.08, 0.14, 0.16)))
+    return {"output_tokens": total, "thinking_only": thinking, "thinking_and_turns": both}
+
+
 def main():
-    out = {}
+    out = {"regression": check_regression(), "turns": check_turns()}
     table = {0.05: (1, 2, 0.900, 0.510), 0.01: (2, 6, 0.990, 0.882), 0.0025: (2, 10, 0.990, 0.972)}
     for price, (n_easy, n_hard, s_easy, s_hard) in table.items():
         got = best_passes(0.9, price), best_passes(0.3, price)

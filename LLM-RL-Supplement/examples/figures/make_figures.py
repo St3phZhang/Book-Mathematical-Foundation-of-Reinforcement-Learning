@@ -1,17 +1,20 @@
-"""Draw the four figures of the supplement, each with Chinese and English labels.
+"""Draw the figures of the supplement, each with Chinese and English labels.
 
-    python make_figures.py              # writes the 8 SVG files next to this script
+    python make_figures.py              # writes the SVG files next to this script
     python make_figures.py --outdir DIR
 
 Needs matplotlib and the font "Noto Sans CJK SC". Text is stored as outlines, so
 readers do not need the font. The output holds no date, and element ids use a
 fixed salt, so the same matplotlib and font versions give the same files.
 
-Figures: grid-routes (11.1), gae-timeline (13.1), ppo-clip (13.2),
-update-coefficients (16.1).
+Figures: map-N (N.1 in every chapter), grid-routes (11.2), gae-timeline (13.2),
+ppo-clip (13.3), baseline-variance (15.2), entropy-paths (18.2),
+hacking-curves (18.3), finite-convergence (22.2),
+update-coefficients (16.2).
 """
 
 import argparse
+import csv
 from pathlib import Path
 
 import matplotlib
@@ -80,7 +83,7 @@ def arrow(ax, start, end, color=INK, lw=1.4, shrink=0.0, **kwargs):
         shrinkA=shrink, shrinkB=shrink, **kwargs))
 
 
-# ---------------------------------------------------------------- Figure 11.1
+# ---------------------------------------------------------------- Figure 11.2
 
 MOVES = {"R": (0, 1), "D": (1, 0), "L": (0, -1), "U": (-1, 0)}
 START, GOAL = (0, 0), (1, 1)
@@ -160,7 +163,7 @@ def grid_routes(cn):
     return fig
 
 
-# ---------------------------------------------------------------- Figure 13.1
+# ---------------------------------------------------------------- Figure 13.2
 
 TOKENS = ("R", "D", "STOP")
 REWARDS = (0.0, 0.0, 2.0)
@@ -245,7 +248,7 @@ def gae_timeline(cn):
     return fig
 
 
-# ---------------------------------------------------------------- Figure 13.2
+# ---------------------------------------------------------------- Figure 13.3
 
 EPSILON = 0.2
 
@@ -292,7 +295,7 @@ def ppo_clip(cn):
     return fig
 
 
-# ---------------------------------------------------------------- Figure 16.1
+# ---------------------------------------------------------------- Figure 16.2
 
 UPPER, TAU, RHO_MARK = 1.2, 4.0, 1.3
 
@@ -371,11 +374,214 @@ def update_coefficients(cn):
     return fig
 
 
+# ------------------------------------------------ Figure N.1 of every chapter
+
+MAP_GREY, MAP_NOW = "#7f7f7f", "#7030a0"
+# chapter: (x, y, Chinese label, English label); y grows downward, in inches
+MAP_BOXES = {
+    10: (1.10, 0.72, "原书第 1–10 章\n强化学习基础", "Chapters 1–10:\nOriginal Book"),
+    11: (4.20, 0.72, "第 11 章\n语言模型即策略", "Chapter 11:\nLanguage Model\nas Policy"),
+    12: (7.30, 0.72, "第 12 章\n奖励与 KL 正则化", "Chapter 12:\nRewards and\nKL Regularization"),
+    13: (7.30, 2.14, "第 13 章\nPPO 与 RLHF", "Chapter 13:\nPPO and RLHF"),
+    14: (5.23, 2.14, "第 14 章\n直接偏好优化", "Chapter 14:\nDirect Preference\nOptimization"),
+    15: (3.17, 2.14, "第 15 章\nRLOO 与 GRPO", "Chapter 15:\nRLOO and GRPO"),
+    16: (1.10, 2.14, "第 16 章\n长回答的稳定性", "Chapter 16:\nStability for\nLong Responses"),
+    17: (0.95, 3.62, "第 17 章\n可验证奖励与搜索", "Chapter 17:\nVerifiable Rewards\nand Search"),
+    18: (2.575, 3.62, "第 18 章\n探索、熵与\n奖励投机", "Chapter 18:\nExploration and\nReward Hacking"),
+    19: (4.20, 3.62, "第 19 章\n多轮智能体", "Chapter 19:\nMulti-Turn\nAgents"),
+    20: (5.825, 3.62, "第 20 章\n离策略与系统", "Chapter 20:\nOff-Policy\nand Systems"),
+    21: (7.45, 3.62, "第 21 章\n自训练与蒸馏", "Chapter 21:\nSelf-Training\nand Distillation"),
+    22: (3.17, 5.10, "第 22 章\n有限算例", "Chapter 22:\nFinite Examples"),
+    23: (5.23, 5.10, "第 23 章\n评估", "Chapter 23:\nEvaluation"),
+}
+MAP_REGIONS = [
+    (0.10, 1.42, 8.20, 1.32, 1.58, "怎样更新策略", "How to update the policy"),
+    (0.10, 2.90, 8.20, 1.32, 3.06, "优化什么，用什么数据", "What to optimize, and with which data"),
+    (2.15, 4.38, 4.10, 1.24, 4.54, "怎样核对与评估", "How to check and evaluate"),
+]
+MAP_ARROWS = [(10, 11), (11, 12), (12, 13), (13, 14), (14, 15), (15, 16),
+              (17, 18), (18, 19), (19, 20), (20, 21), (22, 23)]
+
+
+def chapter_map(current):
+    def draw(cn):
+        height = 5.72
+        fig = plt.figure(figsize=(WIDTH, height))
+        ax = blank_axes(fig, [0, 0, 1, 1], (0, WIDTH), (height, 0))
+        for x, y, w, h, y_label, zh, en in MAP_REGIONS:
+            ax.add_patch(FancyBboxPatch((x, y), w, h, fc=PALE, ec="#d8d8d8", lw=1.0,
+                                        boxstyle="round,pad=0,rounding_size=0.16"))
+            ax.text(WIDTH / 2, y_label, zh if cn else en, ha="center",
+                    va="center_baseline", fontsize=SMALL, color="#555555")
+        half_w, half_h = 0.70, 0.36
+        for a, b in MAP_ARROWS:
+            (xa, ya), (xb, yb) = MAP_BOXES[a][:2], MAP_BOXES[b][:2]
+            if ya == yb:
+                side = np.sign(xb - xa)
+                arrow(ax, (xa + side * half_w, ya), (xb - side * half_w, yb), "#999999", 1.2)
+            else:
+                arrow(ax, (xa, ya + half_h), (xb, yb - half_h), "#999999", 1.2)
+        # Each region prepares the one below it.
+        for y0, y1 in ((2.74, 2.90), (4.22, 4.38)):
+            arrow(ax, (WIDTH / 2, y0 - 0.04), (WIDTH / 2, y1 + 0.04), "#999999", 1.2)
+        for number, (x, y, zh, en) in MAP_BOXES.items():
+            ax.add_patch(FancyBboxPatch(
+                (x - half_w, y - half_h), 2 * half_w, 2 * half_h, ec="none",
+                fc=MAP_NOW if number == current else MAP_GREY,
+                boxstyle="round,pad=0,rounding_size=0.09", zorder=3))
+            ax.text(x, y, zh if cn else en, ha="center", va="center", color="white",
+                    fontsize=9.6 if cn else 9.0, linespacing=1.35, zorder=4)
+        return fig
+    return draw
+
+
+# --------------------------------------------- Chapter 15: variance and baseline
+
+def variance_of_baseline(b):
+    """Trace of the covariance of (R - b)(e_y - p) by enumeration."""
+    p, reward = np.array([0.5, 0.25, 0.25]), np.array([1.0, 1.0, 0.0])
+    grads = (reward - b)[:, None] * (np.eye(3) - p)
+    mean = p @ grads
+    return float(p @ (grads ** 2).sum(axis=1) - mean @ mean)
+
+
+def baseline_variance(cn):
+    fig, ax = plt.subplots(figsize=(WIDTH, 3.7))
+    fig.subplots_adjust(left=0.085, right=0.98, top=0.95, bottom=0.155)
+    b = np.linspace(-0.1, 1.5, 161)
+    ax.plot(b, [variance_of_baseline(v) for v in b], color=BLUE, lw=2.6)
+    marks = [
+        (0.0, "不减基线" if cn else "no baseline", (12, 4), "left"),
+        (0.65, "方差最小" if cn else "smallest variance", (-14, 34), "center"),
+        (0.75, "平均奖励" if cn else "mean reward", (10, -17), "left"),
+        (1.3, "与不减基线一样差" if cn else "as bad as no baseline", (-12, 4), "right"),
+    ]
+    for x, text, offset, align in marks:
+        y = variance_of_baseline(x)
+        ax.plot(x, y, "o", ms=7.5, color=ORANGE, mec="white", mew=1.2, zorder=4)
+        ax.annotate(f"$b={num(x)}$" + ("：" if cn else ": ") + f"{num(y)}\n{text}",
+                    (x, y), offset, textcoords="offset points", ha=align,
+                    va="center", linespacing=1.4)
+    ax.set(xlim=(-0.1, 1.5), ylim=(0, 0.56), xticks=np.arange(0, 1.6, 0.25))
+    ax.set_xlabel("基线 $b$" if cn else "Baseline $b$", labelpad=3)
+    ax.set_ylabel("梯度的总方差" if cn else "Total gradient variance", labelpad=6)
+    return fig
+
+
+# ------------------------------------------------- Chapter 18: entropy, hacking
+
+def softmax_path(p0, reward, steps, eta=1.0):
+    """Exact policy gradient on one logit per response; returns J and H per step."""
+    z, reward = np.log(np.array(p0)), np.array(reward)
+    out = []
+    for _ in range(steps + 1):
+        p = np.exp(z - z.max())
+        p /= p.sum()
+        out.append((p @ reward, -(p @ np.log(p))))
+        z = z + eta * p * (reward - p @ reward)
+    return np.array(out).T
+
+
+def entropy_paths(cn):
+    fig, axes = plt.subplots(1, 2, figsize=(WIDTH, 3.6))
+    fig.subplots_adjust(left=0.07, right=0.985, top=0.89, bottom=0.255, wspace=0.17)
+    starts = [((0.5, 0.25, 0.25), BLUE, "起点一：成功回答最常见" if cn else
+               "Start 1: a successful response is most common", "-"),
+              ((0.25, 0.25, 0.5), ORANGE, "起点二：失败回答最常见" if cn else
+               "Start 2: the failing response is most common", (0, (5, 2)))]
+    titles = ("期望奖励 $J$" if cn else "Expected reward $J$",
+              "熵 $H$" if cn else "Entropy $H$")
+    lines = []
+    for p0, color, label, style in starts:
+        path = softmax_path(p0, (1, 1, 0), 40)
+        for ax, values in zip(axes, path):
+            line, = ax.plot(range(41), values, color=color, lw=2.4, ls=style, label=label)
+        lines.append(line)
+    for ax, title, limits in zip(axes, titles, ((0.45, 1.02), (0.45, 1.15))):
+        ax.set_title(title, loc="left", fontsize=BASE, pad=8)
+        ax.set(xlim=(0, 40), ylim=limits, xticks=range(0, 41, 10))
+        ax.set_xlabel("更新步数" if cn else "Update steps", labelpad=3)
+    fig.legend(handles=lines, loc="lower center", ncols=2, frameon=False, fontsize=SMALL,
+               handlelength=2.6, borderaxespad=0.1)
+    return fig
+
+
+def tilted(kappa):
+    """Mean training reward, true success and hacking rate under q exp(kappa r)."""
+    q = np.array([0.2, 0.799, 0.0009, 0.0001])
+    r = np.array([0.8, 0.0, 1.0, 1.0])
+    w = q * np.exp(kappa * r)
+    w /= w.sum()
+    return w @ r, w[0], w[2] + w[3]
+
+
+def hacking_curves(cn):
+    fig, ax = plt.subplots(figsize=(WIDTH, 3.9))
+    fig.subplots_adjust(left=0.065, right=0.80, top=0.955, bottom=0.14)
+    kappa = np.linspace(0, 40, 401)
+    values = np.array([tilted(k) for k in kappa]).T
+    turn = np.log(4 * 0.799 / 0.001)
+    ax.axvline(turn, color=GREY, lw=0.9, ls=(0, (1, 2)))
+    ax.text(turn + 0.5, 0.42, rf"$\kappa\approx{turn:.2f}$" + ("\n真实成功率到顶" if cn else
+            "\ntrue success peaks"), ha="left", va="center", linespacing=1.4)
+    series = [(INK, (0, (4, 2.5)), "平均训练奖励" if cn else "Mean training\nreward", 4),
+              (BLUE, "-", "真实成功率 $S$" if cn else "True success\nrate $S$", 0),
+              (ORANGE, (0, (6, 1.5, 1.2, 1.5)), "投机率 $X$" if cn else "Hacking\nrate $X$", -20)]
+    for row, (color, style, label, shift) in zip(values, series):
+        ax.plot(kappa, row, color=color, lw=2.4, ls=style)
+        ax.annotate(label, (40, row[-1]), (8, shift), textcoords="offset points",
+                    va="center", color=color, annotation_clip=False, linespacing=1.3)
+    ax.set(xlim=(0, 40), ylim=(0, 1.05), xticks=range(0, 41, 10),
+           yticks=np.arange(0, 1.01, 0.2))
+    ax.set_xlabel(r"优化强度 $\kappa=1/\beta$" if cn else
+                  r"Optimization strength $\kappa=1/\beta$", labelpad=3)
+    return fig
+
+
+# -------------------------------------------------- Chapter 22: finite optimum
+
+def finite_convergence(cn):
+    path = Path(__file__).resolve().parent.parent / "results" / "training.csv"
+    with path.open(encoding="utf-8") as handle:
+        rows = list(csv.DictReader(handle))
+    styles = {"exact_policy_gradient": (BLUE, "-", "精确策略梯度" if cn else "Exact policy gradient"),
+              "population_dpo": (ORANGE, (0, (5, 2)), "总体 DPO" if cn else "Population DPO")}
+    fig, axes = plt.subplots(1, 2, figsize=(WIDTH, 3.6))
+    fig.subplots_adjust(left=0.075, right=0.965, top=0.89, bottom=0.255, wspace=0.24)
+    lines = []
+    for key, (color, style, label) in styles.items():
+        part = [row for row in rows if row["method"] == key]
+        for ax, last, column in zip(axes, (100, 2000), ("regularized_objective", "l1_to_optimum")):
+            shown = [row for row in part if int(row["step"]) <= last]
+            line, = ax.plot([int(row["step"]) for row in shown],
+                            [float(row[column]) for row in shown], color=color,
+                            ls=style, lw=2.4, label=label,
+                            marker="o" if ax is axes[0] else None, ms=5, clip_on=ax is axes[1])
+        lines.append(line)
+    axes[0].set(xlim=(0, 100))
+    axes[1].set(xlim=(0, 2000), yscale="log")
+    axes[0].set_title("期望奖励减 KL 惩罚" if cn else "Expected reward minus KL penalty",
+                      loc="left", fontsize=BASE, pad=8)
+    axes[1].set_title("到闭式最优解的 $L_1$ 距离" if cn else
+                      "$L_1$ distance to the closed-form optimum",
+                      loc="left", fontsize=BASE, pad=8)
+    for ax in axes:
+        ax.set_xlabel("更新步数" if cn else "Update steps", labelpad=3)
+    fig.legend(handles=lines, loc="lower center", ncols=2, frameon=False, fontsize=SMALL,
+               handlelength=2.6, borderaxespad=0.1)
+    return fig
+
+
 FIGURES = {
     "grid-routes": grid_routes,
     "gae-timeline": gae_timeline,
     "ppo-clip": ppo_clip,
     "update-coefficients": update_coefficients,
+    "baseline-variance": baseline_variance,
+    "entropy-paths": entropy_paths,
+    "hacking-curves": hacking_curves,
+    "finite-convergence": finite_convergence,
+    **{f"map-{number}": chapter_map(number) for number in range(11, 24)},
 }
 
 

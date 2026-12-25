@@ -1,6 +1,10 @@
 # Chapter 15: From REINFORCE to RLOO and GRPO
 
-> This chapter builds on Chapters 9 and 10 of the original book and Chapter 13 of this supplement. We will use one policy-gradient identity to understand methods that do not train a value model: how to construct a baseline, how leave-one-out estimation differs from subtracting a group mean, and how normalization and clipping change the resulting update.
+![Figure 15.1: Where we are in this book](../../examples/figures/map-15-en.svg)
+
+**Figure 15.1** Where we are in this book.
+
+This chapter builds on Chapters 9 and 10 of the original book and Chapter 13 of this supplement. We will use one policy-gradient identity to understand methods that do not train a value model: how to construct a baseline, how leave-one-out estimation differs from subtracting a group mean, and how normalization and clipping change the resulting update.
 
 ## 15.1 Motivating question: Does every token need a value estimate?
 
@@ -111,7 +115,17 @@ A gradient calculated from one random sample need not equal (15.5). Such a discr
 
 ## 15.3 What does a baseline change?
 
-Let $`b(x)`$ be independent of the current random response $`y`$, conditional on $`x`$. Then
+Equation (15.3) uses the reward itself as the coefficient. If we first subtract a reference value $`b(x)`$ from the reward, does the expected gradient change?
+
+**Lemma 15.1 (Baseline invariance).** Fix $`x`$ and $`\theta`$. If, conditional on $`x`$, $`b(x)`$ has a finite expectation and is independent of the current random response $`y`$, then
+
+```math
+\mathbb E_y[(R(x,y)-b(x))\nabla\log\pi_\theta(y\mid x)]
+=\nabla J_x.
+\qquad\text{(15.6)}
+```
+
+For the proof, only the additional term needs to be checked. The probabilities always sum to one, so the score has zero expectation:
 
 ```math
 \mathbb E_y[\nabla\log\pi_\theta(y\mid x)]
@@ -119,13 +133,16 @@ Let $`b(x)`$ be independent of the current random response $`y`$, conditional on
 =\nabla1=0.
 ```
 
-It follows that
+By independence,
 
 ```math
-\mathbb E_y[(R(x,y)-b(x))\nabla\log\pi_\theta(y\mid x)]
-=\nabla J_x.
-\qquad\text{(15.6)}
+\mathbb E[b(x)\nabla\log\pi_\theta(y\mid x)\mid x]
+=\mathbb E[b(x)\mid x]\,
+\mathbb E_y[\nabla\log\pi_\theta(y\mid x)]
+=0.
 ```
+
+Subtracting $`b(x)`$ therefore leaves the expectation unchanged, and what remains is $`\nabla J_x`$ from (15.3). The baseline $`b(x)`$ may itself be random; Section 15.4 uses a baseline of this kind.
 
 This is the response-level form of baseline invariance from Chapter 10 of the original book. Subtracting a baseline expresses the reward relative to a reference value while preserving the expected gradient.
 
@@ -141,13 +158,35 @@ L_{\mathrm{RF}}=-\frac1N\sum_{i=1}^{N}
 
 where $`\mathrm{sg}`$ denotes the stopped gradient of Chapter 11. Minimizing this loss follows the estimated reward gradient in the ascent direction.
 
-If a baseline leaves the mean unchanged, why introduce it? Consider again the three-response example. Write the single-sample logit gradient as $`g_b=(R-b)(e_y-p)`$, where $`e_y`$ is the one-hot vector for the sampled response. Direct enumeration gives
+If a baseline leaves the mean unchanged, why introduce it? Consider again the three-response example. Write the single-sample logit gradient as $`g_b=(R-b)(e_y-p)`$, where $`e_y`$ is the one-hot vector for the sampled response. The squared lengths for the three outcomes are
 
 ```math
-\mathrm{tr}\,\mathrm{Cov}(g_b)
-=\mathbb E\|g_b\|^2-\|\mathbb E g_b\|^2
-=0.3515625-0.8125b+0.625b^2.
+\|e_A-p\|^2=0.5^2+0.25^2+0.25^2=0.375,\qquad
+\|e_B-p\|^2=\|e_C-p\|^2=0.5^2+0.75^2+0.25^2=0.875.
 ```
+
+The rewards of $`y_A`$ and $`y_B`$ are $`1`$, and that of $`y_C`$ is $`0`$. Weighting by the probabilities $`0.5,0.25,0.25`$ gives
+
+```math
+\begin{aligned}
+\mathbb E\|g_b\|^2
+&=0.5(0.375)(1-b)^2+0.25(0.875)(1-b)^2+0.25(0.875)b^2\\
+&=0.40625(1-b)^2+0.21875b^2.
+\end{aligned}
+```
+
+The mean does not depend on $`b`$. By (15.5), $`\Vert\mathbb E g_b\Vert ^2=0.125^2+0.0625^2+0.1875^2=0.0546875`$. Subtracting,
+
+```math
+\begin{aligned}
+\mathrm{tr}\,\mathrm{Cov}(g_b)
+&=\mathbb E\|g_b\|^2-\|\mathbb E g_b\|^2\\
+&=0.40625(1-b)^2+0.21875b^2-0.0546875\\
+&=0.3515625-0.8125b+0.625b^2.
+\end{aligned}
+```
+
+Several baselines can now be compared:
 
 | Baseline $`b`$ | Mean gradient | Total variance |
 |---|---|---:|
@@ -156,13 +195,11 @@ If a baseline leaves the mean unchanged, why introduce it? Consider again the th
 | $`0.65`$ | Same | $`0.0875`$ |
 | $`2`$ | Same | $`1.2265625`$ |
 
-For example, the squared norm of the gradient when $`y_A`$ is sampled is
+![Figure 15.2: Total gradient variance as a function of the baseline](../../examples/figures/baseline-variance-en.svg)
 
-```math
-(1-b)^2\|(0.5,-0.25,-0.25)\|^2=0.375(1-b)^2.
-```
+**Figure 15.2** Total gradient variance as a function of the baseline $`b`$, with the same values as the table. The lowest point is at $`b=0.65`$, close to the mean reward $`0.75`$. At $`b=1.3`$ the variance is back to its level without a baseline, and beyond that it is worse.
 
-The other two outcomes are treated similarly and then weighted by their probabilities. A suitable baseline makes finite-sample estimates less dispersed. A poorly chosen baseline can increase their variance. Baseline invariance establishes the mean; a separate variance calculation determines usefulness.
+A suitable baseline makes finite-sample estimates less dispersed. A poorly chosen baseline can increase their variance. Baseline invariance establishes the mean; a separate variance calculation determines usefulness.
 
 ---
 
@@ -226,27 +263,42 @@ The resulting gradient estimate is
 \qquad\text{(15.11)}
 ```
 
-LOO stands for *leave one out*. Why exclude the current response? Because the baseline is then independent of response $`i`$, conditional on the prompt. To verify this, let $`u_i=\nabla\log\pi_\theta(y_i\mid x)`$. For $`j\ne i`$,
+LOO stands for *leave one out*. Why exclude the current response? Because the baseline is then independent of response $`i`$, conditional on the prompt, and Lemma 15.1 applies.
+
+**Theorem 15.1 (Unbiasedness of RLOO).** Let $`K\ge2`$. Suppose that, conditional on $`x`$, the responses $`y_1,\ldots,y_K`$ are drawn independently from the current policy $`\pi_\theta`$, that the reward function is fixed, and that the coefficients are neither clipped nor subjected to any further random normalization. Then (15.11) satisfies
+
+```math
+\mathbb E[\widehat g_{\mathrm{LOO}}\mid x]=\nabla J_x.
+```
+
+For the proof, let $`u_i=\nabla\log\pi_\theta(y_i\mid x)`$. For $`j\ne i`$, $`R_j`$ and $`u_i`$ are independent, so
 
 ```math
 \mathbb E[R_ju_i\mid x]
 =\mathbb E[R_j\mid x]\mathbb E[u_i\mid x]=0.
 ```
 
-Each summand therefore retains the correct expected gradient, and so does their average.
+Averaging over $`j\ne i`$ gives $`\mathbb E[b_{-i}u_i\mid x]=0`$, and hence $`\mathbb E[\widehat A_i^{\mathrm{LOO}}u_i\mid x]=\mathbb E[R_iu_i\mid x]=\nabla J_x`$. Each of the $`K`$ summands has expectation $`\nabla J_x`$, and so does their average. The summands are not independent of one another, but linearity of expectation does not require this.
 
-This conclusion assumes independent on-policy sampling, a fixed reward, and the absence of clipping or an additional random normalization. The multi-sample baseline predates its use in LLM alignment: Kool, van Hoof, and Welling discuss the estimator in structured prediction [7], and Ahmadian et al. study its LLM application [1].
+The multi-sample baseline predates its use in LLM alignment: Kool, van Hoof, and Welling discuss the estimator in structured prediction [7], and Ahmadian et al. study its LLM application [1].
 
 ### 15.4.1 How does subtracting the group mean differ?
 
-A simpler choice is to subtract the mean reward of the whole group, which includes the current response. How far is this from leave-one-out? Let $`\bar R=K^{-1}\sum_iR_i`$. Simple algebra gives
+A simpler choice is to subtract the mean reward of the whole group, which includes the current response. How far is this from leave-one-out? Let $`\bar R=K^{-1}\sum_iR_i`$. The rewards of the other responses sum to $`K\bar R-R_i`$, so
 
 ```math
-R_i-b_{-i}=\frac{K}{K-1}(R_i-\bar R).
+\begin{aligned}
+R_i-b_{-i}
+&=R_i-\frac{K\bar R-R_i}{K-1}
+=\frac{(K-1)R_i+R_i-K\bar R}{K-1}\\
+&=\frac{K}{K-1}(R_i-\bar R).
+\end{aligned}
 \qquad\text{(15.12)}
 ```
 
-Consequently, subtracting the mean that includes the current response, without the correction factor, yields
+The two coefficients differ only by a factor, which immediately gives the following result.
+
+**Lemma 15.2 (Group mean including the current response).** Under the conditions of Theorem 15.1, subtracting the mean that includes the current response, without the correction factor, yields
 
 ```math
 \mathbb E\left[\frac1K\sum_i(R_i-\bar R)u_i\right]
@@ -254,7 +306,9 @@ Consequently, subtracting the mean that includes the current response, without t
 \qquad\text{(15.13)}
 ```
 
-For fixed $`K`$, the discrepancy is a common multiplicative factor and can often be absorbed into the learning rate. Numerically, however, the estimate of $`\nabla J_x`$ remains biased. If group size differs between prompts, the factor also changes their relative weights. Dividing by a random group standard deviation takes us outside this proof altogether; Section 15.5.1 gives an example.
+For the proof, write (15.12) as $`R_i-\bar R=\frac{K-1}{K}\widehat A_i^{\mathrm{LOO}}`$ and apply Theorem 15.1.
+
+For fixed $`K`$, the discrepancy is a common multiplicative factor and can often be absorbed into the learning rate. Numerically, however, the estimate of $`\nabla J_x`$ remains biased. If group size differs between prompts, the factor also changes their relative weights. Dividing by a random group standard deviation takes us outside Theorem 15.1 altogether; Section 15.5.1 gives an example.
 
 ### 15.4.2 A complete group calculation
 
@@ -276,7 +330,7 @@ The four RLOO coefficients sum to zero. Since $`\nabla_z\log p_i=e_i-p`$, the co
 \qquad\text{(15.14)}
 ```
 
-The factor between the two is $`4/3`$, as predicted by (15.12). Neither sample vector equals the exact gradient in (15.5). Averaging the RLOO estimator over all possible groups, with their probabilities, recovers that gradient.
+The factor between the two is $`4/3`$, as predicted by (15.12). Neither sample vector equals the exact gradient in (15.5). By Theorem 15.1, averaging the RLOO estimator over all possible groups, with their probabilities, recovers that gradient.
 
 ### Algorithm 15.1: Basic on-policy RLOO
 
@@ -342,7 +396,15 @@ Four distinct decisions appear in this expression: a group-relative coefficient,
 
 Start with the standard-deviation denominator. For $`(1,1,0,0)`$, the group mean and population standard deviation are both $`0.5`$. Ignoring the numerical stabilizer, the standardized coefficients are $`(1,1,-1,-1)`$. If we temporarily omit clipping, KL, and $`1/T_i`$, their sample logit gradient is $`(1/4,1/4,-1/2)`$, twice the centered estimate.
 
-More generally, for a binary-reward group with success fraction $`\hat p\in(0,1)`$,
+More generally, consider a binary-reward group with success fraction $`\hat p\in(0,1)`$, whose mean is $`\hat p`$. A success lies $`1-\hat p`$ above the mean and a failure $`\hat p`$ below it, so the variance is
+
+```math
+\sigma_R^2=\hat p(1-\hat p)^2+(1-\hat p)\hat p^2
+=\hat p(1-\hat p)\left[(1-\hat p)+\hat p\right]
+=\hat p(1-\hat p).
+```
+
+Dividing the two deviations by the standard deviation gives
 
 ```math
 \sigma_R=\sqrt{\hat p(1-\hat p)},\qquad
@@ -375,7 +437,7 @@ Thus
 \nabla_zJ=(3/8,-1/16,-5/16).
 ```
 
-The second vector follows from $`J=5/4`$ and $`\partial J/\partial z_j=p_j(R_j-J)`$. The vectors are not parallel, so no common learning-rate adjustment can make them equal. The reason is that for $`K=2`$, standardization removes the distinction between reward gaps of one and two. This is a finite-group effect: the divisor is itself random, and the earlier RLOO unbiasedness proof no longer applies.
+The second vector follows from $`J=5/4`$ and $`\partial J/\partial z_j=p_j(R_j-J)`$. The vectors are not parallel, so no common learning-rate adjustment can make them equal. The reason is that for $`K=2`$, standardization removes the distinction between reward gaps of one and two. This is a finite-group effect: the divisor is itself random, and Theorem 15.1 no longer applies.
 
 ### 15.5.2 The sampled KL term and its conditions
 
@@ -473,17 +535,55 @@ Repeat:
 
     For the specified number of updates on this batch:
         Calculate current token log probabilities.
-        Calculate ρ = exp(current_logp - old_logp).
-        Form the minimum-based clipping term, retaining the sign of Ai.
-        Add the explicitly chosen KL term.
-        Sum over generated tokens, divide each response by its Ti,
-        and then average over responses.
-        Maximize (15.17).
+        Calculate ρi,t = exp(current_logp - old_logp).
+        Calculate the clipped term
+        li,t = min(ρi,t × Ai, clip(ρi,t, 1-ε, 1+ε) × Ai),
+        retaining the sign of Ai.
+        Calculate the KL term ki,t with the chosen estimator.
+        J = mean over prompts
+            [(1/K) × sum_i (1/Ti) × sum_t (li,t - β × ki,t)].
+        θ ← θ + learning_rate × ∇θ J, one ascent step on (15.17).
 
     Discard the old data or handle it using an explicit off-policy scheme.
 ```
 
 Prompt tokens and padding are not generated actions. An actually generated STOP/EOS token is an action and contributes to $`T_i`$. A response cut off by the generation budget contains no sampled EOS to add. The reward assigned to that truncated response is part of the objective.
+
+### 15.5.3 How should several rewards be normalized?
+
+So far each response has had a single reward. Training often asks for several things at once, for example a correct answer that is also well formatted. The simplest approach is to add the rewards and standardize the sum by (15.15). What does this lose?
+
+Consider a group of four responses with two rewards, each equal to $`0`$ or $`1`$. If the rewards are added first, the four totals are $`(2,1,1,1)`$, with mean $`1.25`$ and standard deviation about $`0.433`$. If they are normalized separately, correctness has mean $`0.75`$ and standard deviation about $`0.433`$, while format has mean and standard deviation $`0.5`$. Ignoring the numerical stabilizer, we obtain the following results.
+
+| Response | Correct | Format | Sum, then standardize | Correctness alone | Format alone | Standardize separately, then add |
+|---|---:|---:|---:|---:|---:|---:|
+| 1 | $`1`$ | $`1`$ | $`1.732`$ | $`0.577`$ | $`1`$ | $`1.577`$ |
+| 2 | $`1`$ | $`0`$ | $`-0.577`$ | $`0.577`$ | $`-1`$ | $`-0.423`$ |
+| 3 | $`1`$ | $`0`$ | $`-0.577`$ | $`0.577`$ | $`-1`$ | $`-0.423`$ |
+| 4 | $`0`$ | $`1`$ | $`-0.577`$ | $`-1.732`$ | $`1`$ | $`-0.732`$ |
+
+Response 2 is correct but badly formatted; response 4 is well formatted but wrong. When the rewards are added first, the two receive the same coefficient, and the update cannot tell what was wrong with either. Separate normalization distinguishes them: only one response in this group is wrong, so being wrong is pushed down harder.
+
+Different groups can also be confused. In a group with totals $`(1,1,0,0)`$, the first two responses are better only in correctness; in a group with totals $`(2,2,0,0)`$, they are better in both rewards. Adding first and then standardizing gives $`(1,1,-1,-1)`$ for both groups, for the same reason that standardization with $`K=2`$ removed the size of the reward gap in Section 15.5.1. Separate normalization gives $`(1,1,-1,-1)`$ and $`(2,2,-2,-2)`$.
+
+In general, suppose that there are $`M`$ rewards. Let $`\bar R^{(m)}`$ and $`\sigma_m`$ be the group mean and group standard deviation of reward $`m`$, and let $`w_m`$ be its weight. Normalizing separately and then adding gives
+
+```math
+\widehat A_i=\sum_{m=1}^{M}w_m\,
+\frac{R_i^{(m)}-\bar R^{(m)}}{\sigma_m+\varepsilon_{\mathrm{num}}}.
+\qquad\text{(15.21)}
+```
+
+Which step makes the difference? Centering is linear:
+
+```math
+\sum_{m=1}^{M}\left(R_i^{(m)}-\bar R^{(m)}\right)
+=R_i-\bar R,\qquad R_i=\sum_{m=1}^{M}R_i^{(m)}.
+```
+
+If we only subtract means, it therefore does not matter whether the rewards are added before or after. The two methods differ only in the denominator: the first uses one standard deviation, that of the total, while the second uses a separate one for each reward. This amounts to multiplying reward $`m`$ by the group-dependent weight $`w_m/\sigma_m`$. The benefit is that a reward with a large range does not drown out one with a small range. The price is that the original weighted sum is no longer what we optimize. By (15.18), applied to each reward separately, the rarer a success is within the group, the larger its coefficient.
+
+This method comes from GDPO [13]. After (15.21), it standardizes the advantages once more over the whole batch, so that the size of the coefficients does not grow with the number of rewards. Nor can weights always express priorities: a reward that is easy to satisfy may still be learned first even when its weight is small. The authors suggest granting a secondary reward only when the primary one is met; for example, a wrong answer earns nothing for being short enough. In training with one reward for correctness and one for staying within 4,000 tokens, GDPO's AIME accuracy exceeded GRPO's by 6.3 percentage points (DeepSeek-R1-1.5B) and 2.3 percentage points (Qwen3-4B-Instruct), with fewer overlength responses [13].
 
 ## 15.6 Equal-reward groups and exploration
 
@@ -494,7 +594,7 @@ How likely is a useful group? For a prompt whose independent responses succeed w
 ```math
 P_{\mathrm{informative}}
 =1-p^K-(1-p)^K.
-\qquad\text{(15.21)}
+\qquad\text{(15.22)}
 ```
 
 For $`p=0.1`$ and $`K=4`$, this probability is $`0.3438`$. Increasing $`K`$ to $`8`$ raises it to approximately $`0.5695`$, while doubling the number of generated responses. If $`p=0`$, no finite group size can produce a success. Improving the initial policy, the curriculum, the sampling distribution, or the feedback may then be necessary; Chapter 18 takes this up.
@@ -517,7 +617,7 @@ So far, normalization has taken place within the responses to one prompt. It can
 \widehat A_{i,t}=
 \frac{\widetilde G_{i,t}-m_{\mathrm{batch}}}
      {s_{\mathrm{batch}}+\varepsilon_{\mathrm{num}}}.
-\qquad\text{(15.22)}
+\qquad\text{(15.23)}
 ```
 
 It uses a PPO-style clipped surrogate without a critic. The baseline variant additionally centers rewards within prompts. Batch statistics couple prompts, and token statistics give longer responses more entries; both can introduce bias. A method of this kind should state its normalization population and sampling budget.
@@ -529,10 +629,11 @@ It uses a PPO-style clipped surrogate without a critic. The baseline variant add
 This chapter introduced policy-gradient methods that do not train a value model. They replace the value estimate by comparing several responses to the same prompt. The contents are summarized as follows.
 
 - Sections 15.1 and 15.2 started from REINFORCE in the original book and obtained the policy gradient for a complete response. The log probability of a response is the sum of its token log probabilities, so one terminal reward can update every token, and differentiation need not pass through sampling or the verifier. The difficulty is that the variance can be large, and the reward does not show which step contributed most.
-- Section 15.3 explained the role of a baseline. As long as the baseline does not depend on the current sampled response, the expected gradient is unchanged and only the variance changes. The mean reward is not necessarily the best baseline, and a poorly chosen baseline can increase the variance.
-- Section 15.4 introduced RLOO. It uses the average reward of the other responses as the baseline and gives an unbiased estimate under independent on-policy sampling. Subtracting the mean of the whole group differs only by a factor determined by the group size.
-- Section 15.5 introduced GRPO. It replaces the value model by group centering and standardization, and it uses a clipped objective to reuse a batch several times. The group standard deviation is random. After dividing by it, the unbiasedness proof of RLOO no longer applies, and the direction of the expected update may also change.
+- Section 15.3 explained the role of a baseline. By Lemma 15.1, as long as the baseline does not depend on the current sampled response, the expected gradient is unchanged and only the variance changes. The mean reward is not necessarily the best baseline, and a poorly chosen baseline can increase the variance.
+- Section 15.4 introduced RLOO. It uses the average reward of the other responses as the baseline and gives an unbiased estimate under independent on-policy sampling (Theorem 15.1), which is the most important theoretical result in this chapter. Subtracting the mean of the whole group differs only by a factor determined by the group size.
+- Section 15.5 introduced GRPO. It replaces the value model by group centering and standardization, and it uses a clipped objective to reuse a batch several times. The group standard deviation is random. After dividing by it, Theorem 15.1 no longer applies, and the direction of the expected update may also change.
 - Section 15.5.2 analyzed the sampled KL in GRPO. A correct estimate of the KL value does not guarantee a correct gradient. To make both match, the probability ratio must also be differentiated.
+- Section 15.5.3 discussed several rewards. Adding them before standardizing can merge different combinations of rewards. Normalizing each one separately and then adding keeps the combinations apart, at the price that the effective weight of each reward varies between groups.
 - Section 15.6 discussed groups whose rewards are all equal, for which the group-relative task signal is zero. A larger group raises the probability of drawing an informative group, but if the success probability is zero, no group size can produce a success.
 - Section 15.7 was optional reading on batch-level normalization. A wider normalization domain couples different prompts, so the domain should be stated clearly.
 
@@ -551,6 +652,10 @@ Not necessarily. It removes the value model's training and inference cost, but m
 **Q: If the coefficients sum to zero, why is the gradient nonzero?**
 
 They multiply different score gradients. From $`\sum_iA_i=0`$ we cannot conclude that $`\sum_iA_i\nabla\log\pi(y_i\mid x)=0`$. Equation (15.14) is a direct example.
+
+**Q: If each reward is normalized separately, do we still need weights?**
+
+Yes. Normalization only puts the rewards on similar scales; the weights $`w_m`$ still decide which one matters more. Note also that the effective weight is $`w_m/\sigma_m`$. If almost every response in a group satisfies a reward, an occasional failure receives a large negative coefficient.
 
 **Q: Does starting RL from a base model make pretraining unimportant?**
 
@@ -596,6 +701,12 @@ Let $`R_\theta(y)=R_0(y)-\beta\log[\pi_\theta(y\mid x)/\pi_{\mathrm{ref}}(y\mid 
 
 The second term is $`-\beta\mathbb E_{\pi_\theta}[\nabla\log\pi_\theta]=0`$. Thus the score term remains correct under on-policy sampling and the stated support and differentiability conditions. This cancellation does not hold for an arbitrary parameter-dependent reward. Old-policy samples and alternative KL expressions require their own analysis.
 
+### Exercise 15.6: Two rewards on different scales
+
+Four responses in a group have correctness rewards $`(1,0,1,0)`$ and style scores $`(2,8,4,6)`$ on a scale from $`0`$ to $`10`$, both with weight $`1`$. Compute the coefficients by adding first and then standardizing, and by (15.21), ignoring the numerical stabilizer. What signal does each of the two correct responses receive?
+
+**Solution.** The totals are $`(3,8,5,6)`$, with mean $`5.5`$ and standard deviation $`\sqrt{3.25}\approx1.803`$, so the coefficients are about $`(-1.387,1.387,-0.277,0.277)`$. Both correct responses are pushed down, because the style score has a large range and almost determines the total by itself. With separate normalization, correctness gives $`(1,-1,1,-1)`$. The style score has standard deviation $`\sqrt5\approx2.236`$ and gives about $`(-1.342,1.342,-0.447,0.447)`$. The sum is $`(-0.342,0.342,0.553,-0.553)`$. The third response is now encouraged; the first has the lowest style score and is still pushed down slightly. If correctness matters more, increase its weight, or grant no style reward to a wrong answer.
+
 ## References
 
 1. Ahmadian et al. *Back to Basics: Revisiting REINFORCE Style Optimization for Learning from Human Feedback in LLMs*. ACL 2024, Sections 2.2–2.3. The LLM application of response-level REINFORCE and RLOO. [Published paper](https://aclanthology.org/2024.acl-long.662/).
@@ -610,6 +721,7 @@ The second term is $`-\beta\mathbb E_{\pi_\theta}[\nabla\log\pi_\theta]=0`$. Thu
 10. Qwen Team. *Qwen3 Technical Report*. arXiv:2505.09388v1, 2025, Section 4.2. The initial reasoning stage uses GRPO. [Official technical report](https://arxiv.org/html/2505.09388v1).
 11. DeepSeek-AI. *DeepSeek-V3.2: Pushing the Frontier of Open Large Language Models*. arXiv:2512.02556v1, 2025, Section 3.1. Group centering and the importance-corrected KL estimator are separately specified. [Official technical report](https://arxiv.org/html/2512.02556v1).
 12. Cohere. *Command A: An Enterprise-Ready Large Language Model*. arXiv:2504.00698, 2025, Section 3.2.2.2. Reports offline and online on-policy CoPG and its on-policy equivalence to RLOO. [Official technical report](https://arxiv.org/pdf/2504.00698).
+13. Liu et al. *GDPO: Group reward-Decoupled Normalization Policy Optimization for Multi-reward RL Optimization*. arXiv:2601.05242v1, 8 January 2026, Sections 2–3, Equations (4)–(8), and Section 4.2. Separate normalization of each reward, batch normalization, and conditioned rewards. [Versioned paper](https://arxiv.org/html/2601.05242v1).
 
 The examples, exercises, and KL differentiation in this chapter are teaching constructions.
 

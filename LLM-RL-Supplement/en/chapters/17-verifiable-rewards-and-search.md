@@ -1,6 +1,10 @@
 # Chapter 17: Verifiable Rewards, Process Supervision, and Search
 
-> Chapters 15 and 16 explained how to update a policy once we have a group of responses and their rewards. This chapter turns to the rewards themselves. Where do they come from? What happens when they are wrong? Should we look only at the final result or also at the intermediate process? When does dense feedback leave the original objective unchanged? We then separate inference-time search from parameter training and finish with a complete training procedure.
+![Figure 17.1: Where we are in this book](../../examples/figures/map-17-en.svg)
+
+**Figure 17.1** Where we are in this book.
+
+Chapters 15 and 16 explained how to update a policy once we have a group of responses and their rewards. This chapter turns to the rewards themselves. Where do they come from? What happens when they are wrong? Should we look only at the final result or also at the intermediate process? How can a response be scored when there is no reference answer? When does dense feedback leave the original objective unchanged? We then separate inference-time search from parameter training and finish with a complete training procedure.
 
 ## 17.1 From how to update to what to optimize
 
@@ -36,7 +40,7 @@ If $`C=R_\star`$, increasing $`J_C`$ improves success under that specification. 
 
 Training recipes combine these sources according to the task. DeepSeek-R1 begins with checkable reasoning rewards and later adds broader alignment feedback [1]; QwQ-32B similarly moves from mathematics and code verification to a general RL stage [9]. Qwen3's general RL combines rule-based checks with model-based feedback, some of it with reference answers and some without [10].
 
-The first four sources in the table apply rules and the last makes a prediction, but the same questions follow for all of them. Section 17.2 asks where training goes when the reward is wrong. Sections 17.3 and 17.4 compare supervision of the outcome with supervision of the process. Section 17.5 asks how intermediate rewards can be added without changing the original objective. Section 17.6 separates inference-time search from parameter training, and Section 17.7 writes out the complete procedure. Rare success, premature concentration, and exploited rewards appear only once the procedure is running; Chapter 18 takes them up.
+The first four sources in the table apply rules and the last makes a prediction, but the same questions follow for all of them. Section 17.2 asks where training goes when the reward is wrong. Sections 17.3 and 17.4 compare supervision of the outcome with supervision of the process; Section 17.3.5 discusses how to score a response item by item when there is no reference answer. Section 17.5 asks how intermediate rewards can be added without changing the original objective. Section 17.6 separates inference-time search from parameter training, and Section 17.7 writes out the complete procedure. Rare success, premature concentration, and exploited rewards appear only once the procedure is running; Chapter 18 takes them up.
 
 We begin with the grid task because its rules are fully executable, so the consequence of a wrong reward can be calculated exactly.
 
@@ -167,7 +171,7 @@ Another option is not to aggregate: set $`r_{t_m}=p_{\psi,m}`$ at each step boun
 
 ### 17.3.4 Using a generative verifier
 
-The reward models above output a score directly. A generative verifier first writes an analysis and then gives a score; the analysis can be a rubric assessment, a criticism of a proof, or a comparison of answers. DeepSeekMath-V2 trains a proof generator with a learned verifier and separately checks the quality of the verifier's criticism [11]. DeepSeek-V4 also uses rubric-guided generative reward modeling for hard-to-verify tasks [12]. Section 12.7.2 explains how such models are trained; here we ask how their output becomes a reward.
+The reward models above output a score directly. A generative verifier first writes an analysis and then gives a score; the analysis can be a rubric assessment, a criticism of a proof, or a comparison of answers. DeepSeekMath-V2 trains a proof generator with a learned verifier and separately checks the quality of the verifier's criticism [11]. Section 12.7.2 explains how such models are trained; here we ask how their output becomes a reward.
 
 Write the verifier's analysis as $`z_j\sim g_\psi(\cdot\mid x,y,\mathcal I)`$, where $`\mathcal I`$ is the evaluation rubric, and let $`s(z_j)`$ extract its score. With $`M`$ analyses, the simplest terminal reward is their average:
 
@@ -180,6 +184,89 @@ With independent draws from the same fixed verifier, the Monte Carlo variance of
 For example, a critic may reject **D R STOP** because it wrongly believes that R must precede D. If it repeats that criticism every time, the result is a very stable wrong reward. In the grid task, executing the commands exposes the mistake. Natural-language proofs offer no such convenient check, so the proof and the criticism need separate assessment. Chapter 23 returns to the distinction between reward-model calibration and downstream policy evaluation.
 
 Textual criticism has other uses. It can become an observation for the next agent turn, or information available to a teacher during distillation. Those uses change the information flow, and their learning objectives appear in Chapters 19 and 21. Merely saving a criticism alongside a scalar reward does not give the policy token-level supervision.
+
+### 17.3.5 Rubric rewards
+
+A mathematical answer can be compared with a reference, and a program can be tested. What if the model is asked to write directions that lead a visitor to the goal? There is neither a reference answer nor a test to run. We could ask a judge model for an overall score from 1 to 10, but nobody can say what a “7” rewards or penalizes, and another judge may well give a different number.
+
+A clearer method is to take “well written” apart first. For each problem, list several criteria that can be answered with yes or no, called a **rubric**. A judge model decides them one by one, and the decisions are combined into a single number.
+
+**Where do the criteria come from?** Experts can write them, or a large model can generate them for each problem from a reference answer, with human spot checks. A good criterion asks about one thing only and can be decided from the problem and the response alone; together, the criteria should cover the main aspects we care about. “States the direction of every step and the reason for it” asks about two things and should be split. Criteria also differ in importance, and the ones that must be satisfied should be marked. Something undesirable can be phrased positively, as in “does not invent obstacles that are not there”, so that satisfying a criterion is always good.
+
+For the directions, four criteria will do: (i) executing the commands ends at the goal, which is required and has weight $`2`$; (ii) the start and the goal are stated; (iii) the direction of every step is stated; (iv) the total number of steps is stated. The last three have weight $`1`$ each. A program can check (i) by execution, and the judge model decides the others.
+
+**How are they combined?** Let $`g_k(x,y)\in\{0,1\}`$ indicate whether criterion $`k`$ is satisfied, and let $`w_k>0`$ be its weight. The most direct choice is a weighted average:
+
+```math
+R_{\mathrm{avg}}(x,y)=\frac{\sum_kw_kg_k(x,y)}{\sum_kw_k}.
+\qquad\text{(17.7)}
+```
+
+Dividing by the total weight keeps the reward between $`0`$ and $`1`$ for problems with different numbers of criteria. Another choice gives the required criteria a veto. Let $`\mathcal E`$ be the set of these criteria. If any of them fails, the reward is zero:
+
+```math
+R_{\mathrm{veto}}(x,y)=\Bigl[\prod_{k\in\mathcal E}g_k(x,y)\Bigr]R_{\mathrm{avg}}(x,y).
+\qquad\text{(17.8)}
+```
+
+### Example 17.1: Weighted average and veto
+
+Three responses have the following commands and decisions.
+
+| Response | Commands | (i) | (ii) | (iii) | (iv) | $`R_{\mathrm{avg}}`$ | $`R_{\mathrm{veto}}`$ |
+|---|---|---:|---:|---:|---:|---:|---:|
+| A: correct, fairly complete directions | D R STOP | $`1`$ | $`1`$ | $`1`$ | $`0`$ | $`0.8`$ | $`0.8`$ |
+| B: misses the goal, very complete directions | R STOP | $`0`$ | $`1`$ | $`1`$ | $`1`$ | $`0.6`$ | $`0`$ |
+| C: correct, no directions | D R STOP | $`1`$ | $`0`$ | $`0`$ | $`0`$ | $`0.4`$ | $`0.4`$ |
+
+Under the weighted average, B beats the correct response C although it never reaches the goal. Treat the three responses as one group and subtract the group mean. The coefficients are $`(0.2,0,-0.2)`$: the correct C is pushed down while the wrong B is left alone. With the veto they are $`(0.4,-0.4,0)`$, and B is the one pushed down.
+
+The order can also be repaired without a veto, by giving the required criterion enough weight. Let its weight be $`w_1`$ and let the other weights sum to $`w_{\mathrm{rest}}`$. A response that satisfies it scores at least $`w_1/(w_1+w_{\mathrm{rest}})`$, and one that does not scores at most $`w_{\mathrm{rest}}/(w_1+w_{\mathrm{rest}})`$. The first is always higher only if $`w_1>w_{\mathrm{rest}}`$. Here $`2\lt3`$, which explains the wrong order.
+
+Why not use a veto everywhere? It has two costs. First, if almost no response satisfies the required criteria, a whole group receives zero and nothing is learned, which is the sparse reward of Section 18.2. Second, it amplifies the judge's mistakes. Suppose the judge wrongly rejects criterion (i) of A with probability $`0.1`$. The expected loss is $`0.1\times0.4=0.04`$ under the weighted average and $`0.1\times0.8=0.08`$ under the veto. A veto should therefore be reserved for a few criteria that are both essential and easy to decide, preferably by a program, as with (i) here. If the rubric reward is added to other rewards, Section 15.5.3 discusses how to normalize them.
+
+**How will training exploit a rubric?** However finely the reward is divided, it is still a proxy for the goal. The trouble can lie in two places: the rubric fails to ask about some aspect, or the judge decides wrongly. Take the first case. Suppose we train with a KL penalty. By (12.7), the optimal policy is proportional to $`\pi_{\mathrm{ref}}(y)e^{\kappa R(y)}`$, where $`\kappa=1/\beta`$ and a larger value means stronger optimization. Let $`U(y)`$ be any property of a response, whether or not the rubric asks about it. How does its mean change as optimization becomes stronger? Differentiate with respect to $`\kappa`$:
+
+```math
+\begin{aligned}
+\frac{d\pi_\kappa(y)}{d\kappa}
+&=\pi_\kappa(y)\bigl(R(y)-\mathbb E_{\pi_\kappa}[R]\bigr),\\
+\frac{d}{d\kappa}\mathbb E_{\pi_\kappa}[U]
+&=\sum_y\pi_\kappa(y)\bigl(R(y)-\mathbb E_{\pi_\kappa}[R]\bigr)U(y)
+=\mathrm{Cov}_{\pi_\kappa}(U,R).
+\end{aligned}
+\qquad\text{(17.9)}
+```
+
+An aspect the rubric leaves out does not stay where it was. It follows its covariance with the rubric score: it improves along with the score if the two are positively correlated, and deteriorates if they are negatively correlated.
+
+### Example 17.2: An aspect the rubric leaves out
+
+Consider two aspects of the directions: $`a=1`$ means that every step is covered, and $`b=1`$ means that everything written is true. The rubric asks only whether the steps are covered, so the reward is $`a`$. Writing more leaves more room for error, so let $`(a,b)`$ take the values $`(0,0),(0,1),(1,0),(1,1)`$ under the reference policy with probabilities $`0.1,0.5,0.3,0.1`$. The covariance of the two is then $`0.1-0.4\times0.6=-0.14`$. Let the true quality be $`a+3b`$: a false statement is much worse than an omission.
+
+The reward depends only on $`a`$, so optimization merely moves probability between the responses with $`a=0`$ and those with $`a=1`$; the proportions within each kind stay the same. The true ones make up $`1/4`$ when $`a=1`$ and $`5/6`$ when $`a=0`$. With $`p_a`$ for the probability of $`a=1`$,
+
+```math
+\mathbb E[b]=0.25p_a+\tfrac56(1-p_a)=\tfrac56-\tfrac7{12}p_a,\qquad
+\mathbb E[a+3b]=2.5-0.75p_a.
+```
+
+The higher $`p_a`$ is, the lower the true quality. Substituting $`p_a=0.4e^\kappa/(0.4e^\kappa+0.6)`$ gives:
+
+| $`\kappa`$ | Rubric score $`p_a`$ | Fraction true $`\mathbb E[b]`$ | True quality |
+|---:|---:|---:|---:|
+| $`0`$ | $`0.400`$ | $`0.600`$ | $`2.200`$ |
+| $`1`$ | $`0.644`$ | $`0.457`$ | $`2.017`$ |
+| $`2`$ | $`0.831`$ | $`0.348`$ | $`1.877`$ |
+| $`4`$ | $`0.973`$ | $`0.266`$ | $`1.770`$ |
+
+The rubric score is nearly perfect, while the directions contain more and more errors. The judge decided every criterion correctly here, so a stronger judge would not help. The missing criterion, whether what is written is true, has to be added.
+
+Now let the judge be wrong. Suppose a criterion requires both the direction and the reason, and the reference policy writes both, only the direction, or neither with probabilities $`0.1,0.4,0.5`$. A weak judge accepts the criterion as soon as it sees the direction, so the first two kinds score $`1`$. A strong judge gives $`1`$ only to the first. In training with the weak judge the first two kinds earn the same reward, so their ratio stays at $`1:4`$. As optimization becomes stronger, the mean score from the weak judge rises from $`0.5`$ toward $`1`$, but the mean score from the strong judge rises only from $`0.1`$ to $`0.2`$. Four of every five points gained are awarded by mistake.
+
+The two problems are also detected differently. Let a stronger judge that takes no part in the reward score the responses again with the same rubric. If the two curves separate, the training judge is making mistakes. Then let it compare overall quality without seeing the rubric. If the rubric score rises while the overall assessment falls, the rubric is missing something. In the first case, split the ambiguous criteria or use a stronger judge. In the second, add criteria, especially ones that check for errors and verbosity.
+
+**Experiments in the literature.** *Rubrics as Rewards* generated 7 to 20 criteria for each medical or science problem from its reference answer and trained Qwen2.5-7B with GRPO, using GPT-4o-mini as the judge. Compared with a reward that asks directly for an overall score, the best variant gained up to 31% in relative terms on HealthBench and 7% on GPQA-Diamond. It gave the judge the whole rubric and let it arrive at one score, which worked better than a weighted average with fixed weights [13]. Another study examined hacking directly, with Qwen2.5-7B-Instruct as the policy [14]. When the weaker GPT-4o-mini was the judge, the training score kept rising while the score from three stronger judges soon flattened. On medical problems, among criteria newly judged as satisfied, the fraction unanimously rejected by the three stronger judges grew from 39% to 65%. With the stronger GPT-OSS-120B as the judge, it stayed between 15% and 21%. Even then, when judges compared responses directly without the rubric, they mostly preferred the model before training: on a seven-point scale, completeness gained 1.07 points, while conciseness lost 2.91 and factual correctness 0.85. DeepSeek-V4 also uses a rubric-guided generative reward model for tasks that are hard to verify [12]. In Kimi K3, the judge first writes a rubric and then uses it to compare the responses in a group in pairs, and wins and losses determine the reward; to keep responses from growing longer and longer, one that exceeds its length budget loses automatically [15].
 
 ## 17.4 Constructing process labels from continuations
 
@@ -210,7 +297,7 @@ A **soft label** uses the observed success fraction:
 \mathbb E[\widehat q(s)\mid s]=q^\mu(s),\qquad
 \mathrm{Var}[\widehat q(s)\mid s]
 =\frac{q^\mu(s)(1-q^\mu(s))}{m}.
-\qquad\text{(17.7)}
+\qquad\text{(17.10)}
 ```
 
 Linearity of expectation gives the mean. The variance also uses the independence of the continuations:
@@ -236,7 +323,7 @@ d_{\mathrm{hard}}(s)=\mathbf1\left\{\sum_jZ_j>0\right\},
 \qquad
 \mathbb E[d_{\mathrm{hard}}(s)\mid s]
 =1-(1-q^\mu(s))^m.
-\qquad\text{(17.8)}
+\qquad\text{(17.11)}
 ```
 
 The hard label depends on both the continuation policy and the number of samples. For outcomes $`(1,1,0,0)`$, the soft label is $`1/2`$ and the hard label is $`1`$. If the true continuation success probability is $`0.1`$, the probability of a positive hard label is $`0.3439`$ with four continuations and approximately $`0.8147`$ with sixteen.
@@ -259,7 +346,7 @@ For a fixed state potential $`\Phi(s)`$, change the reward to
 
 ```math
 r'_t=r_t+\gamma\Phi(s_{t+1})-\Phi(s_t).
-\qquad\text{(17.9)}
+\qquad\text{(17.12)}
 ```
 
 The discounted return along a trajectory of length $`T`$ is
@@ -273,14 +360,28 @@ G'_1
 -\gamma^{t-1}\Phi(s_t)\right]\\
 &=G_1-\Phi(s_1)+\gamma^T\Phi(s_{T+1}).
 \end{aligned}
-\qquad\text{(17.10)}
+\qquad\text{(17.13)}
 ```
 
-The intermediate terms cancel, leaving only the two ends. If every terminal state has $`\Phi(s_{T+1})=0`$, all returns from the same initial state change by the same action-independent constant $`-\Phi(s_1)`$, and their ranking is preserved. This is potential-based reward shaping [4]. In a finite-horizon task, a potential that depends on the remaining time can include that time in the state.
+The intermediate terms cancel, leaving only the two ends. If the potential is zero at terminal states, the return changes only by $`-\Phi(s_1)`$, which does not depend on the actions. This gives the following result, known as potential-based reward shaping [4].
 
-The idea is the same as the baseline in Chapter 15. Cancellation from an intermediate state gives $`G'_t=G_t-\Phi(s_t)`$ when the terminal potential is zero. At a fixed prefix, shaping therefore subtracts an action-independent baseline from the return. With clipping or normalization in the implementation, the actual updates can still differ.
+**Theorem 17.1 (Invariance under potential-based shaping).** Suppose that the potential $`\Phi`$ is fixed and bounded, that every trajectory terminates after finitely many steps, that $`\Phi=0`$ at every terminal state, and that rewards are shaped by (17.12) with the same discount factor $`\gamma`$ as the original task. Then the discounted returns of all trajectories from the same initial state change by the same constant $`-\Phi(s_1)`$. For any policy $`\pi`$, nonterminal state $`s`$, and action $`a`$,
 
-### Example: Distance and the terminal boundary
+```math
+V'^{\pi}(s)=V^\pi(s)-\Phi(s),\qquad
+Q'^{\pi}(s,a)=Q^\pi(s,a)-\Phi(s),\qquad
+A'^{\pi}(s,a)=A^\pi(s,a).
+```
+
+The ranking of policies is therefore unchanged, and so are the optimal policies.
+
+The proof is short. The first claim is (17.13) with $`\Phi(s_{T+1})=0`$. The same cancellation starting from step $`t`$ gives $`G'_t=G_t-\Phi(s_t)`$. Taking the conditional expectation given $`s_t=s`$ yields $`V'^{\pi}`$, and conditioning also on $`a_t=a`$ yields $`Q'^{\pi}`$. In their difference $`\Phi(s)`$ cancels, so the advantage is unchanged. Finally, the distribution of initial states does not depend on the policy, so the same number $`\mathbb E[\Phi(s_1)]`$ is subtracted from the objective of every policy, and their order stays the same.
+
+In a finite-horizon task, a potential that depends on the remaining time can include that time in the state.
+
+The idea is the same as the baseline in Chapter 15: at a fixed prefix, shaping subtracts an action-independent baseline from the return. With clipping or normalization in the implementation, the actual updates can still differ.
+
+### Example 17.3: Distance and the terminal boundary
 
 In the four-cell grid, define the potential of a nonterminal state as the negative Manhattan distance to the goal. Define the potential of every state after STOP as zero. Let $`\gamma=1`$, and give task reward $`1`$ only when the response ends successfully.
 
@@ -306,7 +407,7 @@ The original rewards are $`(0,0)`$ and the shaped rewards are $`(1,1)`$. Thus th
 
 The failed trajectory also receives a positive shaping reward at termination. This is consistent: the objective is determined by the return of the whole trajectory.
 
-If the failed terminal state incorrectly retains potential $`-1`$, its terminal contribution differs from that of successful termination and the argument above no longer applies. Every outcome that the task defines as terminal, including budget exhaustion, should have zero terminal potential.
+If the failed terminal state incorrectly retains potential $`-1`$, its terminal contribution differs from that of successful termination and the condition of Theorem 17.1 no longer holds. Every outcome that the task defines as terminal, including budget exhaustion, should have zero terminal potential.
 
 Truncation by an external collector is different: the task continues, and sampling merely stopped after $`k`$ actions. Keep the potential of the state at the cut. Under a fixed continuation policy, the shaped value is $`V'(s)=V(s)-\Phi(s)`$. Bootstrap with it:
 
@@ -321,7 +422,7 @@ Truncation by an external collector is different: the task continues, and sampli
 
 The potential at the cut cancels against the bootstrap adjustment. Using the unshaped $`V(s_{k+1})`$ with shaped rewards would leave an extra $`\gamma^k\Phi(s_{k+1})`$ term. For example, cut **R D STOP** after R, with $`\gamma=1`$ and a continuation that certainly succeeds. Then $`V=1`$, $`\Phi=-1`$, and $`V'=2`$ at the cut. The first shaped reward is 1, giving target $`1+2=3`$, consistent with the full shaped return. A task that actually ends at this point instead uses its declared terminal reward and zero terminal potential.
 
-General PRM scores do not have the difference form in (17.9), so the conclusion above does not cover them. Even with the right form, individual parameter updates may differ with and without shaping when samples are finite and estimates have errors; what is preserved is the ranking of policies. If a learned value model provides the potential, freeze it during the update and treat termination and truncation separately as above.
+General PRM scores do not have the difference form in (17.12), so Theorem 17.1 does not cover them. Even with the right form, individual parameter updates may differ with and without shaping when samples are finite and estimates have errors; what is preserved is the ranking of policies. If a learned value model provides the potential, freeze it during the update and treat termination and truncation separately as above.
 
 ## 17.6 Inference-time selection and tree search
 
@@ -358,7 +459,7 @@ a^*=\arg\max_a\left[
 Q(s,a)+c_{\mathrm{puct}}P(s,a)
 \frac{\sqrt{\sum_bN(s,b)}}{1+N(s,a)}
 \right],
-\qquad\text{(17.11)}
+\qquad\text{(17.14)}
 ```
 
 until reaching an unexpanded or terminal node. The constant $`c_{\mathrm{puct}}>0`$ controls exploration. At any expanded node whose outgoing visit counts are all zero, choose a first edge with the largest prior probability, using a fixed rule to break ties. This convention applies both to the root and to newly expanded internal nodes.
@@ -371,7 +472,7 @@ until reaching an unexpanded or terminal node. The constant $`c_{\mathrm{puct}}>
 
 ```math
 N\leftarrow N+1,\qquad W\leftarrow W+v,\qquad Q\leftarrow W/N.
-\qquad\text{(17.12)}
+\qquad\text{(17.15)}
 ```
 
 This is a single-agent task with only a terminal reward and $`\gamma=1`$, so the same value is backed up at every depth. There is no need to alternate the sign as in a two-player zero-sum game.
@@ -450,7 +551,26 @@ Two points are easy to get wrong. The first is to treat reaching the generation 
 
 Evaluation should distinguish three quantities: single-response success, the probability that at least one candidate is correct within a fixed budget, and the probability that the scorer finally selects a correct answer. The last two vary with the number of candidates, so comparisons must use the same budget. Chapter 23 derives the finite-sample pass@k estimator used in code-generation evaluation [6].
 
-Higher single-response accuracy is also different from wider coverage of correct solutions under repeated sampling. Studies of RLVR have compared both measurements before and after training [8]; their conclusions are limited to the models, tasks, and budgets tested.
+Higher single-response accuracy is also different from solving more problems under repeated sampling. Yue et al. compared models before and after RLVR [8]. With one attempt per problem, the trained model is more accurate; as the number of attempts $`k`$ grows, the pass@k of the base model catches up and then overtakes it. On the mathematics benchmark Minerva, for example, a 32B model at $`k=128`$ scored about 9% higher before training than after. Training concentrates probability on solutions that already succeed often, so for problems that used to be solved only occasionally, a correct answer may become harder to reach. The comparison used the models public at the time, on mathematics, code, and visual reasoning; whether longer training or other tasks change the conclusion is discussed in detail in Section 21.8.
+
+---
+
+**Optional: When the problem contains an image**
+
+Draw the four-cell grid as a picture and let the text say only “go from the top left to the bottom right”. Do the formulas above change? The input is now an image $`I`$ and a text $`q`$. The response $`y`$ is still a token sequence whose probabilities multiply, so
+
+```math
+\nabla_\theta\log\pi_\theta(y\mid I,q)
+=\sum_{t=1}^T\nabla_\theta\log\pi_\theta(a_t\mid I,q,a_{1:t-1}).
+```
+
+The image appears only in the condition. It is given and is not an action of the policy, so it has no log-probability term of its own and does not enter the loss. If the encoder that processes the image is trained too, its parameters are part of $`\theta`$, and gradients flow back to it through the conditioning input. The formulas of REINFORCE, PPO, and GRPO need no change.
+
+What must be replaced is the verifier. For navigation, executing the commands still suffices. If the problem says “draw a box around the goal”, the response is a rectangle and must be compared with an annotated one. A common measure is **intersection over union** (IoU), the area of the intersection divided by the area of the union. Suppose the annotated box spans horizontal coordinates $`0`$ to $`2`$, the response spans $`1`$ to $`3`$, and both span vertical coordinates $`0`$ to $`2`$. The intersection has area $`2`$ and the union $`4+4-2=6`$, so the IoU is $`1/3`$. It can serve directly as the reward, or success can be declared only above a threshold. A verifier that checks only the final answer also gains a new blind spot: the model may misread the image and still happen to answer correctly.
+
+Qwen3-VL was trained in this way [16]. Its reasoning stage mixes text tasks with multimodal ones, including mathematics, code, logic, visual grounding, and visual puzzles, each of which can be verified by rules or a code executor; the general stage that follows adds feedback from judge models. When the model was trained to call tools while examining an image, the developers also found that it degenerated into making a single tool call whatever the problem required. They added a reward that compares the actual number of calls with a number estimated in advance.
+
+---
 
 ## 17.8 Summary
 
@@ -459,10 +579,11 @@ This chapter discussed where rewards come from, how to check them, and how they 
 - Section 17.1 introduced reinforcement learning with verifiable rewards (RLVR). The name refers to the source of the reward and leaves the optimizer open. Before using a source of feedback, we should know what it checks and what it does not.
 - Section 17.2 used two responses to show that a defective verifier can reverse the gradient completely. More samples or lower variance do not help in that case; the verification rule itself must be repaired.
 - Section 17.3 compared outcome supervision with process supervision, which differ in where the labels are attached. Before a process reward model is trained, the meaning of a “correct step” must be defined. Different rules for combining step scores into one number introduce different preferences. The scores of a generative verifier can be averaged to reduce random fluctuation, but errors shared by all the analyses remain.
+- Section 17.3.5 discussed tasks without a reference answer. The requirements are divided into criteria that can be decided one by one and then combined into a reward. A weighted average may let a response win without meeting an essential requirement. A veto avoids this, but makes the reward sparser and amplifies wrong decisions. An aspect the rubric leaves out changes too, improving if it is positively correlated with the rubric score and deteriorating if negatively, so checks by a judge outside the reward are needed.
 - Section 17.4 constructed process labels automatically from continuations. A soft label estimates the value of a prefix under a fixed continuation policy. Whether the latest step is logically valid is a separate question, and the labels cannot be added up step by step as immediate rewards.
-- Section 17.5 introduced potential-based reward shaping. Adding the difference between the potentials of adjacent states gives dense feedback, and the ranking of returns from the same initial state is unchanged as long as the terminal potential is zero.
+- Section 17.5 introduced potential-based reward shaping. Adding the difference between the potentials of adjacent states gives dense feedback. By Theorem 17.1, as long as the terminal potential is zero, the advantage function, the ranking of policies, and the optimal policies are all unchanged.
 - Section 17.6 discussed best-of-N and MCTS. Both change how a fixed model is used without updating its parameters, so gains from search should be kept separate from gains from training.
-- Section 17.7 connected these parts into a complete RLVR training procedure. It also pointed out that evaluation should distinguish single-response success, the probability that at least one candidate is correct, and the probability that the scorer selects a correct answer.
+- Section 17.7 connected these parts into a complete RLVR training procedure. It also pointed out that evaluation should distinguish single-response success, the probability that at least one candidate is correct, and the probability that the scorer selects a correct answer. A model that is more accurate in one attempt may still fall behind its untrained version when many attempts are allowed. When a problem contains an image, the update formulas stay the same; what changes is the conditioning input and the verifier.
 
 The update methods in Chapters 15 and 16 start from given rewards. This chapter explained how those rewards are obtained and when they can be trusted. Even with well-designed rewards, a long training run may stall or go astray, which is the subject of Chapter 18.
 
@@ -476,13 +597,17 @@ No. We also need a way to extract answers and judge equivalence, and useful lear
 
 Not always. Process feedback can locate errors more precisely, but may introduce ambiguous step definitions, annotation noise, and length preferences. A comparison should control the data and compute budget and state where the PRM is used.
 
+**Q: Is a rubric better the more criteria it has and the finer they are?**
+
+Not necessarily. Splitting a requirement makes each criterion easier to decide and covers more aspects. In a weighted average, however, more criteria leave a smaller share for the essential one, which is how B beats C in Example 17.1. If all the new criteria ask whether something is mentioned, responses will also grow longer. When adding criteria, check the weight or the veto of the essential ones, and include criteria that look for errors and verbosity.
+
 **Q: Is maximum-likelihood training on correct filtered responses a policy-gradient method?**
 
 It also uses generated data, but its loss is not automatically REINFORCE or PPO. The relationship depends on selection probabilities, sample weights, and gradient formulas. Chapter 21 develops this connection.
 
 **Q: Does backing up values in MCTS train the value model?**
 
-No. Equation (17.12) modifies tree statistics. Training $`V_\phi`$ additionally requires targets, a loss, and an optimization step on $`\phi`$.
+No. Equation (17.15) modifies tree statistics. Training $`V_\phi`$ additionally requires targets, a loss, and an optimization step on $`\phi`$.
 
 ## 17.10 Exercises and solutions
 
@@ -509,13 +634,26 @@ A fixed continuation policy succeeds from a prefix with probability $`q=0.2`$. G
 
 Two trajectories start from the same state, have length $`3`$, and have original returns $`1`$ and $`0`$. Let $`\gamma=1`$, initial potential $`0`$, and terminal potentials $`0`$ and $`2`$. Calculate the shaped returns.
 
-**Solution.** Equation (17.10) gives returns $`1`$ and $`2`$, reversing their ranking. The potential-difference form alone is insufficient; zero terminal potential is also a condition for invariance.
+**Solution.** Equation (17.13) gives returns $`1`$ and $`2`$, reversing their ranking. The condition of zero terminal potential in Theorem 17.1 therefore cannot be dropped; the potential-difference form alone is not enough.
 
 ### Exercise 17.4: Search and parameter learning
 
 Run MCTS twice on the same fixed model, using more simulations in the second run, and observe higher task success. Does this show that the model's single-response policy has improved? What changes if the selected search responses are used for SFT before single-response accuracy is measured again?
 
 **Solution.** In the first case it has not improved: the model's weights and policy are unchanged, and the higher success comes from the larger search budget. The second procedure includes parameter training and can test whether the resulting single-response policy improves. It still requires fixed decoding conditions and independent evaluation tasks.
+
+### Exercise 17.5: A loophole in a rubric
+
+(a) A rubric has four criteria. The first is required and has weight $`w`$; the other three have weight $`1`$ each. With scores given by (17.7), how large must $`w`$ be to guarantee that a response failing the first criterion always scores lower than one satisfying it? (b) Let $`a,b\in\{0,1\}`$ be two aspects of a response, with a rubric that asks only about $`a`$. Under the reference policy, $`b=1`$ has probability $`0.5`$ when $`a=1`$ and $`0.9`$ when $`a=0`$. The true quality is $`a+\lambda b`$ with $`\lambda>0`$. For which $`\lambda`$ does the true quality fall as the rubric score rises? (c) Add a criterion of equal weight that checks $`b`$. On which responses does the policy concentrate under strong optimization?
+
+**Solution.** (a) A response that satisfies the first criterion scores at least $`w/(w+3)`$, and one that does not scores at most $`3/(w+3)`$, so $`w>3`$ is required. (b) The reward depends only on $`a`$, so optimization leaves the conditional probability of $`b`$ given $`a`$ unchanged. With $`p_a`$ for the probability of $`a=1`$,
+
+```math
+\mathbb E[a+\lambda b]=p_a+\lambda\bigl(0.5p_a+0.9(1-p_a)\bigr)
+=0.9\lambda+(1-0.4\lambda)p_a.
+```
+
+When the coefficient $`1-0.4\lambda`$ is negative, that is, when $`\lambda>2.5`$, the true quality falls as $`p_a`$ rises. (c) The reward becomes $`(a+b)/2`$, which is largest for responses with $`a=b=1`$. These have positive probability under the reference policy, so the policy concentrates on them under strong optimization, and the true quality is then also the highest possible.
 
 ## References
 
@@ -531,6 +669,10 @@ Run MCTS twice on the same fixed model, using more simulations in the second run
 10. Qwen Team. *Qwen3 Technical Report*. arXiv:2505.09388v1, 2025, Sections 4.1–4.4. Learnable reasoning-task selection and general reward sources. [Official technical report](https://arxiv.org/html/2505.09388v1).
 11. Shao et al. *DeepSeekMath-V2: Towards Self-Verifiable Mathematical Reasoning*. arXiv:2511.22570v1, 2025, Sections 2.1–2.3. Verifier, meta-verification and proof-generation training. [Original paper](https://arxiv.org/html/2511.22570v1).
 12. DeepSeek-AI. *DeepSeek-V4: Towards Highly Efficient Million-Token Context Intelligence*. arXiv:2606.19348v1, 2026, Section 5.1.1, “Generative Reward Model”. Rubric-guided generative reward modeling. [Official technical report](https://arxiv.org/html/2606.19348v1).
+13. Gunjal et al. *Rubrics as Rewards: Reinforcement Learning Beyond Verifiable Domains*. arXiv:2507.17746v2, 2025, Sections 2.2, 3.2, 4, and 5. Rubrics generated per problem, and aggregation by weighted sum or by an overall judgment. [Versioned paper](https://arxiv.org/abs/2507.17746v2).
+14. Mahmoud et al. *Reward Hacking in Rubric-Based Reinforcement Learning*. arXiv:2605.12474v1, 2026, Sections 2–4 and Table 11. Wrong credit under weak judges, and hacking caused by omissions in the rubric. [Versioned paper](https://arxiv.org/abs/2605.12474v1).
+15. Kimi Team. *Kimi K3: Open Frontier Intelligence*. arXiv:2607.24653v2, 2026, Section 4.1.2, “Agentic Generative Reward Model”. Rewards from rubric-based pairwise comparison within a group. [Versioned paper](https://arxiv.org/abs/2607.24653v2).
+16. Bai et al. *Qwen3-VL Technical Report*. arXiv:2511.21631v2, 2025, Sections 4.4 and 4.5. Verifiable rewards for multimodal tasks and the tool-calling reward. [Versioned paper](https://arxiv.org/abs/2511.21631v2).
 
 The numerical examples and the generative-verifier example in this chapter are teaching constructions.
 

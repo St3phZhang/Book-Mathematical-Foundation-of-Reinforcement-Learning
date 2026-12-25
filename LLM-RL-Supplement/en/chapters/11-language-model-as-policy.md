@@ -1,6 +1,10 @@
 # Chapter 11: From Language Modeling to Sequential Decision-Making
 
-> Chapter 9 of the original book replaced tabular policies with parameterized functions, and Chapter 10 added value estimation to the policy update. A language model is also a parameterized function that outputs probabilities, so it can be studied as a policy too. This chapter shows how to describe language generation as a decision problem, how a target token supplied by a dataset differs from an action sampled by a policy, and what pretraining, supervised fine-tuning, preference learning, and reinforcement learning each optimize. Readers should be familiar with the states, actions, and trajectories in Chapter 1 of the original book and the policy gradient in Chapter 9.
+![Figure 11.1: Where we are in this book](../../examples/figures/map-11-en.svg)
+
+**Figure 11.1** Where we are in this book.
+
+Chapter 9 of the original book replaced tabular policies with parameterized functions, and Chapter 10 added value estimation to the policy update. A language model is also a parameterized function that outputs probabilities, so it can be studied as a policy too. This chapter shows how to describe language generation as a decision problem, how a target token supplied by a dataset differs from an action sampled by a policy, and what pretraining, supervised fine-tuning, preference learning, and reinforcement learning each optimize. Readers should be familiar with the states, actions, and trajectories in Chapter 1 of the original book and the policy gradient in Chapter 9.
 
 ## 11.1 Motivation: Why does one model need several training methods?
 
@@ -32,9 +36,16 @@ We introduce a four-cell navigation task that will be used throughout this suppl
 
 The commands `R`, `D`, `L`, and `U` move right, down, left, and up. An attempted move outside the grid leaves the position unchanged. The token `STOP` terminates the response and serves as the end-of-sequence token, or EOS, in this example. After generation ends, a verifier executes the command sequence. The reward is 1 if the final position is the goal and 0 otherwise.
 
+Readers may recognize the 2×2 grid of Figure 4.2 in the original book. The cells $`(0,0),(0,1),(1,0),(1,1)`$ are $`s_1,s_2,s_3,s_4`$ there, and the commands `U`, `R`, `D`, and `L` are the actions $`a_1,a_2,a_3,a_4`$. The rules differ in four respects.
+
+- In the original book, $`s_2`$ is a forbidden cell, and entering it or hitting the boundary gives $`-1`$. Here there is no forbidden cell, and an attempted move outside the grid costs nothing; the position simply does not change.
+- In the original book, every step has a reward. Here a reward is given only once, after the whole response has been written.
+- In the original book, $`a_5`$ means staying still. The process does not end, and staying at the target collects the reward again and again. Here `STOP` ends the response.
+- In the original book, a state is a cell. Here a state is the prefix written so far, so `R D` and `D R` lead to the same cell but are two different states. Section 11.3 gives the formal definition.
+
 For now, the model generates the entire response before receiving feedback. In [Chapter 19](19-multiturn-agent-rl.md), it will instead take an action, receive an observation, and then decide what to do next.
 
-To keep the calculations small, first restrict the response space to three possibilities. Figure 11.1 shows the corresponding routes.
+To keep the calculations small, first restrict the response space to three possibilities. Figure 11.2 shows the corresponding routes.
 
 | Response | Command sequence | Length $`T`$, including `STOP` | Reward $`R(x,y)`$ |
 |---|---|---:|---:|
@@ -42,9 +53,9 @@ To keep the calculations small, first restrict the response space to three possi
 | $`y_B`$ | `D R STOP` | 3 | 1 |
 | $`y_C`$ | `R STOP` | 2 | 0 |
 
-![Figure 11.1: The four-cell grid and the routes of the three responses](../../examples/figures/grid-routes-en.svg)
+![Figure 11.2: The four-cell grid and the routes of the three responses](../../examples/figures/grid-routes-en.svg)
 
-**Figure 11.1** The four-cell grid and the routes of the three responses. $`y_A`$ goes right and then down, and $`y_B`$ goes down and then right; both reach the goal. $`y_C`$ stops after one step to the right and remains in the upper-right cell.
+**Figure 11.2** The four-cell grid and the routes of the three responses. $`y_A`$ goes right and then down, and $`y_B`$ goes down and then right; both reach the goal. $`y_C`$ stops after one step to the right and remains in the upper-right cell.
 
 A real language model has a much larger vocabulary and response space. The three probabilities below sum to 1 only because we have restricted the responses to these three.
 
@@ -211,7 +222,19 @@ J(\theta)=\mathbb E_{x\sim\mathcal D}
 \qquad\text{(11.10)}
 ```
 
-Assume first that the reward function does not depend on $`\theta`$, the response space is finite, and all probabilities whose logarithms we differentiate are positive. For one fixed input,
+The gradient of this objective can be written as an expectation over responses.
+
+**Theorem 11.1 (Policy gradient for a language model).** Suppose that there are finitely many inputs and responses, the reward function and the input distribution do not depend on $`\theta`$, and all probabilities whose logarithms we differentiate are positive. Then the gradient of (11.10) is
+
+```math
+\nabla_\theta J(\theta)
+=\mathbb E_{x\sim\mathcal D}
+\mathbb E_{y\sim\pi_\theta(\cdot\mid x)}
+\left[R(x,y)\sum_{t=1}^{T}\nabla_\theta\log\pi_\theta(a_t\mid s_t)\right].
+\qquad\text{(11.11)}
+```
+
+The proof takes only a few lines. Fix an input $`x`$ and let $`J_x`$ be the expected reward on that input. Then
 
 ```math
 \begin{aligned}
@@ -220,13 +243,24 @@ Assume first that the reward function does not depend on $`\theta`$, the respons
 &=\sum_y\nabla_\theta\pi_\theta(y\mid x)R(x,y)\\
 &=\sum_y\pi_\theta(y\mid x)
 \nabla_\theta\log\pi_\theta(y\mid x)R(x,y)\\
-&=\mathbb E_{y\sim\pi_\theta}
-\left[R(x,y)\sum_t\nabla_\theta\log\pi_\theta(a_t\mid s_t)\right].
+&=\mathbb E_{y\sim\pi_\theta(\cdot\mid x)}
+\left[R(x,y)\sum_{t=1}^{T}\nabla_\theta\log\pi_\theta(a_t\mid s_t)\right].
 \end{aligned}
-\qquad\text{(11.11)}
 ```
 
-The third line uses $`\nabla p=p\nabla\log p`$, and the last line uses (11.3). This has the same form as the policy gradient in Theorem 9.1 of the original book. Given $`(s_t,a_t)`$, the conditional expectation of $`R(x,y)`$ is the action value $`q_\pi(s_t,a_t)`$; estimating that value by the return of a complete response is the REINFORCE algorithm of Section 9.4 [4]. The differentiated quantity is always the policy probability, so the reward need not be differentiable. A discrete outcome such as successful navigation or a passed program test can serve directly as a reward.
+The third line uses $`\nabla p=p\nabla\log p`$, and the last line uses (11.3). Taking the expectation over $`x`$ gives (11.11).
+
+This theorem says the same thing as Theorem 9.1 of the original book. Given $`(s_t,a_t)`$, the conditional expectation of $`R(x,y)`$ is the action value $`q_\pi(s_t,a_t)`$. Expanding the expectation above by position and prefix therefore gives
+
+```math
+\mathbb E_{y\sim\pi_\theta}\left[R(x,y)\sum_{t=1}^{T}\nabla_\theta\log\pi_\theta(a_t\mid s_t)\right]
+=\sum_{t=1}^{H}\sum_s P_{\pi_\theta}(T\ge t,\ s_t=s\mid x)
+\sum_a\pi_\theta(a\mid s)\,\nabla_\theta\log\pi_\theta(a\mid s)\,q_\pi(s,a).
+```
+
+This has exactly the shape of (9.8) in the original book: weight the states, then sum over the actions, with $`\pi_\theta\nabla_\theta\log\pi_\theta`$ equal to $`\nabla_\theta\pi_\theta`$. The state distribution $`\eta(s)`$ is replaced by the probability of reaching prefix $`s`$, summed over positions. It is not normalized; its total is the average response length. The action value is not known in advance, and estimating it by the return of a complete response is the REINFORCE algorithm of Section 9.4 [4].
+
+The differentiated quantity is always the policy probability, so the reward need not be differentiable. A discrete outcome such as successful navigation or a passed program test can serve directly as a reward.
 
 Equation (11.11) is an expectation and can be estimated from samples. For $`B`$ independent input-response samples, an estimator is
 
@@ -299,7 +333,7 @@ Under the present policy, choosing `D` first always succeeds. The update therefo
 
 ## 11.6 Locating the stages of a training pipeline
 
-We now have two basic updates. SFT increases the log probability of responses supplied by a dataset. REINFORCE increases the log probability of responses sampled by the model itself, weighted by reward. Real pipelines combine such updates in different orders and insert reward models and preference learning between them. With many stages, the names are easily confused. For an unfamiliar stage, ask four questions: Where do the data come from? What feedback is available? Which objective is optimized? How are samples generated and parameters updated?
+We now have two basic updates. SFT increases the log probability of responses supplied by a dataset. REINFORCE increases the log probability of responses sampled by the model itself, weighted by reward. Real pipelines combine such updates in different orders and insert reward models and preference learning between them. With many stages, the names are easily confused. For an unfamiliar stage, ask four questions: Where do the data come from? What feedback is available? Which objective is optimized? How are samples generated and parameters updated? The table below lists the common stages by these questions. Some of the names appear here for the first time. For now, it is enough to see which data each row uses and what it aims for; the methods themselves come later: reward modeling in Chapter 12, PPO in Chapter 13, direct preference optimization (DPO) in Chapter 14, RLVR in Chapter 17, multi-turn agents in Chapter 19, and filtering and distillation in Chapter 21.
 
 | Stage or method | Typical data or feedback | Main objective | Relationship to RL |
 |---|---|---|---|
@@ -397,7 +431,7 @@ This chapter described language generation as a sequential decision-making proce
 - Section 11.3 described generation in the notation of the original book. An action is a token, a state is the input together with the tokens generated so far, and the response probability is the product of the token probabilities along the way. With this description, the policy gradient method applies directly to language models.
 - Section 11.4 introduced pretraining and supervised fine-tuning. Both are maximum likelihood: the dataset supplies the prefixes and the target tokens. They differ in their data and in which positions are scored.
 - Section 11.4.3 compared maximum likelihood with a reward for matching a sampled label. The two use the same labels but have different optima, so we cannot tell from the data alone which objective is being optimized.
-- Section 11.5 derived the policy gradient from response rewards. This is the most important result in this chapter. Only the policy probability is differentiated, so a discrete outcome such as success or failure can serve as the reward.
+- Section 11.5 derived the policy gradient from response rewards and stated it as Theorem 11.1. This is the most important result in this chapter. It is the form that Theorem 9.1 of the original book takes for a language model. Only the policy probability is differentiated, so a discrete outcome such as success or failure can serve as the reward.
 - Section 11.6 placed the training stages of real models side by side. The names vary, but each stage can be understood by asking about its data, feedback, objective, and method of sampling and updating.
 - Section 11.7 turned the gradient estimator into Algorithm 11.1. Two details must be handled correctly: only tokens generated by the model count as actions, and replacing a sum over tokens by an average within each response generally changes the objective.
 

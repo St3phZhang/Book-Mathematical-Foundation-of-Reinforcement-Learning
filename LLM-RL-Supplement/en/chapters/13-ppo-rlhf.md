@@ -1,6 +1,10 @@
 # Chapter 13: From Advantage Estimation to PPO and RLHF
 
-> Chapter 12 gave us a reward and a regularized objective. This chapter shows how to update a language model with them. The basic framework is the actor–critic method in Chapter 10 of the original book: a value model evaluates and a policy improves. We will derive generalized advantage estimation, distinguish exact importance sampling from a local surrogate, explain trust-region and clipped updates, assemble these components into a complete round of language model RLHF, and finally ask how a value model can be made accurate when responses are long. Readers should be familiar with Chapters 9 and 10 of the original book and the KL-regularized rewards in Chapter 12.
+![Figure 13.1: Where we are in this book](../../examples/figures/map-13-en.svg)
+
+**Figure 13.1** Where we are in this book.
+
+Chapter 12 gave us a reward and a regularized objective. This chapter shows how to update a language model with them. The basic framework is the actor–critic method in Chapter 10 of the original book: a value model evaluates and a policy improves. We will derive generalized advantage estimation, distinguish exact importance sampling from a local surrogate, explain trust-region and clipped updates, assemble these components into a complete round of language model RLHF, and finally ask how a value model can be made accurate when responses are long. Readers should be familiar with Chapters 9 and 10 of the original book and the KL-regularized rewards in Chapter 12.
 
 ## 13.1 Three separate problems
 
@@ -45,7 +49,22 @@ R(x,y)\nabla_\theta\log\pi_\theta(a_t\mid s_t)\right].
 \qquad\text{(13.2)}
 ```
 
-Here every token is multiplied by the same $`R(x,y)`$. When rewards arrive step by step, we can be more precise: action $`a_t`$ cannot change rewards already received. Conditional expectation removes the product of past rewards with the current score function, giving the reward-to-go form
+Here every token is multiplied by the same $`R(x,y)`$. When rewards arrive step by step, so that $`R(x,y)=\sum_{k=1}^{T}r_k`$, we can be more precise. Action $`a_t`$ cannot change rewards already received, and there is no reason to credit it with them.
+
+Split the total reward into the past rewards $`\sum_{k\lt t}r_k`$ and the return from the current step onward, $`G_t`$, called the reward-to-go. Given the prefix $`s_t`$, the first $`t-1`$ tokens have been written, so the past rewards are fixed and do not depend on which action is drawn next. Therefore,
+
+```math
+\begin{aligned}
+\mathbb E_{a_t\sim\pi_\theta(\cdot\mid s_t)}\left[
+\left(\sum_{k\lt t}r_k\right)
+\nabla_\theta\log\pi_\theta(a_t\mid s_t)\right]
+&=\left(\sum_{k\lt t}r_k\right)
+\sum_a\nabla_\theta\pi_\theta(a\mid s_t)\\
+&=\left(\sum_{k\lt t}r_k\right)\nabla_\theta1=0.
+\end{aligned}
+```
+
+Taking the expectation over $`s_t`$ as well, all terms with past rewards vanish, and (13.2) reduces to
 
 ```math
 \nabla_\theta J
@@ -58,7 +77,7 @@ Here every token is multiplied by the same $`R(x,y)`$. When rewards arrive step 
 There is no discount in (13.3). If the objective is instead
 $`J=\mathbb E[\sum_t\gamma^{t-1}r_t]`$, the corresponding expansion includes an outer factor $`\gamma^{t-1}`$ multiplying the gradient term at time $`t`$. Some presentations absorb this factor into the state-visitation measure. Discounting only inside $`G_t`$, without the outer factor, no longer gives the gradient of this objective.
 
-Much of $`G_t`$ has nothing to do with the current action: at a state where scoring is easy, every action has a high return. Can we subtract that part? This is the baseline of Section 10.2 of the original book. For a fixed state, any action-independent $`b(s)`$ satisfies
+Much of $`G_t`$ has nothing to do with the current action: at a state where scoring is easy, every action has a high return. Can we subtract that part? This is the baseline of Section 10.2 of the original book. The derivation is the one just used to remove past rewards: for a fixed state, any action-independent $`b(s)`$ satisfies
 
 ```math
 \begin{aligned}
@@ -98,6 +117,8 @@ Let $`V_{\phi_{\mathrm{old}}}`$ be the value model (the critic) saved during sam
 \qquad\text{(13.4)}
 ```
 
+Mind the sign. This is the TD target minus the current estimate, as in Chapter 10 of the original book, where the TD error approximates the advantage. Chapter 7 of the original book defines the TD error as the current estimate minus the TD target, which has the opposite sign.
+
 After true termination, set $`V_{\mathrm{old}}(s_{T+1})=0`$. If $`V_{\mathrm{old}}`$ equals the true old-policy value, the conditional expectation of $`\delta_t`$ given $`(s_t,a_t)`$ is the old-policy advantage. An inaccurate value function can introduce error into this estimate.
 
 To rely less on the value model, we can observe several actual rewards before inserting a value estimate. The $`n`$-step estimator is
@@ -109,7 +130,23 @@ To rely less on the value model, we can observe several actual rewards before in
 \qquad\text{(13.5)}
 ```
 
-Adding consecutive TD residuals causes the intermediate value terms to cancel:
+How is it related to the TD residuals? Add $`n`$ consecutive residuals with weights $`\gamma^l`$, substitute (13.4), and shift the index of the second sum by one:
+
+```math
+\begin{aligned}
+\sum_{l=0}^{n-1}\gamma^l\delta_{t+l}
+&=\sum_{l=0}^{n-1}\gamma^l r_{t+l}^{\mathrm{reg}}
++\sum_{l=0}^{n-1}\gamma^{l+1}V_{\mathrm{old}}(s_{t+l+1})
+-\sum_{l=0}^{n-1}\gamma^lV_{\mathrm{old}}(s_{t+l})\\
+&=\sum_{l=0}^{n-1}\gamma^l r_{t+l}^{\mathrm{reg}}
++\sum_{l=1}^{n}\gamma^{l}V_{\mathrm{old}}(s_{t+l})
+-\sum_{l=0}^{n-1}\gamma^lV_{\mathrm{old}}(s_{t+l})\\
+&=\sum_{l=0}^{n-1}\gamma^l r_{t+l}^{\mathrm{reg}}
++\gamma^nV_{\mathrm{old}}(s_{t+n})-V_{\mathrm{old}}(s_t).
+\end{aligned}
+```
+
+The terms from $`l=1`$ to $`l=n-1`$ in the two value sums cancel one by one, leaving only the first and the last. The final line is (13.5), so
 
 ```math
 \widehat A_t^{(n)}
@@ -121,32 +158,62 @@ Short estimators rely more heavily on the value model. Longer estimators use mor
 
 ### 13.3.2 From a mixture of estimators to a backward recursion
 
-Suppose $`H_t=T-t+1`$ actions remain before termination. Assign weight $`(1-\lambda)\lambda^{n-1}`$ to the $`n`$-step estimator for $`n\lt H_t`$, and weight $`\lambda^{H_t-1}`$ to the final $`H_t`$-step estimator. These weights sum to 1. Substituting (13.6), the total coefficient of $`\delta_{t+l}`$ is
+How should they be mixed? Suppose $`H_t=T-t+1`$ actions remain before termination. Assign weight $`(1-\lambda)\lambda^{n-1}`$ to the $`n`$-step estimator for $`n\lt H_t`$, and weight $`\lambda^{H_t-1}`$ to the final $`H_t`$-step estimator. By the geometric sum, the weights add up to 1:
 
 ```math
-\gamma^l\left[
-(1-\lambda)\sum_{n=l+1}^{H_t-1}\lambda^{n-1}
-+\lambda^{H_t-1}
-\right]
-=(\gamma\lambda)^l.
+(1-\lambda)\sum_{n=1}^{H_t-1}\lambda^{n-1}+\lambda^{H_t-1}
+=\left(1-\lambda^{H_t-1}\right)+\lambda^{H_t-1}=1.
 ```
 
-Thus,
+For example, with three steps left and $`\lambda=0.5`$, the three estimators have weights $`0.5`$, $`0.25`$, and $`0.25`$. The residual $`\delta_t`$ appears in all three estimators, with total weight $`1`$. The residual $`\delta_{t+1}`$ appears only in the last two, with total weight $`0.5`$, and $`\delta_{t+2}`$ only in the last, with weight $`0.25`$. Each further step multiplies the weight by another $`\lambda`$. Together with the factor $`\gamma^l`$ already present in (13.6), the coefficient should be $`(\gamma\lambda)^l`$. This pattern holds for any length.
+
+**Lemma 13.1 (GAE as a sum and as a recursion).** Suppose that the response terminates at step $`T`$ and $`\lambda\in[0,1]`$, with the convention $`0^0=1`$, and let $`\widehat A_{T+1}^{\mathrm{GAE}}=0`$. The advantage estimate obtained by mixing the $`n`$-step estimators with the weights above satisfies
 
 ```math
-\boxed{
 \widehat A_t^{\mathrm{GAE}}
 =\sum_{l=0}^{T-t}(\gamma\lambda)^l\delta_{t+l},
 \qquad
 \widehat A_t^{\mathrm{GAE}}
 =\delta_t+\gamma\lambda\widehat A_{t+1}^{\mathrm{GAE}}.
-}
 \qquad\text{(13.7)}
 ```
 
+The proof has two steps. First substitute (13.6) into the mixture and exchange the order of summation. Since $`\delta_{t+l}`$ appears only in estimators with $`n\ge l+1`$,
+
+```math
+\begin{aligned}
+\widehat A_t^{\mathrm{GAE}}
+&=(1-\lambda)\sum_{n=1}^{H_t-1}\lambda^{n-1}
+\sum_{l=0}^{n-1}\gamma^l\delta_{t+l}
++\lambda^{H_t-1}\sum_{l=0}^{H_t-1}\gamma^l\delta_{t+l}\\
+&=\sum_{l=0}^{H_t-1}\gamma^l\delta_{t+l}\left[
+(1-\lambda)\sum_{n=l+1}^{H_t-1}\lambda^{n-1}
++\lambda^{H_t-1}\right]\\
+&=\sum_{l=0}^{H_t-1}\gamma^l\delta_{t+l}\left[
+\left(\lambda^l-\lambda^{H_t-1}\right)+\lambda^{H_t-1}\right]
+=\sum_{l=0}^{T-t}(\gamma\lambda)^l\delta_{t+l}.
+\end{aligned}
+```
+
+The third line uses the geometric sum, and the last step uses $`H_t-1=T-t`$. This is the first equality.
+
+Next consider the recursion. Separate the term with $`l=0`$, take a factor $`\gamma\lambda`$ out of the rest, and let $`m=l-1`$:
+
+```math
+\begin{aligned}
+\widehat A_t^{\mathrm{GAE}}
+&=\delta_t+\sum_{l=1}^{T-t}(\gamma\lambda)^l\delta_{t+l}\\
+&=\delta_t+\gamma\lambda
+\sum_{m=0}^{T-(t+1)}(\gamma\lambda)^m\delta_{t+1+m}
+=\delta_t+\gamma\lambda\widehat A_{t+1}^{\mathrm{GAE}}.
+\end{aligned}
+```
+
+At $`t=T`$ no residual remains, and the equality still holds because $`\widehat A_{T+1}^{\mathrm{GAE}}=0`$.
+
 The recursion computes all advantages in linear time by traversing the trajectory backward. Initialize $`\widehat A_{T+1}=0`$. Reset it between responses; two adjacent batch entries are not one trajectory.
 
-At the endpoints, $`\lambda=0`$ retains only the one-step TD residual, while $`\lambda=1`$ gives $`G_t^\gamma-V_{\mathrm{old}}(s_t)`$ on a complete terminated trajectory. Intermediate values mix different estimator lengths.
+At the endpoints, $`\lambda=0`$ retains only the one-step TD residual, while $`\lambda=1`$ is (13.5) with $`n=H_t`$, which gives $`G_t^\gamma-V_{\mathrm{old}}(s_t)`$ because the value after termination is zero. Intermediate values mix different estimator lengths.
 
 The usual interpretation is a bias–variance tradeoff, but “bias” here can mean two things: bias in the advantage value, and bias in the policy gradient.
 
@@ -159,18 +226,34 @@ With an exact value function and matched sampling, every $`\lambda`$ has the cor
 
 **Optional: Where value error enters GAE**
 
-Let $`e(s)=V_{\mathrm{old}}(s)-V^{\pi_{\mathrm{old}}}(s)`$, with terminal error zero. Comparing GAE formed from the approximate and exact value functions gives
+Let $`e(s)=V_{\mathrm{old}}(s)-V^{\pi_{\mathrm{old}}}(s)`$, with terminal error zero. Compute (13.4) once with the approximate values and once with the exact ones. The reward is the same in both, so only value errors remain after subtraction:
 
 ```math
-\widehat A_t[V_{\mathrm{old}}]
--\widehat A_t[V^{\pi_{\mathrm{old}}}]
-=-e(s_t)+\gamma(1-\lambda)
-\sum_{l=1}^{H_t-1}(\gamma\lambda)^{l-1}e(s_{t+l}).
+\delta_t[V_{\mathrm{old}}]-\delta_t[V^{\pi_{\mathrm{old}}}]
+=\gamma e(s_{t+1})-e(s_t).
 ```
 
-The identity follows by collecting the value-error terms in consecutive TD residuals. The first term depends only on the current state and vanishes in expectation after multiplication by the current score function. Later terms depend on states visited after the current action, so the same cancellation generally does not apply. They all disappear when $`\lambda=1`$.
+Now sum the residuals with the weights in (13.7):
 
-For a segment truncated at a system boundary with nonzero continuation-value error, retain the boundary term
+```math
+\begin{aligned}
+\widehat A_t[V_{\mathrm{old}}]
+-\widehat A_t[V^{\pi_{\mathrm{old}}}]
+&=\sum_{l=0}^{H_t-1}(\gamma\lambda)^l
+\left[\gamma e(s_{t+l+1})-e(s_{t+l})\right]\\
+&=\gamma\sum_{l=1}^{H_t}(\gamma\lambda)^{l-1}e(s_{t+l})
+-\sum_{l=0}^{H_t-1}(\gamma\lambda)^le(s_{t+l})\\
+&=-e(s_t)+\sum_{l=1}^{H_t-1}
+\left[\gamma(\gamma\lambda)^{l-1}-(\gamma\lambda)^l\right]e(s_{t+l})
++\gamma(\gamma\lambda)^{H_t-1}e(s_{t+H_t})\\
+&=-e(s_t)+\gamma(1-\lambda)
+\sum_{l=1}^{H_t-1}(\gamma\lambda)^{l-1}e(s_{t+l}).
+\end{aligned}
+```
+
+The second equality shifts the index of the first sum by one, the third collects the two coefficients of $`e(s_{t+l})`$, and the last uses the terminal condition $`e(s_{t+H_t})=0`$. The first term of the result depends only on the current state and vanishes in expectation after multiplication by the current score function. Later terms depend on states visited after the current action, so they generally do not cancel. They all disappear when $`\lambda=1`$.
+
+For a segment truncated at a system boundary with nonzero continuation-value error, retain the boundary term in the line before last,
 $`\gamma(\gamma\lambda)^{H_t-1}e(s_{t+H_t})`$.
 This explains why termination semantics and bootstrap accuracy affect bias.
 
@@ -201,11 +284,11 @@ For $`\lambda=0.5`$, compute backward:
 \widehat A_1=0.3+0.5\times0.4=0.5.
 ```
 
-![Figure 13.1: rewards, values, TD residuals, and the backward advantage recursion for the three steps of R D STOP](../../examples/figures/gae-timeline-en.svg)
+![Figure 13.2: rewards, values, TD residuals, and the backward advantage recursion for the three steps of R D STOP](../../examples/figures/gae-timeline-en.svg)
 
-**Figure 13.1** GAE for the response `R D STOP` with $`\gamma=1`$ and $`\lambda=0.5`$. Each TD residual comes from the reward and two adjacent values. Starting from the last step, each step back adds $`\gamma\lambda`$ times the later advantage to the current residual.
+**Figure 13.2** GAE for the response `R D STOP` with $`\gamma=1`$ and $`\lambda=0.5`$. Each TD residual comes from the reward and two adjacent values. Starting from the last step, each step back adds $`\gamma\lambda`$ times the later advantage to the current residual.
 
-In Figure 13.1, the final reward appears only at the third step, yet the first two advantages are also positive. The value predictions rise along the way, and the recursion carries later residuals backward.
+In Figure 13.2, the final reward appears only at the third step, yet the first two advantages are also positive. The value predictions rise along the way, and the recursion carries later residuals backward.
 
 With the advantages in hand, a corresponding value-learning target is
 
@@ -282,7 +365,7 @@ What happens away from the sampling point? Equation (13.10) retains the old-poli
 
 An exact identity shows what is missing.
 
-**Lemma 13.1 (Performance difference between two policies).** Suppose that the rewards are fixed and do not depend on the policy parameters, that trajectories are complete with a finite horizon, and that both policies have the same initial-state distribution. With the exact old-policy advantage,
+**Lemma 13.2 (Performance difference between two policies).** Suppose that the rewards are fixed and do not depend on the policy parameters, that trajectories are complete with a finite horizon, and that both policies have the same initial-state distribution. With the exact old-policy advantage,
 
 ```math
 J(\pi)-J(\pi_{\mathrm{old}})
@@ -341,7 +424,9 @@ F=\mathbb E_{s\sim d_{\mathrm{old}},a\sim\pi_{\mathrm{old}}}
 [u(s,a)u(s,a)^\top].
 ```
 
-This is the Fisher information matrix. The quadratic form measures the local distribution change caused by a parameter step. If $`F`$ is invertible and $`g\ne0`$, introduce a multiplier $`\kappa>0`$. Differentiating $`g^\top\Delta-\kappa(\tfrac12\Delta^\top F\Delta-\eta_{\mathrm{KL}})`$ gives
+This is the Fisher information matrix. The quadratic form measures the local distribution change caused by a parameter step. The optional reading at the end of this section proves that the second derivative of the KL is exactly this expected outer product of score functions.
+
+If $`F`$ is invertible and $`g\ne0`$, introduce a multiplier $`\kappa>0`$. Differentiating $`g^\top\Delta-\kappa(\tfrac12\Delta^\top F\Delta-\eta_{\mathrm{KL}})`$ gives
 
 ```math
 g-\kappa F\Delta=0,\qquad
@@ -367,6 +452,63 @@ At $`p=1/2`$, if only the first action receives reward 1, then $`g=p(1-p)=1/4`$.
 The derivation also assumed $`g\ne0`$ and an invertible $`F`$. If $`g=0`$, the local linear model supplies no improvement direction; choose $`\Delta=0`$ rather than evaluate (13.14) with a zero denominator. Neural-network parameter redundancy can also make $`F`$ singular, and it is too large to invert explicitly. Practical algorithms use Fisher-vector products, approximate linear solves such as conjugate gradients, damping, and line searches.
 
 TRPO's theoretical analysis explains why updates should be constrained, but its improvement guarantee belongs to an ideal setting. A practical implementation constrains the average KL and uses finite samples and approximate solves, so the effect of each update still has to be checked against true return.
+
+---
+
+**Optional: Why is the second-order approximation of the KL the Fisher matrix?**
+
+Assume that the support is finite and fixed and that the log probabilities are twice differentiable. Fix a state $`s`$ and regard the KL as a function of the new parameters,
+
+```math
+D_s(\theta)=\sum_a\pi_{\mathrm{old}}(a\mid s)
+\left[\log\pi_{\mathrm{old}}(a\mid s)-\log\pi_\theta(a\mid s)\right].
+```
+
+It is zero at $`\theta_{\mathrm{old}}`$. Differentiate once in $`\theta`$. At $`\theta_{\mathrm{old}}`$ the factor $`\pi_{\mathrm{old}}`$ cancels the denominator:
+
+```math
+\left.\nabla_\theta D_s\right|_{\theta_{\mathrm{old}}}
+=-\sum_a\pi_{\mathrm{old}}(a\mid s)
+\left.\frac{\nabla_\theta\pi_\theta(a\mid s)}
+{\pi_\theta(a\mid s)}\right|_{\theta_{\mathrm{old}}}
+=-\left.\nabla_\theta\sum_a\pi_\theta(a\mid s)\right|_{\theta_{\mathrm{old}}}=0.
+```
+
+The first-order term is therefore also zero. For the second derivative, differentiate the score function once more. The quotient rule gives
+
+```math
+\nabla_\theta^2\log\pi_\theta
+=\nabla_\theta\frac{\nabla_\theta\pi_\theta}{\pi_\theta}
+=\frac{\nabla_\theta^2\pi_\theta}{\pi_\theta}
+-\left(\nabla_\theta\log\pi_\theta\right)
+\left(\nabla_\theta\log\pi_\theta\right)^\top.
+```
+
+Take the expectation of both sides over $`a\sim\pi_{\mathrm{old}}`$ at $`\theta_{\mathrm{old}}`$. The denominator of the first term on the right cancels again, leaving $`\sum_a\nabla_\theta^2\pi_\theta(a\mid s)=\nabla_\theta^2 1=0`$. Therefore,
+
+```math
+\begin{aligned}
+\left.\nabla_\theta^2D_s\right|_{\theta_{\mathrm{old}}}
+&=-\mathbb E_{a\sim\pi_{\mathrm{old}}}\left[
+\nabla_\theta^2\log\pi_\theta(a\mid s)\right]_{\theta_{\mathrm{old}}}\\
+&=-\left.\sum_a\nabla_\theta^2\pi_\theta(a\mid s)\right|_{\theta_{\mathrm{old}}}
++\mathbb E_{a\sim\pi_{\mathrm{old}}}\left[u(s,a)u(s,a)^\top\right]\\
+&=\mathbb E_{a\sim\pi_{\mathrm{old}}}\left[u(s,a)u(s,a)^\top\right].
+\end{aligned}
+```
+
+Finally, average over $`s\sim d_{\mathrm{old}}`$. The second-order matrix becomes $`F`$, and the Taylor expansion is
+
+```math
+\mathbb E_{s\sim d_{\mathrm{old}}}D_s(\theta_{\mathrm{old}}+\Delta)
+=\tfrac12\Delta^\top F\Delta+o(\|\Delta\|^2).
+```
+
+Dropping the higher-order terms gives the constraint in (13.13).
+
+We can check this on the two-action prefix used above. The second derivatives of $`\log\sigma(\theta)`$ and $`\log(1-\sigma(\theta))`$ are both $`-p(1-p)`$. Changing the sign and averaging gives $`p(1-p)`$, the same $`F`$ as the one computed from outer products of score functions.
+
+---
 
 ## 13.6 The clipped PPO objective
 
@@ -422,11 +564,11 @@ If $`A\lt0`$,
 
 Reducing a bad action's probability improves the term until the lower threshold is reached. However, increasing the bad action's probability remains penalized even when the ratio exceeds the upper threshold.
 
-![Figure 13.2: the clipped objective as a function of the probability ratio for positive and negative advantages](../../examples/figures/ppo-clip-en.svg)
+![Figure 13.3: the clipped objective as a function of the probability ratio for positive and negative advantages](../../examples/figures/ppo-clip-en.svg)
 
-**Figure 13.2** The clipped objective for $`\epsilon=0.2`$, with $`A=2`$ on the left and $`A=-2`$ on the right. The curve becomes flat only in the favorable direction: for $`\rho>1.2`$ with a good action and for $`\rho\lt0.8`$ with a bad one.
+**Figure 13.3** The clipped objective for $`\epsilon=0.2`$, with $`A=2`$ on the left and $`A=-2`$ on the right. The curve becomes flat only in the favorable direction: for $`\rho>1.2`$ with a good action and for $`\rho\lt0.8`$ with a bad one.
 
-In Figure 13.2, each case is flat on one side only. Some numerical values:
+In Figure 13.3, each case is flat on one side only. Some numerical values:
 
 | Advantage $`A`$ | Ratio $`\rho`$ | Unclipped term $`\rho A`$ | Clipped objective | Interpretation |
 |---:|---:|---:|---:|---|
@@ -520,34 +662,43 @@ The second term is still maximum likelihood on pretraining data, now added to an
 ```text
 Inputs: initial policy πθ, value model Vφ, frozen reward model rψ,
         fixed reference π_ref, prompt distribution D,
-        coefficients β, ε, λ, and learning rates.
+        coefficients β, ε, λ, learning rates α_θ, α_φ, a KL threshold.
 Assumptions: finite horizon, γ = 1, rollout behavior equals π_old.
 Goal: improve the KL-regularized expected reward of Chapter 12.
 
 Repeat for several rollout rounds:
   1. Save π_old ← πθ and V_old ← Vφ.
-  2. Sample prompts and generate complete responses with π_old.
-     Record EOS and task-termination positions.
-  3. Store old log probabilities, reference log probabilities,
-     and old value predictions at response positions.
-  4. Score each response and form regularized rewards using (13.1).
-  5. Compute TD residuals and GAE backward within each response.
-     Store A_hat and V_target = A_hat + V_old; detach both.
-  6. Perform a limited number of minibatch updates:
-       a. Compute current log probabilities on the stored prefixes.
-       b. ρ ← exp(logp_current - logp_old).
-       c. Compute (13.15) with explicit masks and aggregation.
-       d. Minimize Lπ = -L_clip to update θ.
-       e. Minimize LV to update φ.
-       f. Monitor old-policy KL, clipping fractions, and numerical
-          behavior; stop this round under predefined conditions.
-  7. Discard old data or handle them under an explicit off-policy rule.
-     Sample new responses for the next round.
+  2. Sample B prompts and generate one complete response to each
+     with π_old.
+  3. At every response position store log π_old(a_t|s_t),
+     log π_ref(a_t|s_t), and V_old(s_t).
+  4. Score each response and form the regularized rewards:
+       r_t ← 1{t=T} rψ(x,y)
+             - β [log π_old(a_t|s_t) - log π_ref(a_t|s_t)].
+  5. Within each response, set V_old(s_{T+1}) = 0 and A_hat_{T+1} = 0,
+     and for t = T, T-1, ..., 1 compute
+       δ_t        ← r_t + V_old(s_{t+1}) - V_old(s_t),
+       A_hat_t    ← δ_t + λ A_hat_{t+1},
+       V_target_t ← A_hat_t + V_old(s_t).
+  6. Repeat a limited number of updates (the B responses may be
+     split into minibatches):
+       a. Compute log πθ(a_t|s_t) on the stored prefixes.
+       b. ρ_t ← exp(log πθ(a_t|s_t) - log π_old(a_t|s_t)).
+       c. L_clip ← (1/B) Σ_i Σ_t min( ρ_t A_hat_t,
+                       clip(ρ_t, 1-ε, 1+ε) A_hat_t ).
+       d. Policy update: θ ← θ + α_θ ∇θ L_clip.
+       e. Value update:  L_V ← (1/(2B)) Σ_i Σ_t (Vφ(s_t) - V_target_t)²,
+                         φ ← φ - α_φ ∇φ L_V.
+       f. If the KL of the current policy relative to π_old exceeds
+          the threshold, end the updates of this round.
+  7. Discard the data of this round and return to step 1.
 
-Output: the trained policy and training records.
+Output: the trained policy πθ.
 ```
 
-Prompt tokens, padding, and tool observations are not response actions for this loss. Generated EOS is a stopping action and should be handled consistently with the task definition. Frameworks differ in their default aggregation, reward, and masking conventions; check these first when reproducing a result.
+A few details deserve attention. Step 2 must record the positions of EOS and of task termination, so that the recursion in step 5 knows where to start and where the value is set to zero. The advantages and value targets from step 5 are both detached. When step 6c sums over tokens, prompt tokens, padding, and tool observations are not actions chosen by the policy and must be masked out. A generated EOS is a stopping action chosen by the policy and should be handled consistently with the task definition.
+
+During training it is also common to record the clipping fraction, the share of tokens whose ratio is clipped, together with the KL relative to the old policy, to judge whether the updates are too large. Step 7 discards old data because the ratio denominators describe only the sampling policy of this round; reusing older data requires the methods of Chapter 20. Frameworks differ in their default aggregation, reward, and masking conventions, so check these first when reproducing a result.
 
 ## 13.9 Value models for long responses
 
@@ -579,7 +730,35 @@ With an accurate value model this does no harm, since the model has already carr
 
 For $`\lambda\lt1`$, early tokens receive almost no update signal. For $`\lambda=1`$, every token receives $`R-c`$.
 
-Why not simply make the value model accurate as soon as possible? The trouble is that its learning target has the same weakness. If (13.8) is built with the same $`\lambda`$, the target is the sum of the first two parts of (13.21), and at early positions that is almost entirely the model's own old predictions. Write the old model's error as $`e(s)=V_{\mathrm{old}}(s)-V^{\pi_{\mathrm{old}}}(s)`$. With exact values, the weighted average has conditional expectation $`V^{\pi_{\mathrm{old}}}(s_t)`$. Subtracting the two versions cancels the reward and leaves only the errors:
+Why not simply make the value model accurate as soon as possible? The trouble is that its learning target has the same weakness. If (13.8) is built with the same $`\lambda`$, the target is the sum of the first two parts of (13.21), and at early positions that is almost entirely the model's own old predictions. Write the old model's error as $`e(s)=V_{\mathrm{old}}(s)-V^{\pi_{\mathrm{old}}}(s)`$. To see how much of the target is error, first put the exact values $`V^{\pi_{\mathrm{old}}}`$ into this weighted average and find its conditional expectation.
+
+All intermediate rewards are zero. As the response continues, the exact value goes up or down, but its average under the old policy does not change. To state this precisely, let $`U_l=V^{\pi_{\mathrm{old}}}(s_{t+l})`$ if the response has not ended when it reaches $`s_{t+l}`$. If it has ended, let $`U_l=R`$, which stays fixed from then on. With zero intermediate rewards and $`\gamma=1`$, the Bellman equation is simply $`V^{\pi_{\mathrm{old}}}(s_t)=\mathbb E[U_1\mid s_t]`$. Applying the same equation at each later state gives
+
+```math
+V^{\pi_{\mathrm{old}}}(s_t)
+=\mathbb E[U_1\mid s_t]
+=\mathbb E\big[\mathbb E[U_2\mid s_{t+1}]\,\big|\,s_t\big]
+=\mathbb E[U_2\mid s_t]
+=\cdots
+=\mathbb E[U_l\mid s_t].
+```
+
+Check this at the root of the grid, whose exact value is $`1.25`$. After the first step the average value is $`0.75\times\tfrac43+0.25\times1=1.25`$. After the second step, `R D` has value 2, `R STOP` has ended with reward 0, and `D R` has value 1, so the average is $`0.5\times2+0.25\times0+0.25\times1=1.25`$. Neither step changes it.
+
+Now return to the weighted average. For $`\lambda\lt1`$, the coefficient of $`R`$ can be written as $`\lambda^{T-t}=(1-\lambda)\sum_{l>T-t}\lambda^{l-1}`$, which supplies exactly the weights of the terms $`U_l=R`$ after the response has ended. Hence
+
+```math
+\begin{aligned}
+&\mathbb E\left[\lambda^{T-t}R
++(1-\lambda)\sum_{l=1}^{T-t}\lambda^{l-1}V^{\pi_{\mathrm{old}}}(s_{t+l})
+\,\middle|\,s_t\right]\\
+&\quad=(1-\lambda)\sum_{l=1}^{\infty}\lambda^{l-1}\,
+\mathbb E[U_l\mid s_t]
+=V^{\pi_{\mathrm{old}}}(s_t).
+\end{aligned}
+```
+
+For $`\lambda=1`$ the weighted average is $`R`$ itself, and its conditional expectation is again $`V^{\pi_{\mathrm{old}}}(s_t)`$. Subtract this from the weighted average formed with the old values. The reward cancels, and only the errors remain:
 
 ```math
 \mathbb E[\widehat V_t\mid s_t]-V^{\pi_{\mathrm{old}}}(s_t)
@@ -648,7 +827,7 @@ The second term does not depend on $`\phi`$, so the minimizer is the true value.
 \qquad\text{(13.24)}
 ```
 
-In Algorithm 13.1 this changes only step 5, which now makes two backward passes, one for the value targets and one for the policy advantages. With only a final reward, the value target at $`\lambda_V=1`$ is simply $`R`$. VC-PPO uses $`\lambda_\pi=0.95`$.
+In Algorithm 13.1 this changes only step 5, which now makes two backward passes, one for the value targets and one for the policy advantages. With only a final reward, the value target at $`\lambda_V=1`$ is simply $`R`$.
 
 **Length-adaptive $`\lambda`$.** What remains is the problem of Section 13.9.1: one $`\lambda_\pi`$ does not suit both short and long responses. The coefficients of the TD residuals in (13.7) sum to about $`1/(1-\lambda)`$, which can be read roughly as how many tokens ahead the advantage looks. At $`\lambda=0.95`$ that is 20. VAPO makes this range proportional to the length $`T`$ of the whole response, so all positions in one response share the same $`\lambda_\pi`$:
 
@@ -659,11 +838,9 @@ In Algorithm 13.1 this changes only step 5, which now makes two backward passes,
 \qquad\text{(13.25)}
 ```
 
-The hyperparameter $`\alpha_{\mathrm{len}}`$ is $`0.05`$ in the paper, so the advantage always looks ahead over 5% of the response. At $`T=400`$, $`\lambda_\pi`$ is exactly $`0.95`$; at $`T=2000`$ it is $`0.99`$; at $`T=8000`$ it is $`0.9975`$. For responses shorter than 20 tokens the formula turns negative, and an implementation must clip it at 0.
+Here $`\alpha_{\mathrm{len}}`$ is a hyperparameter. With $`\alpha_{\mathrm{len}}=0.05`$, the advantage always looks ahead over 5% of the response. At $`T=400`$, $`\lambda_\pi`$ is exactly $`0.95`$; at $`T=2000`$ it is $`0.99`$; at $`T=8000`$ it is $`0.9975`$. For responses shorter than 20 tokens the formula turns negative, and an implementation must clip it at 0.
 
 Does the reward now reach the beginning directly? Still no. Its share $`\lambda_\pi^{T-t}`$ is now approximately $`\exp[-(T-t)/(\alpha_{\mathrm{len}}T)]`$. At a distance of 5% of the length from the end, about $`0.37`$ remains; at the beginning, only $`e^{-20}\approx2\times10^{-9}`$. After this change to $`\lambda_\pi`$, every response has a final stretch, proportional to its length, that receives the reward directly; earlier tokens still depend on the value model. The first two measures therefore cannot be skipped: tuning $`\lambda_\pi`$ makes sense only once the value model is accurate.
-
-VAPO's ablations agree with this analysis. The authors train from the Qwen2.5-32B base model and evaluate on AIME 2024, reporting the pass rate averaged over 32 samples. The full method scores 60. Without value pretraining the score is 11, without decoupling 33, and without length adaptation 45; plain PPO reaches 5 [8]. VAPO also includes asymmetric clipping, token-level averaging, and other changes, which belong to Chapter 16.
 
 ### 13.9.4 Keep the value model or replace it?
 
@@ -676,26 +853,37 @@ Another idea is to train no value model and estimate values directly by sampling
 \qquad\text{(13.26)}
 ```
 
-This estimate has no fitting error. At the grid prefix `R`, a continuation earns 2 with probability $`2/3`$ and 0 with probability $`1/3`$, which averages to $`4/3`$, so the expected gradient at the root is $`0.0625`$ even with $`K=1`$. The price is $`K`$ extra continuations at every position to be valued. The paper therefore values reasoning steps rather than individual tokens, with $`K=9`$ by default. Section 17.4 will use the same continuation success rates to label reasoning steps.
+This estimate has no fitting error. At the grid prefix `R`, a continuation earns 2 with probability $`2/3`$ and 0 with probability $`1/3`$, which averages to $`4/3`$, so the expected gradient at the root is $`0.0625`$ even with $`K=1`$. The price is $`K`$ extra continuations at every position to be valued. VinePPO therefore values reasoning steps rather than individual tokens. Section 17.4 will use the same continuation success rates to label reasoning steps.
 
-The VinePPO authors also used sampling to examine PPO's value model. With DeepSeekMath 7B on MATH, they took 256 continuations from each reasoning step as ground truth. The value model's errors grew toward the later part of the reasoning, and when asked to pick the best of five candidate next steps, it did about as well as random choice for most of training. A common metric tells a different story. Explained variance is 1 minus the ratio of the squared prediction errors to the squared deviations of the true values from their mean, so a perfect model scores 1. Across tasks the value model reached $`0.7`$–$`0.9`$, which looks well trained [9]. How can both be true? One possible reason is that problems differ greatly in difficulty. Telling hard ones from easy ones is then enough for a high explained variance, whereas an advantage needs the small differences between adjacent prefixes of one response. When checking a value model, then, look beyond the value loss: sample several continuations from a few prefixes and compare the results with its predictions.
+Repeated continuations have another use: they tell us how accurate a value model is. A common metric is the explained variance, which is 1 minus the ratio of the squared prediction errors to the squared deviations of the true values from their mean. A perfect model scores 1. Yet a high explained variance does not make the advantages reliable. Here is a small example. Take two adjacent prefixes from each of two problems, with true values $`(0.1,0.2)`$ and $`(0.8,0.9)`$, and suppose the value model outputs $`(0.15,0.15)`$ and $`(0.85,0.85)`$. The squared errors sum to $`4\times0.05^2=0.01`$ and the squared deviations to $`2\times(0.4^2+0.3^2)=0.5`$, so the explained variance is $`0.98`$. Within each problem, however, the model gives both prefixes the same number, and the gain of $`0.1`$ from the step between them is invisible. Problems differ greatly in difficulty, and telling hard ones from easy ones is enough for a high explained variance, whereas an advantage needs the small differences between adjacent prefixes of one response. When checking a value model, then, look beyond the value loss: sample several continuations from a few prefixes and compare the results with its predictions.
 
 The methods of Chapter 15 go further and do not estimate values at intermediate prefixes at all. Set $`\lambda=1`$ in (13.21) and replace $`V_{\mathrm{old}}(s_t)`$ by the mean reward $`b`$ of several responses to the same prompt; every token then receives $`R-b`$. For `R D STOP` with $`b=1.25`$, the three advantages are $`(0.75,0.75,0.75)`$. An exact value model with $`\lambda=1`$ gives $`(0.75,0.667,0)`$: once `R D` has been written, a reward of 2 is certain, and the last step has no credit to earn.
 
-The choice between the two routes turns on whether such distinctions between positions can be trusted. A group mean saves a model and has no bootstrap bias, but it needs several responses per prompt and cannot tell which step mattered. A value model can tell positions apart, provided it is accurate; otherwise the distinctions are just another source of error. ByteDance's Seed1.5-Thinking report pursues both routes, VAPO with a value model and DAPO without. In its AIME comparison, the two score 60% and 50% on Qwen-32B, and 79% and 73% on a 150B MoE model trained for a limited number of steps [10]. The routes can also be combined: VAPO trains a value model and still samples 16 responses per prompt [8].
+The choice between the two routes turns on whether such distinctions between positions can be trusted. A group mean saves a model and has no bootstrap bias, but it needs several responses per prompt and cannot tell which step mattered. A value model can tell positions apart, provided it is accurate; otherwise the distinctions are just another source of error. The two routes can also be combined: VAPO trains a value model and still samples several responses per prompt [8].
+
+A group mean also takes one thing for granted: the samples being compared start from the same state. This holds when each response answers the same problem from the beginning, but long-horizon agent tasks break it. An agent interacts with its environment for many turns. When the context is nearly full, the earlier history is compressed into a summary, and work continues from there. Trajectories for the same task are thus cut at different places. One may finish in a single segment and another in several, and the summary that opens each segment is different.
+
+What happens if we still subtract the group mean? Suppose a group has mean reward $`0.5`$, and one trajectory had finished most of the work when it was compressed, so that continuing from its summary succeeds with probability $`0.9`$. If the later segment succeeds, the group mean gives it an advantage of $`0.5`$, although it is only $`0.1`$ better than average. If it fails, the group mean gives $`-0.5`$, whereas the correct value is $`-0.9`$. An accurate value model can evaluate the prefix containing the summary directly, with no other trajectory for comparison. CompactionRL does exactly this. Instead of comparing within a group, it goes back to PPO with a trained value model and samples a single trajectory per prompt. The authors give two reasons. Normalization within a group does not account for the different intermediate states of the segments. Compression also makes the running times of trajectories more uneven, so a group must wait for its slowest member and the data become more outdated [11]. Section 19.8.5 explains how advantages are joined across segments and how the summaries themselves are trained.
+
+**Experimental results.** We end by collecting the experiments for the methods in Sections 13.9.3 and 13.9.4.
+
+- VC-PPO uses $`\lambda_\pi=0.95`$ for the policy advantage [7], and VAPO uses $`\alpha_{\mathrm{len}}=0.05`$. VAPO trains from the Qwen2.5-32B base model and is evaluated on AIME 2024 by the pass rate averaged over 32 samples. The full method scores 60. Without value pretraining the score is 11, without decoupling 33, and without length adaptation 45; plain PPO reaches 5 [8]. This agrees with the analysis above: until the value model is accurate, the later adjustments cannot help. VAPO also includes asymmetric clipping, token-level averaging, and other changes, which belong to Chapter 16.
+- VinePPO uses $`K=9`$ by default. The authors examined PPO's value model with DeepSeekMath 7B on MATH, taking 256 continuations from each reasoning step as ground truth. Its errors grew toward the later part of the reasoning, and when asked to pick the best of five candidate next steps, it did about as well as random choice for most of training. Its explained variance nevertheless reached $`0.7`$–$`0.9`$ across tasks, which looks well trained [9].
+- Seed1.5-Thinking pursues both routes, VAPO with a value model and DAPO without. In its AIME comparison, the two score 60% and 50% on Qwen-32B, and 79% and 73% on a 150B MoE model trained for a limited number of steps [10].
+- CompactionRL is compared, on a GLM-4.5-Air model after SFT, with a GRPO method that uses group comparison; both train task execution and summaries together. On 200 tasks drawn at random from SWE-bench Verified, the pass rates for a single attempt are 66.4% and 61.8%, and on Terminal-Bench 2.0 they are 26.2% and 21.3%. Without token-level averaging of the loss, the first figure falls to 60.0%, so a value model alone is not enough. The authors report that the method is used in the RL training of GLM-5.2 [11].
 
 ## 13.10 Summary
 
 This chapter introduced PPO and used it to complete the training procedure of RLHF. The contents are summarized as follows.
 
 - Section 13.2 started from the policy gradient and replaced the return by an advantage. Subtracting a baseline that does not depend on the action leaves the expected gradient unchanged, and an advantage tells us how much better an action is than the average at its state.
-- Section 13.3 introduced GAE, which mixes multistep estimators with one parameter $`\lambda`$ and computes all advantages in one backward pass. A smaller $`\lambda`$ relies more on the value model, whose errors may then enter the expected gradient. A larger $`\lambda`$ relies more on actual rewards and is exposed to more randomness.
-- Section 13.4 explained how responses from an old policy can support several updates. The surrogate weights each token by its own probability ratio. Its gradient is correct at the old policy, but it ignores the change in state visitation, so it is reliable only nearby. Lemma 13.1 shows exactly what is ignored.
-- Section 13.5 introduced TRPO, which limits the average KL between the old and new policies and obtains the step from the Fisher information matrix. It explains why an update should be measured by how much the policy distribution changes.
+- Section 13.3 introduced GAE, which mixes multistep estimators with one parameter $`\lambda`$. By Lemma 13.1, the mixture is a weighted sum of TD residuals, so one backward pass computes all advantages. A smaller $`\lambda`$ relies more on the value model, whose errors may then enter the expected gradient. A larger $`\lambda`$ relies more on actual rewards and is exposed to more randomness.
+- Section 13.4 explained how responses from an old policy can support several updates. The surrogate weights each token by its own probability ratio. Its gradient is correct at the old policy, but it ignores the change in state visitation, so it is reliable only nearby. Lemma 13.2 shows exactly what is ignored.
+- Section 13.5 introduced TRPO, which limits the average KL between the old and new policies and obtains the step from the Fisher information matrix, which is the second derivative of the KL at the old policy. It explains why an update should be measured by how much the policy distribution changes.
 - Sections 13.6 and 13.7 introduced the clipped objective of PPO and computed it on the grid. Clipping removes the extra benefit of moving further in the favorable direction, so an ordinary first-order optimizer can be used. It does not bound every probability ratio, and an increase in the surrogate does not guarantee an increase in the true objective.
 - Section 13.8 assembled the components into Algorithm 13.1. The most important point in an implementation is to keep the roles of the models apart. In particular, the old policy supplies the ratio denominators, whereas the reference policy defines the regularization cost.
 - Sections 13.9.1 and 13.9.2 examined long responses. The share of the final reward in GAE decays with distance from the end, so the advantages at most positions depend on the value model, and more samples do not remove the bias caused by its errors.
-- Sections 13.9.3 and 13.9.4 introduced the remedies. We can pretrain the value model, use separate $`\lambda`$ values for the value target and the policy advantage, and adjust $`\lambda`$ with length. We can also estimate values by sampling, or use no intermediate values at all.
+- Sections 13.9.3 and 13.9.4 introduced the remedies. We can pretrain the value model, use separate $`\lambda`$ values for the value target and the policy advantage, and adjust $`\lambda`$ with length. We can also estimate values by sampling, or use no intermediate values at all. When context compression cuts trajectories into different numbers of segments, group comparison loses its common starting point, and a value model becomes useful again.
 
 This chapter combined the actor–critic method of the original book with the regularized reward of Chapter 12. The resulting procedure needs a reward model, a value model, and repeated sampling. The next two chapters simplify it in two directions: Chapter 14 updates the policy directly with preference data, and Chapter 15 removes the value model.
 
@@ -724,6 +912,10 @@ Yes; that is only an initialization choice. Their subsequent objectives and role
 **Q: With $`\lambda=1`$ there is no bootstrap bias. Why not use it for the policy too?**
 
 Because of variance. At $`\lambda=1`$, the advantage at every position carries the randomness of everything written afterward. In the table of Section 13.9.2 it has the largest variance and, with few samples, the largest total error. Which side matters more depends on the task and the batch. Yuan et al. fix $`\lambda_V=1`$ and compare $`\lambda_\pi=0.9`$, $`0.95`$, $`0.99`$, and $`1`$ on Qwen2.5-32B; on AIME, $`1`$ is worst and $`0.99`$ is best [7]. The VinePPO authors, tuning PPO with a 1.1B model on MATH and GSM8K, searched from $`0.95`$ to $`1`$ and selected $`1`$ instead [9].
+
+**Q: For training agents, should we compare within groups or train a value model?**
+
+First ask whether the trajectories in a group start from the same state. If they do, and each runs without interruption, the group mean is a suitable baseline and saves a model. If trajectories are compressed and segmented along the way, or their running times differ widely, the group mean no longer matches the starting point of each segment, and waiting for the slowest trajectory slows training down. A value model is then the better choice, provided it is first made accurate by the methods of Section 13.9.3.
 
 **Q: Once $`\lambda`$ depends on response length, is the expected advantage still correct when the values are exact?**
 
@@ -787,6 +979,7 @@ Let $`\alpha_{\mathrm{len}}=0.05`$. For responses of length 400, 2000, and 8000,
 8. Yue et al. *VAPO: Efficient and Reliable Reinforcement Learning for Advanced Reasoning Tasks*. arXiv:2504.05118v3, 11 April 2025. Sections 3–5, equations (4)–(5), and Table 1: length-adaptive GAE, hyperparameters, and ablations. [Paper](https://arxiv.org/html/2504.05118v3).
 9. Kazemnejad et al. *VinePPO: Refining Credit Assignment in RL Training of LLMs*. ICML 2025; checked version: arXiv:2410.01679v2, 3 June 2025. Sections 4–5, 6.1, and 7 and Appendices A and C.6: Monte Carlo value estimation and an examination of PPO's value model. [Paper](https://arxiv.org/html/2410.01679v2).
 10. ByteDance Seed. *Seed1.5-Thinking: Advancing Superb Reasoning Models with Reinforcement Learning*. arXiv:2504.13914v3, 29 April 2025. Sections 1, 4.2, and 6.3 and Table 4: the roles of VAPO and DAPO and their comparison. [Report](https://arxiv.org/html/2504.13914v3).
+11. Li et al. *CompactionRL: Reinforcement Learning with Context Compaction for Long-Horizon Agents*. arXiv:2607.05378v2, 1 October 2026. Sections 1, 3.2, and 4.1–4.3 and Table 3: the reasons for returning to a value model, the experimental setting, and the comparison with a group-based method. [Paper](https://arxiv.org/html/2607.05378v2).
 
 The numerical values in this chapter's examples are teaching constructions.
 

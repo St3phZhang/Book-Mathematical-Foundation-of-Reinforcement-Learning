@@ -1,6 +1,10 @@
 # Chapter 14: Direct Preference Optimization in Training Pipelines
 
-> This chapter builds on preference rewards and KL regularization in Chapter 12 and the RLHF procedure in Chapter 13. We first derive DPO from a specified optimization problem, then examine what its gradient changes and what an implementation must get right. Next we see how an actual training recipe adds a supervised anchor and refreshes its data. The chapter ends with online and iterative variants and the choice of an objective.
+![Figure 14.1: Where we are in this book](../../examples/figures/map-14-en.svg)
+
+**Figure 14.1** Where we are in this book.
+
+This chapter builds on preference rewards and KL regularization in Chapter 12 and the RLHF procedure in Chapter 13. We first derive DPO from a specified optimization problem, then examine what its gradient changes and what an implementation must get right. Next we see how an actual training recipe adds a supervised anchor and refreshes its data. The chapter ends with online and iterative variants and the choice of an objective.
 
 ## 14.1 Can comparisons update a policy directly?
 
@@ -82,11 +86,9 @@ The current model is certainly not the optimum yet, so what justifies this repla
 Using this policy parameterization for the reward difference makes the Bradley–Terry comparison probability $`\sigma(\beta h_\theta)`$. Negative log-likelihood therefore gives
 
 ```math
-\boxed{
 L_{\mathrm{DPO}}(\theta)
 =-\mathbb E_{(x,y_w,y_l)\sim\mathcal D_{\mathrm{pref}}}
 \left[\log\sigma\big(\beta h_\theta(x,y_w,y_l)\big)\right].
-}
 \qquad\text{(14.5)}
 ```
 
@@ -104,15 +106,9 @@ Its associated regularized optimum is therefore exactly $`\pi_\theta`$. This hol
 
 ### 14.2.3 What does equivalence require?
 
-DPO is often called equivalent to fitting a reward model and then running RL. More precisely, two idealized optimization problems are equivalent. Recovering the ideal regularized policy from population preferences requires the following conditions:
+DPO is often called equivalent to fitting a reward model and then running RL. More precisely, two idealized optimization problems are equivalent: minimizing the DPO loss over the population of preferences, and solving (14.1). Under what conditions do they have the same solution?
 
-- The preference distribution is representable by scalar reward differences under the assumed Bradley–Terry model.
-- The reference policy covers the relevant response space, so the required probability ratios exist.
-- Comparisons identify the relevant score differences; in a finite response set, adequate connectivity of the comparison graph is needed.
-- The policy family can represent the target distribution, and optimization reaches an appropriate solution.
-- The discussion concerns the population distribution, or finite-sample error has been brought under control.
-
-How are these conditions used? Fix a pair $`y_1,y_2`$ whose true preference probability is $`q\in(0,1)`$, and write $`h=u_\theta(x,y_1)-u_\theta(x,y_2)`$. Averaging over both possible labels gives
+First ask what a single pair determines. Fix $`y_1,y_2`$, let $`q\in(0,1)`$ be the true probability that $`y_1`$ is preferred to $`y_2`$, and write $`h=u_\theta(x,y_1)-u_\theta(x,y_2)`$. Averaging over both possible labels gives
 
 ```math
 C(h)=-q\log\sigma(\beta h)
@@ -120,9 +116,47 @@ C(h)=-q\log\sigma(\beta h)
 C'(h)=\beta[\sigma(\beta h)-q].
 ```
 
-Its minimum satisfies $`\beta h=\log(q/(1-q))`$. Under Bradley–Terry this equals $`R(x,y_1)-R(x,y_2)`$. A connected comparison graph propagates these differences to all responses, giving $`\beta u_\theta(x,y)=R(x,y)+c(x)`$. Normalizing the resulting policy recovers (12.7). A disconnected graph leaves a separate undetermined offset for each component. Coverage therefore means that the pairs connect the responses; not every possible pair must be observed.
+Differentiating once more,
 
-In actual training these conditions hold only approximately. DPO and a procedure that first fits a neural reward model and then runs finitely many PPO updates have different parameterizations, data distributions, approximation errors, and optimization paths. The resulting policies generally differ as well. The Bradley–Terry assumption, paired data, and the fixed reference policy can also be replaced; Appendix F offers optional reading on several such objectives.
+```math
+C''(h)=\beta^2\sigma(\beta h)\left[1-\sigma(\beta h)\right]>0.
+```
+
+Hence $`C`$ is strictly convex, and its unique minimum satisfies $`\beta h=\log(q/(1-q))`$. If preferences follow the Bradley–Terry model, that is, $`q=\sigma(R(x,y_1)-R(x,y_2))`$, the right-hand side is the reward difference $`R(x,y_1)-R(x,y_2)`$. One pair thus determines one reward difference.
+
+To determine the whole distribution, these differences must be linked. Draw each candidate response as a node, and join two responses by an edge if the data compare them with positive probability. This is the comparison graph. When it is connected, the reward difference between any two responses can be obtained by adding along a path, even if the two were never compared directly. Return to the grid with rewards $`(2,1,0)`$ and $`\beta=1`$, and compare only $`y_A`$ with $`y_B`$ and $`y_B`$ with $`y_C`$. After fitting, both margins are 1, and adding them shows that the margin between $`y_A`$ and $`y_C`$ is 2. Reweighting the reference probabilities $`(0.5,0.25,0.25)`$ by these margins and normalizing gives $`(0.799,0.147,0.054)`$, the policy computed in Section 12.4.2. If only $`y_A`$ and $`y_C`$ are compared, the probability of $`y_B`$ cannot be determined.
+
+Collecting the conditions we have used gives the following theorem.
+
+**Theorem 14.1 (Conditions for the equivalence of DPO and the KL-regularized objective).** Let $`\beta>0`$. Suppose that every input has a finite set of candidate responses, strictly positive reference probabilities, and finite rewards. Suppose further that
+
+- preferences follow the Bradley–Terry model: $`y_1`$ is preferred to $`y_2`$ with probability $`\sigma(R(x,y_1)-R(x,y_2))`$;
+- the comparison graph of every input is connected;
+- the policy model assigns strictly positive probabilities and can represent the optimal policy $`\pi^*`$ of (14.1).
+
+Then, over the population of preferences, $`\pi_\theta`$ minimizes the DPO loss (14.5) if and only if $`\pi_\theta(\cdot\mid x)=\pi^*(\cdot\mid x)`$ for every input $`x`$ that appears in the data.
+
+The proof is as follows. The population loss is an average of the terms $`C(h)`$ over pairs, weighted by how often each pair occurs. By the calculation above and the Bradley–Terry assumption, each term is minimized only when
+
+```math
+\beta\left[u_\theta(x,y_1)-u_\theta(x,y_2)\right]
+=R(x,y_1)-R(x,y_2).
+```
+
+By (14.3), $`\pi^*`$ satisfies this equality for every pair and therefore minimizes all terms at once. Since the policy model can represent $`\pi^*`$, the minimum of the population loss is the weighted average of the individual minima, and $`\pi^*`$ attains it.
+
+Conversely, suppose that $`\pi_\theta`$ attains the minimum. Then every term must attain its own minimum, so the equality holds on every edge of the comparison graph. The graph is connected, and adding along paths shows that there is a $`c(x)`$ depending only on the input such that $`\beta u_\theta(x,y)=R(x,y)+c(x)`$ for all responses. Substituting the definition of $`u_\theta`$ gives
+
+```math
+\pi_\theta(y\mid x)
+=\pi_{\mathrm{ref}}(y\mid x)e^{R(x,y)/\beta}\,e^{c(x)/\beta}.
+```
+
+Sum both sides over $`y`$. The left-hand side is 1, so $`e^{c(x)/\beta}=1/Z(x)`$, and $`\pi_\theta`$ is the $`\pi^*`$ of (12.7). This completes the proof.
+
+If the graph is not connected, the last step fails. Each connected component has its own $`c(x)`$, normalization fixes only one combination of them, and the relative probabilities of the components remain free.
+
+The theorem compares minimizers of the population loss. In actual training the comparisons are finite in number, optimization may not reach the minimizer, and human preferences may not follow the Bradley–Terry model. DPO and a procedure that first fits a neural reward model and then runs finitely many PPO updates therefore differ in parameterization, data distribution, approximation error, and optimization path, and the resulting policies generally differ as well. The Bradley–Terry assumption, paired data, and the fixed reference policy can also be replaced; Appendix F offers optional reading on several such objectives.
 
 ## 14.3 What does the DPO gradient change?
 
@@ -349,7 +383,7 @@ A useful comparison holds initialization, prompts, feedback, token budget and ev
 This chapter introduced direct preference optimization (DPO), which updates a policy from comparison data without fitting a separate reward model. The contents are summarized as follows.
 
 - Section 14.1 raised the question. When comparison data are already available, can we skip the stages of fitting a reward and generating new responses? The idea is to relate a reward to its optimal policy and then use the policy to represent the reward.
-- Section 14.2 derived the DPO loss. Subtracting the rewards of two responses to the same input cancels the partition function, which cannot be computed, so the preference likelihood can be written directly in terms of the policy. The section also listed the conditions under which DPO is equivalent to fitting a reward and then running regularized RL. Actual training satisfies them only approximately.
+- Section 14.2 derived the DPO loss. Subtracting the rewards of two responses to the same input cancels the partition function, which cannot be computed, so the preference likelihood can be written directly in terms of the policy. Theorem 14.1 gave the conditions under which DPO is equivalent to the KL-regularized objective: preferences follow the Bradley–Terry model, the comparison graph is connected, and the policy model can represent the optimal policy. Actual training satisfies them only approximately.
 - Section 14.3 analyzed the gradient. An update raises the log ratio of the preferred response relative to the dispreferred one, and pairs not yet ordered correctly receive a larger coefficient. The most important point is that a relative margin does not determine absolute probabilities, which is why a supervised anchor was added later. We also saw that a larger $`\beta`$ gives a larger initial gradient but an optimum closer to the reference policy.
 - Section 14.4 gave the algorithm for a fixed dataset. In code it resembles ordinary supervised training, but the conventions for templates, truncation, and EOS must be consistent, and newly generated responses must be evaluated independently.
 - Section 14.5 used Llama 3 to show how an actual recipe fills the two gaps left by the analysis. The supervised term encourages a higher absolute probability of the preferred response, and data refreshed in every round keep up with the changing policy.

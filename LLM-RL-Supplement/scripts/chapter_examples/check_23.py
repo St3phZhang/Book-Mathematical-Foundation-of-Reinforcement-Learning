@@ -1,4 +1,5 @@
-"""Checks for Section 23.6 (training-compute curves). Standard library only."""
+"""Checks for Section 23.6 (training-compute curves) and Exercise 23.8. Standard library only."""
+import itertools
 import json
 import math
 
@@ -203,6 +204,27 @@ def main() -> dict:
     assert close(p(100), 0.40, 1e-12) and close(q(100), 0.50, 1e-12), "same steps: Q ahead"
     assert close(q(100 / 2), 0.364, 5e-4), "same tokens: P ahead"
     out["exercise_22_7"] = [p(100), q(100), q(50)]
+    # Exercise 23.8: correct label, random reward, label changed to 7
+    pi = (0.6, 0.1, 0.3)
+    score = [[(1.0 if y == i else 0.0) - pi[i] for i in range(3)] for y in range(3)]
+    for mean_reward, want in (((1, 0, 0), (0.24, -0.06, -0.18)), ((0.5, 0.5, 0.5), (0, 0, 0)),
+                              ((0, 1, 0), (-0.06, 0.09, -0.03))):
+        g = [sum(pi[y] * mean_reward[y] * score[y][i] for y in range(3)) for i in range(3)]
+        assert all(close(a, b, 1e-12) for a, b in zip(g, want)), "gradients in Exercise 23.8"
+        change = pi[0] * sum(score[0][i] * g[i] for i in range(3))
+        assert close(change, 0, 1e-12) if want[0] == 0 else change * want[0] > 0, "direction of the success rate"
+        out[f"exercise_23_8_{mean_reward}"] = g
+    # Section 23.2.4: coin rewards with standardized group advantages also average to zero
+    total = [0.0] * 3
+    for ys in itertools.product(range(3), repeat=3):
+        for coins in itertools.product((0, 1), repeat=3):
+            m = sum(coins) / 3
+            sd = math.sqrt(sum((c - m) ** 2 for c in coins) / 3)
+            weight = math.prod(pi[y] for y in ys) / 8
+            for y, c in zip(ys, coins):
+                for i in range(3):
+                    total[i] += weight * (((c - m) / sd) if sd else 0.0) * score[y][i] / 3
+    assert all(close(x, 0, 1e-12) for x in total), "random rewards: zero expected update at the sampling policy"
     return out
 
 

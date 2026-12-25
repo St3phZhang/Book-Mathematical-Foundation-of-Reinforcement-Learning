@@ -1,4 +1,4 @@
-"""Checks for Section 21.4.5, Example 21.3 and Exercise 21.6 (standard library only)."""
+"""Checks for Lemma 21.1, Examples 21.3-21.6, Section 21.8 and Exercises 21.3, 21.6-21.8 (standard library only)."""
 import json
 import math
 
@@ -36,8 +36,144 @@ def value(p, cost=0.1):
     return (p[0] + p[1]) * 0.5 + p[2] * (1 - cost)
 
 
+def kl0(p, q):
+    """KL divergence that allows zero probabilities in p."""
+    return sum(a * LOG(a / b) for a, b in zip(p, q) if a > 0)
+
+
+def softmax(z):
+    m = max(z)
+    e = [math.exp(x - m) for x in z]
+    return [x / sum(e) for x in e]
+
+
+def check_lemma(out):
+    """Lemma 21.1: the identity at arbitrary points, and the minimiser found by search."""
+    teachers, weights = [(0.9, 0.1), (0.5, 0.5)], (0.5, 0.5)
+    student, floor = minimise(lambda p: sum(w * kl(p, q) for w, q in zip(weights, teachers)), 2)
+    assert max(abs(a - b) for a, b in zip(student, (0.75, 0.25))) < 1e-4
+    out["lemma_student"], out["lemma_floor"] = student, floor
+    rows, lam = [(0.7, 0.2, 0.1), (0.1, 0.3, 0.6), (0.3, 0.3, 0.4)], (0.5, 0.3, 0.2)
+    raw = [math.prod(q[a] ** w for q, w in zip(rows, lam)) for a in range(3)]
+    z = sum(raw)
+    assert z < 1
+    for p in [(0.2, 0.5, 0.3), (0.6, 0.1, 0.3)]:
+        left = sum(w * kl(p, q) for w, q in zip(lam, rows))
+        assert abs(left - (kl(p, [r / z for r in raw]) - LOG(z))) < 1e-12
+    pair = [(0.8, 0.2), (0.2, 0.8)]
+    best, loss = minimise(lambda p: sum(kl(p, q) for q in pair) / 2, 2)
+    assert abs(best[0] - 0.5) < 1e-4 and abs(loss - 0.2231) < 5e-5
+    out["ex_opposed_floor"] = loss
+
+
+def check_order(out):
+    """Example 21.4: endpoints of three ways to train two conflicting domains."""
+    def train(alpha, wa, wb, steps=20000, rate=1.0):
+        for _ in range(steps):
+            p = 1 / (1 + math.exp(-alpha))
+            alpha += rate * (wa - 0.5 * wb) * p * (1 - p)
+        return alpha
+    # The later domain runs longer because it starts close to the opposite corner.
+    ab = train(train(0.0, 1, 0, 200), 0, 1)
+    ba = train(train(0.0, 0, 1, 200), 1, 0)
+    mix = train(0.0, 0.5, 0.5)
+    ends = [1 / (1 + math.exp(-a)) for a in (ab, ba, mix)]
+    assert ends[0] < 0.01 and ends[1] > 0.99 and ends[2] > 0.99
+    merged, _ = minimise(lambda p: (kl(p, (0.95, 0.05)) + kl(p, (0.05, 0.95))) / 2, 2)
+    assert abs(merged[0] - 0.5) < 1e-4
+    out["order_endpoints"] = ends + [merged[0]]
+    # (21.24) on the same objectives: finite difference against eta * g_A * g_B at p = 1/2.
+    eta, ga, gb = 1e-4, 0.25, -0.125
+    change = 1 / (1 + math.exp(-eta * gb)) - 0.5
+    assert abs(change - eta * ga * gb) < 1e-10
+
+
+def check_sharpening(out):
+    """Example 21.5, (21.27), (21.28) and Exercise 21.7."""
+    def passk(p, k):  # count attempts on each kind of map
+        hit = lambda s: 1 - (1 - s) ** k
+        return 0.75 * hit(p) + 0.25 * hit(1 - p)
+    table = [passk(p, k) for p in (0.6, 0.99) for k in (1, 8)]
+    assert all(abs(a - b) < 5e-4 for a, b in zip(table, (0.55, 0.995, 0.745, 0.769)))
+    out["pass_table"] = table
+    grid = [i / 100000 for i in range(1, 100000)]
+    best = {k: max(grid, key=lambda p: passk(p, k)) for k in (2, 8)}
+    assert abs(best[2] - 0.75) < 1e-4 and abs(best[8] - 0.539) < 5e-4
+    out["best_p"] = [best[2], best[8]]
+
+    def climb(p0, cells=200000):  # midpoint rule for the integral in (21.28)
+        a0 = LOG(p0 / (1 - p0)); h = -a0 / cells
+        total = 0.0
+        for i in range(cells):
+            p = 1 / (1 + math.exp(-(a0 + (i + 0.5) * h)))
+            total += h / (p * (1 - p))
+        return total
+    times = [climb(p) for p in (0.1, 0.01, 0.001)]
+    assert abs(times[0] - 13.3) < 0.05 and abs(times[1] - 108) < 0.5 and abs(times[2] - 1013) < 0.5
+    out["climb_times"] = times
+    seen = [1 - (1 - 1e-5) ** n for n in (16 * 200, 16 * 2000, 1024)]
+    assert abs(seen[0] - 0.031) < 6e-4 and abs(seen[1] - 0.274) < 5e-4 and abs(seen[2] - 0.0102) < 1e-4
+    out["seen_once"] = seen
+    hit8 = [1 - (1 - p) ** 8 for p in (0.5, 0.2, 0.9, 0.02)]
+    assert all(abs(a - b) < 5e-5 for a, b in zip(hit8, (0.9961, 0.8322, 1.0, 0.1492)))
+    out["ex_pass8"] = [(hit8[0] + hit8[1]) / 2, (hit8[2] + hit8[3]) / 2]
+    assert abs(out["ex_pass8"][0] - 0.9142) < 5e-5 and abs(out["ex_pass8"][1] - 0.5746) < 5e-5
+
+
+def check_change(out):
+    """Example 21.6: KL from the start at success 0.99, by three routes."""
+    start, reward = (0.5, 0.25, 0.25), (1, 1, 0)
+    z = [LOG(x) for x in start]
+    while True:
+        p = softmax(z)
+        success = p[0] + p[1]
+        if success >= 0.99:
+            break
+        z = [a + 0.02 * q * (r - success) for a, q, r in zip(z, p, reward)]
+    assert all(abs(a - b) < 6e-4 for a, b in zip(p, (0.849, 0.141, 0.010)))
+    # Continuous-time invariant: exp(-z1) - exp(-z2) stays constant along the flow.
+    assert abs((math.exp(-z[0]) - math.exp(-z[1])) - (2 - 4)) < 0.02
+    values = [kl0(q, start) for q in ((0.66, 0.33, 0.01), p, (0.005, 0.985, 0.01))]
+    assert all(abs(a - b) < 6e-4 for a, b in zip(values, (0.243, 0.337, 1.295)))
+    out["change"] = values
+    accepted = (2 / 3, 1 / 3)
+    for q in ((0.0, 1.0), (0.4, 0.6)):  # (21.29)
+        left = kl0(q + (0.0,), start)
+        assert abs(left - (kl0(q, accepted) - LOG(0.75))) < 1e-12
+    assert abs(0.25 * (1 - 0.75) - 0.0625) < 1e-15 and abs(0.75 / 0.0625 - 12) < 1e-12
+
+
+def check_random_reward(out):
+    """(21.30) by enumeration and (21.31) by differentiating the clipped loss."""
+    group = 4
+    for scale in (False, True):
+        mean = [0.0] * group
+        for bits in range(2 ** group):
+            r = [(bits >> i) & 1 for i in range(group)]
+            m = sum(r) / group
+            sd = math.sqrt(sum((x - m) ** 2 for x in r) / group)
+            for i in range(group):
+                mean[i] += (r[i] - m) / (sd if scale and sd else 1) / 2 ** group
+        assert max(map(abs, mean)) < 1e-12
+
+    def coefficient(rho, eps=0.2, h=1e-6):
+        def loss(x, adv):
+            return min(x * adv, min(max(x, 1 - eps), 1 + eps) * adv)
+        slope = sum((loss(rho + h, a) - loss(rho - h, a)) / (2 * h) for a in (1, -1)) / 2
+        return rho * slope  # d rho = rho * d log pi
+    values = [coefficient(p / 0.5) for p in (0.7, 0.55, 0.35)]
+    assert all(abs(a - b) < 1e-6 for a, b in zip(values, (-0.7, 0.0, 0.35)))
+    out["random_coefficients"] = values
+    assert 1 / 0.9 < 1.2 and abs(0.02 * 1.2 - 0.024) < 1e-15
+
+
 def main():
     out = {}
+    check_lemma(out)
+    check_order(out)
+    check_sharpening(out)
+    check_change(out)
+    check_random_reward(out)
     teachers = [(0.9, 0.05, 0.05), (0.05, 0.9, 0.05)]
     start = (0.2, 0.2, 0.6)
     forward, floor = minimise(lambda p: sum(kl(q, p) for q in teachers) / 2, 3)
