@@ -293,6 +293,7 @@ def check_layout(out):
         return tot / n
     for m, h, want in ((1, 10, 5), (4, 10, 6.5), (1, 2, 1), (3, 3.7, 1 + 1.85)):
         close(staleness(m, 2, h), want, 1e-3, "式 (20.33)")
+    assert sum(1 for k in range(1, 100) if k * 2 <= 1 + 10) == 5, "20.12.3 的数值例子：第 11 分钟已更新 5 次"
     close(70e9 * 2 / 10e9, 14, 1e-9, "同步 14 秒")
     close(355e9 * 2 / 48 / 1e9, 15, 0.3, "slime 折合带宽")
     close(14 / 134, 0.104, 5e-4, "每次同步的占比")

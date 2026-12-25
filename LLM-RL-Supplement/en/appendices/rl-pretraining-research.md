@@ -99,11 +99,11 @@ An ascent step increases the first thought's probability.
 
 ### E.2.2 Quiet-STaR and RLP
 
-Quiet-STaR generates internal thoughts at text positions and obtains REINFORCE feedback from prediction of subsequent observed tokens. Its implementation includes parallel thought generation and a prediction-mixing head [2]. Text therefore supplies feedback without requiring a human-written rationale at every training position.
+Quiet-STaR generates internal thoughts at text positions and obtains REINFORCE feedback from prediction of subsequent observed tokens. Its implementation generates thoughts in parallel and includes a mixing head, which decides how much weight the predictions with and without the thought receive [2]. Text therefore supplies feedback without requiring a human-written rationale at every training position.
 
 Quiet-STaR also includes a negative-log-likelihood loss for predicting observed text. That term trains the prediction/mixing components and supplies a next-token signal to the base model, alongside the REINFORCE update for rationale generation. Its v2 procedure suppresses negative rewards in the latter term as a stability heuristic; the paper explicitly notes possible bias [2, Section 4.4.3]. The method thus combines learning which thoughts to generate with learning to predict from them. The frozen-predictor derivation above isolates only the first mechanism.
 
-RLP, *Reinforcement as a Pretraining Objective*, v2 compares a thought-conditioned predictor with a no-thought EMA teacher using a reward of the form (E.3). It shares network parameters between thought generation and prediction, while stopping the reward-scoring gradient in the policy update [3, Section 2].
+RLP, *Reinforcement as a Pretraining Objective*, v2 compares a thought-conditioned predictor with a no-thought EMA teacher, whose parameters are an exponential moving average of the current network's, using a reward of the form (E.3). It shares network parameters between thought generation and prediction, while stopping the reward-scoring gradient in the policy update [3, Section 2].
 
 **Version-specific reading.** Section 2.4 and Algorithm 1 of v2 specify no additional standard next-token-prediction (NTP) loss; policy updates act on generated thought tokens. The introduction also mentions interleaving with likelihood training, which is inconsistent with that description. Here we follow the method section and the algorithm.
 

@@ -45,6 +45,12 @@ def check_regression():
     targets = 0.5 * exp(0.5), 0.5 * exp(-0.5)
     assert abs(targets[0] - 0.824) < 5e-4 and abs(targets[1] - 0.303) < 5e-4
     assert abs(sum(targets) - 1.128) < 5e-4
+    # Exact target of the two-response example, and the compromise reached with the group mean.
+    assert abs((exp(1) + 1) / 2 - 1.859) < 5e-4
+    assert abs(exp(1) / (exp(1) + 1) - 0.731) < 5e-4
+    mean_loss = lambda p: (log(2 * p) - 0.5) ** 2 + (log(2 * (1 - p)) + 0.5) ** 2
+    compromise = min((i / 10000 for i in range(1, 10000)), key=mean_loss)
+    assert abs(compromise - 0.714) < 5e-4
     rows = {(1.1, 1): (1.1, 1.0809), (1.3, 1): (0, -0.0525), (1.3, -1): (-1.3, -0.0525),
             (0.7, 1): (0.7, 0.0713), (0.7, -1): (0, 0.0713)}
     for (rho, a), (clipped, token) in rows.items():
@@ -56,11 +62,11 @@ def check_regression():
     assert abs(slope(k25(0.5), 1.1999) - 0.5635) < 2e-4
     assert abs(slope(k25(0.5), 1.2001) + 0.0365) < 2e-4
     assert abs(100 * log(1.2) - 18.23) < 5e-3
-    return {"normalizer": normalizer(1), "targets": targets}
+    return {"normalizer": normalizer(1), "targets": targets, "compromise": compromise}
 
 
 def check_turns():
-    """Section 16.8.2: (thinking tokens per turn, turns), with three tokens per call."""
+    """Section 16.8.4: (thinking tokens per turn, turns), with three tokens per call."""
     plans = (12, 1), (2, 4)
     total = [(think + 3) * turns for think, turns in plans]
     thinking = [0.01 * think * turns for think, turns in plans]
@@ -91,6 +97,10 @@ def main():
     standardized = [a / spread for a in failed]
     assert all(abs(a - b) < 5e-3 for a, b in zip(standardized, (1.34, 0.45, -0.45, -1.34)))
     out["failed_group"] = [failed, standardized]
+    # Relative length limit, three correct responses with lengths 8, 10, 12.
+    limit = lambda e: 2.5 * e * (8 + 10 + 12) / 3
+    assert [t for t in (8, 10, 12) if t < limit(0.4)] == [8]
+    assert [t for t in (8, 10, 12) if t < limit(1)] == [8, 10, 12]
     # Once a pass costs more than p, making no pass is optimal.
     assert best_passes(0.3, 0.08) == 0 and best_passes(0.9, 0.08) == 1
     assert best_passes(0.5, 0.02) == 3 and success(0.5, 3) == 0.875

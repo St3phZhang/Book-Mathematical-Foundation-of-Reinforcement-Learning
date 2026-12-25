@@ -300,7 +300,7 @@ With the advantages in hand, a corresponding value-learning target is
 
 where $`\mathrm{sg}`$ is the stop gradient from Chapter 11, which holds the regression target fixed when updating the critic. The resulting targets are $`(1.7,1.9,2.0)`$. If $`\lambda=1`$, the advantages are $`(0.8,0.5,0.2)`$, and all three value targets equal the observed return 2. If $`\lambda=0`$, the advantages are simply $`(0.3,0.3,0.2)`$.
 
-**How a value error changes the expected update.** We said that value errors can enter the expected gradient when $`\lambda\lt1`$. The entire grid tree lets us compute this. Take it with old response probabilities $`(0.5,0.25,0.25)`$ and rewards $`(2,1,0)`$; keep $`\gamma=1`$ and $`\pi_{\mathrm{old}}=\pi_{\mathrm{ref}}`$. At the root let $`p=\sigma(\alpha)=0.75`$ denote the probability of `R`. The `R` branch contains the responses with probabilities 0.5 and 0.25 and rewards 2 and 0, respectively; the `D` branch contains the response with probability 0.25 and reward 1. Thus the true continuation values are $`V^\pi(R)=(0.5\times2+0.25\times0)/0.75=4/3`$ and $`V^\pi(D)=1`$, so
+**How a value error changes the expected update.** We said that value errors can enter the expected gradient when $`\lambda\lt1`$. The entire grid tree lets us compute this. The three responses `R D STOP`, `D R STOP`, and `R STOP` ($`y_A`$, $`y_B`$, and $`y_C`$ of Chapter 11) have old probabilities $`(0.5,0.25,0.25)`$ and rewards $`(2,1,0)`$; keep $`\gamma=1`$ and $`\pi_{\mathrm{old}}=\pi_{\mathrm{ref}}`$. At the root let $`p=\sigma(\alpha)=0.75`$ denote the probability of `R`. The `R` branch contains the responses with probabilities 0.5 and 0.25 and rewards 2 and 0, respectively; the `D` branch contains the response with probability 0.25 and reward 1. Thus the true continuation values are $`V^\pi(R)=(0.5\times2+0.25\times0)/0.75=4/3`$ and $`V^\pi(D)=1`$, so
 
 ```math
 \frac{\partial J}{\partial\alpha}
@@ -384,7 +384,7 @@ To verify it, substitute the old-policy Bellman definition of the advantage and 
 \end{aligned}
 ```
 
-The verification uses the zero terminal value and the common initial-state distribution. Note that the expectation in the lemma is over trajectories of the **new policy**. Replacing the new policy's visitation distribution by the old one's gives a local surrogate of the form (13.10). What is ignored is therefore the change in state visitation. The lemma also requires a fixed reward; the old-policy KL rewards in (13.1) are frozen for the local update and are not the new policy's exact regularized objective.
+The verification uses the zero terminal value and the common initial-state distribution. Note that the expectation in the lemma is over trajectories of the **new policy**. Suppose instead that states are visited under the old policy while actions are still chosen by the new one. Importance sampling then lets us use old-policy actions as well, at the cost of a factor $`\rho_t`$ in each term, and the result is a surrogate of the form (13.10). The factor $`\rho_t`$ accounts for the change in actions; what is ignored is the change in state visitation. The lemma also requires a fixed reward; the old-policy KL rewards in (13.1) are frozen for the local update and are not the new policy's exact regularized objective.
 
 The further the new policy moves from the old one, the more the visitation distributions usually differ, and the less reliably (13.10) tells us whether true return has improved. This leads to the third question: how do we control the size of an update?
 
@@ -620,7 +620,7 @@ The surrogate has improved. What about the true objective? Every response in thi
 
 ## 13.8 Combining the components in RLHF
 
-With advantage estimation and the clipped objective, we can return to the framework of Chapter 12 and assemble a complete RLHF procedure. InstructGPT does this: it uses PPO after demonstration and reward-model training [4]. Llama 2-Chat combines PPO with rejection-sampling fine-tuning, first selecting high-reward responses for supervised updates and then improving the resulting policy with PPO [5]; Chapter 21 explains how selection changes the data distribution. OpenAI's o1 announcement also reports large-scale reinforcement learning for reasoning, without naming the policy optimizer [6].
+With advantage estimation and the clipped objective, we can return to the framework of Chapter 12 and assemble a complete RLHF procedure. InstructGPT does this: it uses PPO after demonstration and reward-model training [4]. The first several versions of Llama 2-Chat used only rejection-sampling fine-tuning, which samples several responses to a prompt and performs a supervised update on the one with the highest reward. PPO was added only at the end, starting from the model obtained in this way [5]. Chapter 21 explains how selection changes the data distribution. OpenAI's o1 announcement also reports large-scale reinforcement learning for reasoning, without naming the policy optimizer [6].
 
 In an implementation, the identities of the models are the easiest thing to confuse. The following five roles must be distinguished, although they need not be five large models resident in memory at the same time.
 
@@ -645,7 +645,7 @@ L_V(\phi)=\frac{1}{2B}\sum_{i,t}
 
 The policy loss for minimization is $`L_\pi=-L^{\mathrm{clip}}`$. Entropy bonuses, value clipping, reward normalization, and auxiliary supervised losses are not contained in (13.15) and must be reported separately when used. If policy and value models share parameters, the value loss also affects the policy through those shared parameters.
 
-InstructGPT also studied PPO-ptx, which mixes pretraining language-model gradients into post-training [4]. In our notation,
+Optimizing the reward alone has a side effect: the model gets worse on some public language tasks. InstructGPT's remedy is PPO-ptx, which mixes pretraining language-model gradients into the PPO updates. Unless stated otherwise, “InstructGPT” in that paper means this version [4]. In our notation,
 
 ```math
 J_{\mathrm{total}}(\theta)
@@ -700,6 +700,8 @@ Output: the trained policy πθ.
 A few details deserve attention. Step 2 must record the positions of EOS and of task termination, so that the recursion in step 5 knows where to start and where the value is set to zero. The advantages and value targets from step 5 are both detached. When step 6c sums over tokens, prompt tokens, padding, and tool observations are not actions chosen by the policy and must be masked out. A generated EOS is a stopping action chosen by the policy and should be handled consistently with the task definition.
 
 During training it is also common to record the clipping fraction, the share of tokens whose ratio is clipped, together with the KL relative to the old policy, to judge whether the updates are too large. Step 7 discards old data because the ratio denominators describe only the sampling policy of this round; reusing older data requires the methods of Chapter 20. Frameworks differ in their default aggregation, reward, and masking conventions, so check these first when reproducing a result.
+
+How large are these coefficients in practice? InstructGPT uses $`\epsilon=0.2`$ and $`\beta=0.02`$ and applies no discount when estimating advantages. Each round samples 512 responses, splits them at random into 8 minibatches, and passes over them only once before discarding them [4]. The number of repetitions in step 6 can thus be very small.
 
 ## 13.9 Value models for long responses
 
@@ -860,15 +862,15 @@ Repeated continuations have another use: they tell us how accurate a value model
 
 The methods of Chapter 15 go further and do not estimate values at intermediate prefixes at all. Set $`\lambda=1`$ in (13.21) and replace $`V_{\mathrm{old}}(s_t)`$ by the mean reward $`b`$ of several responses to the same prompt; every token then receives $`R-b`$. For `R D STOP` with $`b=1.25`$, the three advantages are $`(0.75,0.75,0.75)`$. An exact value model with $`\lambda=1`$ gives $`(0.75,0.667,0)`$: once `R D` has been written, a reward of 2 is certain, and the last step has no credit to earn.
 
-The choice between the two routes turns on whether such distinctions between positions can be trusted. A group mean saves a model and has no bootstrap bias, but it needs several responses per prompt and cannot tell which step mattered. A value model can tell positions apart, provided it is accurate; otherwise the distinctions are just another source of error. The two routes can also be combined: VAPO trains a value model and still samples several responses per prompt [8].
+The choice between a value model and a group mean turns on whether such distinctions between positions can be trusted. A group mean saves a model and has no bootstrap bias, but it needs several responses per prompt and cannot tell which step mattered. A value model can tell positions apart, provided it is accurate; otherwise the distinctions are just another source of error. The two can also be combined: VAPO trains a value model and still samples several responses per prompt [8].
 
 A group mean also takes one thing for granted: the samples being compared start from the same state. This holds when each response answers the same problem from the beginning, but long-horizon agent tasks break it. An agent interacts with its environment for many turns. When the context is nearly full, the earlier history is compressed into a summary, and work continues from there. Trajectories for the same task are thus cut at different places. One may finish in a single segment and another in several, and the summary that opens each segment is different.
 
 What happens if we still subtract the group mean? Suppose a group has mean reward $`0.5`$, and one trajectory had finished most of the work when it was compressed, so that continuing from its summary succeeds with probability $`0.9`$. If the later segment succeeds, the group mean gives it an advantage of $`0.5`$, although it is only $`0.1`$ better than average. If it fails, the group mean gives $`-0.5`$, whereas the correct value is $`-0.9`$. An accurate value model can evaluate the prefix containing the summary directly, with no other trajectory for comparison. CompactionRL does exactly this. Instead of comparing within a group, it goes back to PPO with a trained value model and samples a single trajectory per prompt. The authors give two reasons. Normalization within a group does not account for the different intermediate states of the segments. Compression also makes the running times of trajectories more uneven, so a group must wait for its slowest member and the data become more outdated [11]. Section 19.8.5 explains how advantages are joined across segments and how the summaries themselves are trained.
 
-**Experimental results.** Finally, we use experiments to answer three questions.
+**Experimental results.** Do experiments agree with this analysis? We consider three questions.
 
-First, how much does each of the three measures in Section 13.9.3 contribute? VAPO trains from the Qwen2.5-32B base model with $`\alpha_{\mathrm{len}}=0.05`$. Its authors remove one measure at a time and evaluate on AIME 2024; the score is the pass rate averaged over 32 samples [8].
+First, how much does each of the three measures in Section 13.9.3 contribute? VAPO trains from the Qwen2.5-32B base model with $`\alpha_{\mathrm{len}}=0.05`$. Its authors remove one measure at a time and evaluate on the competition problems of AIME 2024; the score is the pass rate averaged over 32 samples [8].
 
 | Method | Score on AIME 2024 |
 |---|---:|
@@ -880,9 +882,9 @@ First, how much does each of the three measures in Section 13.9.3 contribute? VA
 
 Without value pretraining, the score falls almost back to that of plain PPO. This agrees with the analysis above: until the value model is accurate, the later adjustments cannot help. VAPO also includes asymmetric clipping, token-level averaging, and other changes, which are discussed in Chapter 16.
 
-Second, how accurate is the value model of PPO in practice? The VinePPO authors examined it with DeepSeekMath 7B on MATH. They sampled 256 continuations from each reasoning step and took the mean reward as ground truth. The errors of the value model grew toward the later part of the reasoning. When asked to pick the best of five candidate next steps, it did about as well as random choice for most of training. Its explained variance nevertheless reached $`0.7`$–$`0.9`$ across tasks, which looks well trained [9]. This is consistent with the small example above.
+Second, how accurate is the value model of PPO in practice? The VinePPO authors examined it with DeepSeekMath 7B on MATH, a dataset of mathematics problems. They sampled 256 continuations from each reasoning step and took the mean reward as ground truth. The errors of the value model grew toward the later part of the reasoning. When asked to pick the best of five candidate next steps, it did about as well as random choice for most of training. Its explained variance nevertheless reached $`0.7`$–$`0.9`$ across tasks, which looks well trained [9]. This is consistent with the small example above.
 
-Third, which does better, a value model or group comparison? The first two rows below come from the Seed1.5-Thinking report, where the 150B MoE model was trained for a limited number of steps [10]. The last two rows come from the CompactionRL experiments on a GLM-4.5-Air model after SFT. The baseline there is a GRPO method that uses group comparison, and both methods train task execution and summaries together. SWE-bench Verified is represented by 200 randomly drawn tasks, and the scores are pass rates for a single attempt [11].
+Third, which does better, a value model or group comparison? The standard method of group comparison is GRPO in Chapter 15, and DAPO in Chapter 16 is an improved version of it. The first two rows below come from the Seed1.5-Thinking report. Their scores are pass rates averaged over 32 samples, and the 150B mixture-of-experts (MoE) model was trained for a limited number of steps [10]. The last two rows come from the CompactionRL experiments, where the tasks are modifying code repositories (SWE-bench Verified) and operating a command line (Terminal-Bench 2.0). The model is GLM-4.5-Air after SFT. The baseline there is a GRPO method that uses group comparison, and both methods train task execution and summaries together. SWE-bench Verified is represented by 200 randomly drawn tasks, and the scores are pass rates for a single attempt [11].
 
 | Model and benchmark | With a value model | Group comparison |
 |---|---:|---:|
@@ -928,11 +930,11 @@ That would change the ratio denominator so that it no longer describes the distr
 
 **Q: Can the reward model and critic start from the same weights?**
 
-Yes; that is only an initialization choice. Their subsequent objectives and roles remain different: one evaluates completed responses, while the other estimates remaining return under the evolving policy.
+Yes. The value model of InstructGPT is initialized from its reward model [4]. This is only an initialization choice, however, and their later objectives differ: the reward model evaluates completed responses, while the critic estimates the remaining return under the current policy, which keeps changing. For long responses this initialization is not enough, and the value model should first be pretrained as in Section 13.9.3.
 
 **Q: With $`\lambda=1`$ there is no bootstrap bias. Why not use it for the policy too?**
 
-Because of variance. At $`\lambda=1`$, the advantage at every position carries the randomness of everything written afterward. In the table of Section 13.9.2 it has the largest variance and, with few samples, the largest total error. Which side matters more depends on the task and the batch. Yuan et al. fix $`\lambda_V=1`$ and compare $`\lambda_\pi=0.9`$, $`0.95`$, $`0.99`$, and $`1`$ on Qwen2.5-32B; on AIME, $`1`$ is worst and $`0.99`$ is best [7]. The VinePPO authors, tuning PPO with a 1.1B model on MATH and GSM8K, searched from $`0.95`$ to $`1`$ and selected $`1`$ instead [9].
+Because of variance. At $`\lambda=1`$, the advantage at every position carries the randomness of everything written afterward. In the table of Section 13.9.2 it has the largest variance and, with few samples, the largest total error. Which side matters more depends on the task and the batch. Yuan et al. fix $`\lambda_V=1`$ and compare $`\lambda_\pi=0.9`$, $`0.95`$, $`0.99`$, and $`1`$ on Qwen2.5-32B; the single-attempt pass rates on AIME are 34.3%, 41.3%, 41.9%, and 29.4%, so $`1`$ is worst [7]. The VinePPO authors, tuning PPO with a 1.1B model on MATH and GSM8K, searched from $`0.95`$ to $`1`$ and selected $`1`$ instead [9].
 
 **Q: For training agents, should we compare within groups or train a value model?**
 
@@ -993,7 +995,7 @@ Let $`\alpha_{\mathrm{len}}=0.05`$. For responses of length 400, 2000, and 8000,
 1. Schulman et al. *High-Dimensional Continuous Control Using Generalized Advantage Estimation*. First released in 2015; ICLR 2016; checked version: arXiv v6, 20 October 2018. Section 3: multistep estimators, GAE, and its accuracy conditions. [Paper](https://arxiv.org/html/1506.02438v6).
 2. Schulman et al. *Trust Region Policy Optimization*. ICML 2015; checked version: arXiv v5, 20 April 2017. Sections 3–6 and Appendix C: performance bounds, surrogates, practical constraints, and approximate updates. [Paper](https://arxiv.org/html/1502.05477v5).
 3. Schulman et al. *Proximal Policy Optimization Algorithms*. 2017; checked version: arXiv v2, 28 August 2017. Sections 2–5, equations (6)–(9), and Algorithm 1. [Paper](https://arxiv.org/pdf/1707.06347v2).
-4. Ouyang et al. *Training language models to follow instructions with human feedback*. NeurIPS 2022; checked version: arXiv v1. Section 3.5, equation (2), and Appendix C.4: PPO-based language model training and PPO-ptx. [Paper](https://arxiv.org/html/2203.02155v1).
+4. Ouyang et al. *Training language models to follow instructions with human feedback*. NeurIPS 2022; checked version: arXiv v1. Section 3.5, equation (2), and Appendix C.4: PPO-based language model training, hyperparameters, and PPO-ptx. [Paper](https://arxiv.org/html/2203.02155v1).
 5. Touvron et al. *Llama 2: Open Foundation and Fine-Tuned Chat Models*. 2023; checked version: arXiv v2. Section 3.2.3 documents iterative rejection-sampling fine-tuning and its later combination with PPO. [Report](https://arxiv.org/html/2307.09288v2).
 6. OpenAI. *Learning to reason with LLMs*. 12 September 2024. Describes large-scale reasoning RL for o1. [Official article](https://openai.com/index/learning-to-reason-with-llms/).
 7. Yuan et al. *What's Behind PPO's Collapse in Long-CoT? Value Optimization Holds the Secret*. arXiv:2503.01491v1, 3 March 2025. Sections 3.1–3.3 and 4.2: length collapse, value pretraining, decoupled GAE, and ablations over $`\lambda`$. [Paper](https://arxiv.org/pdf/2503.01491v1).

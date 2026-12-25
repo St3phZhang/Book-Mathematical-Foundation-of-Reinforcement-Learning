@@ -204,11 +204,13 @@ Now consider data from another policy, using the two-action example in Chapter 2
 \qquad\text{(22.9)}
 ```
 
-Capping these weights at one changes the unnormalized weighted mean to 0.2. The V-trace fixed-point policy is a separate object. With cap one, its mass is proportional to $`\min(\mu,\pi)=(0.4,0.2)`$, which normalizes to $`(2/3,1/3)`$. Its one-step value is $`1/3`$. The first quantity is a clipped reward estimate and the second is the value of an effective policy; they must not be interchanged. The V-trace fixed-point result also requires the tabular representation and stationary-policy assumptions explained in Chapter 20 [4].
+Capping these weights at one changes the unnormalized weighted mean to 0.2, far below the 0.6 of the target policy.
+
+V-trace in Section 20.6 also caps the weights, but it uses the weighted TD residuals to update values repeatedly, and it does not settle at 0.2. By Theorem 20.2, it settles at the value of another policy. With a cap of one, the probabilities of this policy are proportional to $`\min(\mu,\pi)=(0.4,0.2)`$, which normalizes to $`(2/3,1/3)`$, and its one-step value is $`1/3`$. The first quantity is a clipped reward estimate and the second is the value of this fixed-point policy; they must not be interchanged. Theorem 20.2 also requires that the values be represented by a table and that both policies be stationary [4].
 
 ## 22.6 What the mathematical checks establish
 
-The supplied script performs 33 checks, covering formulas from the preceding chapters as well as the three experiments above. They include two finite-difference gradient comparisons, stationarity at the analytic optimum, expectations of RLOO and the self-inclusive mean baseline at three group sizes, GAE boundaries, PPO clipping for both advantage signs, cancellation of a common baseline in a shared-parameter reward, and the multi-turn example's gradient. Additional checks cover baseline variance, a random-length denominator, prefix-distribution corrections, distinct acceptance objectives, and binomial enumeration for pass@k [1].
+The supplied script performs 33 checks, covering formulas from the preceding chapters as well as the three experiments above. For example, the PPO clipping of Chapter 13 is computed once for a positive and once for a negative advantage. For several baselines from Chapter 15, the variance of the gradient is enumerated. For the tool example of Chapter 19, finite differences check the gradient of the two-turn interaction. For the pass@k estimator of Chapter 23, the number of successes is enumerated to verify that it is unbiased [1]. The table in Appendix D.1 lists the question and method of every check.
 
 All 33 checks pass. The largest absolute error is approximately $`1.08\times10^{-10}`$ and comes from numerical finite differences. Passing them shows that these specific expressions and examples agree with one another. Whether a stochastic training procedure converges, or whether a production implementation is correct, requires its own analysis and tests.
 
@@ -245,11 +247,11 @@ We could, but the error would be much larger. In the example of Section 22.4, th
 
 **Q: What is the value of a small example if it cannot represent a real model?**
 
-An independently known answer helps identify sign errors, changes in normalization, estimator bias, and gradient paths. Actual-model experiments address generalization and efficiency. Each kind of experiment has its own question.
+The correct answer to a small example can be computed independently, so it is well suited to finding sign errors, changes in normalization, estimator bias, and wrong gradient paths. Generalization and efficiency have to be studied by experiments on actual models. Each kind of experiment answers its own questions.
 
 **Q: The plot shows DPO and policy gradient reaching the same point. Are they always equivalent?**
 
-No. The experiment deliberately satisfies population Bradley–Terry preferences, complete comparison coverage, and a realizable policy. Chapter 14 explains the differences when these assumptions fail.
+No. The experiment was set up to satisfy several conditions: the preferences follow the population Bradley–Terry model, every pair is compared, and the policy family can represent the optimum. Chapter 14 explains what changes when these conditions fail.
 
 ## 22.9 Exercises and solutions
 

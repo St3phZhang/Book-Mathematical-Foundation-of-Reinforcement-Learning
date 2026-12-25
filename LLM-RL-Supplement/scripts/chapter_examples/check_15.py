@@ -1,4 +1,4 @@
-"""Checks for Sections 15.3-15.5 and Exercises 15.6-15.7 (standard library only)."""
+"""Checks for Sections 15.3-15.7 and Exercises 15.6-15.7 (standard library only)."""
 from fractions import Fraction as F
 from itertools import product
 from math import exp, log, prod, sqrt
@@ -165,6 +165,9 @@ def main():
     # Without the denominator the order of adding and centering does not matter.
     assert centered([a + b for a, b in zip(correct, fmt)]) == [
         a + b for a, b in zip(centered(correct), centered(fmt))]
+
+    # Section 15.7: one correct and one wrong response of equal length in a batch.
+    assert standardized((1, 0)) == [1, -1]
 
     # Exercise 15.6.
     right, style = (1, 0, 1, 0), (2, 8, 4, 6)

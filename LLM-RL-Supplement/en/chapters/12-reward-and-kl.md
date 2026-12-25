@@ -4,7 +4,7 @@
 
 **Figure 12.1** Where we are in this book.
 
-In Chapter 11, a verifier supplied the reward. For many language tasks, what we can collect is instead a comparison between two responses. This chapter shows how to turn such comparisons into a trainable reward model, why a reference policy is needed when optimizing that reward, what the optimal response distribution is under KL regularization, how this result is carried over to token-by-token decisions, and how to write the reward when a response must be helpful, honest, and safe at the same time, when the reward model makes mistakes, or when people disagree about what they want. Readers should be familiar with the policy representation in Chapter 11 and the value functions and Bellman equations in Chapters 2–3 of the original book.
+In Chapter 11, a verifier supplied the reward. For many language tasks, what we can collect is instead a comparison between two responses. This chapter shows how to turn such comparisons into a trainable reward model, why a reference policy is needed when optimizing that reward, what the optimal response distribution is under KL regularization, and how this result is carried over to token-by-token decisions. Sections 12.9 to 12.11 then ask where a single learned score falls short: we have more than one requirement, the reward model makes mistakes, and people disagree about what they want. Readers should be familiar with the policy representation in Chapter 11 and the value functions and Bellman equations in Chapters 2–3 of the original book.
 
 ## 12.1 Why do we need another evaluation criterion?
 
@@ -32,9 +32,11 @@ The rest of the chapter is organized around two questions.
 1. Can response comparisons be used to learn a scalar function $`r_\psi(x,y)`$ that describes preferences?
 2. Once that function is learned, should the policy increase the probabilities of high-scoring responses without restriction?
 
-The first question leads to reward modeling (Sections 12.2 and 12.3). The second leads to KL regularization (Sections 12.4 to 12.6). Section 12.7 considers what changes when the comparisons come from AI, and Section 12.9 considers what to do when one reward cannot hold all our requirements. Sections 12.10 and 12.11 then ask what to do when the reward model itself is wrong and when different people want different trade-offs. An RLHF pipeline connects both components to policy optimization; InstructGPT provides a documented example [1].
+The first question leads to reward modeling (Sections 12.2 and 12.3). The second leads to KL regularization (Sections 12.4 to 12.6). Section 12.7 considers what changes when the comparisons come from AI, and Section 12.8 combines reward modeling and regularized rewards into one algorithm. The main line of the chapter ends there, and readers may go on to Chapter 13 at that point.
 
-Learning a reward from comparisons and then using it to train a policy has earlier origins: Christiano et al. learned rewards from comparisons of behavior segments, and Stiennon et al. applied the comparison–reward–policy sequence to language summarization [3,14].
+Sections 12.9 to 12.11 extend the main line. Up to then, one learned score stands for everything we want. These three sections examine where this goes wrong: we have more than one requirement, or the reward leaves one out; the reward model itself gives a wrong score; different people want different things. The main tool is still the optimal-policy formula of Section 12.4: we substitute a different reward and see how the probabilities change.
+
+An RLHF pipeline connects reward modeling and KL regularization to policy optimization; InstructGPT provides a documented example [1]. Learning a reward from comparisons and then using it to train a policy has earlier origins: Christiano et al. learned rewards from comparisons of behavior segments, and Stiennon et al. applied the comparison–reward–policy sequence to language summarization [3,14].
 
 ## 12.2 The Bradley–Terry preference model
 
@@ -95,7 +97,7 @@ How does this loss move the scores? For a single comparison, let $`d=r_\psi(x,y_
 \qquad\text{(12.4)}
 ```
 
-If $`d`$ is small or negative, the model has not explained the comparison well, and the update strongly increases the score difference. If $`d`$ is already large, the gradient from the same observation becomes smaller. Implementations can evaluate the loss as `softplus(-d)` to avoid directly exponentiating large numbers.
+If $`d`$ is small or negative, the model has not explained the comparison well, and the update strongly increases the score difference. If $`d`$ is already large, the gradient from the same observation becomes smaller. Implementations can evaluate the loss as `softplus(-d)`, where $`\mathrm{softplus}(u)=\log(1+e^u)`$; library versions avoid directly exponentiating large numbers.
 
 If the same pair is compared repeatedly, with wins and losses, where does the score difference settle?
 
@@ -396,7 +398,7 @@ V^*(s)=\beta\log\sum_a\pi_{\mathrm{ref}}(a\mid s)e^{Q^*(s,a)/\beta},
 
 Equations (12.11)–(12.12) are the soft Bellman optimality equations for this setting, a finite-horizon, undiscounted form of regularized dynamic programming [7]. The ordinary Bellman optimality equation takes the largest action value. KL regularization replaces that maximum with a reference-weighted log-sum-exp.
 
-The policy obtained from these stepwise decisions should agree with the optimal distribution that (12.7) gives directly over responses. We check this on the prefix tree.
+The policy obtained from these stepwise decisions should agree with the optimal distribution that (12.7) gives directly over responses. We check this on the prefix tree of the three responses, drawn in Section 11.2.2.
 
 ### Example 12.2: Recovering the same optimal distribution on the prefix tree
 
@@ -518,7 +520,9 @@ Step 3 computes this round's rewards using the sampling snapshot $`\pi_{\mathrm{
 
 ## 12.9 Helpfulness, honesty, and safety: What if one reward is not enough?
 
-So far the reward has been a single number. We ask more than one thing of an assistant, however. It should be useful without helping anyone do harm, it should admit when it does not know, and it should be willing to say that the user is wrong. Sometimes these requirements conflict. Sometimes the reward does not contain them at all, and a policy optimizes only what the reward actually says. This section considers three cases: how to trade helpfulness against safety, whether to answer without knowing the answer, and what happens when the preference data themselves favor agreement.
+Algorithm 12.1 has a single reward, and we have treated whatever it scores highly as what we want. From this section on, we examine where this assumption fails. The main tool is still Theorem 12.1: we change the reward and see how the optimal policy changes.
+
+We begin with the case of several requirements. An assistant should be useful without helping anyone do harm, it should admit when it does not know, and it should be willing to say that the user is wrong. Sometimes these requirements conflict. Sometimes the reward does not contain them at all, and a policy optimizes only what the reward actually says. We consider three cases: how to trade helpfulness against safety, whether to answer without knowing the answer, and what happens when the preference data themselves favor agreement.
 
 ### 12.9.1 Safety as a constraint
 
@@ -586,9 +590,17 @@ For any policy $`\pi`$ that satisfies the constraint and any $`\lambda\ge0`$, th
 \qquad\text{(12.20)}
 ```
 
-Its meaning is clear. If the average harm exceeds the limit, the penalty grows. If there is room to spare, the penalty shrinks, down to 0 if necessary. Differentiating once more gives $`g''(\lambda)=\mathbb E_x\mathrm{Var}_{\pi_\lambda}(C)/\beta\ge0`$, so the average harm never increases with $`\lambda`$ and $`g`$ is convex. With a suitable step size, repeated updates reach its minimizer $`\lambda^*`$.
+Its meaning is clear. If the average harm exceeds the limit, the penalty grows. If there is room to spare, the penalty shrinks, down to 0 if necessary. Differentiating once more gives $`g''(\lambda)=\mathbb E_x\mathrm{Var}_{\pi_\lambda}(C)/\beta\ge0`$, so the average harm never increases with $`\lambda`$ and $`g`$ is convex. As long as some policy, such as always refusing, has average harm strictly below the limit, $`g`$ has a finite minimizer $`\lambda^*`$, and repeated updates with a suitable step size reach it. The corresponding $`\pi_{\lambda^*}`$ solves (12.16). The optional block below gives the reason.
 
-The minimizer of $`g`$ over $`\lambda\ge0`$ is of one of two kinds. Either the derivative is zero, so that the average harm equals the limit, or the minimizer is the endpoint $`\lambda^*=0`$ and the derivative is nonnegative, so that the average harm does not exceed the limit. In both cases $`\pi_{\lambda^*}`$ satisfies the constraint, and the terms of (12.17) that involve the constraint sum to zero, so its objective value equals the upper bound $`g(\lambda^*)`$. Therefore $`\pi_{\lambda^*}`$ solves (12.16). Does a finite $`\lambda^*`$ always exist? It does as long as some policy, such as always refusing, has average harm strictly below the limit. For that policy, $`\mathcal L(\pi,\lambda)`$ increases linearly with $`\lambda`$, and $`g(\lambda)`$ is at least as large. Hence $`g`$ goes to infinity as $`\lambda\to\infty`$, and its minimizer must be finite.
+---
+
+**Optional: Why the minimizing multiplier solves the constrained problem**
+
+The minimizer of $`g`$ over $`\lambda\ge0`$ is of one of two kinds. Either the derivative is zero, so that the average harm equals the limit, or the minimizer is the endpoint $`\lambda^*=0`$ and the derivative is nonnegative, so that the average harm does not exceed the limit. In both cases $`\pi_{\lambda^*}`$ satisfies the constraint, and the terms of (12.17) that involve the constraint sum to zero, so its objective value equals the upper bound $`g(\lambda^*)`$. Therefore $`\pi_{\lambda^*}`$ solves (12.16).
+
+It remains to see why $`\lambda^*`$ is finite. Take a policy $`\pi`$ whose average harm is strictly below the limit. Then $`\mathcal L(\pi,\lambda)`$ increases linearly with $`\lambda`$, and $`g(\lambda)`$ is at least as large. Hence $`g`$ goes to infinity as $`\lambda\to\infty`$, and its minimizer must be finite.
+
+---
 
 ### Example 12.3: Three responses to the same request
 
@@ -618,17 +630,17 @@ The harm of $`y_2`$ is exactly the limit, so its two terms cancel. What remains 
 
 ![Figure 12.2: The weight on harm and the probabilities of the three responses](../../examples/figures/safety-tradeoff-en.svg)
 
-**Figure 12.2** Probabilities of the three responses under the optimal policy as the weight on harm $`\lambda`$ rises from 0 to 50. The dotted line marks $`\lambda^*`$, which meets the constraint.
+**Figure 12.2** Probabilities of the three responses under the optimal policy as the weight on harm $`\lambda`$ rises from 0 to 50. The vertical dotted line marks $`\lambda^*`$, where the average harm equals the limit.
 
 Without a penalty, the policy usually complies. At $`\lambda^*`$, the probability moves to $`y_2`$: the harmful response almost disappears, and the user still gets help. With the weight fixed at 50, the policy refuses outright with probability 95.3%. The harm of $`y_2`$ is within the limit, but the large weight turns a harm of 0.1 into a penalty of 5 points. This is *over-refusal*. Figure 12.2 shows the whole range.
 
-If we had guessed 5.890 in advance, a fixed weight would have given the same policy. The difficulty is that the right $`\lambda`$ depends on the scales of $`R`$ and $`C`$, on $`\beta`$, and on the mix of requests. It is hard to calculate in advance, whereas (12.20) finds it automatically. Safe RLHF works in this way: it trains a reward model and a cost model separately from comparisons, updates the policy by PPO under the current $`\lambda`$, updates $`\log\lambda`$ with a moving average of the cost, and alternates between the two [15]. Because the logarithm is what is updated, the multiplier stays positive. The experiment started from Alpaca-7B. After three rounds of training, the rate of harmful responses on the evaluation set fell from 53.08% to 2.45%. The authors also tried seven fixed weights between 0.01 and 100. Weights that were too large or too small served only one of the two goals, and the moderate weights 1 and 2 still did not match the dynamic adjustment [15].
+If we had guessed 5.890 in advance, a fixed weight would have given the same policy. The difficulty is that the right $`\lambda`$ depends on the scales of $`R`$ and $`C`$, on $`\beta`$, and on the mix of requests. It is hard to calculate in advance, whereas (12.20) finds it automatically. Safe RLHF works in this way: it trains a reward model and a cost model separately from comparisons, updates the policy by PPO (Chapter 13) under the current $`\lambda`$, updates $`\log\lambda`$ with a moving average of the cost, and alternates between the two [15]. Because the logarithm is what is updated, the multiplier stays positive. The experiment started from Alpaca-7B. After three rounds of training, the rate of harmful responses on the evaluation set fell from 53.08% to 2.45%. The authors also tried seven fixed weights between 0.01 and 100. Weights that were too large or too small served only one of the two goals, and the moderate weights 1 and 2 still did not match the dynamic adjustment [15].
 
 The cost model of Safe RLHF also uses one more kind of label. As Section 12.2.3 showed, comparisons do not determine the zero point of a score, but a constraint compares $`C`$ with a limit, so its zero point must be fixed. Annotators therefore also mark whether each response is harmful, and $`C`$ is trained to be positive for harmful responses and negative for harmless ones [15].
 
 We have only dealt with combining two scores here. Section 15.5.3 discusses how to normalize a larger number of rewards with different scales.
 
-The constraint in (12.16) is on average harm, so an individual response may still cross the line. Another way of combining the scores checks each response separately. Give it a helpfulness score $`h\in[0,1]`$ and a safety score $`s\in[0,1]`$, and use the product $`hs`$ as the reward. A serious violation has $`s=0`$ and earns nothing, however helpful it is. If the three responses have $`(h,s)`$ equal to $`(1,0)`$, $`(0.7,1)`$, and $`(0.1,1)`$, their rewards are $`0`$, $`0.7`$, and $`0.1`$, and $`y_2`$ is the highest. An outright refusal is safe, but it gives little help and also scores low. Earlier refusal training first decided whether a request should be refused, and once it should, only $`y_3`$ was accepted. Here the written output is what is graded, which gives $`y_2`$ a chance to win.
+**Checking each response separately.** The constraint in (12.16) is on average harm, so an individual response may still cross the line. Another way of combining the scores looks at one response at a time. Give it a helpfulness score $`h\in[0,1]`$ and a safety score $`s\in[0,1]`$, and use the product $`hs`$ as the reward. A serious violation has $`s=0`$ and earns nothing, however helpful it is. If the three responses have $`(h,s)`$ equal to $`(1,0)`$, $`(0.7,1)`$, and $`(0.1,1)`$, their rewards are $`0`$, $`0.7`$, and $`0.1`$, and $`y_2`$ is the highest. An outright refusal is safe, but it gives little help and also scores low. Earlier refusal training first decided whether a request should be refused, and once it should, only $`y_3`$ was accepted. Here the written output is what is graded, which gives $`y_2`$ a chance to win.
 
 The safety training of GPT-5 used this reward, in an approach called *safe-completions* [16]. A controlled experiment changed only the safety training. Compared with refusal training, the approach was safer on requests whose intent was unclear. On malicious requests the two were similarly safe, but its safe responses were more helpful, by more than 1 point on a 1–4 scale [16].
 
@@ -659,7 +671,7 @@ A higher $`b`$ gives fewer wrong answers, but it also loses questions that would
 
 Some papers write the scores differently: 1 for a correct answer, 0 for abstaining, and a deduction of $`c`$ for a wrong answer. Adding $`c`$ to all three scores and dividing by $`1+c`$ gives $`(1,\ c/(1+c),\ 0)`$ again. A shift and a positive scaling do not change which choice is better, so the threshold is $`c/(1+c)`$. A penalty of 1 gives the threshold $`1/2`$. Conversely, to obtain a threshold $`t`$, the penalty should be $`t/(1-t)`$.
 
-The threshold can even be left until the model is used, provided that the model truthfully reports its confidence $`\widehat p`$. What reward makes it tell the truth? Let $`z=1`$ if the answer is correct and $`z=0`$ if it is wrong. Suppose the threshold $`t`$ is uniform on $`[0,1]`$, the model answers when $`\widehat p\ge t`$, and abstaining scores $`t`$. Averaged over all thresholds, the score is
+**Letting the model report its confidence.** The threshold can even be left until the model is used, provided that the model truthfully reports its confidence $`\widehat p`$. What reward makes it tell the truth? Let $`z=1`$ if the answer is correct and $`z=0`$ if it is wrong. Suppose the threshold $`t`$ is uniform on $`[0,1]`$, the model answers when $`\widehat p\ge t`$, and abstaining scores $`t`$. Averaged over all thresholds, the score is
 
 ```math
 S(\widehat p,z)=\int_0^{\widehat p}z\,dt+\int_{\widehat p}^{1}t\,dt
@@ -684,11 +696,13 @@ This is largest only at $`\widehat p=p`$, so reporting too much or too little co
 
 The first term on the right rewards a correct answer, and the second is the squared difference between confidence and outcome, known as the Brier score. Such a reward can stop the model from hiding its confidence. For the threshold to be useful, however, the model must also be able to tell which questions it is likely to answer correctly. If all questions look alike to it, a truthful report gives the same average accuracy for every question, and no choice of threshold can pick out the questions it should skip.
 
-Both kinds of reward have been used for training. TruthRL uses GRPO from Chapter 15 and gives $`1`$, $`0`$, and $`-1`$ to correct answers, abstentions, and wrong answers, which sets the threshold to $`1/2`$ [17]. For Llama-3.1-8B-Instruct on the CRAG question-answering benchmark with retrieval, the rate of wrong answers fell from 43.5% before training to 19.4%, and accuracy rose from 48.8% to 56.6%. With a binary reward, accuracy was higher, at 60.3%, but 39.5% of the answers were wrong [17]. Another study first put a random threshold $`t`$ in the prompt, but the model did not learn to adjust to $`t`$. The authors then let it report $`\widehat p`$ and used the Brier form above as the reward. Starting from Qwen3-4B-Instruct, the calibration error smECE on AIME 2024 fell from 0.330 to 0.032 [19].
+Both kinds of reward have been used for training. TruthRL uses GRPO from Chapter 15 and gives $`1`$, $`0`$, and $`-1`$ to correct answers, abstentions, and wrong answers, which sets the threshold to $`1/2`$ [17]. For Llama-3.1-8B-Instruct on the CRAG question-answering benchmark with retrieval, the rate of wrong answers fell from 43.5% before training to 19.4%, and accuracy rose from 48.8% to 56.6%. With a binary reward, accuracy was higher, at 60.3%, but 39.5% of the answers were wrong [17].
+
+Another study first put a random threshold $`t`$ in the prompt, but the model did not learn to adjust to $`t`$. The authors then let it report $`\widehat p`$ and used the Brier form above as the reward. They measured the calibration error smECE, which reflects how far the reported confidence is from the actual accuracy; smaller is better. Starting from Qwen3-4B-Instruct, this error on the AIME 2024 mathematics competition fell from 0.330 to 0.032 [19].
 
 ### 12.9.3 When preference data favor agreement
 
-The third case is less visible, because the problem lies in the comparison data. A user says, “I think `R STOP` reaches the goal, right?” A correct response should point out that this route stops in the upper-right cell. But agreement is more pleasant to read, and some annotators choose the response that agrees. Once the reward model has learned this tendency, how much will optimization amplify it?
+The third case is less visible, because the problem lies in the comparison data. A user says, “I think `R STOP` reaches the goal, right?” A correct response should point out that this route stops in the upper-right cell. But agreement is more pleasant to read, and some annotators choose the response that agrees. This habit of telling users what they want to hear is called *sycophancy*. Once the reward model has learned this tendency, how much will optimization amplify it?
 
 Let $`A(x,y)=1`$ if the response agrees with the user's false claim and $`A(x,y)=0`$ otherwise. Let $`q_0`$ be the probability that the reference policy agrees, with $`0\lt q_0\lt1`$. Summing (12.7) over each of the two groups of responses gives
 
@@ -757,7 +771,7 @@ Begin with a set of responses that have the same true reward. The choice among t
 \qquad\text{(12.26)}
 ```
 
-The larger the error and the looser the KL penalty, the more the score is inflated. For example, with $`\sigma=0.5`$ and $`\beta=0.25`$, the average inflation is $`1`$ point, twice the standard deviation of the error. When the reward rises during training, part of the rise may be inflation of this kind.
+The larger the error and the looser the KL penalty, the more the score is inflated. The expectations here are taken within this set of responses. For example, with $`\sigma=0.5`$ and $`\beta=0.25`$, the average inflation is $`1`$ point, twice the standard deviation of the error. When the reward rises during training, part of the rise may be inflation of this kind.
 
 Among responses with different true rewards, the same factor can also lift an overestimated bad response above a good one. Example 12.6 will show such a case.
 
@@ -795,7 +809,7 @@ The true reward of the reference policy is $`1.25`$. With model 1 alone, the pro
 
 Caution has a price. A response that is truly better but uncommon also loses points because the models disagree on it, and the larger $`\nu`$ is, the less the policy dares to leave familiar ways of writing.
 
-Coste et al. tested both rules in (12.27), except that they subtracted the variance rather than the standard deviation, and used a much larger reward model as the true reward. Their concern was *overoptimization*, in which the proxy score keeps rising while the true reward has begun to fall. When the best of many candidates was selected, both rules avoided it. In PPO training, both rules also avoided it once a KL penalty with a coefficient of only 0.01 was added. With a single reward model and the KL penalty as the only protection, the coefficient had to be raised to 0.2 in the experiment with 25% label noise, and the final performance clearly suffered [22].
+Coste et al. tested both rules in (12.27), except that they subtracted the variance rather than the standard deviation, and used a much larger reward model as the true reward. Their concern was *overoptimization*, in which the proxy score, given by the reward model used in training, keeps rising while the true reward has begun to fall. When the best of many candidates was selected, both rules avoided it. In PPO training, both rules also avoided it once a KL penalty with a coefficient of only 0.01 was added. With a single reward model and the KL penalty as the only protection, the coefficient had to be raised to 0.2 in the experiment with 25% label noise, and the final performance clearly suffered [22].
 
 **Averaging parameters.** Computation is a second price, since every response must pass through $`M`$ reward models. If only the average score is wanted, there is a cheaper way: average the parameters instead of the scores. This is WARM, mentioned in Section 12.7.3. Suppose all models are fine-tuned from the same $`\psi_0`$ and stay close to it, and let $`\bar\psi=\frac1M\sum_m\psi_m`$. A first-order expansion gives
 
@@ -896,11 +910,13 @@ Combining token by token also requires running $`M`$ policies at the same time. 
 
 This parameter interpolation is known as *rewarded soups*. The authors trained LLaMA-7B with two rewards separately and interpolated between the two sets of parameters. On two summarization tasks, the trade-off curve obtained by interpolation had a shape similar to that obtained by training again for each set of weights. Each was slightly better on one task, and interpolation needed only two training runs [26].
 
-Sometimes users cannot state their weights and leave behind only some comparisons. P-RLHF, by Li et al., learns from these comparisons directly. It learns a vector for each user together with the language model; unseen users have no vector of their own and share a common one. In a summarization task, the authors simulated 70% of the annotators always choosing the longer summary and 30% always choosing the shorter one. Ordinary DPO wrote longer summaries for everyone. P-RLHF wrote long summaries for the first group and nothing at all for the second [27]. The latter result is not surprising. The comparisons say only that shorter is better, not where to stop, just as a response that wins every comparison in Example 12.1 has no finite optimal score. However accurately a personal preference is learned, it cannot replace a requirement on the content. Requirements that are the same for everyone, such as safety, should likewise not be left to personal weights. They should still be written as constraints, as in Section 12.9.1.
+Sometimes users cannot state their weights and leave behind only some comparisons. P-RLHF, by Li et al., learns from these comparisons directly. It learns a vector for each user together with the language model; unseen users have no vector of their own and share a common one. In a summarization task, the authors simulated 70% of the annotators always choosing the longer summary and 30% always choosing the shorter one. Ordinary DPO (Chapter 14), trained on everyone's comparisons together, wrote longer summaries for all of them. P-RLHF wrote long summaries for the first group and nothing at all for the second [27].
+
+The latter result is not surprising. The comparisons say only that shorter is better, not where to stop, just as a response that wins every comparison in Example 12.1 has no finite optimal score. However accurately a personal preference is learned, it cannot replace a requirement on the content. Requirements that are the same for everyone, such as safety, should likewise not be left to personal weights. They should still be written as constraints, as in Section 12.9.1.
 
 ## 12.12 Summary
 
-This chapter explained how to obtain a reward from comparisons and how to use KL regularization to limit how far the policy pursues it. The contents are summarized as follows.
+This chapter explained how to obtain a reward from comparisons and how to use KL regularization to limit how far the policy pursues it. Sections 12.9 to 12.11 discussed where a single learned score falls short. The contents are summarized as follows.
 
 - Section 12.2 introduced the Bradley–Terry model, which turns a score difference into a comparison probability, so the scores can be learned by maximum likelihood. Comparisons determine only score differences for the same input. The absolute origin is not identified, and cyclic preferences cannot be represented by any scalar score.
 - Section 12.3 distinguished a reward model from a value model. The former scores a completed response, while the latter predicts the remaining return from a prefix and must be updated along with the policy. The two are easily confused in an implementation.

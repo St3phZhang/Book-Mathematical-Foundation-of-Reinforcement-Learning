@@ -106,7 +106,7 @@ Its associated regularized optimum is therefore exactly $`\pi_\theta`$. This hol
 
 ### 14.2.3 What does equivalence require?
 
-DPO is often called equivalent to fitting a reward model and then running RL. More precisely, two idealized optimization problems are equivalent: minimizing the DPO loss over the population of preferences, and solving (14.1). Under what conditions do they have the same solution?
+DPO is often called equivalent to fitting a reward model and then running RL. More precisely, two idealized optimization problems are equivalent: minimizing the DPO loss over the population of preferences, as if there were infinitely many comparisons, and solving (14.1). Under what conditions do they have the same solution?
 
 First ask what a single pair determines. Fix $`y_1,y_2`$, let $`q\in(0,1)`$ be the true probability that $`y_1`$ is preferred to $`y_2`$, and write $`h=u_\theta(x,y_1)-u_\theta(x,y_2)`$. Averaging over both possible labels gives
 
@@ -249,7 +249,8 @@ In code, DPO looks much like ordinary supervised training: read a pair, compute 
 
 ```text
 Inputs: preference data D_pref, trainable policy πθ,
-        frozen reference policy π_ref, coefficient β > 0.
+        frozen reference policy π_ref, coefficient β > 0,
+        learning rate α_θ.
 Goal: minimize the empirical version of (14.5).
 
 1. Optionally precompute reference response log probabilities,
@@ -262,8 +263,9 @@ Goal: minimize the empirical version of (14.5).
         and exclude padding.
      c. u_w ← logπθ(y_w|x) - logπ_ref(y_w|x).
         u_l ← logπθ(y_l|x) - logπ_ref(y_l|x).
-     d. L ← mean(softplus(-β(u_w-u_l))).
-     e. θ ← θ - α∇θL.
+     d. L ← mean(softplus(-β(u_w-u_l))),
+        where softplus(v) = log(1+e^v), that is, -logσ(-v).
+     e. θ ← θ - α_θ∇θL.
         Reference probabilities and dataset entries are detached.
 3. Select checkpoints using independent generation and evaluation,
    not training preference accuracy alone.
@@ -271,13 +273,19 @@ Goal: minimize the empirical version of (14.5).
 
 Teacher forcing here means evaluating each next-token probability on the supplied response prefix. It does not require generating the response again. Steps 1 and 2 insist on consistency because a changed chat template, truncation rule, or EOS convention can change the event whose probability is computed, even when the displayed text appears unchanged.
 
-Step 3 insists on independent evaluation because the loss has several limitations. Cyclic preferences (A beats B, B beats C, C beats A) violate the scalar Bradley–Terry assumption; Appendix F.3 discusses what to do then. Deterministic separable comparisons may encourage continually increasing log-ratio margins. Fixed data do not directly evaluate new responses generated later in training. Preference classification and generation quality must therefore be assessed separately [2, 5].
+Step 3 insists on independent evaluation because a low loss does not mean good generation, for three reasons.
+
+- Preferences may be cyclic: A beats B, B beats C, and C beats A. This violates the scalar Bradley–Terry assumption; Appendix F.3 discusses what to do then.
+- A pair is often labeled only once, so its outcome in the data is deterministic. After the model has ordered all such pairs correctly, a wider margin still lowers the loss a little. The margins keep growing, and the constraint from the reference policy becomes weaker and weaker [2].
+- The data are fixed. The loss tells us whether the model can tell good old responses from bad ones, not how good its own new responses are. In the experiments of Tang et al., policies trained offline were better at pairwise classification but generated worse responses [5].
 
 ## 14.5 A deployed DPO recipe: Selection, anchoring, and fresh data
 
-The analysis so far leaves two gaps: a relative margin does not control the preferred response's absolute probability, and fixed data cannot follow a changing policy. How does an actual recipe handle them? Llama 3 is a concrete example. Its recipe alternates reward-ranked response selection, SFT, and DPO, refreshing data across six rounds. During DPO, it masks formatting tokens and adds a negative log-likelihood (NLL) term for the preferred response [6].
+The analysis so far leaves two gaps: a relative margin does not control the preferred response's absolute probability, and fixed data cannot follow a changing policy. How does an actual recipe handle them? Llama 3 is a concrete example. In each round, a reward model selects high-scoring responses, which are used together with other data for SFT, and DPO follows. There are six such rounds, and each collects new data [6]. The report adds that the authors also tried PPO. For large models they found that DPO needed less compute and performed better, especially on benchmarks of instruction following [6].
 
-Consider the change to the loss first. Let $`M_t`$ be the declared response mask and write $`\ell_M(y)=\sum_t M_t\log\pi_\theta(a_t\mid s_t)`$. Define the reference score with the same mask. With a supervised term added, the objective can be written
+Consider the change to the loss first. Llama 3 modifies the DPO loss in two ways [6]. The first is to mask formatting tokens, the special tokens that mark the beginning and end of a message. Without the mask, the authors observed that the model might repeat itself at the end of a response or terminate abruptly. They conjecture that the cause is a conflict: the same tokens appear in both the preferred and the dispreferred response, so the loss asks for their probabilities to go up and down at once. The second is to add a negative log-likelihood (NLL) term for the preferred response, with the aim of keeping its probability from falling.
+
+Now write both changes into a formula. Let $`M_t`$ be the declared response mask and write $`\ell_M(y)=\sum_t M_t\log\pi_\theta(a_t\mid s_t)`$. Define the reference score with the same mask. With a supervised term added, the objective can be written
 
 ```math
 L_{\mathrm{pair+anchor}}
@@ -292,9 +300,9 @@ A common mask keeps the example simple; an implementation can declare the DPO an
 
 The extra term directly encourages fitting the preferred response. Does it close the gap found in Section 14.3.1? Return to the two distributions there, assume every response position is included, and choose $`\alpha=0.2`$. Their DPO term is equal, but their anchor terms are $`-0.2\log0.6\approx0.1022`$ and $`-0.2\log0.4\approx0.1833`$. The combined loss now favors the distribution with the higher preferred-response probability. This compares two fixed distributions. Neural-network parameters are shared, so after a single update the probability of an individual preferred response can still fall.
 
-The published Llama 3 NLL coefficient is 0.2 [6]. The numerical effect in a reproduction also depends on token reduction and masking. In particular, excluding generated formatting or termination tokens from $`\ell_M`$ makes it a masked score rather than the full response log probability in (14.8). The reparameterization argument of Section 14.2 therefore does not carry over unchanged.
+The published Llama 3 NLL coefficient is indeed 0.2, and its $`\beta`$ for DPO is 0.1 [6]. The numerical effect in a reproduction also depends on token reduction and masking. In particular, excluding generated formatting or termination tokens from $`\ell_M`$ makes it a masked score rather than the full response log probability in (14.8). The reparameterization argument of Section 14.2 therefore does not carry over unchanged.
 
-Now consider refreshing the data. Put into a loop, the steps look roughly as follows.
+Now consider refreshing the data. For DPO, Llama 3 mainly uses the most recent batches of preference data. Their responses come from the best models of the preceding rounds and are therefore closer to the policy being optimized [6]. Put into a loop, the steps look roughly as follows.
 
 ### Algorithm 14.2: Teaching loop inspired by iterative model recipes
 
@@ -312,7 +320,7 @@ Models differ in reference policy, optimizer schedule, and data mixture; this lo
 
 ## 14.6 Online and iterative preference optimization
 
-A fixed dataset may omit responses the current policy would produce; Llama 3 responds by collecting data iteratively [6]. The idea can be taken further: let the current policy repeatedly generate candidates, obtain comparisons, and fit the refreshed data. Online AI Feedback (OAIF) and Self-Rewarding Language Models study particular implementations [3, 4].
+A fixed dataset may omit responses the current policy would produce; Llama 3 responds by collecting data iteratively [6]. The idea can be taken further: let the current policy repeatedly generate candidates, obtain comparisons, and fit the refreshed data. At every step of Online AI Feedback (OAIF), the current policy generates two responses and another language model judges which is better [3]. In Self-Rewarding Language Models, the model scores its own responses. The resulting preference data are used for one round of DPO, and the updated model starts the next round [4].
 
 ### Algorithm 14.3: Teaching online DPO with a fixed reference
 
@@ -360,7 +368,7 @@ Practical online DPO often stops gradients through candidate generation and labe
 
 ### 14.6.2 Fixed and updated reference policies
 
-Iteration also requires a decision about the reference policy. With one fixed $`\pi_{\mathrm{ref}}`$, the reference-relative objective retains its meaning across rounds. Replacing the reference after every round with the preceding policy creates a sequence of local-reference objectives. Small changes at each stage can accumulate into a large overall change. Both are called “iterative DPO,” so a report should say which one it means.
+Iteration also requires a decision about the reference policy. With one fixed $`\pi_{\mathrm{ref}}`$, the objective retains its meaning across rounds; OAIF, for example, always uses the SFT model as its reference [3]. Replacing the reference after every round with the preceding policy creates a sequence of local-reference objectives. Small changes at each stage can accumulate into a large overall change. Both are called “iterative DPO,” so a report should say which one it means.
 
 The feedback model may change too. A rising score can then mean a better policy or a changed criterion, and the two are hardest to separate when a model scores itself. Independent held-out evaluation, external verifiable tasks, and a fixed comparator help tell them apart.
 
@@ -376,7 +384,7 @@ The discussion so far can be organized by training decision:
 | Combine online RL with preference fitting | Stage-specific reward, data and optimizer | Stage ablations under comparable data and compute budgets |
 | Change a feedback assumption | The optional objectives in Appendix F | Whether the new information or score fits the actual task |
 
-A useful comparison holds initialization, prompts, feedback, token budget and evaluation fixed where possible. Changing the data and the loss together cannot isolate the effect of the loss. Studies of online and offline alignment provide controlled examples [5]. The stages can also complement one another, as in Llama 4's official SFT–online-RL–DPO sequence [7].
+A useful comparison holds initialization, prompts, feedback, token budget and evaluation fixed where possible. Changing the data and the loss together cannot isolate the effect of the loss. Studies of online and offline alignment provide controlled examples [5]. The stages can also complement one another, as in the sequence that Meta published for Llama 4: lightweight SFT, online RL, and then lightweight DPO, which handles corner cases in response quality [7].
 
 ## 14.8 Summary
 
@@ -404,7 +412,7 @@ No. Implicit rewards and preference losses still reflect finite samples, distrib
 
 **Q: Does online DPO replace PPO or GRPO?**
 
-The methods use different feedback and update mechanisms. Verifiable rewards, costly comparisons, multi-turn environments, and sampling budgets affect the choice. The answer depends on the task.
+The methods use different feedback and update mechanisms. Verifiable rewards, costly comparisons, multi-turn environments, and sampling budgets affect the choice. The answer depends on the task. The finding in Section 14.5 that DPO worked better than PPO for Llama 3 was obtained on human preference data. For reasoning tasks with verifiable answers, the policy gradient methods from Chapter 15 onward are more common.
 
 **Q: Can SFT and preference optimization be combined?**
 
@@ -459,8 +467,8 @@ Use the two policies in Exercise 14.2 and add $`-\alpha\log\pi_\theta(y_A\mid x)
 2. Azar et al. *A General Theoretical Paradigm to Understand Learning from Human Preferences*. First released in 2023; AISTATS 2024; checked version: arXiv v2, 22 November 2023. Sections 4–5. [Paper](https://arxiv.org/html/2310.12036v2).
 3. Guo et al. *Direct Language Model Alignment from Online AI Feedback*. 2024; checked version: arXiv v2, 29 February 2024. Section 3 and Algorithm 1 explicitly stop gradients through sampling and annotation. [Paper](https://arxiv.org/html/2402.04792v2).
 4. Yuan et al. *Self-Rewarding Language Models*. First released in 2024; checked version: arXiv v3, 28 March 2025. Sections 2.2–2.4: feedback construction and iterative training. [Paper](https://arxiv.org/html/2401.10020v3).
-5. Tang et al. *Understanding the performance gap between online and offline alignment algorithms*. 2024; checked version: arXiv v1. Sections 5–7 analyze classification, generation, and sampling distributions. [Paper](https://arxiv.org/html/2405.08448v1).
-6. Grattafiori et al. *The Llama 3 Herd of Models*. 2024; checked version: arXiv v3. Sections 4.1.2–4.1.6 document reward-ranked SFT, DPO with formatting-token masks and preferred-response NLL, and iterative data collection. [Official report](https://arxiv.org/html/2407.21783v3).
+5. Tang et al. *Understanding the performance gap between online and offline alignment algorithms*. 2024; checked version: arXiv v1. Sections 5 and 6 analyze classification, generation, and sampling distributions. [Paper](https://arxiv.org/html/2405.08448v1).
+6. Grattafiori et al. *The Llama 3 Herd of Models*. 2024; checked version: arXiv v3. Sections 4.1.2–4.1.6 document SFT after rejection sampling, DPO with formatting-token masks and preferred-response NLL, its comparison with PPO, and iterative data collection. [Official report](https://arxiv.org/html/2407.21783v3).
 7. Meta. *The Llama 4 herd: The beginning of a new era of natively multimodal AI innovation*. 2025. “Post-training our new models” gives the SFT–online-RL–DPO stage order. [Official article](https://ai.meta.com/blog/llama-4-multimodal-intelligence/).
 
 The numerical values in this chapter's examples are teaching constructions.

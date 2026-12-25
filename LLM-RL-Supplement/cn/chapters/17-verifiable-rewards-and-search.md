@@ -268,7 +268,7 @@ $`p_a`$ 越高，真实质量越低。代入 $`p_a=0.4e^\kappa/(0.4e^\kappa+0.6)
 
 两种问题的查法也不同。请一个更强、又不参与奖励的评判模型，用同一份准则重新打分，两条曲线分开，说明训练用的评判模型判错了。再请它不看准则，只比较整体质量，如果准则分数上涨而整体评价下降，说明准则有遗漏。前者要拆开含糊的准则，或换更强的评判模型；后者要补上准则，尤其是针对错误和冗长的准则。
 
-**文献中的实验。** 下表汇总两项研究，它们训练的都是 7B 的 Qwen2.5 模型。
+**文献中的实验。** 下表汇总两项研究，表中的结果都来自 7B 的 Qwen2.5 模型。
 
 | 比较的内容 | 训练时的评判模型 | 结果 |
 |---|---|---|
@@ -343,7 +343,9 @@ d_{\mathrm{hard}}(s)=\mathbf1\left\{\sum_jZ_j>0\right\},
 
 硬标签既取决于续写策略，也取决于采样次数。对于结果 $`(1,1,0,0)`$，软标签为 $`1/2`$，硬标签为 $`1`$。如果真实的续写成功概率为 $`0.1`$，续写四次时硬标签为正的概率是 $`0.3439`$，十六次时约为 $`0.8147`$。
 
-Math-Shepherd 使用了这两种估计 [3]。用 RL 的语言说，当终局奖励为二元奖励且 $`\gamma=1`$ 时，$`q^\mu(s)=V^\mu(s)`$，软标签估计的就是续写策略 $`\mu`$ 下的前缀价值。它回答的是“从这里出发能不能做成”，与“最新这一步在逻辑上对不对”是两个问题：较弱的续写策略可能从正确的前缀也走不到终点，较强的策略则可能修复错误的前缀。
+Math-Shepherd 比较了这两种估计，训练奖励模型时用的是硬标签，因为实现起来方便 [3]。作者人工标注了 160 个步骤来对照。每个前缀续写四次时，硬标签的准确率为 86%；次数再增加，准确率反而下降，他们认为是误判为正的步骤变多了。软标签则随着次数增加，越来越接近人工标注的分布 [3]。这与上面的公式一致。由式 (17.10)，$`m`$ 越大，软标签的方差越小；由式 (17.11)，$`m`$ 越大，成功概率很小的前缀也越容易得到硬标签 $`1`$。
+
+用 RL 的语言说，当终局奖励为二元奖励且 $`\gamma=1`$ 时，$`q^\mu(s)=V^\mu(s)`$，软标签估计的就是续写策略 $`\mu`$ 下的前缀价值。它回答的是“从这里出发能不能做成”，与“最新这一步在逻辑上对不对”是两个问题：较弱的续写策略可能从正确的前缀也走不到终点，较强的策略则可能修复错误的前缀。
 
 训练中策略不断变化，旧标签描述的仍是当初那个续写策略。旧标签可以继续作为训练数据，但对新策略来说只是近似的价值。因此应记录续写模型的版本，适时更新数据，并用独立评估过的步骤核查标签。
 
@@ -501,7 +503,9 @@ G'_1=R(x,y)+r_\psi(x,y).
 
 要让目标完全不变，可以把终止势函数改为零，也就是在最后一个 token 处再减去 $`r_\psi(x,y)`$。例如 **R STOP** 的塑形奖励从 $`(-0.069,-0.847)`$ 变为 $`(-0.069,0.069)`$，总和为零。这时从第 $`t`$ 步开始的回报是 $`R(x,y)-\Phi_\psi(s_t)`$，前缀分数只起基线的作用。
 
-PRIME 用实验比较过这两种用法：加进奖励的效果明显好于只当基线 [17]。这与定理 17.1 并不冲突，定理保证目标不变，没有说哪一种学得更快。目标既然变了，奖励模型就必须跟得上策略，所以 PRIME 每一轮都用当前策略的新回答和验证器给出的标签更新 $`\pi_\psi`$，再把过程奖励与终局奖励各自减去留一基线后相加。作者先对 Qwen2.5-Math-7B-Base 做 SFT，再用 PRIME 训练。与只用终局奖励的 RLOO 相比，样本效率约为 2.5 倍，最终的训练奖励高 6.9% [17]。
+PRIME 用实验比较过这两种用法：加进奖励的效果明显好于只当基线 [17]。这与定理 17.1 并不冲突，定理保证目标不变，没有说哪一种学得更快。论文的附录把过程奖励看作势函数塑形，并由此认为最优策略不变 [17]；按上面的计算，这还需要终止处的势函数为零，而加进奖励的做法并没有减去 $`r_\psi(x,y)`$。
+
+目标既然变了，奖励模型就必须跟得上策略，所以 PRIME 每一轮都用当前策略的新回答和验证器给出的标签更新 $`\pi_\psi`$，再把过程奖励与终局奖励各自减去留一基线后相加。作者先对 Qwen2.5-Math-7B-Base 做 SFT，再用 PRIME 训练。与只用终局奖励的 RLOO 相比，样本效率约为 2.5 倍，最终的训练奖励高 6.9% [17]。
 
 ## 17.6 推理时选择与树搜索
 
@@ -750,7 +754,7 @@ Qwen3-VL 就是这样训练的 [16]。它的推理阶段把文字任务与多模
 
 1. DeepSeek-AI et al. *DeepSeek-R1 incentivizes reasoning in LLMs through reinforcement learning*. Nature，2025，“DeepSeek-R1”及 Methods 中的“Reward design”部分。基于规则的推理奖励、广泛对齐和分阶段训练。[已发表论文](https://www.nature.com/articles/s41586-025-09422-z)。
 2. Lightman et al. *Let's Verify Step by Step*. ICLR 2024。固定生成器，比较结果监督与过程监督训练的奖励模型。[已发表论文](https://openreview.net/forum?id=v8L0pN6EOi)；[指定版本技术文本](https://arxiv.org/html/2305.20050v1)。
-3. Wang et al. *Math-Shepherd: Verify and Reinforce LLMs Step-by-step without Human Annotations*. ACL 2024，第 9426–9439 页，DOI：10.18653/v1/2024.acl-long.510。[已发表论文](https://aclanthology.org/2024.acl-long.510/)。自动标签、重排序与过程 PPO 见预印本第 3.3—3.5 节：[arXiv:2312.08935v2](https://arxiv.org/html/2312.08935v2)。
+3. Wang et al. *Math-Shepherd: Verify and Reinforce LLMs Step-by-step without Human Annotations*. ACL 2024，第 9426–9439 页，DOI：10.18653/v1/2024.acl-long.510。[已发表论文](https://aclanthology.org/2024.acl-long.510/)。自动标签、重排序与过程 PPO 见预印本第 3.3—3.5 节，标签质量的分析见第 5.2 节：[arXiv:2312.08935v2](https://arxiv.org/html/2312.08935v2)。
 4. Ng, A. Y., Harada, D., and Russell, S. *Policy Invariance under Reward Transformations: Theory and Application to Reward Shaping*. ICML，1999。[作者公开的论文](https://aima.cs.berkeley.edu/~russell/papers/icml99-shaping.pdf)。
 5. Silver et al. *Mastering the Game of Go without Human Knowledge*. Nature **550**，354–359，2017。[DOI](https://doi.org/10.1038/nature24270) 和 [可访问的论文副本](https://ai6034.mit.edu/wiki/images/Nature24270_AlphaGoZero.pdf)。Methods 部分描述 PUCT 与回传；本章的文本前缀示例是单智能体改写。
 6. Chen et al. *Evaluating Large Language Models Trained on Code*. arXiv:2107.03374v2，2021，第 2.1 节及附录 A。第 23 章推导的 pass@k 估计器来源。[指定版本论文](https://arxiv.org/html/2107.03374v2)。

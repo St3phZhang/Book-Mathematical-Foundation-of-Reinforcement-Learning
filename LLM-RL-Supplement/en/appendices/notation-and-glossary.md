@@ -13,7 +13,7 @@ The two books differ in some other symbols as well. For readers of the original 
 | $`\pi(a\mid s,\theta)`$ | $`\pi_\theta(a\mid s)`$ | The parameter becomes a subscript. |
 | Behavior policy $`\pi_b`$ (Chapter 7), $`\beta(a\mid s)`$ (Chapter 10) | $`\mu`$ | In the original book, $`\mu(s,\theta)`$ is the deterministic policy of Section 10.4. Here $`\beta`$ is the KL coefficient. |
 | Importance weight $`\pi(a\mid s,\theta)/\beta(a\mid s)`$ | $`\rho_t`$ relative to the old policy, $`\varrho_t`$ relative to the behavior policy | The weight of a complete response or trajectory is $`w`$. |
-| State distributions $`d_\pi`$, $`\rho_\pi`$, $`\rho`$, $`\eta`$ | $`d_{\theta,t}(s\mid x)`$ | Theorem 9.1 of the original book uses $`\eta`$ for a generic state distribution; $`d_\pi`$ is the stationary distribution, and $`\rho_\pi`$ is the discounted total probability distribution. Here $`\rho`$ is a probability ratio, and $`\eta`$ is only a local symbol, such as the update step size in Section 18.3 and the staleness limit in Section 20.12.3. |
+| State distributions $`d_\pi`$, $`\rho_\pi`$, $`\rho`$, $`\eta`$ | $`d_{\theta,t}(s\mid x)`$ | Theorem 9.1 of the original book uses $`\eta`$ for a generic state distribution; $`d_\pi`$ is the stationary distribution, and $`\rho_\pi`$ is the discounted total probability distribution. Here $`\rho`$ is a probability ratio, and $`\eta`$ is only a local symbol, such as the update step size in Sections 18.3 and 23.6.5 and the staleness limit in Section 20.12.3. |
 | Parameter $`w`$ of a value function | $`\phi`$ | In the original book, $`\phi(s)`$ is the feature vector of Chapter 8. Here $`w`$ is an importance weight. |
 | $`v_\pi(s)`$, $`q_\pi(s,a)`$ | $`V^\pi(s)`$, $`Q^\pi(s,a)`$ | The parameterized estimates $`\hat v(s,w)`$ and $`v(s,w)`$ become $`V_\phi(s)`$. Chapter 11 still uses the original notation occasionally. |
 | Advantage function $`\delta_\pi(s,a)`$ | $`A^\pi(s,a)`$ | Here $`\delta_t`$ denotes only the TD residual. |
@@ -230,7 +230,7 @@ The table pairs the Chinese and English forms of terms used often in the text, f
 | 混杂因素 | confounder | A factor that is related to the quality of the content and also affects the score by itself, such as response length; Section 12.10.3 |
 | 奖励投机 | reward hacking | Scoring through a loophole in the reward without completing the task; Section 18.4 |
 | 监控器；检出率 | monitor; recall | Section 18.4 |
-| 接种提示；失准 | inoculation prompting; misalignment | Stating in the training prompt that exploiting the grader is allowed, so that hacking spreads less to other behavior; the collective name for behavior such as alignment faking and code sabotage; Section 18.4.4 |
+| 接种提示；失准 | inoculation prompting; misalignment | Stating in the training prompt that exploiting the grader is allowed, so that hacking spreads less to other behavior; the collective name for behavior such as alignment faking and code sabotage; Section 18.4.5 |
 | 课程；混合组 | curriculum; mixed group | The arrangement of tasks by difficulty; a group containing both successes and failures; Section 18.2 |
 | 熵奖励 | entropy bonus | Section 18.3 |
 | 推理投入 | reasoning effort | Section 16.8 |

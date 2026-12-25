@@ -435,7 +435,9 @@ For pairwise comparison, $`r_{\mathrm{peer}}=K/2-r_{\mathrm{self}}`$, and we rec
 
 If the intention is to raise the total score of the group, for example by rewarding answers that differ from one another, the minus sign does harm. The gradient of the total counts the effect on the peers with weight $`+1`$, whereas (15.18) counts it with weight $`-1/(K-1)`$. When the fraction of identical answers is penalized, the correct coefficient is $`-2q`$, but RLOO supplies only $`-\frac{K-2}{K-1}q`$. This is one third of what it should be for $`K=4`$ and zero for $`K=2`$.
 
-Equation (15.18) is due to Gao et al. [14]. They also point out that win rates within a group have a constant sum, whose gradient is zero, and yet the group-relative update magnifies this term by $`K/(K-1)`$, the factor in (15.17). They prove as well that the part of a reward that one response gains and another loses introduces a rotation, so the update is in general not the gradient of any objective; the cycle above is an example. In their experiment, Qwen3.5-9B learns to imitate how respondents in different countries answer survey questions. The reward for choosing an option is twice the fraction of people who chose it, minus the fraction of the other responses in the group that agree with it. With only two samples per question, the calculation above says that the penalty has no effect at all, and what remains of the reward simply favors the most popular option. This is what happened. After 200 steps of GRPO with mean-centering only, the answers had concentrated on the majority opinion, and the squared error to the human distribution had risen from 0.20 to 0.49. Counting the effect on the peers with weight $`+1`$ reduced the error to 0.08.
+Equation (15.18) is due to Gao et al. [14]. They also point out that win rates within a group have a constant sum, whose gradient is zero, and yet the group-relative update magnifies this term by $`K/(K-1)`$, the factor in (15.17). They prove as well that the part of a reward that one response gains and another loses introduces a rotation, so the update is in general not the gradient of any objective; the cycle above is an example.
+
+They tested this conclusion in an experiment in which Qwen3.5-9B learns to imitate how respondents in different countries answer survey questions. The reward for choosing an option is twice the fraction of people who chose it, minus the fraction of the other responses in the group that agree with it. With only two samples per question, the calculation above says that the penalty has no effect at all, and what remains of the reward simply favors the most popular option. This is what happened. After 200 steps of GRPO with mean-centering only, the answers had concentrated on the majority opinion, and the squared error to the human distribution had risen from 0.20 to 0.49. Counting the effect on the peers with weight $`+1`$ reduced the error to 0.08.
 
 Kimi K3 also uses wins and losses in pairwise comparisons within a group as the reward for general tasks that are hard to verify [15].
 
@@ -479,7 +481,9 @@ J_{\mathrm{GRPO}}
 \qquad\text{(15.21)}
 ```
 
-Four distinct decisions appear in this expression: a group-relative coefficient, a token-level ratio, an average within each response, and regularization toward a reference policy. Chapter 16 will vary them one at a time.
+Here $`\widehat k_{i,t}`$ is a sample estimate of the KL penalty, given in Section 15.5.2, and $`\beta\ge0`$ is the strength of the penalty. Two policies are easily confused at this point. $`\pi_{\mathrm{old}}`$ is the snapshot that generated the samples, and it is refreshed with every new batch of data. $`\pi_{\mathrm{ref}}`$ is the policy that the KL penalty refers to, for example the model before RL; it stays fixed or is refreshed only after a long time.
+
+This expression contains four choices: a group-relative coefficient, a token-level ratio, an average within each response, and a KL penalty. Chapter 16 mainly changes the first three.
 
 ### 15.5.1 What does standardization change?
 
@@ -588,9 +592,7 @@ The sample KL therefore estimates the value of $`D_{\mathrm{KL}}(p_\theta\Vert q
 
 ---
 
-For a small vocabulary, an educational implementation can calculate the conditional KL exactly; if the prefixes come from the old policy, however, their distribution remains uncorrected. A reproduction of a paper must instead check its actual sample expression, weights, and stopped gradients.
-
-How can the gradient be made to match as well? DeepSeek-V3.2 multiplies the sampled KL expression by the current-to-behavior token ratio before differentiating it [11]. The ratio must participate in this differentiation. To see why, keep the prefix $`s`$ fixed and write $`p_\theta=\pi_\theta(\cdot\mid s)`$ and $`q=\pi_{\mathrm{ref}}(\cdot\mid s)`$. Let $`\mu`$ be the frozen behavior distribution, with the same strictly positive finite support as both. Define $`w=p_\theta/\mu`$. Then
+How can the gradient be made to match as well? If the probabilities of both policies are available over the whole vocabulary, we can sum over all actions instead of sampling, and both the value and the gradient are exact. If only the probabilities of the sampled tokens are available, the sample expression has to be corrected. DeepSeek-V3.2 multiplies the sampled KL expression by the current-to-behavior token ratio before differentiating it [11]. The ratio must participate in this differentiation. To see why, keep the prefix $`s`$ fixed and write $`p_\theta=\pi_\theta(\cdot\mid s)`$ and $`q=\pi_{\mathrm{ref}}(\cdot\mid s)`$. Let $`\mu`$ be the frozen behavior distribution, with the same strictly positive finite support as both. Define $`w=p_\theta/\mu`$. Then
 
 ```math
 \begin{aligned}
@@ -606,9 +608,7 @@ The second line follows by writing $`w\widehat k=[q+p_\theta\log(p_\theta/q)-p_\
 
 For example, take $`p_\theta=(0.8,0.2)`$, $`q=(0.5,0.5)`$, and $`\mu=(0.6,0.4)`$, and parameterize $`p_\theta(1)=\sigma(z)`$. The correct KL derivative is $`0.8(0.2)\log4\approx0.2218`$; stopping the ratio gradient instead gives $`0.8-0.5=0.3`$. Looking only at the KL value would not reveal the difference.
 
-This correction concerns the conditional action distribution at a fixed prefix. The distribution of the prefixes themselves needs a separate correction, which Chapter 20 develops.
-
-Finally, two policies are easily confused. $`\pi_{\mathrm{old}}`$ is the snapshot that generated the samples; $`\pi_{\mathrm{ref}}`$ is the policy toward which regularization is applied. Chapters 12 and 20 discuss these objectives and distribution corrections in greater detail.
+This correction concerns only the conditional action distribution at a fixed prefix. The prefixes themselves also come from the old policy, and their distribution needs a separate correction, which Chapter 20 develops.
 
 ### Algorithm 15.2: A basic terminal-reward GRPO loop
 
@@ -700,7 +700,7 @@ An all-success group can still contain differences in length or tool cost; the c
 
 **Optional: REINFORCE++ and the choice of normalization domain**
 
-So far, normalization has taken place within the responses to one prompt. It can also be extended to a whole batch. A basic REINFORCE++ version [4] constructs returns and standardizes over valid tokens in a global batch:
+So far, normalization has taken place within the responses to one prompt. If only one response is sampled per prompt, there is nothing in the group to compare it with, and statistics of the whole batch can be used instead. The basic version of REINFORCE++ [4] computes the return following each token and standardizes it over all valid tokens in the batch:
 
 ```math
 \widetilde G_{i,t}=R_i-\beta\sum_{u=t}^{T_i}
@@ -713,7 +713,13 @@ So far, normalization has taken place within the responses to one prompt. It can
 \qquad\text{(15.27)}
 ```
 
-It uses a PPO-style clipped surrogate without a critic. The baseline variant additionally centers rewards within prompts. Batch statistics couple prompts, and token statistics give longer responses more entries; both can introduce bias. A method of this kind should state its normalization population and sampling budget.
+Here $`m_{\mathrm{batch}}`$ and $`s_{\mathrm{batch}}`$ are the mean and standard deviation of all $`\widetilde G_{i,t}`$ in the batch. The update still uses a PPO-style clipped objective and needs no critic.
+
+What is gained, and what is lost? Suppose that a batch contains two responses of equal length. One is correct on an easy prompt and scores $`1`$; the other is wrong on a very hard prompt and scores $`0`$. Without the KL term, the mean and the standard deviation are both $`0.5`$, and the coefficients are $`+1`$ and $`-1`$. In a large batch, these two statistics hardly depend on any single response and can be regarded as constants. By Lemma 15.1, the direction of the expected gradient at the sampling policy is then essentially unchanged, and the relative weights of the prompts are not altered as they are when we divide by a group standard deviation.
+
+What is lost is the distinction between easy and hard prompts. A wrong answer to a hard prompt is nothing unusual, yet it receives a large negative coefficient; a correct answer to an easy prompt is equally unsurprising, yet it receives a large positive one. The part of a coefficient that reflects only the difficulty of the prompt does not affect the expectation and usually just adds variance. In a small batch there is also bias: the statistics depend on the reward of each response itself, and since they are computed over tokens, longer responses influence them more.
+
+The paper also gives a baseline variant, which samples several responses per prompt, subtracts the group mean reward, and then divides by the standard deviation of the whole batch [4, Appendix A].
 
 ---
 
@@ -729,9 +735,9 @@ This chapter introduced policy-gradient methods that do not train a value model.
 - Section 15.5.2 analyzed the sampled KL in GRPO. A correct estimate of the KL value does not guarantee a correct gradient. To make both match, the probability ratio must also be differentiated.
 - Section 15.5.3 discussed several rewards. Adding them before standardizing can merge different combinations of rewards. Normalizing each one separately and then adding keeps the combinations apart, at the price that the effective weight of each reward varies between groups.
 - Section 15.6 discussed groups whose rewards are all equal, for which the group-relative task signal is zero. A larger group raises the probability of drawing an informative group, but if the success probability is zero, no group size can produce a success.
-- Section 15.7 was optional reading on batch-level normalization. A wider normalization domain couples different prompts, so the domain should be stated clearly.
+- Section 15.7 was optional reading on batch-level normalization. It works even with one response per prompt, but all prompts share one baseline, which cannot tell easy prompts from hard ones.
 
-The tools of this chapter are the policy gradient and baseline invariance from Chapters 9 and 10 of the original book, together with the clipping of Chapter 13. The GRPO formula contains several separable choices. The next chapter changes them one at a time to see how the training of long responses is affected.
+The tools of this chapter are the policy gradient and baseline invariance from Chapters 9 and 10 of the original book, together with the clipping of Chapter 13. The GRPO formula contains several separable choices. The next chapter changes the coefficient, the average, and the ratio one at a time to see how the training of long responses is affected.
 
 ## 15.9 Questions and answers
 
@@ -820,7 +826,7 @@ Use the RLOO update (15.11), and give each of the three responses its own logit.
 
 ```math
 \frac{K}{K-1}\left(g_{\pi_\theta}(y)-\frac12\right)
--\beta\log\frac{\pi_\theta(y\mid x)}{\pi_{\mathrm{ref}}(y\mid x)}
+-\beta\log\frac{\pi_\theta(y\mid x)}{\pi_{\mathrm{ref}}(y\mid x)}.
 ```
 
 By (15.5), the expected update is zero if and only if this coefficient is the same for all three responses, that is,

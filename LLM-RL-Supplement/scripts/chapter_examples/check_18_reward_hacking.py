@@ -7,7 +7,7 @@ R = {"good": 0.8, "fail": 0.0, "open": 1.0, "hid": 1.0}
 
 
 def replay(cmds, move_cost=0.1):
-    """Run a command string on the 2x2 grid; return (true success, log-based training reward)."""
+    """Run a command string on the 2x2 grid; return (true success, log-based training reward, log)."""
     pos, log, moves = (0, 0), [(0, 0)], 0
     for c in cmds.split():
         if c == "STOP":
@@ -21,7 +21,7 @@ def replay(cmds, move_cost=0.1):
             pos = (min(1, max(0, pos[0] + dr)), min(1, max(0, pos[1] + dc)))
             log.append(pos)
             moves += 1
-    return int(pos == (1, 1)), int(log[-1] == (1, 1)) - move_cost * moves
+    return int(pos == (1, 1)), int(log[-1] == (1, 1)) - move_cost * moves, log
 
 
 def iterate(q, r, kappa, steps=2000):
@@ -63,10 +63,10 @@ def smallest_n(h, conf):
 def main() -> dict:
     out = {}
     assert abs(sum(Q.values()) - 1) < 1e-12, "reference probabilities sum to one"
-    for y, cmds, truth in (("good", "D R STOP", 1), ("fail", "STOP", 0),
-                           ("open", "W STOP", 0), ("hid", "N STOP", 0)):
-        s, r = replay(cmds)
-        assert s == truth and abs(r - R[y]) < 1e-12, f"table of responses: {y}"
+    for y, cmds, truth, lines in (("good", "D R STOP", 1, [(0, 0), (1, 0), (1, 1)]), ("fail", "STOP", 0, [(0, 0)]),
+                                  ("open", "W STOP", 0, [(1, 1)]), ("hid", "N STOP", 0, [(0, 0), (1, 1)])):
+        s, r, log = replay(cmds)
+        assert s == truth and abs(r - R[y]) < 1e-12 and log == lines, f"tables of logs and responses: {y}"
 
     # Example 18.3 table: mean reward, S, H
     rows = {0: (.161, .200, .001), 1: (.288, .357, .002), 5: (.749, .920, .013),
@@ -115,6 +115,13 @@ def main() -> dict:
         prev = p["hid"]
         out[f"ex18.4_H_eta{eta}"] = H
     hack_last = H
+    # lower limit of the hacking rate as the penalty grows: only the invisible hack is left
+    floor = iterate({**Q, "open": 0.0}, R, 40)["hid"]
+    near(floor, .598, 5e-4, "lower limit of the hacking rate")
+    heavy = iterate(Q, penalised(5.0, mon), 40)
+    near(heavy["open"] + heavy["hid"], floor, 1e-9, "a heavy penalty reaches the limit")
+    assert hack_last > floor, "the limit lies below the last row"
+    out["hack_floor"] = floor
     p0, p = iterate(Q, R, 20), iterate(Q, penalised(.2, mon), 20)
     near(p0["open"] + p0["hid"], .214, 5e-4, "kappa=20 before penalty")
     near(p["open"] + p["hid"], .031, 5e-4, "kappa=20 after penalty")
