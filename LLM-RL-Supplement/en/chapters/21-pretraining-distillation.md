@@ -14,7 +14,7 @@ On a first reading, Sections 21.1–21.4 and 21.8 are enough; Sections 21.5–21
 
 A training report often lists many stages: pretraining, SFT, post-training, distillation. Does knowing their names tell us what the model is learning?
 
-Consider three operations. The first keeps the successful routes and applies supervised fine-tuning to them. The second samples routes and uses the success reward in a policy gradient. In the third, a student reaches some prefix, and a teacher that was trained by RL supplies a distribution over the next action. All three may appear in one language-model project, but they optimize different quantities, and their gradients flow along different paths.
+Consider three operations. The first keeps the correct responses and applies supervised fine-tuning to them. The second samples responses and uses their correctness as the reward in a policy gradient. In the third, a student writes as far as some prefix, and a teacher that was trained by RL supplies a distribution over the next token. All three may appear in one language-model project, but they optimize different quantities, and their gradients flow along different paths.
 
 We therefore need two ways of describing a training process. One follows the project and speaks of stages: pretraining, continued pretraining, SFT, post-training, and distillation. The other follows the mathematics and speaks of updates: maximum likelihood, reward-weighted likelihood, preference losses, policy gradients, and distribution matching. One stage can mix several kinds of update, and the same kind of update can appear in several stages.
 
@@ -56,16 +56,16 @@ If the model has enough capacity and the optimization is exact, the new policy a
 
 Filtering is also limited by the support of the old policy. If the old policy never generates a certain solution, filtering alone will never produce it.
 
-### Example 21.1: Conditioning the grid policy on success
+### Example 21.1: Keeping only correct responses
 
-Take the three responses of Chapter 11, with old probabilities $`(0.5,0.25,0.25)`$ and binary rewards $`(1,1,0)`$. The acceptance rate is $`Z=0.75`$, giving
+Take the three responses to the word problem of Chapter 11, with old probabilities $`(0.5,0.25,0.25)`$ and binary rewards $`(1,1,0)`$. The acceptance rate is $`Z=0.75`$, giving
 
 ```math
 q=(2/3,\ 1/3,\ 0).
 \qquad\text{(21.4)}
 ```
 
-If the student imitates this distribution exactly, its success rate rises to one, and the two successful routes keep their original ratio of $`2:1`$, because a success label does not say which of them is better. A softmax with finite logits can come as close as we like to the zero in (21.4), but it never reaches it.
+If the student imitates this distribution exactly, its success rate rises to one, and the two correct responses keep their original ratio of $`2:1`$, because a right-or-wrong label does not say which of them is better. A softmax with finite logits can come as close as we like to the zero in (21.4), but it never reaches it.
 
 When there are several tasks, we also have to watch the distribution of tasks. If $`Z(x)=0`$ for some task, filtering leaves no examples of it. If the accepted responses of all tasks are simply pooled, tasks with a high acceptance rate may take up a larger share. Giving each task a quota, reweighting the tasks, and exploring more all lead to different training distributions.
 
@@ -99,7 +99,7 @@ If the reward does not depend on the parameters, then at $`\theta=\theta_{\mathr
 \qquad\text{(21.6)}
 ```
 
-Let us check this on the grid. With respect to the three softmax logits, the gradient of the log likelihood of the accepted data is $`q-\pi_{\mathrm{old}}=(1/6,1/12,-1/4)`$, and the gradient of the reward is $`(1/8,1/16,-3/16)`$. Dividing the second by $`Z=3/4`$ gives exactly the first.
+Let us check this on the three responses. With respect to the three softmax logits, the gradient of the log likelihood of the accepted data is $`q-\pi_{\mathrm{old}}=(1/6,1/12,-1/4)`$, and the gradient of the reward is $`(1/8,1/16,-3/16)`$. Dividing the second by $`Z=3/4`$ gives exactly the first.
 
 The equality holds only at the sampling snapshot. After several epochs on the same fixed samples, the parameters have moved while the sampling distribution has not, and the update direction departs from the policy gradient.
 
@@ -107,7 +107,7 @@ The equality holds only at the sampling snapshot. After several epochs on the sa
 
 The acceptance function above looks at one response at a time. Another common filter looks at a group: draw $`N`$ responses to the same input and keep only the one with the highest reward. This is best-of-N from Section 17.6. What is the distribution of the response that is kept, and how far is it from the original policy?
 
-Start with two draws. The three routes still have probabilities $`(0.5,0.25,0.25)`$. The first two succeed and the third fails, but the first now has an extra cost, so the rewards are $`(0.8,1,0)`$. The failed route is kept only if both draws produce it, which has probability $`0.25^2=0.0625`$. The first route is kept if neither draw is the better second route and the two draws are not both failures, which has probability $`0.75^2-0.25^2=0.5`$. The remaining $`1-0.75^2=0.4375`$ belongs to the second route.
+Start with two draws. The three responses still have probabilities $`(0.5,0.25,0.25)`$. The first two are correct and the third is wrong, but the first is longer and pays a small cost for its length, so the rewards are $`(0.8,1,0)`$. The wrong response is kept only if both draws produce it, which has probability $`0.25^2=0.0625`$. The first response is kept if neither draw is the better second response and the two draws are not both wrong, which has probability $`0.75^2-0.25^2=0.5`$. The remaining $`1-0.75^2=0.4375`$ belongs to the second response.
 
 The general case is counted in the same way. Omit $`x`$, assume that no two responses have the same reward, and draw $`N`$ responses independently from the reference policy $`\pi_{\mathrm{ref}}`$. Let $`F_{\mathrm{ref}}(y)`$ be the probability that one more draw has a reward no higher than $`R(y)`$, and let $`F_{\mathrm{ref}}^-(y)`$ be the probability that its reward is strictly lower. Their difference is exactly $`\pi_{\mathrm{ref}}(y)`$. The response $`y`$ is kept when none of the $`N`$ responses is better than $`y`$, except in the case where all $`N`$ are worse than $`y`$. The second event is contained in the first, so the probabilities can be subtracted:
 
@@ -134,9 +134,9 @@ Each term of the sum is at least the left end divided by $`N`$ and at most the r
 
 ### Example 21.2: Rank or score
 
-Keep the three routes and compare best-of-N at $`N=4`$ with the KL-regularized optimal policy at $`\beta=0.2`$. First use the rewards $`(0.8,1,0)`$. Then lower the reward of the first route to $`0.1`$, which leaves the ranking unchanged.
+Keep the three responses and compare best-of-N at $`N=4`$ with the KL-regularized optimal policy at $`\beta=0.2`$. First use the rewards $`(0.8,1,0)`$. Then charge more for length, so that the reward of the first response falls to $`0.1`$. The ranking does not change.
 
-| Method | Reward | First route | Second route | Failure |
+| Method | Reward | First response | Second response | Wrong response |
 |---|---|---:|---:|---:|
 | Reference policy | — | $`0.500`$ | $`0.250`$ | $`0.250`$ |
 | Best-of-N | $`(0.8,1,0)`$ | $`0.313`$ | $`0.684`$ | $`0.004`$ |
@@ -144,7 +144,7 @@ Keep the three routes and compare best-of-N at $`N=4`$ with the KL-regularized o
 | KL-regularized | $`(0.8,1,0)`$ | $`0.422`$ | $`0.574`$ | $`0.004`$ |
 | KL-regularized | $`(0.1,1,0)`$ | $`0.022`$ | $`0.972`$ | $`0.007`$ |
 
-The first route has gone from slightly worse to much worse. Best-of-N does not react at all, while the KL-regularized policy almost stops choosing it. Using only the ranking has an advantage. The reward scale needs no tuning, and by (21.8) no response can become more than $`N`$ times as likely, so a rare response with an absurdly high score cannot take over the policy at once. The price is that all information about the gaps between rewards is lost.
+The first response has gone from slightly worse to much worse. Best-of-N does not react at all, while the KL-regularized policy almost stops choosing it. Using only the ranking has an advantage. The reward scale needs no tuning, and by (21.8) no response can become more than $`N`$ times as likely, so a rare response with an absurdly high score cannot take over the policy at once. The price is that all information about the gaps between rewards is lost.
 
 The two are in fact close relatives. If every response has a small probability, $`F_{\mathrm{ref}}^-`$ is almost equal to $`F_{\mathrm{ref}}`$, the two ends of (21.8) meet, and the multiplier is about $`NF_{\mathrm{ref}}^{N-1}=Ne^{(N-1)\log F_{\mathrm{ref}}}`$. Compared with (12.7), this is the optimal policy for the reward $`\log F_{\mathrm{ref}}(y)`$ and the coefficient $`\beta=1/(N-1)`$ [30]. A larger $`N`$ corresponds to a weaker KL penalty.
 
@@ -182,7 +182,7 @@ D_{\mathrm{KL}}(\pi_{\mathrm{BoN}}\Vert\pi_{\mathrm{ref}})
 
 The last step uses $`\int_0^1Nu^{N-1}\log u\,du=[u^N\log u]_0^1-\int_0^1u^{N-1}du=-1/N`$. For $`N\ge2`$, $`w`$ is not constant on any segment, so the inequality is strict. When all segments shrink to zero length, $`w`$ is nearly constant on each of them and the gap disappears. If the reward has a continuous distribution, no single response occupies a segment of its own, and equality holds.
 
-In Example 21.2, the KL divergence at $`N=4`$ is about $`0.525`$, and the bound is $`\log4-3/4\approx0.636`$. With only three responses, a larger $`N`$ can do no more than concentrate the policy on the second route, so the KL divergence tends to $`-\log0.25\approx1.386`$ while the bound keeps growing with $`\log N`$. The formula for the distribution and this upper bound are given by Beirami et al. [31].
+In Example 21.2, the KL divergence at $`N=4`$ is about $`0.525`$, and the bound is $`\log4-3/4\approx0.636`$. With only three responses, a larger $`N`$ can do no more than concentrate the policy on the second response, so the KL divergence tends to $`-\log0.25\approx1.386`$ while the bound keeps growing with $`\log N`$. The formula for the distribution and this upper bound are given by Beirami et al. [31].
 
 **Distilling best-of-N into the model.** Every answer from best-of-N requires $`N`$ generations and $`N`$ evaluations. Can we train the model to write a single response that is as good as the selected one? Then $`\pi_{\mathrm{BoN}}`$ becomes the target distribution of training, and there are two directions to choose from.
 
@@ -377,7 +377,7 @@ If we write the objective as $`\mathbb E_{s\sim d_{\pi_\theta}}[D_s(\theta)]`$ a
 
 ### 21.4.4 Consolidating RL-trained specialists with on-policy distillation
 
-Suppose that one specialist is good at navigation and another is good at using a query tool, and we want a single student that can do both. If we only collect successful responses from the teachers, we obtain demonstrations, but they rarely cover the prefixes that follow the mistakes of the student itself. On-policy distillation (OPD) fills exactly this gap: the student acts, and the relevant teacher then tells it how it would distribute probability at the same prefix.
+Suppose that one specialist is good at mathematics and another is good at writing code with tools, and we want a single student that can do both. If we only collect successful responses from the teachers, we obtain demonstrations, but they rarely cover the prefixes that follow the mistakes of the student itself. On-policy distillation (OPD) fills exactly this gap: the student writes, and the relevant teacher then tells it how it would distribute probability at the same prefix.
 
 Once the teacher has supplied its probabilities, how should the student be updated? We can compute a KL divergence over the whole vocabulary, as in Section 21.4.3. We can also look only at the token that the student actually wrote and compare the probabilities that the two models give it. We will see that the two have the same expected update. Fix a prefix $`s`$, let the teacher distribution $`q(a\mid s)`$ be frozen, and let the student be $`p_\theta(a\mid s)`$, with compatible vocabularies and supports. The local reverse-KL loss and its gradient are
 
@@ -408,7 +408,7 @@ The expectations agree, but the costs differ. The full-vocabulary KL accounts fo
 
 ### Example 21.3: Learning at a student's mistaken prefix
 
-The student has made an unnecessary query. After it, the student gives probabilities $`(0.5,0.5)`$ to “move toward the goal” and “query again,” while the teacher gives $`(0.8,0.2)`$. The two coefficients are $`\log(1.6)\approx0.4700`$ and $`\log(0.4)\approx-0.9163`$. Let $`\alpha`$ be the binary logit of the student. At $`p=1/2`$ the score functions of the two actions are $`1/2`$ and $`-1/2`$, so the expected ascent update is
+Take the tool task of Chapter 19, which asks for one line of code that reads a file with the library `tk`. The prompt already says that version 2.x is installed, but the student has queried the version anyway, which was unnecessary. After this query, the student gives probabilities $`(0.5,0.5)`$ to “write the code” and “query again,” while the teacher gives $`(0.8,0.2)`$. The two coefficients are $`\log(1.6)\approx0.4700`$ and $`\log(0.4)\approx-0.9163`$. Let $`\alpha`$ be the binary logit of the student. At $`p=1/2`$ the score functions of the two actions are $`1/2`$ and $`-1/2`$, so the expected ascent update is
 
 ```math
 \mathbb E[a_{\mathrm{KD}}\nabla_\alpha\log p_\alpha]
@@ -488,7 +488,7 @@ Asking a teacher for probabilities also takes computation. If we can obtain only
 
 ### 21.4.5 Teaching oneself: On-policy self-distillation
 
-The teachers above were separately trained specialists. What if no stronger teacher is available? During training we often know something that will be missing at deployment: a reference solution, a program's error message, or the position of a blocked cell. Put such information $`z`$ into the context, and the same model usually answers better. **On-policy self-distillation** (OPSD) lets the model that has seen $`z`$ teach the model that has not [16].
+The teachers above were separately trained specialists. What if no stronger teacher is available? During training we often know something that will be missing at deployment: a reference solution, a program's error message, or the version of a library in the execution environment. Put such information $`z`$ into the context, and the same model usually answers better. **On-policy self-distillation** (OPSD) lets the model that has seen $`z`$ teach the model that has not [16].
 
 The student is still $`p_\theta(a\mid s)`$, which sees only the problem and the prefix written so far. The teacher is the same model with $`z`$ added to its context, written $`q(a\mid s,z)`$, and its gradient is stopped during the update. The student generates the response. The teacher generates nothing; it only assigns probabilities again at each prefix that the student wrote. Following (21.18), the coefficient of a sampled token is
 
@@ -525,17 +525,17 @@ Under either KL, the student learns a policy averaged over $`z`$. If $`z`$ can b
 
 ### Example 21.4: The teacher need not query, but the student must
 
-Return to the hidden obstacle of Chapter 19. One of the two middle cells is blocked, each with probability one half, and the student does not know which. It may go right first or down first and succeed half of the time, or it may query at a cost of 0.1 and then take the open route. Suppose that it always chooses correctly after a query, so querying has expected return $`0.9`$.
+Return to the tool task of Chapter 19. The environment has version 1.x or 2.x of `tk`, each with probability one half, and the student does not know which. Version 1.x has only `load`, and version 2.x has only `read`. The student may write `load` or `read` directly and succeed half of the time, or it may query the version at a cost of 0.1 and then write the matching function. Suppose that it always writes the right one after a query, so querying has expected return $`0.9`$.
 
-During training, tell the teacher which cell is blocked. The teacher naturally takes the open route directly; let its probabilities for the open route, the other route, and the query be $`(0.9,0.05,0.05)`$. The student starts from $`(0.2,0.2,0.6)`$ over right first, down first, and query. By (21.24), forward KL takes the arithmetic mean of the teacher probabilities over the two positions of the obstacle; by Lemma 21.1, reverse KL takes their normalized geometric mean. The results are as follows:
+During training, tell the teacher which version is installed. The teacher naturally writes the function that runs; let its probabilities for this function, the other function, and the query be $`(0.9,0.05,0.05)`$. The student starts from $`(0.2,0.2,0.6)`$ over `load`, `read`, and the query. By (21.24), forward KL takes the arithmetic mean of the teacher probabilities over the two versions; by Lemma 21.1, reverse KL takes their normalized geometric mean. The results are as follows:
 
-| Policy | Right first | Down first | Query | Expected return |
+| Policy | Write `load` | Write `read` | Query | Expected return |
 |---|---:|---:|---:|---:|
 | Before self-distillation | $`0.200`$ | $`0.200`$ | $`0.600`$ | $`0.740`$ |
 | Optimal student under forward KL | $`0.475`$ | $`0.475`$ | $`0.050`$ | $`0.520`$ |
 | Optimal student under reverse KL | $`0.447`$ | $`0.447`$ | $`0.105`$ | $`0.542`$ |
 
-The teacher's own expected return is $`0.9+0.05\times0.9=0.945`$, yet a student that copies it sees its return fall from $`0.74`$ to $`0.52`$. The teacher rarely queries because it already knows the answer. The student copies the absence of a query without knowing the answer. The coefficient of the query action is $`\log(0.05/0.6)\approx-2.48`$, negative wherever the obstacle is. Equation (21.23) indeed fails here: under that formula the ratio would average to one over the two positions of the obstacle, so it could not be below one for both.
+The teacher's own expected return is $`0.9+0.05\times0.9=0.945`$, yet a student that copies it sees its return fall from $`0.74`$ to $`0.52`$. The teacher rarely queries because it already knows the version. The student learns not to query, but it does not know the version. The coefficient of the query action is $`\log(0.05/0.6)\approx-2.48`$, negative whichever version is installed. Equation (21.23) indeed fails here: under that formula the ratio would average to one over the two versions, so it could not be below one for both.
 
 ---
 
@@ -589,7 +589,7 @@ Suppose that the data are fixed and the reward does not depend on the parameters
 
 In the first term the model generates the actions, and in the last the data supply the targets. Their gradients can be added, but the two terms always have different sampling distributions and different purposes. The weight $`\alpha_{\mathrm{ptx}}`$ sets the balance: the larger it is, the more of the original language ability is kept, and the less room the task reward has to move the model.
 
-RPT, Quiet-STaR, and RLP take another route: they construct rewards directly from prediction of ordinary text [3–5]. [Appendix E](../appendices/rl-pretraining-research.md) explains how they define actions and rewards and where their gradients flow. When reading such experiments, look first at the starting point: improving continued training of an existing model and replacing next-token pretraining from random initialization are two different conclusions.
+RPT, Quiet-STaR, and RLP take another approach: they construct rewards directly from prediction of ordinary text [3–5]. [Appendix E](../appendices/rl-pretraining-research.md) explains how they define actions and rewards and where their gradients flow. When reading such experiments, look first at the starting point: improving continued training of an existing model and replacing next-token pretraining from random initialization are two different conclusions.
 
 ## 21.6 Complete training pipelines
 
@@ -611,11 +611,11 @@ The third row deserves the most attention. The RL checkpoint supplies the data, 
 
 The students in the last row reuse a mixture of about 800,000 examples. Its reasoning part comes from the RL checkpoint of the first stage, and its non-reasoning part includes generated data as well as SFT data reused from DeepSeek-V3. Not every student starts from a base model. The 70B student, for example, starts from Llama-3.3-70B-Instruct [8, Appendices B.3.3 and B.4.3].
 
-### A grid calculation of the phase transition
+### The three-response example: From rejection sampling to final RL
 
-Let us follow these stages in the grid example. Suppose a reasoning specialist generates the three routes with probabilities $`(0.5,0.25,0.25)`$ and binary correctness $`(1,1,0)`$. Rejection sampling yields $`(2/3,1/3,0)`$, as in Example 21.1. Another checkpoint trained on these outputs learns the same preference between the two routes, without a single reward-gradient update.
+Let us follow these stages in the three-response example. Suppose a reasoning specialist generates the three responses with probabilities $`(0.5,0.25,0.25)`$ and binary correctness $`(1,1,0)`$. Rejection sampling yields $`(2/3,1/3,0)`$, as in Example 21.1. Another checkpoint trained on these outputs learns the same preference between the two correct responses, without a single reward-gradient update.
 
-In the final RL stage, suppose that the second successful route has an extra cost, so that the two routes score $`(1,0.8)`$. At the probabilities $`(2/3,1/3)`$, the on-policy gradient with respect to the two softmax logits is
+In the final RL stage, suppose that the second correct response is longer and pays a cost for its length, so that the two responses score $`(1,0.8)`$. At the probabilities $`(2/3,1/3)`$, the on-policy gradient with respect to the two softmax logits is
 
 ```math
 g=\left(\frac23\left(1-\frac{14}{15}\right),
@@ -624,7 +624,7 @@ g=\left(\frac23\left(1-\frac{14}{15}\right),
 \qquad\text{(21.27)}
 ```
 
-To see the effect of the reward by itself, we have kept only the two routes that remain after ideal filtering and left out the KL term. Imitation based on success alone keeps the sampled ratio of $`2:1`$, and only the later RL stage, which takes the cost into account, changes it. This is one reason to alternate the two kinds of update.
+To see the effect of the reward by itself, we have kept only the two responses that remain after ideal filtering and left out the KL term. Imitation based on correctness alone keeps the sampled ratio of $`2:1`$, and only the later RL stage, which takes the cost of length into account, changes it. This is one reason to alternate the two kinds of update.
 
 ### 21.6.2 How much does each stage contribute?
 
@@ -645,7 +645,7 @@ When sequential training reaches domain B, $`v=g_B`$, and the change in A depend
 
 ### Example 21.5: Three arrangements, three endpoints
 
-Consider the most severe conflict in the grid world. On the maps of domain A only right first works, and success earns $`1`$. On the maps of domain B only down first works, and success earns $`0.5`$. The input does not say which domain it comes from, so the model must use one probability $`p=\sigma(\alpha)`$ of going right first, starting from $`1/2`$. Then $`J_A=p`$ and $`J_B=(1-p)/2`$. Their gradients with respect to $`\alpha`$ are $`p(1-p)`$ and $`-p(1-p)/2`$, which point in opposite directions. In sequential training, let the first stage run for finitely many steps and the last stage for sufficiently long. The following table lists the limit of $`p`$. The distillation row assumes two equally weighted specialists with probabilities $`(0.95,0.05)`$ and $`(0.05,0.95)`$.
+The `tk` example lets us look at the most severe kind of conflict. The projects of domain A all use version 1.x, where only `load` runs, and success earns $`1`$. The projects of domain B all use version 2.x, where only `read` runs, and success earns $`0.5`$. The input does not say which domain it comes from, so the model must use one probability $`p=\sigma(\alpha)`$ of writing `load`, starting from $`1/2`$. Then $`J_A=p`$ and $`J_B=(1-p)/2`$. Their gradients with respect to $`\alpha`$ are $`p(1-p)`$ and $`-p(1-p)/2`$, which point in opposite directions. In sequential training, let the first stage run for finitely many steps and the last stage for sufficiently long. The following table lists the limit of $`p`$. The distillation row assumes two equally weighted specialists with probabilities $`(0.95,0.05)`$ and $`(0.05,0.95)`$.
 
 | Arrangement | Limit of $`p`$ | $`(J_A,J_B)`$ |
 |---|---:|---:|
@@ -771,7 +771,7 @@ For a single problem with success probability $`p`$ and independent attempts, pa
 
 ### Example 21.6: Pass@1 rises and pass@8 falls
 
-Return to the grid with a hidden obstacle, this time without a query tool. Suppose that only right first works on three quarters of the maps and only down first works on the remaining quarter. The model cannot see which kind of map it faces, so it uses one probability $`p=\sigma(\alpha)`$ of going right first. Average pass@k is
+Return to the `tk` example, this time without a query tool. Suppose that three quarters of the projects use version 1.x, where only `load` runs, and the remaining quarter use version 2.x, where only `read` runs. The model cannot see which kind of project it faces, so it uses one probability $`p=\sigma(\alpha)`$ of writing `load`. Average pass@k is
 
 ```math
 P_k(p)=\frac34\left[1-(1-p)^k\right]+\frac14\left[1-p^k\right].
@@ -780,12 +780,12 @@ P_k(p)=\frac34\left[1-(1-p)^k\right]+\frac14\left[1-p^k\right].
 
 For $`k=1`$, $`P_1=1/4+p/2`$, whose gradient with respect to $`\alpha`$ is $`p(1-p)/2`$ and is always positive. RL raises exactly $`P_1`$, so it keeps pushing $`p`$ upward. Suppose that $`p`$ moves from $`0.6`$ to $`0.99`$:
 
-| Policy | Probability of right first | pass@1 | pass@8 |
+| Policy | Probability of `load` | pass@1 | pass@8 |
 |---|---:|---:|---:|
 | Before training | $`0.60`$ | $`0.550`$ | $`0.995`$ |
 | After training | $`0.99`$ | $`0.745`$ | $`0.769`$ |
 
-Before training, eight attempts almost always hit the right route. After training, the model goes wrong nearly every time on the remaining quarter of the maps, and extra attempts help little.
+Before training, eight attempts almost always include the function that runs. After training, the model writes the wrong one nearly every time on the remaining quarter of the projects, and extra attempts help little.
 
 Which $`p`$ is best for pass@k? For $`k\ge2`$, differentiate and set the derivative to zero:
 
@@ -796,13 +796,13 @@ p_k^*=\frac{3^{1/(k-1)}}{1+3^{1/(k-1)}}.
 \qquad\text{(21.31)}
 ```
 
-This gives $`p_2^*=0.75`$ and $`p_8^*\approx0.539`$, and $`p_k^*`$ approaches $`1/2`$ as $`k`$ grows. With a single attempt, we should bet everything on the majority. With several attempts, it pays to keep both routes. RL optimizes the success rate of one attempt, so once $`p`$ exceeds $`p_8^*`$, any further increase trades pass@8 for pass@1. This is the other side of the entropy decline in Section 18.3. See Figure 21.2.
+This gives $`p_2^*=0.75`$ and $`p_8^*\approx0.539`$, and $`p_k^*`$ approaches $`1/2`$ as $`k`$ grows. With a single attempt, we should bet everything on the majority. With several attempts, it pays to keep both ways of writing the call. RL optimizes the success rate of one attempt, so once $`p`$ exceeds $`p_8^*`$, any further increase trades pass@8 for pass@1. This is the other side of the entropy decline in Section 18.3. See Figure 21.2.
 
 ![Figure 21.2: Pass@1, pass@2, and pass@8 as the policy changes](../../examples/figures/pass-at-k-en.svg)
 
-**Figure 21.2** Average pass@k against the probability $`p`$ of going right first; dots mark the maxima. From $`p=0.6`$ before training to $`p=0.99`$ after it, pass@1 keeps rising while pass@8 keeps falling.
+**Figure 21.2** Average pass@k against the probability $`p`$ of writing `load`; dots mark the maxima. From $`p=0.6`$ before training to $`p=0.99`$ after it, pass@1 keeps rising while pass@8 keeps falling.
 
-Here the model knew both routes from the start. What happens when the correct solution begins with a very small probability? Consider a problem that earns $`1`$ for a correct response and $`0`$ otherwise. Let the success probability $`p=\sigma(\alpha)`$ start at $`p_0`$ and follow the expected gradient continuously, so that $`d\alpha/dt=p(1-p)`$. Since $`1/[p(1-p)]=2+e^\alpha+e^{-\alpha}`$, the time needed for the success rate to reach $`1/2`$ is
+Here the model knew both functions from the start. What happens when the correct solution begins with a very small probability? Consider a problem that earns $`1`$ for a correct response and $`0`$ otherwise. Let the success probability $`p=\sigma(\alpha)`$ start at $`p_0`$ and follow the expected gradient continuously, so that $`d\alpha/dt=p(1-p)`$. Since $`1/[p(1-p)]=2+e^\alpha+e^{-\alpha}`$, the time needed for the success rate to reach $`1/2`$ is
 
 ```math
 \int_{\alpha_0}^{0}\frac{d\alpha}{p(1-p)}
@@ -858,30 +858,30 @@ The second term is the smallest change needed to succeed every time. The closest
 
 ### Example 21.7: The same success rate, different changes
 
-Three routes have initial probabilities $`(0.5,0.25,0.25)`$, and the first two succeed. An outside demonstrator takes only the second. Stop all three kinds of training at a success rate of $`0.99`$:
+Three responses have initial probabilities $`(0.5,0.25,0.25)`$, and the first two are correct. Outside demonstrations contain only the second. Stop all three kinds of training at a success rate of $`0.99`$:
 
 | Training | Resulting policy | $`D_{\mathrm{KL}}(q\Vert\pi_0)`$ |
 |---|---:|---:|
 | Fit the model's own successful responses | $`(0.662,0.328,0.010)`$ | $`0.243`$ |
 | Exact policy gradient | $`(0.849,0.141,0.010)`$ | $`0.337`$ |
-| Fit demonstrations that take only the second route | $`(0.012,0.978,0.010)`$ | $`1.260`$ |
+| Fit demonstrations that contain only the second response | $`(0.012,0.978,0.010)`$ | $`1.260`$ |
 
-Every row starts from the softmax logits of the initial policy and takes small steps along the expected gradient of its own objective. The first fits the fixed distribution $`q_{\mathrm{acc}}`$, the second maximizes the success rate, and the third fits the demonstrations. By (21.6), the first two initially move in the same direction. After that the target of the first row stays put, while that of the second moves with the policy, and the route that was already more common gains more. The change is therefore slightly larger than in the first row but still far smaller than in the third.
+Every row starts from the softmax logits of the initial policy and takes small steps along the expected gradient of its own objective. The first fits the fixed distribution $`q_{\mathrm{acc}}`$, the second maximizes the success rate, and the third fits the demonstrations. By (21.6), the first two initially move in the same direction. After that the target of the first row stays put, while that of the second moves with the policy, and the response that was already more common gains more. The change is therefore slightly larger than in the first row but still far smaller than in the third.
 
-Where does the difference come from? Look at the first push on the logits of the first two routes. The policy gradient gives $`\pi_i(R_i-J)`$, which is $`0.5\times0.25=0.125`$ and $`0.25\times0.25=0.0625`$. Both routes are pushed up, and the more common one harder. Fitting the demonstrations gives $`-\pi_1=-0.5`$ and $`1-\pi_2=0.75`$, which pushes down the route that the model writes most often. The policy gradient carries an additional factor $`\pi_i`$, the probability that the model writes this response itself, so a response that it rarely writes is pushed only gently. Fitting demonstrations does the opposite: the less likely the response, the harder the push. This is why on-policy updates are mild. The same factor causes the difficulty in (21.32). When the correct solution is far from the starting point, RL learns slowly, and outside demonstrations are more direct.
+Where does the difference come from? Look at the first push on the logits of the first two responses. The policy gradient gives $`\pi_i(R_i-J)`$, which is $`0.5\times0.25=0.125`$ and $`0.25\times0.25=0.0625`$. Both are pushed up, and the more common one harder. Fitting the demonstrations gives $`-\pi_1=-0.5`$ and $`1-\pi_2=0.75`$, which pushes down the response that the model writes most often. The policy gradient carries an additional factor $`\pi_i`$, the probability that the model writes this response itself, so a response that it rarely writes is pushed only gently. Fitting demonstrations does the opposite: the less likely the response, the harder the push. This is why on-policy updates are mild. The same factor causes the difficulty in (21.32). When the correct solution is far from the starting point, RL learns slowly, and outside demonstrations are more direct.
 
 ---
 
 **Optional: Where do the first two rows end if training continues?**
 
-The first row approaches $`q_{\mathrm{acc}}=(2/3,1/3,0)`$, and $`D_{\mathrm{KL}}`$ approaches the minimum in (21.33), $`-\log0.75\approx0.288`$. The policy gradient ends elsewhere. Write the logits as $`z_1,z_2,z_3`$. The two successful routes satisfy $`dz_i/dt=\pi_i(1-J)`$ with $`\pi_i=e^{z_i}/\sum_je^{z_j}`$, so
+The first row approaches $`q_{\mathrm{acc}}=(2/3,1/3,0)`$, and $`D_{\mathrm{KL}}`$ approaches the minimum in (21.33), $`-\log0.75\approx0.288`$. The policy gradient ends elsewhere. Write the logits as $`z_1,z_2,z_3`$. The two correct responses satisfy $`dz_i/dt=\pi_i(1-J)`$ with $`\pi_i=e^{z_i}/\sum_je^{z_j}`$, so
 
 ```math
 \frac{d}{dt}e^{-z_i}=-e^{-z_i}\pi_i(1-J)
 =-\frac{1-J}{\sum_je^{z_j}},\qquad i=1,2.
 ```
 
-The right-hand side does not depend on $`i`$, so $`e^{-z_1}-e^{-z_2}`$ never changes. With the initial values $`z_i=\log\pi_{0,i}`$, this difference is $`2-4=-2`$. Hence $`e^{-z_2}>2`$, and $`z_2`$ is bounded above. The updates of the three logits sum to zero, so the sum of the logits is also constant. As the success rate approaches one, $`z_3`$ goes to minus infinity, and $`z_1`$ must go to plus infinity. All of the probability finally gathers on the first route, and $`D_{\mathrm{KL}}`$ approaches $`\log2\approx0.693`$.
+The right-hand side does not depend on $`i`$, so $`e^{-z_1}-e^{-z_2}`$ never changes. With the initial values $`z_i=\log\pi_{0,i}`$, this difference is $`2-4=-2`$. Hence $`e^{-z_2}>2`$, and $`z_2`$ is bounded above. The updates of the three logits sum to zero, so the sum of the logits is also constant. As the success rate approaches one, $`z_3`$ goes to minus infinity, and $`z_1`$ must go to plus infinity. All of the probability finally gathers on the first response, and $`D_{\mathrm{KL}}`$ approaches $`\log2\approx0.693`$.
 
 For the policy gradient to end at $`q_{\mathrm{acc}}`$ as well, a step cannot be small: each step would have to fit $`q_{\mathrm{acc}}`$ of the current policy to optimality before moving on [27]. In this example, the first such step already comes arbitrarily close to $`q_{\mathrm{acc}}`$. Where training ends thus depends on how far each step goes.
 
@@ -969,7 +969,7 @@ User feedback, however, differs from the rewards of the preceding chapters. In a
 
 ### 21.9.1 Who gives the feedback?
 
-A user's reaction can be used in two ways. The first keeps only good or bad: accepting the result is positive, undoing it or asking again is negative, and the outcome becomes a scalar reward. The second uses the specific comment. If the user says “you should have checked which cell is blocked first,” the message tells us not only that the response was poor but also how to change it. Put this comment into the context and let the same model give its probabilities again at the prefixes written by the student. The result is the self-teacher of Section 21.4.5, with the comment in the role of $`z`$.
+A user's reaction can be used in two ways. The first keeps only good or bad: accepting the result is positive, undoing it or asking again is negative, and the outcome becomes a scalar reward. The second uses the specific comment. If the user says “you should have checked which version is installed first,” the message tells us not only that the response was poor but also how to change it. Put this comment into the context and let the same model give its probabilities again at the prefixes written by the student. The result is the self-teacher of Section 21.4.5, with the comment in the role of $`z`$.
 
 Both uses face the same question: does the feedback we see represent all users? Not every user leaves a comment, and whether one does is often related to satisfaction. Suppose that a response satisfies a user with probability $`p`$, that a satisfied user leaves feedback with probability $`\phi_1`$, and that a dissatisfied user does so with probability $`\phi_0`$. Among the feedback that is left, positive and negative comments are in the ratio $`p\phi_1`$ to $`(1-p)\phi_0`$. If $`p_{\mathrm{obs}}`$ is the positive fraction, then
 
@@ -989,18 +989,18 @@ Whenever possible, we should therefore use signals that do not depend on users v
 
 In a training environment, we can draw sixteen responses to one problem and score every one. After deployment, the user usually sees only one. The log contains nothing about how good the unwritten responses would have been.
 
-### Example 21.8: A route that rarely appears in the log
+### Example 21.8: A response that rarely appears in the log
 
-The deployed policy $`\mu`$ goes right first or down first with probabilities $`(0.9,0.1)`$. Users are satisfied with probabilities $`0.6`$ and $`0.8`$, respectively, and always say so truthfully. The average satisfaction in the log is $`0.9\times0.6+0.1\times0.8=0.62`$, which is the result of $`\mu`$. What would it be for a policy $`\pi`$ that chooses the two routes equally often? By (20.3), multiply the two routes in the log by $`0.5/0.9`$ and $`0.5/0.1`$:
+The deployed policy $`\mu`$ answers in one of two ways, briefly or with an explanation, with probabilities $`(0.9,0.1)`$. Users are satisfied with probabilities $`0.6`$ and $`0.8`$, respectively, and always say so truthfully. The average satisfaction in the log is $`0.9\times0.6+0.1\times0.8=0.62`$, which is the result of $`\mu`$. What would it be for a policy $`\pi`$ that answers in the two ways equally often? By (20.3), multiply the two kinds of response in the log by $`0.5/0.9`$ and $`0.5/0.1`$:
 
 ```math
 0.9\times\frac{0.5}{0.9}\times0.6+0.1\times\frac{0.5}{0.1}\times0.8
 =0.3+0.4=0.7.
 ```
 
-We can estimate the result of $`\pi`$ without deploying it. The price is that every piece of feedback on down first carries a weight of five. With uneven weights, a thousand records are worth less than a thousand samples drawn directly, and the effective sample size (Section 20.11) estimates how much less. Here $`1/\mathbb E_\mu[(\pi/\mu)^2]=1/(0.25/0.9+0.25/0.1)=0.36`$, so they are worth only about three hundred and sixty. If the deployed policy never goes down first, no weight can be formed, and no amount of logged data helps.
+We can estimate the result of $`\pi`$ without deploying it. The price is that every piece of feedback on an explained answer carries a weight of five. With uneven weights, a thousand records are worth less than a thousand samples drawn directly, and the effective sample size (Section 20.11) estimates how much less. Here $`1/\mathbb E_\mu[(\pi/\mu)^2]=1/(0.25/0.9+0.25/0.1)=0.36`$, so they are worth only about three hundred and sixty. If the deployed policy never adds an explanation, no weight can be formed, and no amount of logged data helps.
 
-Now consider training. Keep the responses with positive feedback and apply SFT. By (21.2), the target is $`(0.54,0.08)/0.62\approx(0.871,0.129)`$. Going down first is better, yet its probability rises only from $`0.1`$ to $`0.129`$, because it rarely had the chance to earn positive feedback. Training longer on the same log does not change this. To raise it further, we must deploy the new policy and collect feedback again. Each such round multiplies the ratio of down first to right first by $`0.8/0.6`$, and it takes eight rounds for the ratio to rise from $`1/9`$ past $`1`$.
+Now consider training. Keep the responses with positive feedback and apply SFT. By (21.2), the target is $`(0.54,0.08)/0.62\approx(0.871,0.129)`$. Adding an explanation is better, yet its probability rises only from $`0.1`$ to $`0.129`$, because it rarely had the chance to earn positive feedback. Training longer on the same log does not change this. To raise it further, we must deploy the new policy and collect feedback again. Each such round multiplies the ratio of explained to brief answers by $`0.8/0.6`$, and it takes eight rounds for the ratio to rise from $`1/9`$ past $`1`$.
 
 This shows the benefit of a short cycle. A long response contains thousands of tokens, and the product of the token ratios has a large variance (Section 20.4), so an exact correction is often impractical. It is more practical to keep $`\pi`$ close to $`\mu`$. One way is to collect a batch, train once, and deploy immediately. Cursor uses data from the current version as far as possible, explaining that training on older data is harder and makes it easier to push some behaviors too far [32]. Another way is to put older data into a replay buffer, update with clipped probability ratios, and discard data beyond a certain age, as CLaaS does [34]. The deployed policy must also keep some randomness, or rare responses will never receive feedback.
 
@@ -1029,7 +1029,7 @@ The same calculation explains another problem that they met. A question to the u
 
 A task set chosen before training stays fixed, but the tasks of users keep changing. This causes two difficulties that pull in opposite directions.
 
-The first is forgetting. Suppose that this month users ask only about map B and almost never about map A. Every step follows $`g_B`$, so by (21.28) the objective of A changes by $`\eta g_A^\top g_B`$. If the two conflict, A gets worse. The new data contain no samples of A, so nothing pulls it back and nothing reveals the loss. Each round should therefore mix in a certain share of old tasks, and before each release the model should be tested on a fixed set of old tasks and held back if it has clearly become worse.
+The first is forgetting. Suppose that this month nearly all of the users' projects have moved to version 2.x (domain B), and hardly any still use version 1.x (domain A). Every step follows $`g_B`$, so by (21.28) the objective of A changes by $`\eta g_A^\top g_B`$. If the two conflict, A gets worse. The new data contain no samples of A, so nothing pulls it back and nothing reveals the loss. Each round should therefore mix in a certain share of old tasks, and before each release the model should be tested on a fixed set of old tasks and held back if it has clearly become worse.
 
 The second is staleness. Old data prevent forgetting, but when the needs of users have changed, old feedback also pulls the model in a direction that is no longer right. How far back should the data go? Suppose that the satisfaction rate of a response rises by $`\delta`$ per round, and that each round gives an independent noisy measurement with variance $`\sigma^2`$. We estimate the current rate by the average of the last $`K`$ rounds. The value from $`j`$ rounds ago is too low by $`j\delta`$ on average, so the mean squared error is
 
@@ -1120,7 +1120,7 @@ That depends on whether the ability transfers to inputs without thoughts, whethe
 
 **Q: Self-distillation uses reference solutions. How does it differ from SFT on those solutions?**
 
-Both the prefixes and the form of supervision differ. SFT asks the model to predict the next token of the reference solution at that solution's own prefixes. In self-distillation, a model that has seen the solution supplies a full distribution at prefixes written by the student. A student that takes another correct route is not penalized for wording that differs from the reference, as long as the teacher also accepts that route. Both depend on the reference: if it is wrong, or uses information that the problem does not contain, the effect passes to the student.
+Both the prefixes and the form of supervision differ. SFT asks the model to predict the next token of the reference solution at that solution's own prefixes. In self-distillation, a model that has seen the solution supplies a full distribution at prefixes written by the student. A student that solves the problem correctly in another way is not penalized for wording that differs from the reference, as long as the teacher also accepts that solution. Both depend on the reference: if it is wrong, or uses information that the problem does not contain, the effect passes to the student.
 
 **Q: Pass@1 rose but pass@64 did not. Was the RL wasted?**
 
@@ -1140,7 +1140,7 @@ It can serve as one signal, but two things must be clear first. Does the absence
 
 Apply acceptance probabilities $`(1,0.5,0)`$ to response probabilities $`(0.5,0.25,0.25)`$. Find the acceptance rate and accepted distribution.
 
-**Solution.** $`Z=0.5+0.125=0.625`$, and the accepted distribution is $`(0.8,0.2,0)`$. Filtering changes the ratio between the two successful routes.
+**Solution.** $`Z=0.5+0.125=0.625`$, and the accepted distribution is $`(0.8,0.2,0)`$. Filtering changes the ratio between the first two responses.
 
 ### Exercise 21.2: Task proportions in pooled data
 
@@ -1198,7 +1198,7 @@ A deployed policy gives three responses with probabilities $`(0.8,0.2,0)`$, and 
 
 ## References
 
-The conditional-acceptance derivations, task-weighting counterexample, local distillation gradients, and grid calculations are teaching constructions; for each model's training process, refer to the cited report.
+The conditional-acceptance derivations, task-weighting counterexample, local distillation gradients, and the examples with three responses and with the tool task are teaching constructions; for each model's training process, refer to the cited report.
 
 1. Eric Zelikman, Yuhuai Wu, Jesse Mu, and Noah D. Goodman. **STaR: Bootstrapping Reasoning With Reasoning.** NeurIPS 2022; arXiv:2203.14465v2, 20 May 2022. Generation, rationalization using known answers, and filtered fine-tuning. [Paper](https://arxiv.org/abs/2203.14465v2).
 2. Avi Singh et al. **Beyond Human Data: Scaling Self-Training for Problem-Solving with Language Models.** TMLR 2024; arXiv:2312.06585v4, 18 April 2024. Section 3 and Algorithm 1 define $`\mathrm{ReST}^{\mathrm{EM}}`$; its improvement rounds initialize from the base model. Section 5 gives the number of samples per problem and the cap on those kept. [Paper](https://arxiv.org/html/2312.06585v4).

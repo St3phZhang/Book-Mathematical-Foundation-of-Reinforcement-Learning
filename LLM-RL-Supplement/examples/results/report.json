@@ -1,9 +1,9 @@
 {
   "scope": "Finite candidate policy; all results are toy calculations, not LLM experiments.",
   "candidates": [
-    "R D STOP",
-    "D R STOP",
-    "R STOP"
+    "3+4 =7 EOS",
+    "4+3 =7 EOS",
+    "3+4 EOS"
   ],
   "reference": [
     0.5,
@@ -110,11 +110,11 @@
     "passed": 33,
     "checks": [
       {
-        "name": "grid_task_rewards",
+        "name": "task_rewards",
         "max_abs_error": 0.0
       },
       {
-        "name": "truncated_route_not_success",
+        "name": "truncated_answer_not_success",
         "max_abs_error": 0.0
       },
       {

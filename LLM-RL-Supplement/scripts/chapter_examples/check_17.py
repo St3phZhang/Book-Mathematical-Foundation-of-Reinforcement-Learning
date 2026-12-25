@@ -74,7 +74,7 @@ def token_rewards(reference, model):
 
 def implicit_rewards():
     """Sections 17.4.1 and 17.5, and Exercise 17.6."""
-    rds, drs, rs = ("R", "D", "STOP"), ("D", "R", "STOP"), ("R", "STOP")
+    rds, drs, rs = ("3+4", "=7", "EOS"), ("4+3", "=7", "EOS"), ("3+4", "EOS")
     ref = {rds: 0.5, drs: 0.25, rs: 0.25}
     model = {rds: 0.6, drs: 0.3, rs: 0.1}
     r = token_rewards(ref, model)

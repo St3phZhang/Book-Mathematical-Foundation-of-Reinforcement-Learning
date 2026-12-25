@@ -66,9 +66,9 @@ Compare the three difficulty bands of Section 18.2.3 with $`n=4`$:
 
 | Band | Success probability $`p`$ | Mixed-group probability | Expected proposer reward |
 |---|---:|---:|---:|
-| One-move goal | $`0.80`$ | $`0.5888`$ | $`0.1984`$ |
-| Two-move goal | $`0.30`$ | $`0.7518`$ | $`0.4599`$ |
-| Larger grid with detours | $`0.01`$ | $`0.0394`$ | $`0.0294`$ |
+| One-step mental arithmetic | $`0.80`$ | $`0.5888`$ | $`0.1984`$ |
+| Two-step word problem | $`0.30`$ | $`0.7518`$ | $`0.4599`$ |
+| Multi-step competition problem | $`0.01`$ | $`0.0394`$ | $`0.0294`$ |
 
 Both columns rank the middle band first, but they separate the other two differently. The mixed-group probability peaks at $`p=1/2`$, while the proposer reward peaks at $`p=1-n^{-1/(n-1)}`$. That is about $`0.37`$ for $`n=4`$ and about $`0.26`$ for the paper's $`n=8`$. The proposer thus favors problems somewhat harder than those solved half of the time, while problems that are far too hard earn little because all attempts usually fail.
 

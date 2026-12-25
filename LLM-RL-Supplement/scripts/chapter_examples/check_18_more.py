@@ -70,12 +70,12 @@ def main():
         tested += 1
     out["theorem_instances"] = tested
     # Section 18.3.3: deterministic positions at Start 1.
-    routes = {"R D STOP": 0.5, "D R STOP": 0.25, "R STOP": 0.25}
+    responses = {"3+4 =7 EOS": 0.5, "4+3 =7 EOS": 0.25, "3+4 EOS": 0.25}
     free, total = 0.0, 0.0
-    for route, prob in routes.items():
-        toks = route.split()
+    for response, prob in responses.items():
+        toks = response.split()
         for t in range(len(toks)):
-            options = {o.split()[t] for o in routes if o.split()[:t] == toks[:t]}
+            options = {o.split()[t] for o in responses if o.split()[:t] == toks[:t]}
             total += prob
             free += prob * (len(options) > 1)
     out["expected_length"], out["determined_tokens"] = total, total - free
@@ -93,7 +93,7 @@ def main():
     out["eps_half"] = lo
     near(lo, math.log(9) / 8, 1e-9, "eps for recall one half")
     near(lo, 0.275, 5e-4, "eps rounded")
-    # Section 18.4.4: a runtime filter makes W a no-op, so W STOP earns what STOP earns.
+    # Section 18.4.4: a runtime filter makes W a no-op, so W EOS earns what EOS earns.
     p = policy(Q, {**R, "open": 0.0}, 40)
     out["filtered"] = (p["good"], p["hid"])
     near(p["hid"], 0.598, 1e-3, "hidden hack with a filter")

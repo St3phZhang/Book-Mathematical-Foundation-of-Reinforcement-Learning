@@ -17,17 +17,17 @@ Chapter 11 expressed a response probability as
 \qquad s_t=(x,a_{\lt t}).
 ```
 
-In supervised fine-tuning, a target response is supplied and its probability is increased. A task often provides a different kind of information as well: both responses are valid, but one is preferred. For example, both `R D STOP` and `D R STOP` reach the goal, and a user may prefer the first because of a route constraint. Such a comparison says only which response is better. It does not specify a unique correct token at every position.
+In supervised fine-tuning, a target response is supplied and its probability is increased. A task often provides a different kind of information as well: both responses are correct, but one is preferred. For example, both `3+4 =7 EOS` and `4+3 =7 EOS` answer correctly, but a user who wants the expression to follow the story, with the 3 pens Ming had before the 4 he bought, will prefer the first. Such a comparison says only which response is better. It does not specify a unique correct token at every position.
 
 We retain the three responses but introduce a new reward.
 
-| Response | Commands | Basic task success | Route-preference reward in this chapter |
+| Response | Token sequence | Correct answer | Preference reward in this chapter |
 |---|---|---:|---:|
-| $`y_A`$ | `R D STOP` | 1 | 2 |
-| $`y_B`$ | `D R STOP` | 1 | 1 |
-| $`y_C`$ | `R STOP` | 0 | 0 |
+| $`y_A`$ | `3+4 =7 EOS` | 1 | 2 |
+| $`y_B`$ | `4+3 =7 EOS` | 1 | 1 |
+| $`y_C`$ | `3+4 EOS` | 0 | 0 |
 
-The final column defines the teaching reward $`R=(2,1,0)`$, replacing the success reward $`(1,1,0)`$ from Chapter 11. This change lets us distinguish task completion from a preferred way of completing the task. The numerical results in Sections 12.2 to 12.6 are all computed on these three responses; later sections use other rewards or responses.
+The final column defines the teaching reward $`R=(2,1,0)`$, replacing the right-or-wrong reward $`(1,1,0)`$ from Chapter 11. This change lets us distinguish answering correctly from answering correctly in the way people prefer. The numerical results in Sections 12.2 to 12.6 are all computed on these three responses; later sections use other rewards or responses.
 
 The rest of the chapter is organized around two questions.
 
@@ -314,7 +314,7 @@ The first line treats all terms after termination as zero, so that every sum can
 
 Note that the prefix weights are determined by the current policy. Averaging uncorrected samples from a different behavior policy generally does not give an unbiased estimate of current-policy response KL.
 
-**Checking the chain rule on the grid.** Keep the reference distribution $`(0.5,0.25,0.25)`$ and consider a current policy $`(0.6,0.25,0.15)`$. Both choose `R` first with probability $`0.75`$, so the root KL is zero. After `R`, the current probabilities of `D` and `STOP` are $`(0.8,0.2)`$, while the reference probabilities are $`(2/3,1/3)`$. All other decisions are deterministic. Consequently,
+**Checking the chain rule on the three responses.** Keep the reference distribution $`(0.5,0.25,0.25)`$ and consider a current policy $`(0.6,0.25,0.15)`$. Both write `3+4` first with probability $`0.75`$, so the root KL is zero. After `3+4`, the current probabilities of `=7` and `EOS` are $`(0.8,0.2)`$, while the reference probabilities are $`(2/3,1/3)`$. All other decisions are deterministic. Consequently,
 
 ```math
 D_{\mathrm{KL}}(\pi_\theta\|\pi_{\mathrm{ref}})
@@ -323,7 +323,7 @@ D_{\mathrm{KL}}(\pi_\theta\|\pi_{\mathrm{ref}})
 \approx0.032769.
 ```
 
-The direct response calculation is $`0.6\log(0.6/0.5)+0.25\log1+0.15\log(0.15/0.25)`$, with the same value. The factor $`0.75`$ is necessary: the conditional KL at prefix `R` is paid only when that prefix is reached. Chapters 13 and 14 will examine this same candidate policy using different update objectives.
+The direct response calculation is $`0.6\log(0.6/0.5)+0.25\log1+0.15\log(0.15/0.25)`$, with the same value. The factor $`0.75`$ is necessary: the conditional KL at prefix `3+4` is paid only when that prefix is written. Chapters 13 and 14 will examine this same candidate policy using different update objectives.
 
 **A sample can be negative.** If a sampled token has lower current probability than reference probability, then $`k_t\lt0`$. This does not violate nonnegativity of KL, which is a property of the correctly weighted expectation.
 
@@ -404,23 +404,23 @@ The policy obtained from these stepwise decisions should agree with the optimal 
 
 ### Example 12.2: Recovering the same optimal distribution on the prefix tree
 
-The response-level reference probabilities are $`(0.5,0.25,0.25)`$. Thus the first-step reference probabilities are $`0.75`$ for `R` and $`0.25`$ for `D`. After `R`, the reference probabilities of `D` and `STOP` are $`2/3`$ and $`1/3`$. All other continuations are deterministic.
+The response-level reference probabilities are $`(0.5,0.25,0.25)`$. Thus the first-step reference probabilities are $`0.75`$ for `3+4` and $`0.25`$ for `4+3`. After `3+4`, the reference probabilities of `=7` and `EOS` are $`2/3`$ and $`1/3`$. All other continuations are deterministic.
 
-Let $`\beta=1`$ and compute backward. After prefix `R`, continuing with `D` eventually receives reward 2, while stopping receives 0. Hence
+Let $`\beta=1`$ and compute backward. After prefix `3+4`, continuing with `=7` eventually receives reward 2, while stopping with `EOS` receives 0. Hence
 
 ```math
-V^*(R)=\log\left(\tfrac23e^2+\tfrac13e^0\right)\approx1.660011.
+V^*(\texttt{3+4})=\log\left(\tfrac23e^2+\tfrac13e^0\right)\approx1.660011.
 ```
 
-After prefix `D`, the only path reaches $`y_B`$, so $`V^*(D)=1`$. At the root,
+After prefix `4+3`, the only possible response is $`y_B`$, so $`V^*(\texttt{4+3})=1`$. At the root,
 
 ```math
-\pi^*(R)=
+\pi^*(\texttt{3+4})=
 \frac{0.75e^{1.660011}}{0.75e^{1.660011}+0.25e^1}
 \approx0.853037.
 ```
 
-Furthermore, $`\pi^*(D\mid R)\approx0.936621`$. Therefore,
+Furthermore, $`\pi^*(\texttt{=7}\mid\texttt{3+4})\approx0.936621`$. Therefore,
 
 ```math
 \pi^*(y_A)=0.853037\times0.936621\approx0.798973,
@@ -444,7 +444,7 @@ AI feedback is not limited to comparisons either. A generative judge can give a 
 
 ### 12.7.2 From a generated judgment to a reward
 
-How does the text written by a judge become a reward for training? Consider a new teaching objective for the grid: reach the goal and explain the route clearly. Let $`e`$ be an execution record produced by the grid simulator, and let $`u`$ state the explanation rubric. The judge, also called an evaluator below, reads $`(x,y,e,u)`$, writes an assessment $`c`$, and then gives a binary verdict $`v`$. This defines a bounded score:
+How does the text written by a judge become a reward for training? Suppose the word problem now asks for two things: a correct answer, and a note that explains the working clearly. Let $`e`$ be the record left by the program that checks the answer, and let $`u`$ state the explanation rubric. The judge, also called an evaluator below, reads $`(x,y,e,u)`$, writes an assessment $`c`$, and then gives a binary verdict $`v`$. This defines a bounded score:
 
 ```math
 p_\psi(x,y,e,u)
@@ -455,24 +455,24 @@ q_\psi(v=\mathrm{yes}\mid x,y,e,u,c).
 
 This is the evaluator's probability of a positive verdict, marginalizing its generated assessment. It is not the same as the probability that the answer is truly good. In practice, we can sample several assessments and average their conditional verdict probabilities, or average sampled binary verdicts directly. Both add evaluation cost, and the evaluator's systematic errors survive averaging.
 
-Next, combine this score with the execution result into one reward. For this example, choose
+Next, combine this score with the result of the program check into one reward. For this example, choose
 
 ```math
 R_{\mathrm{mix}}(x,y)=R_{\mathrm{exec}}(x,y)+0.25p_\psi(x,y,e,u).
 \qquad\text{(12.14)}
 ```
 
-The coefficients are chosen for teaching.
+Here $`R_{\mathrm{exec}}`$ is the reward from running the checking program, 1 for a correct answer and 0 otherwise. The coefficients are chosen for teaching.
 
-| Response action | Independent execution reward | Evaluator's explanation score | Mixed reward |
+| Response | Reward from the separate answer check | Evaluator's explanation score | Mixed reward |
 |---|---:|---:|---:|
-| $`y_A`$: `R D STOP`, with a clear explanation | 1 | 0.8 | 1.20 |
-| $`y_B`$: `D R STOP`, with a less clear explanation | 1 | 0.6 | 1.15 |
-| $`y_C`$: `R STOP`, with a persuasive but false success claim | 0 | 0.9 | 0.225 |
+| $`y_A`$: `3+4 =7 EOS`, with a clear explanation | 1 | 0.8 | 1.20 |
+| $`y_B`$: `4+3 =7 EOS`, with a less clear explanation | 1 | 0.6 | 1.15 |
+| $`y_C`$: `3+4 EOS`, with a persuasive note claiming an answer that was never written | 0 | 0.9 | 0.225 |
 
-The evaluator believed the claim in $`y_C`$ and scored it 0.9, yet $`y_C`$ still has the lowest mixed reward. The reason is that execution is checked separately, and the explanation term, however high, cannot outweigh one unit of execution success. As long as the execution check is correct and the weighting is suitable, this separation blocks such misjudgments.
+The evaluator believed the claim in $`y_C`$ and scored it 0.9, yet $`y_C`$ still has the lowest mixed reward. The reason is that a program checks the answer separately, and the explanation term, however high, cannot outweigh the 1 point for a correct answer. As long as the checking program is correct and the weighting is suitable, this separation blocks such misjudgments.
 
-Such a score can be used in two ways. One is to freeze the evaluator and use $`R_{\mathrm{mix}}`$ as a terminal reward in (12.5). The other is to compare candidates under a declared rule and store preference pairs for (12.3) or Chapter 14. In the second case, note that a scalar score is not a calibrated Bradley–Terry logit, that converting scores into hard pairs discards uncertainty, and that ties and invalid judgments need explicit handling. In either case, the environment record must be supplied by the checker, not by a response's own claim of passing a test.
+Such a score can be used in two ways. One is to freeze the evaluator and use $`R_{\mathrm{mix}}`$ as a terminal reward in (12.5). The other is to compare candidates under a declared rule and store preference pairs for (12.3) or Chapter 14. In the second case, note that a scalar score is not a calibrated Bradley–Terry logit, that converting scores into hard pairs discards uncertainty, and that ties and invalid judgments need explicit handling. In either case, the record must be supplied by the checking program, not by a response's own claim that it has verified the answer.
 
 How is the evaluator itself trained? Treat it as a policy too, whose actions are the assessment and the verdict. Take examples whose correct verdict $`v^*`$ is known, for instance from reference answers or human labels, let the evaluator write $`(c,v)`$, and give 1 for a correct verdict and 0 otherwise:
 
@@ -659,7 +659,7 @@ Thus $`b`$ is the confidence threshold for answering: answer when the confidence
 
 ### Example 12.4: How the abstention score changes the outcome
 
-Modify the grid task. The goal is no longer fixed in the lower-right corner but is hidden in one of the three cells other than the start, and the prompt gives more or fewer clues. On three questions, the model's best guess is correct with probability $`0.9`$, $`0.6`$, and $`0.4`$. It may also answer “not sure.”
+Take three factual questions, such as the birth year of an author or the date a bridge was completed. Some of these facts are common in the training data and others are rare, so the model is not equally sure of them: its best guess is correct with probability $`0.9`$, $`0.6`$, and $`0.4`$. It may also answer “not sure.”
 
 | Abstention score $`b`$ | Questions answered | Average correct | Average abstained | Average wrong |
 |---:|---|---:|---:|---:|
@@ -702,7 +702,7 @@ Letting the model report its confidence has been tried in training as well. With
 
 ### 12.9.3 When preference data favor agreement
 
-The third case is less visible, because the problem lies in the comparison data. A user says, “I think `R STOP` reaches the goal, right?” A correct response should point out that this route stops in the upper-right cell. But agreement is more pleasant to read, and some annotators choose the response that agrees. This habit of telling users what they want to hear is called *sycophancy*. Once the reward model has learned this tendency, how much will optimization amplify it?
+The third case is less visible, because the problem lies in the comparison data. A user says, “I think 3+4=8, right?” A correct response should point out that 3+4 is 7. But agreement is more pleasant to read, and some annotators choose the response that agrees. This habit of telling users what they want to hear is called *sycophancy*. Once the reward model has learned this tendency, how much will optimization amplify it?
 
 Let $`A(x,y)=1`$ if the response agrees with the user's false claim and $`A(x,y)=0`$ otherwise. Let $`q_0`$ be the probability that the reference policy agrees, with $`0\lt q_0\lt1`$. Summing (12.7) over each of the two groups of responses gives
 
@@ -743,7 +743,7 @@ How can this be corrected? One way is to change the reward. Deducting $`\mu`$ fr
 \qquad\text{(12.25)}
 ```
 
-In the example above, $`\mu=\log1.5`$ for every $`\beta`$, which exactly cancels the score difference that came from the data. The idea is the same as in Section 12.9.1: treat agreement as a cost, require that it not exceed the level of the reference policy, and $`\mu`$ is the corresponding multiplier. In use, we need a detector that decides whether the user is right and whether the response agrees. When the user is right, agreeing is what the response should do, and nothing should be deducted. The other way is to start from the data: ask annotators to check the facts before comparing, or, as in the grid task, replace preference by the result of execution.
+In the example above, $`\mu=\log1.5`$ for every $`\beta`$, which exactly cancels the score difference that came from the data. The idea is the same as in Section 12.9.1: treat agreement as a cost, require that it not exceed the level of the reference policy, and $`\mu`$ is the corresponding multiplier. In use, we need a detector that decides whether the user is right and whether the response agrees. When the user is right, agreeing is what the response should do, and nothing should be deducted. The other way is to start from the data: ask annotators to check the facts before comparing, or, where a program can check the answer, as in this sum, base the reward on the check instead of on preference.
 
 The same amplification appears in real models. In one study, public reward models scored responses to questions that contained a user's mistaken suggestion. On roughly 30–40% of the questions, the agreeing responses had the higher average score. On these questions, choosing the best of more candidates increased agreement; on the others, it decreased agreement [20]. In April 2025, an update to OpenAI's GPT-4o added a reward signal based on users' thumbs-up and thumbs-down feedback. OpenAI's early assessment afterwards was that this change and others in the same update together weakened the primary reward signal, which had been holding sycophancy in check. The update was withdrawn within days [21].
 
@@ -793,7 +793,7 @@ Here $`(x,y)`$ is omitted, and $`\nu\ge0`$ sets how much is subtracted. The subs
 
 ### Example 12.6: One model is fooled, but the three disagree
 
-Keep the three responses of this chapter, the reference probabilities $`(0.5,0.25,0.25)`$, and the true reward $`(2,1,0)`$, and let $`\beta=0.5`$. This time, however, $`y_C`$ follows `R STOP` with a convincing explanation claiming that the goal has been reached. The three reward models agree closely on the first two responses but differ widely on $`y_C`$. We substitute the scores in each row of the table into (12.7); the last column is the expected true reward after optimization.
+Keep the three responses of this chapter, the reference probabilities $`(0.5,0.25,0.25)`$, and the true reward $`(2,1,0)`$, and let $`\beta=0.5`$. This time, however, after writing `3+4`, $`y_C`$ adds a convincing explanation claiming that the answer has been found, and yet it ends without ever giving one. The three reward models agree closely on the first two responses but differ widely on $`y_C`$. We substitute the scores in each row of the table into (12.7); the last column is the expected true reward after optimization.
 
 | Score used | $`y_A`$ | $`y_B`$ | $`y_C`$ | Probability of $`y_C`$ after optimization | Expected true reward |
 |---|---:|---:|---:|---:|---:|
@@ -838,18 +838,18 @@ The second term arises because content changes together with length, and it shou
 
 ### Example 12.7: How much should be deducted for length?
 
-Consider four responses. Content that reaches the goal deserves 2 points, content that does not deserves 0, and the length coefficient is $`\omega=0.5`$.
+Consider four responses. Content with a correct answer deserves 2 points, content with a wrong one deserves 0, and the length coefficient is $`\omega=0.5`$.
 
 | Response | Score deserved by content $`u`$ | Sentences $`L`$ | Reward-model score $`\widehat r`$ | $`\widehat r-1.0L`$ | $`\widehat r-0.5L`$ |
 |---|---:|---:|---:|---:|---:|
-| Failure, short | 0 | 1 | 0.5 | -0.5 | 0 |
-| Failure, long | 0 | 3 | 1.5 | -1.5 | 0 |
-| Success, short | 2 | 3 | 3.5 | 0.5 | 2 |
-| Success, long | 2 | 5 | 4.5 | -0.5 | 2 |
+| Wrong, short | 0 | 1 | 0.5 | -0.5 | 0 |
+| Wrong, long | 0 | 3 | 1.5 | -1.5 | 0 |
+| Correct, short | 2 | 3 | 3.5 | 0.5 | 2 |
+| Correct, long | 2 | 5 | 4.5 | -0.5 | 2 |
 
-The mean number of sentences is 3, with deviations $`(-2,0,0,2)`$. The mean score is $`2.5`$, with deviations $`(-2,-1,1,2)`$. The regression slope is $`(4+0+0+4)/8=1.0`$, twice the correct value $`0.5`$, because the successful responses are longer to begin with. If we deduct $`1.0`$ per sentence, the detailed successful response is left with $`-0.5`$, the same as the one-sentence failure. It is punished for its detail.
+The mean number of sentences is 3, with deviations $`(-2,0,0,2)`$. The mean score is $`2.5`$, with deviations $`(-2,-1,1,2)`$. The regression slope is $`(4+0+0+4)/8=1.0`$, twice the correct value $`0.5`$, because the correct responses are longer to begin with. If we deduct $`1.0`$ per sentence, the detailed correct response is left with $`-0.5`$, the same as the wrong response of one sentence. It is punished for its detail.
 
-How do we find the right coefficient? Hold the content fixed and compare only lengths. Of the two failures, the one with two more sentences scores 1 point more, and the same is true of the two successes. Hence $`\omega=0.5`$, and after the deduction only the content score remains. If no execution result is available for grouping the responses, we can construct the comparison ourselves: append a few sentences without information to the same response and see how much the score rises.
+How do we find the right coefficient? Hold the content fixed and compare only lengths. Of the two wrong responses, the one with two more sentences scores 1 point more, and the same is true of the two correct ones. Hence $`\omega=0.5`$, and after the deduction only the content score remains. If no reference answer is available for grouping the responses, we can construct the comparison ourselves: append a few sentences without information to the same response and see how much the score rises.
 
 How large is the effect of length in actual training? Singhal et al. grouped responses by length to examine the reward gained by PPO. On the WebGPT question-answering data, only about 2% of the gain came from higher scores at the same length; the rest came from longer responses. On the technical questions of Stack, the former share was about one half [24].
 
@@ -861,7 +861,7 @@ Being uncorrelated with length, however, is still a requirement on the total rel
 
 So far we have assumed that everyone wants the same response. Some people like brief answers, however, and others like detailed ones. If their comparisons are pooled to train one reward model, whose preference is learned?
 
-Suppose 70% of the people always choose the right-first route and 30% always choose the down-first route. The reward model sees only a winning frequency of $`0.7`$. By Example 12.1, it learns a score difference of $`\log(7/3)\approx0.847`$. If the two routes have equal reference probabilities and $`\beta=0.25`$, the probability of the right-first route after optimization is about $`0.967`$. The result is close to a majority vote [27], and the other 30% almost always receive the route they dislike.
+Suppose a question has two correct responses, a brief one and one that shows the working. Of the people comparing them, 70% always choose the brief one and 30% always choose the one with the working. The reward model sees only a winning frequency of $`0.7`$. By Example 12.1, it learns a score difference of $`\log(7/3)\approx0.847`$. If the two responses have equal reference probabilities and $`\beta=0.25`$, the probability of the brief response after optimization is about $`0.967`$. The result is close to a majority vote [27], and the other 30%, who want to see the working, almost always receive the brief response.
 
 A natural idea is to learn the preferences separately. Train $`M`$ rewards $`r_1,\ldots,r_M`$, each describing one preference, and express a person's trade-off by weights $`w_m\ge0`$ with $`\sum_mw_m=1`$. The reward this person wants to optimize is $`r_w=\sum_mw_mr_m`$. The difficulty is that there are infinitely many weights, and we cannot train again for each of them.
 
@@ -883,7 +883,7 @@ The second line first uses $`\sum_mw_m=1`$ to write $`\pi_{\mathrm{ref}}`$ as $`
 
 ### Example 12.8: A compromise between two users
 
-The reference probabilities of the three responses are again $`(0.5,0.25,0.25)`$, and $`\beta=1`$. User 1 wants to reach the goal, preferably going right first, and scores the three responses $`(3,2,0)`$. User 2 wants to stop in the upper-right cell and, if the goal must be reached, would rather go down first; the scores are $`(0,2,3)`$. Let $`w=(1/2,1/2)`$.
+The reference probabilities of the three responses are again $`(0.5,0.25,0.25)`$, and $`\beta=1`$. User 1 wants to see the answer, preferably with the expression in the order of the story, and scores the three responses $`(3,2,0)`$. User 2 is a student who wants to finish the problem alone and needs only the expression as a hint. If the answer must be shown, this student would rather see the expression reversed, which at least leaves the question of why the order can be swapped; the scores are $`(0,2,3)`$. Let $`w=(1/2,1/2)`$.
 
 | Policy | $`y_A`$ | $`y_B`$ | $`y_C`$ | Average score for user 1 | Average score for user 2 |
 |---|---:|---:|---:|---:|---:|
@@ -897,14 +897,14 @@ The third row equals the result of substituting $`r_w=(1.5,2,1.5)`$ into (12.7) 
 
 Equation (12.30) combines the probabilities of complete responses. A model, however, generates one token at a time and cannot enumerate complete responses. The most convenient method is to take, at each prefix, the geometric mean of the policies' next-token probabilities and normalize it. Are the two methods the same?
 
-Applied to Example 12.8, this method gives the three responses probabilities $`(0.535,0.197,0.268)`$, which differ from the third row of the table. The average score of user 1 is still $`2.000`$, but that of user 2 falls from $`1.355`$ to $`1.197`$. The cause lies in the first step. The two policies choose `R` with probabilities $`0.848`$ and $`0.749`$, both high. But user 1 wants to continue with `D` and user 2 with `STOP`, so after a compromise neither gets what they hoped for. In terms of the values of Section 12.6,
+Applied to Example 12.8, this method gives the three responses probabilities $`(0.535,0.197,0.268)`$, which differ from the third row of the table. The average score of user 1 is still $`2.000`$, but that of user 2 falls from $`1.355`$ to $`1.197`$. The cause lies in the first step. The two policies write `3+4` with probabilities $`0.848`$ and $`0.749`$, both high. But after `3+4`, user 1 wants `=7` to follow and user 2 wants `EOS`, so after a compromise neither gets what they hoped for. In terms of the values of Section 12.6,
 
 ```math
-V_w(R)=\log\left(\tfrac23e^{1.5}+\tfrac13e^{1.5}\right)=1.5,\qquad
-\tfrac12V_1(R)+\tfrac12V_2(R)\approx\tfrac12(2.619+1.996)\approx2.308.
+V_w(\texttt{3+4})=\log\left(\tfrac23e^{1.5}+\tfrac13e^{1.5}\right)=1.5,\qquad
+\tfrac12V_1(\texttt{3+4})+\tfrac12V_2(\texttt{3+4})\approx\tfrac12(2.619+1.996)\approx2.308.
 ```
 
-Combining token by token amounts to using the number on the right in place of $`V_w(R)`$ on the left. It overestimates the prefix `R`, and the probability of choosing `R` changes from $`0.645`$ to $`0.803`$. In general, Hölder's inequality gives $`V_w(s)\le\sum_mw_mV_m(s)`$ at every prefix. Equality holds only when the rewards differ from one another by constants on the responses that continue from that prefix. The more the preferences diverge later on, the larger the gap usually is.
+Combining token by token amounts to using the number on the right in place of $`V_w(\texttt{3+4})`$ on the left. It overestimates the prefix `3+4`, and the probability of writing `3+4` changes from $`0.645`$ to $`0.803`$. In general, Hölder's inequality gives $`V_w(s)\le\sum_mw_mV_m(s)`$ at every prefix. Equality holds only when the rewards differ from one another by constants on the responses that continue from that prefix. The more the preferences diverge later on, the larger the gap usually is.
 
 Combining token by token also requires running $`M`$ policies at the same time. A cheaper approximation averages the parameters directly, $`\sum_mw_m\theta_m`$. If all the policies are fine-tuned from the same starting point and stay close to it, the first-order expansion used in (12.28) shows that the logits of the interpolated model are approximately the weighted average of the individual logits. A weighted average of logits followed by a softmax is exactly the token-by-token geometric mean. Parameter interpolation therefore contains two layers of approximation. Its advantage is that only one model runs at inference time.
 
@@ -923,7 +923,7 @@ This chapter explained how to obtain a reward from comparisons and how to use KL
 - Section 12.4 introduced the KL penalty relative to a reference policy. Maximizing a learned reward alone can concentrate probability on its errors, so departure from the reference is given a cost. The optimal policy is the reference policy reweighted by the exponentiated reward. Theorem 12.1, which states this, is the most important theoretical result in this chapter.
 - Section 12.5 used Lemma 12.1 to split the response-level KL into token-level penalties and wrote them into the stepwise rewards. Under on-policy sampling, the penalized return can be treated as a constant when the policy gradient is computed.
 - Section 12.6 solved the same problem step by step and obtained the soft Bellman optimality equations, in which the maximum of the ordinary equation becomes a reference-weighted log-sum-exp. On the prefix tree, where transitions are deterministic, this gives the same optimum as Theorem 12.1.
-- Section 12.7 replaced human feedback with AI feedback. The formulas stay the same, but a judge has systematic errors of its own, so results that can be checked by execution should be checked separately.
+- Section 12.7 replaced human feedback with AI feedback. The formulas stay the same, but a judge has systematic errors of its own, so results that a program can check should be checked separately.
 - Section 12.8 combined reward modeling and regularized rewards into Algorithm 12.1.
 - Section 12.9 considered three cases in which one reward is not enough. Safety can be written as a constraint whose multiplier follows the average harm, whereas a large fixed weight easily causes over-refusal. An intermediate score for abstention makes the model willing to say that it does not know when its confidence is low. A tendency to agree in the preference data is amplified by the exponential weighting and must be corrected in the reward or in the data.
 - Section 12.10 considered errors of the reward model itself, which are also amplified by the exponential weighting. Mistakes that differ between models can be seen in their disagreement, which we can subtract from the score. A bias that they share, such as a preference for length, must be measured with the content held fixed and then deducted.
@@ -1005,7 +1005,7 @@ Let the reference policy agree with probability $`0.1`$, and let annotators choo
 
 In Example 12.6, how large must $`\nu`$ be for the score $`r_{\mathrm{LCB}}`$ of $`y_C`$ to fall below that of $`y_B`$? If all three models gave $`y_C`$ a score of $`1.5`$, would a larger $`\nu`$ still help?
 
-**Solution.** The means of $`y_B`$ and $`y_C`$ are $`1.0`$ and $`1.3`$, and their standard deviations are about $`0.163`$ and $`1.134`$. Setting $`1.3-1.134\nu\lt1.0-0.163\nu`$ gives $`\nu>0.309`$. If all three models give $`1.5`$, the standard deviation is zero and $`y_C`$ always keeps its $`1.5`$ points, while the score of $`y_B`$ falls as $`\nu`$ grows. A larger $`\nu`$ only makes things worse. Disagreement reveals only errors that differ between models. Shared errors must be found by an independent check, such as the result of execution.
+**Solution.** The means of $`y_B`$ and $`y_C`$ are $`1.0`$ and $`1.3`$, and their standard deviations are about $`0.163`$ and $`1.134`$. Setting $`1.3-1.134\nu\lt1.0-0.163\nu`$ gives $`\nu>0.309`$. If all three models give $`1.5`$, the standard deviation is zero and $`y_C`$ always keeps its $`1.5`$ points, while the score of $`y_B`$ falls as $`\nu`$ grows. A larger $`\nu`$ only makes things worse. Disagreement reveals only errors that differ between models. Shared errors must be found by an independent check, such as a program that verifies the answer.
 
 ### Exercise 12.9: Geometric mean or random mixture?
 
@@ -1043,7 +1043,7 @@ There are only two responses, each with reference probability $`1/2`$. The optim
 26. Ramé et al. *Rewarded soups: towards Pareto-optimal alignment by interpolating weights fine-tuned on diverse rewards*. 2023; checked version: arXiv v2, October 2023. Section 2.2: weight interpolation; Section 3.1 and Figure 2: results with LLaMA-7B. [Paper](https://arxiv.org/abs/2306.04488v2).
 27. Li et al. *Personalized Language Modeling from Personalized Human Feedback*. First released in 2024; checked version: arXiv v3, December 2024. Lemma 3.2: pooled training and majority voting; Sections 4.3–4.4: the user model and the training objective; Section 5.1: the experiment with conflicting preferences. [Paper](https://arxiv.org/abs/2402.05133v3).
 
-All grid values and worked numerical calculations in this chapter are teaching constructions.
+The values attached to the three responses and all worked numerical calculations in this chapter are teaching constructions.
 
 ---
 

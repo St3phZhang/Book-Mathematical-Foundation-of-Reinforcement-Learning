@@ -126,7 +126,7 @@ C''(h)=\beta^2\sigma(\beta h)\left[1-\sigma(\beta h)\right]>0.
 
 Hence $`C`$ is strictly convex, and its unique minimum satisfies $`\beta h=\log(q/(1-q))`$. If preferences follow the Bradley–Terry model, that is, $`q=\sigma(R(x,y_1)-R(x,y_2))`$, the right-hand side is the reward difference $`R(x,y_1)-R(x,y_2)`$. One pair thus determines one reward difference.
 
-To determine the whole distribution, these differences must be linked. Draw each possible response to the input $`x`$ as a node, and join two responses by an edge if the data compare them with positive probability. This is the comparison graph. When it is connected, the reward difference between any two responses can be obtained by adding along a path, even if the two were never compared directly. Return to the grid with rewards $`(2,1,0)`$ and $`\beta=1`$, and compare only $`y_A`$ with $`y_B`$ and $`y_B`$ with $`y_C`$. After fitting, both margins are 1, and adding them shows that the margin between $`y_A`$ and $`y_C`$ is 2. Reweighting the reference probabilities $`(0.5,0.25,0.25)`$ by these margins and normalizing gives $`(0.799,0.147,0.054)`$, the policy computed in Section 12.4.2. If only $`y_A`$ and $`y_C`$ are compared, the probability of $`y_B`$ cannot be determined.
+To determine the whole distribution, these differences must be linked. Draw each possible response to the input $`x`$ as a node, and join two responses by an edge if the data compare them with positive probability. This is the comparison graph. When it is connected, the reward difference between any two responses can be obtained by adding along a path, even if the two were never compared directly. Return to the three responses to the word problem, with rewards $`(2,1,0)`$ and $`\beta=1`$, and compare only $`y_A`$ with $`y_B`$ and $`y_B`$ with $`y_C`$. After fitting, both margins are 1, and adding them shows that the margin between $`y_A`$ and $`y_C`$ is 2. Reweighting the reference probabilities $`(0.5,0.25,0.25)`$ by these margins and normalizing gives $`(0.799,0.147,0.054)`$, the policy computed in Section 12.4.2. If only $`y_A`$ and $`y_C`$ are compared, the probability of $`y_B`$ cannot be determined.
 
 Collecting the conditions we have used gives the following theorem.
 
@@ -195,7 +195,7 @@ The original DPO derivation uses this sum; replacing it with an average gives a 
 
 ### 14.3.1 A preference pair that can be checked by hand
 
-Again use the reference probabilities $`(0.5,0.25,0.25)`$, with the comparison $`y_A\succ y_C`$. When the current policy equals the reference, $`h_\theta=0`$ and the loss is $`\log2\approx0.693147`$.
+Again use the reference probabilities $`(0.5,0.25,0.25)`$, with the comparison $`y_A\succ y_C`$: `3+4 =7 EOS`, which gives the answer, is preferred to `3+4 EOS`, which does not. When the current policy equals the reference, $`h_\theta=0`$ and the loss is $`\log2\approx0.693147`$.
 
 Now consider the policy $`(0.6,0.25,0.15)`$ with $`\beta=1`$. Then
 
@@ -219,7 +219,7 @@ The partial derivatives with respect to the two response log probabilities are $
 \log\frac{0.4}{0.5}-\log\frac{0.1}{0.25}=\log2.
 ```
 
-Its loss on this pair is identical, yet the preferred response probability has fallen from $`0.5`$ to $`0.4`$. The unpaired response has gained probability.
+Its loss on this pair is identical, yet the preferred response probability has fallen from $`0.5`$ to $`0.4`$. The unpaired response, `4+3 =7 EOS`, has gained probability.
 
 One preference margin therefore does not pin down the full distribution. Where training actually goes also depends on parameter sharing, other prompts, unobserved responses, and data coverage. The supervised anchor in Section 14.5 addresses exactly this point.
 
@@ -227,7 +227,7 @@ One preference margin therefore does not pin down the full distribution. Where t
 
 In the ideal closed-form relation, $`\beta`$ controls the reward–reference-KL tradeoff. In actual optimization, it also appears in the sigmoid's input and in the gradient coefficient, where it determines when a sample saturates and how large each step is. Does a larger $`\beta`$ then move the model farther from the reference, or keep it closer? The factor $`\beta`$ in front of (14.7) suggests farther.
 
-Let us compute a case with two routes and a uniform reference. Suppose repeated comparisons prefer the first route with probability $`q=0.8`$. Write its policy probability as $`p=\sigma(\theta)`$, so the log-ratio difference is $`h=\theta`$. The population loss in Section 14.2.3 has
+Let us compute a case with two ways of answering the same problem: the first explains the working before giving the answer, and the second gives only the answer. The reference uses each with equal probability, and people asked to compare them repeatedly prefer the first with probability $`q=0.8`$. Write the policy probability of the first as $`p=\sigma(\theta)`$, so the log-ratio difference is $`h=\theta`$. The population loss in Section 14.2.3 has
 
 ```math
 \theta^*=\frac{\log4}{\beta},\qquad
@@ -235,7 +235,7 @@ p^*=\sigma\!\left(\frac{\log4}{\beta}\right),\qquad
 -C'(0)=0.3\beta.
 ```
 
-| $`\beta`$ | Initial update $`-C'(0)`$ | Optimal first-route probability $`p^*`$ |
+| $`\beta`$ | Initial update $`-C'(0)`$ | Optimal probability of the first way $`p^*`$ |
 |---:|---:|---:|
 | 0.5 | 0.15 | $`16/17\approx0.9412`$ |
 | 1 | 0.30 | $`0.8`$ |
@@ -384,7 +384,7 @@ We have seen several options: original DPO, a supervised term, refreshed data, a
 | Human comparisons are available, quality is hard to express as a program, and repeated sampling is unwelcome | Original DPO, Algorithm 14.1 | Let the models before and after training answer the same new questions, and have people or an independent judge compare the answers |
 | After training, the probability of the preferred responses themselves has fallen, or responses keep repeating at the end | Add the NLL of the preferred response and mask formatting tokens, (14.9) | See whether the log probability of the preferred responses recovers and whether responses end normally |
 | After several rounds, the model's responses no longer resemble the old data | Generate and compare again with the current model, Algorithm 14.2 or 14.3 | Compare the models before and after the data change on the same new questions |
-| A program can decide right from wrong, as in the grid task or a mathematics problem | Train the policy directly with rewards, Chapters 13 and 15 | Look at the task success rate |
+| A program can decide right from wrong, as in a mathematics problem with a known answer or code with tests | Train the policy directly with rewards, Chapters 13 and 15 | Look at the accuracy or the test pass rate |
 | There are no pairs, only approval or disapproval of single responses | KTO, Appendix F.2 | Same as the first row |
 
 When two objectives are compared, the initial model, prompts, feedback data, and compute should be the same where possible. If the data and the loss change together, we cannot tell which one produced the effect. The comparison of online and offline alignment by Tang et al. is a controlled experiment of this kind [5]. These options can also be used one after another. The sequence that Meta published for Llama 4, for example, is lightweight SFT, online RL, and then lightweight DPO, which handles corner cases in response quality [7].

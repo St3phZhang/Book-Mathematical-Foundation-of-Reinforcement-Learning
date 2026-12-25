@@ -133,7 +133,7 @@ def tradeoffs():
         q = [math.prod(p[i] ** a for p, a in zip(ps, w)) for i in range(len(ps[0]))]
         return [v / sum(q) for v in q]
     geo = pool((p1, p2), (.5, .5))
-    # Token by token: first token (R, D), then (D, STOP) after R.
+    # Token by token: first token (3+4, 4+3), then (=7, EOS) after 3+4.
     def split(p):
         root = p[0] + p[2]
         return (root, 1 - root), (p[0] / root, p[2] / root)
@@ -180,10 +180,10 @@ def main() -> dict:
     out = {}
     # Lemma 12.1 on the prefix tree: walk the tree and condition on each prefix.
     def cond(p):
-        return {"": {"R": p[0] + p[2], "D": p[1]}, "R": {"D": p[0] / (p[0] + p[2]), "STOP": p[2] / (p[0] + p[2])}}
+        return {"": {"3+4": p[0] + p[2], "4+3": p[1]}, "3+4": {"=7": p[0] / (p[0] + p[2]), "EOS": p[2] / (p[0] + p[2])}}
     cur, ref = (.6, .25, .15), REF
     c, q = cond(cur), cond(ref)
-    visit = {"": 1.0, "R": cur[0] + cur[2]}
+    visit = {"": 1.0, "3+4": cur[0] + cur[2]}
     total = sum(visit[s] * kl(c[s].values(), q[s].values()) for s in c)
     near(total, kl(cur, ref), "Lemma 12.1")
     near(total, .032769, "stated KL")

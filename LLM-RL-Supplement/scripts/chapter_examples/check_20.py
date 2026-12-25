@@ -3,7 +3,7 @@ import itertools
 import json
 import math
 
-ACTIONS = ("STOP", "D")
+ACTIONS = ("EOS", "=7")
 
 
 def softmax(v):
@@ -363,7 +363,7 @@ def main() -> dict:
     check_expert(out)
     check_restart(out)
     check_speculative(out)
-    experts = [[math.log(4), 0.0], [0.0, math.log(1.5)]]  # 两个专家给 (STOP, D) 的 logit
+    experts = [[math.log(4), 0.0], [0.0, math.log(1.5)]]  # 两个专家给 (EOS, =7) 的 logit
 
     # 算例 20.2
     z_mu, l_mu = moe([0.501, 0.500], experts, 1)
@@ -377,11 +377,11 @@ def main() -> dict:
     close(mu[1], 0.2, 1e-12, "算例 20.2 行为概率")
     close(pi[1], 0.6, 1e-12, "算例 20.2 翻转后概率")
     close(same[1] / mu[1], 1.0016, 5e-5, "算例 20.2 路由不变时 D 的比率")
-    close(same[0] / mu[0], 0.9996, 5e-5, "算例 20.2 路由不变时 STOP 的比率")
-    close(pi[0] / mu[0], 0.5, 1e-12, "算例 20.2 翻转时 STOP 的比率")
+    close(same[0] / mu[0], 0.9996, 5e-5, "算例 20.2 路由不变时 EOS 的比率")
+    close(pi[0] / mu[0], 0.5, 1e-12, "算例 20.2 翻转时 EOS 的比率")
     close(pi[1] / mu[1], 3.0, 1e-12, "算例 20.2 翻转时 D 的比率")
-    out.update(ex1_same_D=same[1] / mu[1], ex1_same_STOP=same[0] / mu[0],
-               ex1_flip_D=pi[1] / mu[1], ex1_flip_STOP=pi[0] / mu[0])
+    out.update(ex1_same_7=same[1] / mu[1], ex1_same_EOS=same[0] / mu[0],
+               ex1_flip_7=pi[1] / mu[1], ex1_flip_EOS=pi[0] / mu[0])
 
     # 平局处的跳变等于 alpha*(F_b-F_a)：用平局两侧的极小扰动核对（k=2，三个专家）
     F3 = [[2.0], [1.0], [-3.0]]
@@ -393,7 +393,7 @@ def main() -> dict:
     # 20.10.2：期望梯度（奖励 0,1；对 D 的 logit 求导）
     R = (0.0, 1.0)
     g = [score_grad(l_flip, a) for a in range(2)]
-    close(g[0], -0.6, 1e-8, "STOP 的得分")
+    close(g[0], -0.6, 1e-8, "EOS 的得分")
     close(g[1], 0.4, 1e-8, "D 的得分")
     J = lambda d: sum(p * r for p, r in zip(softmax([l_flip[0], l_flip[1] + d]), R))
     true = (J(1e-6) - J(-1e-6)) / 2e-6

@@ -2,7 +2,7 @@
 """Exact, small experiments for the LLM RL supplement (Python 3 + NumPy).
 
 This is a finite candidate policy, not an LLM benchmark or production trainer.
-Run: python3 LLM-RL-Supplement/examples/toy_text_grid.py --check --output /tmp/grid-results
+Run: python3 LLM-RL-Supplement/examples/toy_text_policy.py --check --output /tmp/llm-rl-results
 All expectations used for correctness checks are enumerated or computed exactly.
 """
 from __future__ import annotations
@@ -12,41 +12,39 @@ import csv
 import itertools
 import json
 import math
+import re
 from pathlib import Path
 
 import numpy as np
 
 
-CANDIDATES = ("R D STOP", "D R STOP", "R STOP")
+CANDIDATES = ("3+4 =7 EOS", "4+3 =7 EOS", "3+4 EOS")
 REFERENCE = np.array([0.5, 0.25, 0.25], dtype=float)
 TASK_REWARDS = np.array([1.0, 1.0, 0.0])
-# Chapter 12's explicitly modified route-preference reward.
+# Chapter 12's preference reward: both answers are right, but the order 3+4 follows the story.
 PREFERENCE_REWARDS = np.array([2.0, 1.0, 0.0])
 
 
-def execute_grid(text: str) -> dict:
-    """Execute the four-cell grid; invalid format and truncation are explicit."""
-    row, col = 0, 0
+def check_answer(text: str) -> dict:
+    """Verify an answer to "3 pens, 4 more: how many?"; format errors and truncation are explicit.
+
+    Tokens are separated by spaces: an expression such as 3+4, then a result such as
+    =7, then EOS. The answer is the value to the right of the last equals sign, so
+    3+4 =7 +1 EOS answers 8. Stopping after the expression gives no answer.
+    """
     tokens = text.split()
-    stopped = False
-    valid = bool(tokens)
-    moves = {"R": (0, 1), "D": (1, 0), "L": (0, -1), "U": (-1, 0)}
-    for idx, token in enumerate(tokens):
-        if token == "STOP":
-            stopped = True
-            valid = valid and idx == len(tokens) - 1
-            break
-        if token not in moves:
-            valid = False
-            break
-        dr, dc = moves[token]
-        nr, nc = row + dr, col + dc
-        if 0 <= nr < 2 and 0 <= nc < 2:
-            row, col = nr, nc
+    terminated = "EOS" in tokens
+    body = tokens[:tokens.index("EOS")] if terminated else tokens
+    valid = bool(tokens) and (not terminated or tokens[-1] == "EOS" and tokens.count("EOS") == 1)
+    sides = "".join(body).split("=")
+    valid = valid and all(re.fullmatch(r"\d+(?:[+-]\d+)*", side) for side in sides)
+    answer = None
+    if valid and len(sides) > 1:
+        answer = sum(int(term) for term in re.findall(r"[+-]?\d+", sides[-1]))
     return {
-        "position": [row, col], "terminated": stopped,
-        "truncated": valid and not stopped, "valid": valid,
-        "reward": float(valid and stopped and (row, col) == (1, 1)),
+        "answer": answer, "terminated": terminated,
+        "truncated": valid and not terminated, "valid": valid,
+        "reward": float(valid and terminated and answer == 7),
     }
 
 
@@ -172,9 +170,12 @@ def check_assertions() -> dict:
             raise AssertionError(f"{name}: observed={left}, expected={right}")
         tests.append({"name": name, "max_abs_error": float(np.max(np.abs(left - right)))})
 
-    checked("grid_task_rewards", [execute_grid(y)["reward"] for y in CANDIDATES], TASK_REWARDS)
-    checked("truncated_route_not_success", execute_grid("R D")["reward"], 0.0)
-    checked("tokens_after_eos_invalid", execute_grid("R D STOP U")["valid"], 0.0)
+    # The three candidates, then the longer responses of Sections 16.2.1 and 17.2.
+    longer = ("3+4 =7 +0 +0 EOS", "3+4 =8 +0 EOS", "3+4 =7 +1 EOS")
+    checked("task_rewards", [check_answer(y)["reward"] for y in CANDIDATES + longer],
+            [*TASK_REWARDS, 1.0, 0.0, 0.0])
+    checked("truncated_answer_not_success", check_answer("3+4 =7")["reward"], 0.0)
+    checked("tokens_after_eos_invalid", check_answer("3+4 =7 EOS +1")["valid"], 0.0)
     # Independent reconstruction using the token prefix tree.
     checked("sequence_probability_product", [0.75 * (2 / 3), 0.25, 0.75 / 3], REFERENCE)
 

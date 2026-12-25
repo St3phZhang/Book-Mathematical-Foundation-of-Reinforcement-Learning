@@ -226,7 +226,7 @@ A_{\mathrm{old}}(s,a)\right].
 
 Here $`d_\mu`$ is the distribution of the states that the behavior policy visits, and $`A_{\mathrm{old}}`$ is the advantage under the old policy. The ratio changes $`a\mid s`$ from $`\mu`$ to $`\pi_\theta`$. The outer state distribution remains $`d_\mu`$, rather than becoming $`d_{\pi_\theta}`$. This is what PPO does: it builds a local surrogate from frozen-snapshot data and uses clipping to weaken the incentive to move further away [4]. At an appropriate on-policy base point, the surrogate can agree with the original objective to first order. Farther from that point, the missing correction to the state distribution can no longer be ignored.
 
-**A two-step example.** Return to the four-cell grid and suppose the lower-left cell is blocked. A route that starts with `D` earns zero, while `R` followed by `D` reaches the goal and earns one. At the first step, the behavior policy chooses between `D` and `R` with probabilities $`(0.9,0.1)`$, while the target uses $`(0.1,0.9)`$. At the second step, each policy has only one possible action. Every second-step local ratio is one, so weighting rewards by only that ratio still gives expectation $`0.1`$. The target expectation is $`0.9`$. The full weight also includes the first-step ratios $`(1/9,9)`$, recovering
+**A two-step example.** Take a subtraction problem: Ming lends out 3 pens; he had 7 before that. How many pens are left? As before, the expression comes first and then the answer. After `3-7` the only continuation is `=-4`, which is wrong and earns zero, while `7-3` followed by `=4` is correct and earns one. At the first step, the behavior policy chooses between `3-7` and `7-3` with probabilities $`(0.9,0.1)`$, while the target uses $`(0.1,0.9)`$. At the second step, each policy has only one possible action. Every second-step local ratio is one, so weighting rewards by only that ratio still gives expectation $`0.1`$. The target expectation is $`0.9`$. The full weight also includes the first-step ratios $`(1/9,9)`$, recovering
 
 ```math
 0.9(1/9)(0)+0.1(9)(1)=0.9.
@@ -250,9 +250,9 @@ The corrections so far assume that the samples contain something worth learning.
 
 ### Example 20.1: Three responses, one from an expert
 
-Keep the grid above, with the lower-left cell blocked, and treat a whole response as one choice. There are only three possible responses: right and then down, which earns one; down first, which earns zero; and stopping at once, which also earns zero. In this order the current policy has probabilities $`\pi_\theta=(0.1,0.6,0.3)`$, given by a softmax over three logits. With three responses per group, the probability that all of them fail is $`0.9^3=0.729`$, so most groups teach nothing.
+Keep the subtraction problem above, and treat a whole response as one choice. There are only three possible responses: `7-3 =4 EOS`, which earns one; `3-7 =-4 EOS`, which earns zero; and `EOS`, which ends without writing anything and also earns zero. The current policy is still weak and often writes `3-7`, following the order in which the numbers appear in the problem. In the order above, its probabilities are $`\pi_\theta=(0.1,0.6,0.3)`$, given by a softmax over three logits. With three responses per group, the probability that all of them fail is $`0.9^3=0.729`$, so most groups teach nothing.
 
-Now draw only two responses from the policy, and suppose they are "down first" and "stop at once". The third is the expert's "right, then down". The rewards are $`(0,0,1)`$ and the group mean is $`1/3`$, so the centered coefficients of the three responses are $`(-1/3,-1/3,2/3)`$. With respect to the logits, the score function of a response is its one-hot vector minus $`\pi_\theta`$. The three coefficients sum to zero, so the parts containing $`\pi_\theta`$ cancel. After division by the group size of three, the update direction for the three logits is $`(2/9,-1/9,-1/9)`$, and the probability of "right, then down" increases.
+Now draw only two responses from the policy, and suppose they are `3-7 =-4 EOS` and `EOS`. The third is the expert's `7-3 =4 EOS`. The rewards are $`(0,0,1)`$ and the group mean is $`1/3`$, so the centered coefficients of the three responses are $`(-1/3,-1/3,2/3)`$. With respect to the logits, the score function of a response is its one-hot vector minus $`\pi_\theta`$. The three coefficients sum to zero, so the parts containing $`\pi_\theta`$ cancel. After division by the group size of three, the update direction for the three logits is $`(2/9,-1/9,-1/9)`$, and the probability of `7-3 =4 EOS` increases.
 
 There is now a signal. But is it still the gradient of the expected reward?
 
@@ -271,7 +271,7 @@ There is now a signal. But is it still the gradient of the expected reward?
 
 The first term in the second line is the gradient of the expected reward. The second term is the gradient of a different objective, the weighted log likelihood of the expert data, or in other words weighted supervised fine-tuning. Mixing in expert trajectories directly therefore optimizes a combination of reinforcement learning and imitation.
 
-How large is the bias? Return to Example 20.1, let the expert's distribution be $`\mu_E=(0.8,0.1,0.1)`$, set $`b=0`$, and differentiate with respect to the logit of "right, then down". The gradient of the expected reward is $`0.1\times0.9=0.09`$, whereas the expert term is $`0.8\times0.9=0.72`$, eight times as large. Mixing them with $`K=3`$ gives $`(2/3)0.09+(1/3)0.72=0.30`$.
+How large is the bias? Return to Example 20.1, let the expert's distribution be $`\mu_E=(0.8,0.1,0.1)`$, set $`b=0`$, and differentiate with respect to the logit of `7-3 =4 EOS`. The gradient of the expected reward is $`0.1\times0.9=0.09`$, whereas the expert term is $`0.8\times0.9=0.72`$, eight times as large. Mixing them with $`K=3`$ gives $`(2/3)0.09+(1/3)0.72=0.30`$.
 
 **Multiplying by an importance weight.** By (20.3), weighting the expert's response by $`\pi_\theta/\mu_E`$ removes the bias: $`0.8\times(0.1/0.8)\times0.9=0.09`$. What happens to the variance? Consider the second moment of the weighted coefficient:
 
@@ -335,7 +335,7 @@ The weights are much easier to handle than those of an outside expert. The token
 
 The last step uses the fact that $`R`$ is zero or one: summing over the correct responses is the same as summing over all responses with weight $`R(y)`$. With the weights in place, therefore, the selection changes only the length of the gradient, not its direction.
 
-What happens without the weights? The expected direction is then $`\mathbb E_{y\sim q}[\nabla_\theta\log\pi_\theta(y)]`$, which imitates the successful responses of the old policy. If the current policy happens to equal $`\pi'`$, substituting $`q`$ shows that this is $`\nabla_\theta J/J`$, and the direction is still correct. The bias appears as the two policies move apart. Open the lower-left cell of the grid, so that "right, then down" and "down, then right" both earn one and stopping at once earns zero. Let the old policy be $`\pi'=(0.4,0.3,0.3)`$, and suppose the current policy has become $`(0.1,0.6,0.3)`$. Then $`J'=0.7`$ and $`q=(4/7,3/7,0)`$. With respect to the three logits, the two directions are
+What happens without the weights? The expected direction is then $`\mathbb E_{y\sim q}[\nabla_\theta\log\pi_\theta(y)]`$, which imitates the successful responses of the old policy. If the current policy happens to equal $`\pi'`$, substituting $`q`$ shows that this is $`\nabla_\theta J/J`$, and the direction is still correct. The bias appears as the two policies move apart. Return to the addition problem of Chapter 11, where `3+4 =7 EOS` and `4+3 =7 EOS` both earn one and writing `EOS` at once earns zero. In this order, let the old policy be $`\pi'=(0.4,0.3,0.3)`$, and suppose the current policy has become $`(0.1,0.6,0.3)`$. Then $`J'=0.7`$ and $`q=(4/7,3/7,0)`$. With respect to the three logits, the two directions are
 
 ```math
 \begin{aligned}
@@ -344,7 +344,7 @@ What happens without the weights? The expected direction is then $`\mathbb E_{y\
 \end{aligned}
 ```
 
-The true gradient would raise the probability of "down, then right" further, while imitation pushes it down and pulls the policy back to its old habits. Multiplying by the weights $`\pi_\theta/q=(0.175,1.4)`$ restores the second direction. The largest weight here is only $`1.4`$, whereas an expert that almost never writes "down, then right" produces weights in the tens (see Exercise 20.8).
+The true gradient would raise the probability of `4+3 =7 EOS` further, while imitation pushes it down and pulls the policy back to its old habits. Multiplying by the weights $`\pi_\theta/q=(0.175,1.4)`$ restores the second direction. The largest weight here is only $`1.4`$, whereas an expert that almost never writes `4+3` produces weights in the tens (see Exercise 20.8).
 
 RLEP does not use the weights [19]. It first completes one training run, lets the resulting policy write 64 responses to each problem, and keeps the correct ones. It then restarts training from the base model with 16 new responses and 2 replayed ones in each group. The group mean and standard deviation are computed over all 18, and the replayed responses are treated as on-policy samples. When training restarts, the old self is stronger than the current policy, so it acts much like an expert. On Qwen2.5-Math-7B, evaluated on the competition problems of AIME 2024, the best score rose from 38.2% to 39.9%. The baseline took 380 steps to reach its best score, and RLEP matched it after 135. Replaying failed responses as well brought no further improvement.
 
@@ -688,14 +688,14 @@ Smaller errors make flips rarer. Once a flip happens, though, the jump does not 
 
 ### Example 20.2: The same weights, two routes
 
-Return to the grid of Chapter 11. The model has already written `R`, and we consider only `STOP` and `D` as the next token: stopping earns zero, while `D` reaches the goal and earns one. Suppose the model has a single MoE layer with two experts and $`k=1`$. In the order `STOP`, `D`, used throughout, expert 1 gives probabilities $`(0.8,0.2)`$ and expert 2 gives $`(0.4,0.6)`$. The inference engine computes gate scores $`(0.501,0.500)`$ and selects expert 1, so the sampling distribution is $`\mu=(0.8,0.2)`$.
+Return to the addition problem of Chapter 11. The model has already written `3+4`, and we consider only `EOS` and `=7` as the next token: `EOS` ends the response without an answer and earns zero, while `=7` gives the correct answer and earns one. Suppose the model has a single MoE layer with two experts and $`k=1`$. In the order `EOS`, `=7`, used throughout, expert 1 gives probabilities $`(0.8,0.2)`$ and expert 2 gives $`(0.4,0.6)`$. The inference engine computes gate scores $`(0.501,0.500)`$ and selects expert 1, so the sampling distribution is $`\mu=(0.8,0.2)`$.
 
 The training engine now recomputes with the same weights. Two things can happen.
 
-- **The route is unchanged.** Expert 1 is still selected, but the `STOP` logit is $`0.002`$ smaller. The probability of `D` becomes $`1/(1+4e^{-0.002})\approx0.2003`$, and the two probability ratios are about $`(0.9996,1.0016)`$.
+- **The route is unchanged.** Expert 1 is still selected, but the `EOS` logit is $`0.002`$ smaller. The probability of `=7` becomes $`1/(1+4e^{-0.002})\approx0.2003`$, and the two probability ratios are about $`(0.9996,1.0016)`$.
 - **The route flips.** The gate scores become $`(0.500,0.501)`$. Each moved by only $`0.001`$, but expert 2 is now selected. The probabilities become $`(0.4,0.6)`$ and the ratios $`(0.5,3)`$.
 
-The numerical errors are of similar size in the two cases, yet the ratio for `D` is off by $`0.0016`$ in one and by $`2`$ in the other. These are the same $`\mu`$ and $`\pi`$ as in Section 20.4. There they stood for two different policies; here they come from one set of weights.
+The numerical errors are of similar size in the two cases, yet the ratio for `=7` is off by $`0.0016`$ in one and by $`2`$ in the other. These are the same $`\mu`$ and $`\pi`$ as in Section 20.4. There they stood for two different policies; here they come from one set of weights.
 
 Are flips common in real models? Ma et al. generated about 20 million tokens with Qwen3-30B-A3B and recomputed them in the training engine. Counting one choice per token per layer, about 10% differed from inference, and 94% of tokens had a different expert in at least one layer. The estimated KL between the two engines was $`1.5\times10^{-3}`$. For comparison, it was only $`6.4\times10^{-4}`$ for Qwen3-8B, a dense model, that is, one without MoE layers in which every token passes through all the parameters [11].
 
@@ -733,15 +733,15 @@ A(a)\nabla_\theta\log\pi_\theta(a\mid s).
 \qquad\text{(20.26)}
 ```
 
-The second line shows that each action contributes to the bias in proportion to the difference between its two probabilities. An action whose ratio is far from one but whose probability is tiny on both sides matters little. The flip in Example 20.2, however, moves `D` from $`0.2`$ to $`0.6`$, and the bias is large.
+The second line shows that each action contributes to the bias in proportion to the difference between its two probabilities. An action whose ratio is far from one but whose probability is tiny on both sides matters little. The flip in Example 20.2, however, moves `=7` from $`0.2`$ to $`0.6`$, and the bias is large.
 
-Apply this to the flipped case of Example 20.2, with $`A`$ equal to the rewards $`(0,1)`$ and the derivative taken with respect to the logit of `D`. The derivative of the softmax log probability is $`1-0.6=0.4`$ at `D` and $`-0.6`$ at `STOP`. The true gradient is $`0.6\times0.4=0.24`$. Without correction we get $`0.2\times0.4=0.08`$, a third of what it should be.
+Apply this to the flipped case of Example 20.2, with $`A`$ equal to the rewards $`(0,1)`$ and the derivative taken with respect to the logit of `=7`. The derivative of the softmax log probability is $`1-0.6=0.4`$ at `=7` and $`-0.6`$ at `EOS`. The true gradient is $`0.6\times0.4=0.24`$. Without correction we get $`0.2\times0.4=0.08`$, a third of what it should be.
 
 **Correcting with ratios.** Section 20.3 already supplied the remedy: multiply by $`\pi_\theta/\mu`$, which includes both factors, and recover $`0.2\times3\times0.4=0.24`$. The price is also familiar, since the few flipped tokens carry very large weights. Capping the weight at two gives $`0.2\times2\times0.4=0.16`$, with lower variance and a third of the gradient missing again. Capping the weight token by token in this way is often called truncated importance sampling (TIS).
 
 Does this correction matter in real training? The Qwen team tested it on a 30B MoE model [10]. They deliberately widened the gap between engines, running inference in the 8-bit format FP8 and training in the 16-bit BF16. The weight was $`\pi_\theta/\mu`$, capped at five. With a single update per batch, $`\theta=\theta_{\mathrm{old}}`$, the second factor is always one, and the weight corrects only the engine mismatch. Without it, training collapsed quickly; with it, basic policy gradient was the most stable of the configurations compared.
 
-**Dropping tokens that differ too much.** A token whose weight has been capped still takes part in the update. IcePop goes one step further and fixes an interval. If the first factor of (20.25) lies outside it, whether too large or too small, the token takes no part in the update; inside the interval, the token is multiplied by the factor as usual. GLM-5 uses this method in its reasoning RL to deal with the difference between the two engines, with the interval $`[1/2,2]`$ [24]. Example 20.2 also shows the price. The factor of `D` is $`3`$, so it is dropped. The factor of `STOP` is $`0.5`$, exactly at the end of the interval, so it stays, but its reward is zero. The expected gradient is therefore zero, and the action that most needs to be raised receives no push at all. The method thus suits cases in which flips happen only now and then: a few tokens are given up in exchange for steadier training.
+**Dropping tokens that differ too much.** A token whose weight has been capped still takes part in the update. IcePop goes one step further and fixes an interval. If the first factor of (20.25) lies outside it, whether too large or too small, the token takes no part in the update; inside the interval, the token is multiplied by the factor as usual. GLM-5 uses this method in its reasoning RL to deal with the difference between the two engines, with the interval $`[1/2,2]`$ [24]. Example 20.2 also shows the price. The factor of `=7` is $`3`$, so it is dropped. The factor of `EOS` is $`0.5`$, exactly at the end of the interval, so it stays, but its reward is zero. The expected gradient is therefore zero, and the action that most needs to be raised receives no push at all. The method thus suits cases in which flips happen only now and then: a few tokens are given up in exchange for steadier training.
 
 **Using a ratio for the whole response.** GSPO, from Section 16.5, takes another approach. Its response ratio is a geometric mean, so a jump in one token's log ratio is spread over the response and scaled by $`1/T`$. Its authors report that GRPO needed the routing replay of the next subsection to converge normally on MoE models, whereas GSPO could do without it [12]. The basic GSPO formula has $`\pi_{\mathrm{old}}`$ in the denominator, however, so it tames the second factor and leaves engine mismatch to be handled separately.
 
@@ -766,7 +766,7 @@ Which factor of (20.25) does each one control?
 
 ### Example 20.3: What each kind of replay changes
 
-Continue the flipped case of Example 20.2: the inference engine selected expert 1, but the training engine selects expert 2 at the old weights. Now make one update that multiplies the odds of `D` (its probability divided by that of `STOP`) by $`1.5`$ in both experts. The probability of `D` rises from $`0.2`$ to $`3/11\approx0.273`$ under expert 1 and from $`0.6`$ to $`9/13\approx0.692`$ under expert 2. Suppose the update also moves the gate, so that the training engine's natural route becomes expert 1. For a sampled `D`, the three calculations give:
+Continue the flipped case of Example 20.2: the inference engine selected expert 1, but the training engine selects expert 2 at the old weights. Now make one update that multiplies the odds of `=7` (its probability divided by that of `EOS`) by $`1.5`$ in both experts. The probability of `=7` rises from $`0.2`$ to $`3/11\approx0.273`$ under expert 1 and from $`0.6`$ to $`9/13\approx0.692`$ under expert 2. Suppose the update also moves the gate, so that the training engine's natural route becomes expert 1. For a sampled `=7`, the three calculations give:
 
 | Route used in training (old → new) | $`\pi_{\mathrm{old}}/\mu`$ | $`\pi_\theta/\pi_{\mathrm{old}}`$ | $`\pi_\theta/\mu`$ |
 |---|---:|---:|---:|
@@ -774,9 +774,9 @@ Continue the flipped case of Example 20.2: the inference engine selected expert 
 | Replay the training engine's old route (2 → 2) | $`3`$ | $`1.154`$ | $`3.462`$ |
 | Replay the inference engine's route (1 → 1) | $`1`$ | $`1.364`$ | $`1.364`$ |
 
-The update made both experts favor `D` more, yet the three rows look very different.
+The update made both experts favor `=7` more, yet the three rows look very different.
 
-- **Natural routing.** The second factor is only $`0.455`$, as if the probability of `D` had fallen: switching experts outweighs the change in parameters. PPO-style clipping sees only this ratio and cannot tell the two apart.
+- **Natural routing.** The second factor is only $`0.455`$, as if the probability of `=7` had fallen: switching experts outweighs the change in parameters. PPO-style clipping sees only this ratio and cannot tell the two apart.
 - **Replaying the old route.** The second factor becomes $`1.154`$ and reflects only the change in parameters. The engine's $`3`$ stays in the first factor.
 - **Replaying the inference route.** The flip is removed from both factors. In a real system the engines have other numerical differences, so the first factor only comes close to one.
 
@@ -796,7 +796,7 @@ The update made both experts favor `D` more, yet the three rows look very differ
 
 The first bracket is the effect of the parameters with the route held fixed, and it is what replay optimizes. The second is the effect of switching experts, which replay ignores.
 
-Take the numbers of Example 20.3. Replaying the old route sees the probability of `D` rise from $`0.6`$ to $`0.692`$, a gain of $`0.092`$. Under natural routing it actually falls to $`0.273`$, and the second bracket is $`-0.420`$. Replaying the inference route differs even before the update: natural routing gives `D` probability $`0.6`$, and replay gives $`0.2`$.
+Take the numbers of Example 20.3. Replaying the old route sees the probability of `=7` rise from $`0.6`$ to $`0.692`$, a gain of $`0.092`$. Under natural routing it actually falls to $`0.273`$, and the second bracket is $`-0.420`$. Replaying the inference route differs even before the update: natural routing gives `=7` probability $`0.6`$, and replay gives $`0.2`$.
 
 The derivative of the top-$`k`$ step with respect to the parameters is zero almost everywhere, so even without replay, backpropagation yields no gradient for the second bracket. The forward pass, however, would then follow the new route, and the consequence of switching would show up on the next minibatch, where replay does not see it. Fortunately, routes are recorded batch by batch, so each set of old routes serves only one batch.
 
@@ -1033,7 +1033,7 @@ C\in\mathbb R^{d_{\mathrm{out}}\times r},\qquad
 
 Here $`c_{\mathrm L}`$ is a fixed scaling constant, and $`r`$ is much smaller than $`d_{\mathrm{in}}`$ and $`d_{\mathrm{out}}`$. The second expression is the number of parameters in $`A`$ and $`C`$ relative to $`W`$, and synchronization only has to send the former. With $`d_{\mathrm{in}}=d_{\mathrm{out}}=4096`$ and $`r=16`$, the number of parameters sent is $`2\times16/4096=1/128`$ of the original. If every matrix shrinks by this factor, the 140 GB above become about 1.1 GB, and 14 seconds become about 0.11 seconds.
 
-The price is that fewer changes can be represented. Is what remains enough for learning? That depends on how much there is to remember in the training data, which can be estimated by the amount of information. The entropy $`H`$ of Chapter 18 measures how uncertain a random variable is. With logarithms to base 2, as used here, its unit is the bit. Start with a small example. The grid has three possible responses, and exactly one is known to be correct, each with equal probability. Finding it requires $`\log_23\approx1.58`$ bits of information. Trying any one response only tells us whether it is right or wrong, an outcome with entropy $`H(1/3)\approx0.92`$ bits. One trial is therefore not enough, and two are needed to be certain.
+The price is that fewer changes can be represented. Is what remains enough for learning? That depends on how much there is to remember in the training data, which can be estimated by the amount of information. The entropy $`H`$ of Chapter 18 measures how uncertain a random variable is. With logarithms to base 2, as used here, its unit is the bit. Start with a small example. A multiple-choice question has three options, exactly one of which is correct, each with equal probability. Finding it requires $`\log_23\approx1.58`$ bits of information. Answering with any one option only tells us whether it is right or wrong, an outcome with entropy $`H(1/3)\approx0.92`$ bits. One trial is therefore not enough, and two are needed to be certain.
 
 In general, treat the correct rule of the task as a random variable $`Z`$. Sample $`M`$ responses in turn to obtain $`D_M=(y_1,R_1,\ldots,y_M,R_M)`$, with rewards equal to zero or one. The model writes response $`i`$ from the data $`D_{i-1}`$ it already has and its own random numbers. Given $`D_{i-1}`$, the response is therefore independent of $`Z`$ and carries no new information by itself. Let $`I(Z;D_M)`$ denote the mutual information of $`Z`$ and $`D_M`$, which is the average reduction in the entropy of $`Z`$ once the data have been seen. By the chain rule of mutual information,
 
@@ -1141,21 +1141,21 @@ Two devices contain 20 and 80 valid tokens. How should their local mean gradient
 
 ### Exercise 20.6: The jump when two experts are selected
 
-A layer has three experts, uses $`k=2`$, and normalizes as in (20.24). For simplicity, let its output be the logit of `D` minus the logit of `STOP`; the three experts output $`2,1,-3`$. The gate scores are $`(\ln2,0,0)`$, so the last two experts are tied. Rounding error makes the inference engine select experts 1 and 2 and the training engine experts 1 and 3. Find the probability of `D` on each side and their ratio, and check the result against the jump formula of Section 20.10.1.
+A layer has three experts, uses $`k=2`$, and normalizes as in (20.24). For simplicity, let its output be the logit of `=7` minus the logit of `EOS`; the three experts output $`2,1,-3`$. The gate scores are $`(\ln2,0,0)`$, so the last two experts are tied. Rounding error makes the inference engine select experts 1 and 2 and the training engine experts 1 and 3. Find the probability of `=7` on each side and their ratio, and check the result against the jump formula of Section 20.10.1.
 
-**Solution.** The weights are $`(2/3,1/3)`$ on both sides. The inference engine's logit difference is $`(2/3)2+(1/3)1=5/3`$, so the probability of `D` is about $`0.841`$. The training engine's is $`(2/3)2+(1/3)(-3)=1/3`$, giving about $`0.583`$. The ratio is about $`0.693`$. The logit difference jumps by $`1/3-5/3=-4/3`$, which equals $`\alpha[F_3-F_2]=(1/3)(-3-1)`$.
+**Solution.** The weights are $`(2/3,1/3)`$ on both sides. The inference engine's logit difference is $`(2/3)2+(1/3)1=5/3`$, so the probability of `=7` is about $`0.841`$. The training engine's is $`(2/3)2+(1/3)(-3)=1/3`$, giving about $`0.583`$. The ratio is about $`0.693`$. The logit difference jumps by $`1/3-5/3=-4/3`$, which equals $`\alpha[F_3-F_2]=(1/3)(-3-1)`$.
 
 ### Exercise 20.7: Does a baseline remove the bias from engine mismatch?
 
-In the example of Section 20.10.2, $`\mu=(0.8,0.2)`$, $`\pi_\theta=(0.4,0.6)`$, the rewards are $`(0,1)`$, and derivatives are taken with respect to the logit of `D`. Subtract from the rewards the expected sample mean, $`b=0.2`$. Compute the expected gradient without weights and with weights $`\pi_\theta/\mu`$, and compare with the results without a baseline.
+In the example of Section 20.10.2, $`\mu=(0.8,0.2)`$, $`\pi_\theta=(0.4,0.6)`$, the rewards are $`(0,1)`$, and derivatives are taken with respect to the logit of `=7`. Subtract from the rewards the expected sample mean, $`b=0.2`$. Compute the expected gradient without weights and with weights $`\pi_\theta/\mu`$, and compare with the results without a baseline.
 
 **Solution.** With the baseline, the coefficients are $`(-0.2,0.8)`$ and the score-function values are $`(-0.6,0.4)`$. Without weights, $`0.8(-0.2)(-0.6)+0.2(0.8)(0.4)=0.096+0.064=0.16`$. With weights, $`0.4(-0.2)(-0.6)+0.6(0.8)(0.4)=0.048+0.192=0.24`$, the same as without a baseline. The unweighted result has moved from $`0.08`$ to $`0.16`$ and still differs from $`0.24`$. A baseline leaves the expected gradient unchanged because $`\mathbb E_{\pi_\theta}[\nabla_\theta\log\pi_\theta]=0`$. Under $`\mu`$, the expected score function is $`0.8(-0.6)+0.2(0.4)=-0.4`$, which is no longer zero.
 
-### Exercise 20.8: An expert who knows only one route
+### Exercise 20.8: An expert who knows only one way to write it
 
-Open the lower-left cell of the grid, so that "right, then down" and "down, then right" both earn one, while stopping at once earns zero. The current policy's probabilities are $`(0.1,0.6,0.3)`$ in this order, and the expert's are $`(0.98,0.01,0.01)`$. We estimate the current policy's expected reward with importance weights. Find the variance of a single-sample estimate under each of three sampling schemes: sampling from the current policy; sampling from the expert with weight $`\pi_\theta/\mu_E`$; and sampling from the equal mixture $`m`$ of the two with weight $`\pi_\theta/m`$.
+Use the addition problem again: `3+4 =7 EOS` and `4+3 =7 EOS` both earn one, while writing `EOS` at once earns zero. The current policy's probabilities are $`(0.1,0.6,0.3)`$ in this order, and the expert's are $`(0.98,0.01,0.01)`$. We estimate the current policy's expected reward with importance weights. Find the variance of a single-sample estimate under each of three sampling schemes: sampling from the current policy; sampling from the expert with weight $`\pi_\theta/\mu_E`$; and sampling from the equal mixture $`m`$ of the two with weight $`\pi_\theta/m`$.
 
-**Solution.** The expected reward is $`0.7`$, and all three schemes are unbiased. Under the current policy the variance is $`0.7(0.3)=0.21`$. Under the expert, the weights of the three responses are about $`(0.102,60,30)`$. By (20.12) the second moment is $`0.1^2/0.98+0.6^2/0.01\approx36.01`$, so the variance is about $`35.52`$. The mixture is $`(0.54,0.305,0.155)`$, with weights of about $`(0.185,1.967,1.935)`$, none above two. The second moment is $`0.1^2/0.54+0.6^2/0.305\approx1.199`$, and the variance is about $`0.709`$. The expert almost never writes the route that the policy prefers, so sampling from the expert alone has more than one hundred times the variance of on-policy sampling. With the mixture, the weights are bounded and the variance comes down.
+**Solution.** The expected reward is $`0.7`$, and all three schemes are unbiased. Under the current policy the variance is $`0.7(0.3)=0.21`$. Under the expert, the weights of the three responses are about $`(0.102,60,30)`$. By (20.12) the second moment is $`0.1^2/0.98+0.6^2/0.01\approx36.01`$, so the variance is about $`35.52`$. The mixture is $`(0.54,0.305,0.155)`$, with weights of about $`(0.185,1.967,1.935)`$, none above two. The second moment is $`0.1^2/0.54+0.6^2/0.305\approx1.199`$, and the variance is about $`0.709`$. The expert almost never writes the response that the policy prefers, so sampling from the expert alone has more than one hundred times the variance of on-policy sampling. With the mixture, the weights are bounded and the variance comes down.
 
 ### Exercise 20.9: Regeneration after interruption, with a baseline
 
@@ -1171,9 +1171,9 @@ There are 8 machines. Each round needs $`G=48`$ machine-minutes of sampling and 
 
 ### Exercise 20.11: Replaying successful trajectories
 
-The lower-left cell of the grid is open, "right, then down" and "down, then right" earn one, and stopping at once earns zero. The current policy is $`(0.2,0.3,0.5)`$ and the old policy is $`(0.1,0.5,0.4)`$. The replay pool keeps only the successful responses of the old policy. Take the baseline $`b=0.5`$. Find the gradient of the expected reward with respect to the three logits, and the expected update direction of the replayed samples without weights and with the weights $`\pi_\theta/q`$.
+Use the addition problem again: `3+4 =7 EOS` and `4+3 =7 EOS` earn one, and writing `EOS` at once earns zero. In this order, the current policy is $`(0.2,0.3,0.5)`$ and the old policy is $`(0.1,0.5,0.4)`$. The replay pool keeps only the successful responses of the old policy. Take the baseline $`b=0.5`$. Find the gradient of the expected reward with respect to the three logits, and the expected update direction of the replayed samples without weights and with the weights $`\pi_\theta/q`$.
 
-**Solution.** We have $`J=0.5`$, and the gradient of the expected reward is $`(0.2,0.3,0)-0.5(0.2,0.3,0.5)=(0.1,0.15,-0.25)`$. The success rate of the old policy is $`0.6`$, so $`q=(1/6,5/6,0)`$. Without weights the direction is $`0.5(q-\pi_\theta)\approx(-0.017,0.267,-0.25)`$, which pushes "right, then down" lower, opposite to the true gradient. The weights are $`(1.2,0.36)`$. With them we obtain $`0.5(0.2,0.3,0)-0.5\times0.5(0.2,0.3,0.5)=(0.05,0.075,-0.125)`$, exactly $`1-b=0.5`$ times the true gradient.
+**Solution.** We have $`J=0.5`$, and the gradient of the expected reward is $`(0.2,0.3,0)-0.5(0.2,0.3,0.5)=(0.1,0.15,-0.25)`$. The success rate of the old policy is $`0.6`$, so $`q=(1/6,5/6,0)`$. Without weights the direction is $`0.5(q-\pi_\theta)\approx(-0.017,0.267,-0.25)`$, which pushes the probability of `3+4 =7 EOS` lower, opposite to the true gradient. The weights are $`(1.2,0.36)`$. With them we obtain $`0.5(0.2,0.3,0)-0.5\times0.5(0.2,0.3,0.5)=(0.05,0.075,-0.125)`$, exactly $`1-b=0.5`$ times the true gradient.
 
 ## References
 

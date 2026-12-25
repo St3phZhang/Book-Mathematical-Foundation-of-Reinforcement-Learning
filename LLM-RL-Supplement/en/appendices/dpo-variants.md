@@ -79,7 +79,7 @@ The previous two sections changed the target, the feedback type, or the response
 
 ### F.3.1 A cycle of three responses
 
-Three annotators compare three responses that all reach the goal. Response $`y_1`$ gives only the commands `R D STOP`, $`y_2`$ adds one sentence of reasoning, and $`y_3`$ explains every action. The first annotator likes short answers and ranks $`y_1\succ y_2\succ y_3`$. The second wants a reason but finds the full explanation too long, and ranks $`y_2\succ y_3\succ y_1`$. The third wants either the full explanation or nothing but the commands, and ranks $`y_3\succ y_1\succ y_2`$. Each ranking is consistent. If one annotator is chosen at random for each comparison, however, the result is a cycle:
+Three annotators compare three responses that are all correct. Response $`y_1`$ gives only `3+4 =7 EOS`, $`y_2`$ adds one sentence of reasoning, and $`y_3`$ explains every step. The first annotator likes short answers and ranks $`y_1\succ y_2\succ y_3`$. The second wants a reason but finds the full explanation too long, and ranks $`y_2\succ y_3\succ y_1`$. The third wants either the full explanation or nothing but the expression and the answer, and ranks $`y_3\succ y_1\succ y_2`$. Each ranking is consistent. If one annotator is chosen at random for each comparison, however, the result is a cycle:
 
 ```math
 P(y_1\succ y_2)=P(y_2\succ y_3)=P(y_3\succ y_1)=\frac23.

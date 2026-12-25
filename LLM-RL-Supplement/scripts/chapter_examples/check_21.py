@@ -33,7 +33,7 @@ def minimise(loss, size, rounds=60):
 
 
 def value(p, cost=0.1):
-    """Return for (upper route, lower route, query); one middle cell is blocked at random."""
+    """Return for (load, read, query); the installed version is random."""
     return (p[0] + p[1]) * 0.5 + p[2] * (1 - cost)
 
 
@@ -151,7 +151,7 @@ def check_change(out):
     reversed_values = [kl0(start, q) for q in (own, pg, demo)]
     assert all(abs(a - b) < 6e-4 for a, b in zip(reversed_values, (0.597, 0.684, 2.350)))
     out["change"], out["change_reversed"] = values, reversed_values
-    # Optional block: exp(-z1) - exp(-z2) is constant, so the common route finally takes all.
+    # Optional block: exp(-z1) - exp(-z2) is constant, so the common response finally takes all.
     assert abs((math.exp(-z[0]) - math.exp(-z[1])) - (2 - 4)) < 0.005
     late, _ = flow(gradient, 0.99999, 0.2)
     assert late[0] > 0.99 and values[1] < kl0(late, start) < LOG(2)
@@ -333,7 +333,7 @@ def main():
     out["query_weight"] = weight(1, 0.05 / 0.6)
     assert abs(out["query_weight"] - 0.9) < 1e-12
     out["log_ratio_query"] = LOG(0.05 / 0.6)
-    out["log_ratio_routes"] = [LOG(0.9 / 0.2), LOG(0.05 / 0.2)]
+    out["log_ratio_calls"] = [LOG(0.9 / 0.2), LOG(0.05 / 0.2)]
     return out
 
 

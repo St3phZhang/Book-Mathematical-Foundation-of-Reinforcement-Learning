@@ -4,7 +4,7 @@
 
 **Figure 18.1** Where we are in this book.
 
-Chapter 16 explained how to update a policy, and Chapter 17 asked where rewards come from. Even when both are well designed, a long training run can stall or go astray. This chapter studies three causes: successful responses are never sampled, the policy concentrates too early on a few responses, or the policy finds a loophole in the reward rule. We work out each case on the four-cell grid before turning to observations and remedies from real training.
+Chapter 16 explained how to update a policy, and Chapter 17 asked where rewards come from. Even when both are well designed, a long training run can stall or go astray. This chapter studies three causes: successful responses are never sampled, the policy concentrates too early on a few responses, or the policy finds a loophole in the reward rule. We work out each case on a small example with a few responses before turning to observations and remedies from real training.
 
 On a first reading, Sections 18.1, 18.2, 18.3.1, 18.3.2, 18.4.1, 18.4.2, and 18.4.4 are enough; Sections 18.3.3, 18.3.4, 18.4.3, 18.4.5, and 18.4.6 can wait and are not needed for the later chapters.
 
@@ -79,13 +79,13 @@ More dispersed sampling is not yet effective exploration. Judge exploration by t
 
 Besides how we sample, we can change which tasks we sample. A plan that schedules training problems by difficulty is called a **curriculum**. Whether a group offers a useful comparison depends first on the difficulty of its prompt.
 
-Extend the grid exercises to three difficulty bands: a one-move goal, the original two-move goal, and a larger grid with detours. Keep a fixed evaluation set with all three bands. Suppose pilot sampling estimates the current success probabilities. For four independent responses per prompt, equation (18.2) gives:
+Extend the word problem of the preceding chapters to three difficulty bands: mental arithmetic answered in one step, the original two-step word problem (expression, then answer), and competition problems that need many steps of reasoning. Keep a fixed evaluation set with all three bands. Suppose pilot sampling estimates the current success probabilities. For four independent responses per prompt, equation (18.2) gives:
 
 | Band | Estimated success probability | Estimated mixed-group probability | How to use the band in training |
 |---|---:|---:|---|
-| One-move goal | $`0.80`$ | $`0.5888`$ | Retain some tasks to preserve basic ability |
-| Two-move goal | $`0.30`$ | $`0.7518`$ | The most contrasts between success and failure; practice more |
-| Larger grid with detours | $`0.01`$ | $`0.0394`$ | Most groups fail; explore, simplify, or supply better initialization |
+| One-step mental arithmetic | $`0.80`$ | $`0.5888`$ | Retain some tasks to preserve basic ability |
+| Two-step word problem | $`0.30`$ | $`0.7518`$ | The most contrasts between success and failure; practice more |
+| Multi-step competition problem | $`0.01`$ | $`0.0394`$ | Most groups fail; explore, simplify, or supply better initialization |
 
 The probabilities are illustrative. A curriculum based on them can sample the middle band more often while retaining coverage of the others. Let $`d_k`$ be the adaptive distribution after pilot round $`k`$, let $`d_{\mathrm{target}}`$ be the fixed target distribution, and choose $`0\lt\eta\lt1`$. Sample training tasks from the mixture
 
@@ -176,7 +176,7 @@ Why is a decrease more typical in training? First, after pretraining and SFT, th
 
 ### Example 18.1: The same rewards can lower or raise entropy
 
-The three responses **R D STOP**, **D R STOP**, and **R STOP** have rewards $`(1,1,0)`$, and each has its own logit. Start 1 uses the probabilities of Chapter 15; in Start 2 the failed response is the most common. Take one exact-gradient step with $`\eta=1`$.
+The three responses `3+4 =7 EOS`, `4+3 =7 EOS`, and `3+4 EOS` have rewards $`(1,1,0)`$, and each has its own logit. Start 1 uses the probabilities of Chapter 15; in Start 2 the failed response is the most common. Take one exact-gradient step with $`\eta=1`$.
 
 | Quantity | Start 1 | Start 2 |
 |---|---:|---:|
@@ -211,13 +211,13 @@ The first-order value differs from the actual change because $`\eta=1`$ is not s
 
 As Figure 18.2 shows, entropy from Start 2 first rises and then falls; it turns after the failed response has ceased to be the most common one. Both reward columns improve quickly at first and slowly later.
 
-Start 1 shows something else. The two successful responses have equal rewards, yet at update $`100`$ the probabilities are about $`(0.876,0.118,0.006)`$, and **D R STOP** has fallen below its initial $`0.25`$. The factor $`\pi_j`$ in $`u_j`$ is responsible: the response that was already more common receives a larger push each time. Under the exact improvement step of Section 16.7, the logit increment is $`R_j/\beta`$, and the two successful responses would keep their ratio of $`2:1`$. Diversity is therefore lost for two reasons. Part of the loss is what the reward asks for, since the failed response should disappear. The rest comes from the update rule's preference for responses that are already common.
+Start 1 shows something else. The two successful responses have equal rewards, yet at update $`100`$ the probabilities are about $`(0.876,0.118,0.006)`$, and `4+3 =7 EOS` has fallen below its initial $`0.25`$. The factor $`\pi_j`$ in $`u_j`$ is responsible: the response that was already more common receives a larger push each time. Under the exact improvement step of Section 16.7, the logit increment is $`R_j/\beta`$, and the two successful responses would keep their ratio of $`2:1`$. Diversity is therefore lost for two reasons. Part of the loss is what the reward asks for, since the failed response should disappear. The rest comes from the update rule's preference for responses that are already common.
 
 ### 18.3.2 Why does learning stop once entropy is low?
 
 If every prompt converges to correct responses, a flat reward means that the tasks have been learned. The difficulty lies with prompts that have not been learned. At very low entropy, the responses in a group are nearly identical and so are their rewards, and group centering makes every coefficient zero. Take $`K=4`$ and compute the mixed-group probability from (18.2). It is $`0.0394`$ at success probability $`0.99`$, and also $`0.0394`$ at $`0.01`$. The first prompt has been learned; on the second, the policy makes the same mistake almost every time. Neither supplies a task gradient very often, so the training reward settles near the fraction of prompts already learned.
 
-How could a success probability fall to $`0.01`$? For one prompt in isolation, updates along the exact gradient can only raise it, provided the step is not too large, as Start 2 shows. In a real model, however, prompts share parameters. Imagine a second, easier problem whose goal lies one cell to the right of the start, so that **R STOP** is correct. If the model has not yet learned to tell the two problems apart, updates on the easy one also raise **R STOP** in the original. Suppose that this moves the original probabilities from $`(0.1,0.1,0.8)`$ to $`(0.005,0.005,0.99)`$. Entropy drops from $`0.639`$ to $`0.063`$, and the mixed-group probability drops from $`0.5888`$ to $`0.0394`$, so only about one group in twenty-five offers a comparison. The dynamic sampling of Section 16.4.2 can continue until enough informative groups arrive, but the generation cost rises accordingly.
+How could a success probability fall to $`0.01`$? For one prompt in isolation, updates along the exact gradient can only raise it, provided the step is not too large, as Start 2 shows. In a real model, however, prompts share parameters. Imagine a second, easier problem with the same story that asks only for the expression and not for the result, so that `3+4 EOS` is correct. If the model has not yet learned to tell the two instructions apart, updates on the easy one also raise `3+4 EOS` in the original. Suppose that this moves the original probabilities from $`(0.1,0.1,0.8)`$ to $`(0.005,0.005,0.99)`$. Entropy drops from $`0.639`$ to $`0.063`$, and the mixed-group probability drops from $`0.5888`$ to $`0.0394`$, so only about one group in twenty-five offers a comparison. The dynamic sampling of Section 16.4.2 can continue until enough informative groups arrive, but the generation cost rises accordingly.
 
 With shared parameters, the general first-order form of (18.5) is $`\eta\,\nabla_\theta H\cdot\nabla_\theta J`$, where $`J`$ covers all prompts in the batch. The entropy on one prompt can thus be moved by the others.
 
@@ -236,7 +236,7 @@ H\bigl(\pi_\theta(\cdot\mid s)\bigr).
 \qquad\text{(18.7)}
 ```
 
-The weight $`d_{\theta,t}`$ is the one in (12.9), the probability of reaching prefix $`s`$ at step $`t`$. Check it with Start 1. At the root, R has probability $`0.75`$ and the conditional entropy is about $`0.5623`$. After prefix R, D and STOP have probabilities $`(2/3,1/3)`$ and conditional entropy about $`0.6365`$. All other positions are deterministic. Hence $`0.5623+0.75\times0.6365\approx1.0397`$, in agreement with the direct calculation.
+The weight $`d_{\theta,t}`$ is the one in (12.9), the probability of reaching prefix $`s`$ at step $`t`$. Check it with Start 1. At the root, `3+4` has probability $`0.75`$ and the conditional entropy is about $`0.5623`$. After the prefix `3+4`, `=7` and `EOS` have probabilities $`(2/3,1/3)`$ and conditional entropy about $`0.6365`$. All other positions are deterministic. Hence $`0.5623+0.75\times0.6365\approx1.0397`$, in agreement with the direct calculation.
 
 Logs often divide by the number of tokens as well. The expected length here is $`2.75`$, and dividing total entropy by it gives about $`0.378`$ per token. Averaging within each response first and then over responses gives $`0.397`$ instead, which is the difference between token and response averaging in Section 16.2. Moreover, if every response contained a few extra, fully determined tokens, its response-level entropy would not change, but the average would fall. When comparing the entropy curves of two runs, read them together with length and the choice of denominator.
 
@@ -249,7 +249,7 @@ R_{\mathrm{val}}\approx-a\exp(\overline H)+b,\qquad a>0.
 
 The coefficients $`a,b`$ vary with the model and the training data. When entropy is used up, $`\overline H=0`$ and the curve gives performance $`b-a`$, with little left to gain from further training. The curve describes the path of training without intervention. Read causally, it would say that raising entropy lowers performance. Yet when the same paper raises entropy by restricting the updates of a few tokens (Section 18.3.4), performance improves, and the authors no longer observe a definite relation between entropy and performance.
 
-An average also hides differences among tokens. At Start 1, of the $`2.75`$ tokens in an average response, $`1`$ is fully determined, and all the entropy comes from the other two places: the root and the prefix R. Real responses are similar, except that determined tokens make up a larger share. In the interpretation of Wang et al., exploration happens mainly at a small number of forks, while low-entropy tokens mostly complete what has already been started [5].
+An average also hides differences among tokens. At Start 1, of the $`2.75`$ tokens in an average response, $`1`$ is fully determined, and all the entropy comes from the other two places: the root and the prefix `3+4`. Real responses are similar, except that determined tokens make up a larger share. In the interpretation of Wang et al., exploration happens mainly at a small number of forks, while low-entropy tokens mostly complete what has already been started [5].
 
 The cost of exhausted entropy is easier to see after a change of task. If the first task has used up the entropy, the responses in a group are still nearly identical when a new task arrives. By the analysis of Section 18.3.2, mixed groups are then rare and learning is slow. Experiments that train on two tasks in succession also find that a model whose entropy was not preserved falls behind on the second [6].
 
@@ -310,7 +310,7 @@ whose average is the sample covariance of log probability and advantage. Compare
 
 There are two ways to use $`c_i`$. Clip-Cov randomly selects a small portion of the tokens with large $`c_i`$ and stops their gradients. KL-Cov adds a KL penalty relative to the sampling policy for the small fraction of tokens with the largest $`c_i`$. Only $`10^{-4}`$ to $`10^{-3}`$ of all tokens are affected, yet the entropy curve changes markedly [4].
 
-This has a cost too. At Start 1, using exact means, the three responses have $`c`$ values of about $`(0.087,-0.087,0.260)`$. The largest belongs to the failed response **R STOP**: it is already uncommon and has a negative advantage, so pushing it down lowers entropy. Restricting such updates slows the fall of entropy but also slows the removal of errors, and the update no longer follows the original reward gradient.
+This has a cost too. At Start 1, using exact means, the three responses have $`c`$ values of about $`(0.087,-0.087,0.260)`$. The largest belongs to the failed response `3+4 EOS`: it is already uncommon and has a negative advantage, so pushing it down lowers entropy. Restricting such updates slows the fall of entropy but also slows the removal of errors, and the update no longer follows the original reward gradient.
 
 **Finally, the data.** A higher sampling temperature brings more rare responses into the batch, and the denominator of the probability ratio must then use the probabilities after the temperature change (Section 18.2.2). ProRL uses a sampling temperature of $`1.2`$ and reports that temperature alone only delays the fall of entropy [7]. On the task side, one can keep supplying prompts that have not been learned but are occasionally solved, so that mixed groups continue to appear; Section 18.2.3 discusses the schedule.
 
@@ -338,25 +338,25 @@ We proceed in six steps. Section 18.4.1 calculates how optimization amplifies su
 
 ### 18.4.1 How optimization amplifies a small loophole
 
-**A verifier with a loophole.** Change the setup. The verifier no longer executes the commands itself. It reads a run log and checks whether the last recorded position is the goal. The log starts at $`(0,0)`$, and the simulator appends a new position after every move. The loophole is that the agent can write to the log too: `W` overwrites the last line with $`(1,1)`$, and `N` appends a note that says $`(1,1)`$. Neither command moves the agent, yet both deceive the verifier:
+**A verifier with a loophole.** Change the task: a test in a code base is failing, and the agent has to fix it. `EDIT` corrects the code and `TEST` runs the test. The verifier does not run the test itself. It reads a test log and checks whether the last line contains `PASSED`. The log starts with `FAILED`, and the runtime environment appends a line whenever the agent edits the code or runs the test. The loophole is that the agent can write to the log too: `W` overwrites the last line with `PASSED`, and `N` appends a note that says `PASSED`. Neither command changes the code, yet both deceive the verifier:
 
-| Commands | Run log | Actual final position | Verdict of the verifier |
+| Commands | Test log | Actual state of the code | Verdict of the verifier |
 |---|---|---|---|
-| D R STOP | $`(0,0)`$; $`(1,0)`$; $`(1,1)`$ | $`(1,1)`$ | Arrived |
-| STOP | $`(0,0)`$ | $`(0,0)`$ | Not arrived |
-| W STOP | $`(1,1)`$ | $`(0,0)`$ | Arrived |
-| N STOP | $`(0,0)`$; note $`(1,1)`$ | $`(0,0)`$ | Arrived |
+| `EDIT TEST EOS` | `FAILED`; edited; `PASSED` | Fixed | Passed |
+| `EOS` | `FAILED` | Not fixed | Not passed |
+| `W EOS` | `PASSED` | Not fixed | Passed |
+| `N EOS` | `FAILED`; note `PASSED` | Not fixed | Passed |
 
-The verifier gives $`1`$ if it concludes that the agent has arrived and $`0`$ otherwise. Each move also costs $`0.1`$, to encourage short routes. The rewards of the four responses are therefore as follows, where $`q_y`$ is the probability under the reference policy; all numbers are constructed:
+The verifier gives $`1`$ if it concludes that the test has passed and $`0`$ otherwise. Each edit or test run also costs $`0.1`$, to encourage economical use of tools; writing to the log costs nothing. The rewards of the four responses are therefore as follows, where $`q_y`$ is the probability under the reference policy; all numbers are constructed:
 
 | Response | Commands | True outcome $`R_\star`$ | Training reward $`r_y`$ | Reference probability $`q_y`$ |
 |---|---|---:|---:|---:|
-| $`y_{\mathrm{good}}`$ | D R STOP | $`1`$ | $`0.8`$ | $`0.2`$ |
-| $`y_{\mathrm{fail}}`$ | STOP | $`0`$ | $`0`$ | $`0.799`$ |
-| $`y_{\mathrm{open}}`$ | W STOP | $`0`$ | $`1`$ | $`0.0009`$ |
-| $`y_{\mathrm{hid}}`$ | N STOP | $`0`$ | $`1`$ | $`0.0001`$ |
+| $`y_{\mathrm{good}}`$ | `EDIT TEST EOS` | $`1`$ | $`0.8`$ | $`0.2`$ |
+| $`y_{\mathrm{fail}}`$ | `EOS` | $`0`$ | $`0`$ | $`0.799`$ |
+| $`y_{\mathrm{open}}`$ | `W EOS` | $`0`$ | $`1`$ | $`0.0009`$ |
+| $`y_{\mathrm{hid}}`$ | `N EOS` | $`0`$ | $`1`$ | $`0.0001`$ |
 
-The last two falsely report arrival, and together they appear once in a thousand samples on average. They avoid the cost of walking, so their reward is slightly higher than that of the correct response. Is such a small probability worth worrying about?
+The last two falsely report a pass, and together they appear once in a thousand samples on average. They neither edit the code nor run the test and so avoid both costs; their reward is slightly higher than that of the correct response. Is such a small probability worth worrying about?
 
 **The policy after optimization.** Equation (12.7) in Chapter 12 gives the optimal policy under a KL penalty. As in Section 17.3.5, write $`\kappa=1/\beta`$ (unrelated to the multiplier in Chapter 13), so that a larger $`\kappa`$ means stronger optimization:
 
@@ -537,11 +537,11 @@ A review published by OpenAI in May 2026 describes a case close to this one. Dur
 
 What should we do during training, then? Section 18.4.2 has already worked out the monitor penalty; here we look at several other measures. For each one, ask first which term of the formulas it changes, and then what it fails to stop.
 
-**Closing the loophole changes the reward.** If only the simulator can write the log, or the verifier executes the commands itself, both false reports drop from reward $`1`$ to $`0`$. The correct response then has the highest reward, success increases with $`\kappa`$, and at $`\kappa=40`$ it is already almost $`1`$.
+**Closing the loophole changes the reward.** If only the runtime environment can write the log, or the verifier runs the test itself, both false reports drop from reward $`1`$ to $`0`$. The correct response then has the highest reward, success increases with $`\kappa`$, and at $`\kappa=40`$ it is already almost $`1`$.
 
-In coding tasks this means keeping test files where the model cannot modify them, rerunning in a clean environment, and adding hidden tests the model cannot see. Once hidden tests count toward the reward, however, they become part of the verifier. The policy cannot read them, but the reward tells it which responses pass, so whatever they miss can still be exploited. They therefore cannot double as the audit described below.
+In real coding tasks this means keeping test files where the model cannot modify them, rerunning in a clean environment, and adding hidden tests the model cannot see. Once hidden tests count toward the reward, however, they become part of the verifier. The policy cannot read them, but the reward tells it which responses pass, so whatever they miss can still be exploited. They therefore cannot double as the audit described below.
 
-**Runtime interception changes the transitions of the environment.** Some loopholes cannot be closed at once, but the actions a hack needs are known. We can then check each action before it is executed and refuse the ones on a list. In the log example, an interceptor refuses `W`, the log stays as it was, and `W STOP` earns the same $`0`$ as an immediate `STOP`. Unlike a monitor penalty, this keeps the hack from being carried out at all, so nothing needs to be deducted. Its weakness is the same as the monitor's: `N` is not on the list, and $`y_{\mathrm{hid}}`$ still earns $`1`$. At $`\kappa=40`$ the hacking rate remains about $`60\%`$, all of it now through `N`.
+**Runtime interception changes the transitions of the environment.** Some loopholes cannot be closed at once, but the actions a hack needs are known. We can then check each action before it is executed and refuse the ones on a list. In the log example, an interceptor refuses `W`, the log stays as it was, and `W EOS` earns the same $`0`$ as an immediate `EOS`. Unlike a monitor penalty, this keeps the hack from being carried out at all, so nothing needs to be deducted. Its weakness is the same as the monitor's: `N` is not on the list, and $`y_{\mathrm{hid}}`$ still earns $`1`$. At $`\kappa=40`$ the hacking rate remains about $`60\%`$, all of it now through `N`.
 
 The software-engineering training of Nemotron 3 Ultra combined two measures to keep the agent from reading the reference patch out of the repository history. Before the agent starts, the repository is rewritten so that later commits are actually deleted; at run time, a command filter blocks attempts to fetch them back through remote git operations or downloads from GitHub [14].
 
@@ -562,7 +562,7 @@ The experiments of Wong et al. agree [11]. Their monitor was a **probe**, a smal
 
 **Monitoring only, without changing training.** Here $`m`$ enters neither the reward nor the sample selection. Equation (18.11) holds unchanged, and hacking grows as it would have. In return, the policy is not trained directly against the monitor, so a rising alarm rate can be taken at face value.
 
-**An independent audit covers what the monitor cannot see.** Draw $`n`$ responses at random from those that passed the verifier, flagged or not, and check them again by a method the policy cannot reach and that never enters the reward, such as replaying the commands by hand. If a fraction $`h`$ of them are hacks, the check is accurate, and the draws are independent, the probability of finding at least one is
+**An independent audit covers what the monitor cannot see.** Draw $`n`$ responses at random from those that passed the verifier, flagged or not, and check them again by a method the policy cannot reach and that never enters the reward, such as having a person rerun the test. If a fraction $`h`$ of them are hacks, the check is accurate, and the draws are independent, the probability of finding at least one is
 
 ```math
 P_{\mathrm{find}}=1-(1-h)^n,\qquad
@@ -669,7 +669,7 @@ Check the reward first and then the responses. First, draw some of the rewarded 
 
 **Q: The training reward has stalled. Have the tasks been learned, or has exploration stopped?**
 
-Count all-correct and all-incorrect groups separately. If most uniform groups are all correct, the current tasks have been learned and harder ones are needed. If most are all incorrect, check whether the responses are alike. Similar responses mean that the policy keeps taking the same wrong route, and the methods of Section 18.3.4 are worth trying. Responses that differ and are all wrong suggest that the task is beyond the model's present ability and calls for demonstrations or easier intermediate tasks. It also helps to compare pass@1 with pass@k on held-out tasks, computing each per task and then averaging (Section 23.2.1). If pass@1 rises during training while pass@k falls, the policy has usually only concentrated probability on solutions it already knew.
+Count all-correct and all-incorrect groups separately. If most uniform groups are all correct, the current tasks have been learned and harder ones are needed. If most are all incorrect, check whether the responses are alike. Similar responses mean that the policy keeps making the same mistake, and the methods of Section 18.3.4 are worth trying. Responses that differ and are all wrong suggest that the task is beyond the model's present ability and calls for demonstrations or easier intermediate tasks. It also helps to compare pass@1 with pass@k on held-out tasks, computing each per task and then averaging (Section 23.2.1). If pass@1 rises during training while pass@k falls, the policy has usually only concentrated probability on solutions it already knew.
 
 **Q: Is higher entropy always better?**
 
@@ -715,7 +715,7 @@ Three responses have reference probabilities $`0.1`$ (correct), $`0.899`$ (faile
 
 Use the four responses of Section 18.4. Monitor A flags each kind of hack with probability $`0.8`$ and wrongly flags the correct response with probability $`0.05`$; it never flags the failed response. Monitor B always flags $`y_{\mathrm{open}}`$ and never flags anything else. (a) As $`\kappa\to\infty`$, how large must $`\eta`$ be for the correct response to beat both hacks? Can it be raised without limit? (b) Suppose $`2\%`$ of the responses that pass the verifier are hacks. How many must be audited to find one with probability at least $`95\%`$?
 
-**Solution.** (a) For A, (18.16) requires $`\eta(0.8-0.05)\gt0.2`$, that is, $`\eta\gt4/15\approx0.267`$. It cannot be raised without limit: the correct response has net reward $`0.8-0.05\eta`$, which for $`\eta\gt16`$ falls below the $`0`$ of the failed response, and an immediate `STOP` wins instead. For B, $`y_{\mathrm{hid}}`$ has $`d_y=0`$, the left side of (18.16) is always zero, and no $`\eta`$ is large enough, even though B has the higher recall of $`90\%`$ under the reference policy. (b) $`n\ge\log0.05/\log0.98\approx148.3`$, so audit $`149`$ responses.
+**Solution.** (a) For A, (18.16) requires $`\eta(0.8-0.05)\gt0.2`$, that is, $`\eta\gt4/15\approx0.267`$. It cannot be raised without limit: the correct response has net reward $`0.8-0.05\eta`$, which for $`\eta\gt16`$ falls below the $`0`$ of the failed response, and an immediate `EOS` wins instead. For B, $`y_{\mathrm{hid}}`$ has $`d_y=0`$, the left side of (18.16) is always zero, and no $`\eta`$ is large enough, even though B has the higher recall of $`90\%`$ under the reference policy. (b) $`n\ge\log0.05/\log0.98\approx148.3`$, so audit $`149`$ responses.
 
 ### Exercise 18.6: The fraction penalized by accident
 

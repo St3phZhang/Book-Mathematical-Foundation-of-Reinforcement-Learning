@@ -10,9 +10,9 @@ All sections are best read in order; later chapters use the notation introduced 
 
 ## 11.1 Motivation: Why does one model need several training methods?
 
-Consider a task in which a model must describe a route from the upper-left corner of a small grid to the lower-right corner. It may produce either of two successful routes, or it may stop before reaching the goal. We would like the model to understand the task, produce valid commands, and choose a preferred route when several routes are valid.
+Suppose we ask a model to solve a primary-school word problem: Ming has 3 pens and buys 4 more; how many pens are there? The expression should be written first and then the answer. Both 3+4=7 and 4+3=7 are correct. The model may produce either of them, or it may write the expression and stop without giving an answer. We would like the model to understand the problem, answer in the requested format, and choose the way of writing that people prefer when several are correct.
 
-These requirements lead to different learning signals. Reading route descriptions can teach the relationship between commands and the environment. Following demonstrations can teach an answer format. Comparing two routes can express a preference. Executing a generated route can provide a success or failure reward. All these procedures may update a neural network by gradient descent, but they use different data distributions, objectives, and gradient estimates.
+These requirements lead to different learning signals. Reading large amounts of text can teach arithmetic and the usual ways of posing such problems. Following demonstrations can teach an answer format. Comparing two responses can express a preference. Checking the model's own response with a program can provide a reward for being right or wrong. All these procedures may update a neural network by gradient descent, but they use different data distributions, objectives, and gradient estimates.
 
 The original book has already explained how to optimize a parameterized policy. We now apply that idea to language generation: the next-token distribution becomes a policy, and a response becomes a sequence of actions. The point that needs care is which quantities are random in each training procedure, and who samples them. We will answer the following questions in the remainder of this chapter.
 
@@ -23,41 +23,41 @@ The original book has already explained how to optimize a parameterized policy. 
 
 We first settle the basic questions in a small problem that can be worked by hand, and then return to real training pipelines. The Llama 3, InstructGPT, and DeepSeek-R1 reports give concrete examples; their stages and ordering differ [1–3].
 
-## 11.2 A text-based grid world
+## 11.2 One word problem and three responses
 
-### 11.2.1 Environment, commands, and responses
+### 11.2.1 The problem, the tokens, and the verifier
 
-We introduce a four-cell navigation task that will be used throughout this supplement. Coordinates are written as row and column. Rows increase downward, and columns increase to the right.
+We introduce a word problem that will be used throughout this supplement. The input $`x`$ given to the model is: “Ming has 3 pens and buys 4 more. How many pens are there? Write the expression, then the answer.” The model writes its response from left to right, one token at a time. We separate the tokens of a response by spaces, and four of them matter most.
 
-| Coordinate | Meaning |
+| Token | Meaning |
 |---|---|
-| $`(0,0)`$ | Start $`S`$ |
-| $`(0,1)`$ | Upper-right cell |
-| $`(1,0)`$ | Lower-left cell |
-| $`(1,1)`$ | Goal $`G`$ |
+| `3+4` | Write the expression in the order of the story: the 3 pens Ming had, then the 4 he bought |
+| `4+3` | Write the expression in the opposite order |
+| `=7` | Write the result |
+| `EOS` | End the response |
 
-The commands `R`, `D`, `L`, and `U` move right, down, left, and up. An attempted move outside the grid leaves the position unchanged. The token `STOP` terminates the response and serves as the end-of-sequence token, or EOS, in this example. After generation ends, a verifier executes the command sequence. The reward is 1 if the final position is the goal and 0 otherwise.
+To keep the arithmetic short, we count `3+4` as a single token, and `=7` as another; a real tokenizer would split them more finely. `EOS` is the end-of-sequence token of a language model. The model writes it itself, to say that the response is complete. After the response ends, a program called the *verifier* scores it. The verifier takes whatever stands to the right of the last equals sign and evaluates it. The reward is 1 if the value is 7 and 0 otherwise. A response with no equals sign has given no answer and also receives 0. The verifier looks only at the final result and ignores the order of the expression, so `3+4` and `4+3` are equally acceptable to it.
 
-Readers may recognize the 2×2 grid of Figure 4.2 in the original book. The cells $`(0,0),(0,1),(1,0),(1,1)`$ are $`s_1,s_2,s_3,s_4`$ there, and the commands `U`, `R`, `D`, and `L` are the actions $`a_1,a_2,a_3,a_4`$. The rules differ in four respects.
+Readers may wonder what an arithmetic problem has to do with walking through the grid world of the original book. Both are made of decisions taken one step at a time, and both can be described by states, actions, and rewards. Compared with the 2×2 grid of Figure 4.2 in the original book, there are four differences.
 
-- In the original book, $`s_2`$ is a forbidden cell, and entering it or hitting the boundary gives $`-1`$. Here there is no forbidden cell, and an attempted move outside the grid costs nothing; the position simply does not change. From $`s_1`$, only going down and then right is optimal in the original book, whereas going right and then down succeeds equally well here.
-- In the original book, every step has a reward. Here a reward is given only once, after the whole response has been written.
-- In the original book, $`a_5`$ means staying still. The process does not end, and staying at the target collects the reward again and again. Here `STOP` ends the response.
-- In the original book, a state is a cell. Here a state is the prefix written so far, so `R D` and `D R` lead to the same cell but are two different states. Section 11.3 gives the formal definition.
+- States. In the original book, a state is a cell. Here a state is the problem together with the prefix written so far, so `3+4 =7` and `4+3 =7` give the same answer but are two different states. Section 11.3 gives the formal definition.
+- Actions. In the original book, every cell offers the same five actions: up, right, down, left, and staying still. Here an action is the next token, and a real model chooses it from a large vocabulary at every step.
+- Rewards. In the original book, every step has a reward. Here a reward is given only once, after the whole response has been written; a correct expression earns nothing by itself.
+- Termination. In the original book, $`a_5`$ means staying still. The process does not end, and staying at the target collects the reward again and again. Here the response is over as soon as `EOS` is written.
 
-For now, the model generates the entire response before receiving feedback. In [Chapter 19](19-multiturn-agent-rl.md), it will instead take an action, receive an observation, and then decide what to do next.
+For now, the model generates the entire response before receiving feedback. In [Chapter 19](19-multiturn-agent-rl.md), it will instead call a tool partway through, read what comes back, and then decide what to do next.
 
-To keep the calculations small, first restrict the response space to three possibilities. Figure 11.2 shows the corresponding routes.
+To keep the calculations small, first restrict the response space to three possibilities. Figure 11.2 shows them.
 
-| Response | Command sequence | Length $`T`$, including `STOP` | Reward $`R(x,y)`$ |
+| Response | Token sequence | Length $`T`$, including `EOS` | Reward $`R(x,y)`$ |
 |---|---|---:|---:|
-| $`y_A`$ | `R D STOP` | 3 | 1 |
-| $`y_B`$ | `D R STOP` | 3 | 1 |
-| $`y_C`$ | `R STOP` | 2 | 0 |
+| $`y_A`$ | `3+4 =7 EOS` | 3 | 1 |
+| $`y_B`$ | `4+3 =7 EOS` | 3 | 1 |
+| $`y_C`$ | `3+4 EOS` | 2 | 0 |
 
-![Figure 11.2: The four-cell grid and the routes of the three responses](../../examples/figures/grid-routes-en.svg)
+![Figure 11.2: Tokens and verifier results for the three responses](../../examples/figures/answer-tokens-en.svg)
 
-**Figure 11.2** The four-cell grid and the routes of the three responses. $`y_A`$ goes right and then down, and $`y_B`$ goes down and then right; both reach the goal. $`y_C`$ stops after one step to the right and remains in the upper-right cell.
+**Figure 11.2** Tokens and verifier results for the three responses. $`y_A`$ and $`y_B`$ write the expression in opposite orders, and both are correct. $`y_C`$ ends after the expression, gives no answer, and receives 0.
 
 A real language model has a much larger vocabulary and response space. The three probabilities below sum to 1 only because we have restricted the responses to these three.
 
@@ -75,31 +75,31 @@ Suppose the response probabilities are
 A language model outputs one token at a time, so we also need the conditional probability at each position. We can recover it by adding the probabilities of responses that share a prefix and then conditioning. For example,
 
 ```math
-P(R)=P(y_A)+P(y_C)=\tfrac34,\qquad
-P(D\mid R)=\frac{P(y_A)}{P(y_A)+P(y_C)}=\tfrac23.
+P(\texttt{3+4})=P(y_A)+P(y_C)=\tfrac34,\qquad
+P(\texttt{=7}\mid\texttt{3+4})=\frac{P(y_A)}{P(y_A)+P(y_C)}=\tfrac23.
 ```
 
 Applying the same rule at the remaining prefixes gives the following token policy.
 
 | Existing prefix | Distribution of the next token |
 |---|---|
-| Empty prefix | $`P(R)=3/4,\ P(D)=1/4`$ |
-| `R` | $`P(D)=2/3,\ P(STOP)=1/3`$ |
-| `D` | $`P(R)=1`$ |
-| `R D` or `D R` | $`P(STOP)=1`$ |
+| Empty prefix | $`P(\texttt{3+4})=3/4,\ P(\texttt{4+3})=1/4`$ |
+| `3+4` | $`P(\texttt{=7})=2/3,\ P(\texttt{EOS})=1/3`$ |
+| `4+3` | $`P(\texttt{=7})=1`$ |
+| `3+4 =7` or `4+3 =7` | $`P(\texttt{EOS})=1`$ |
 
-Conversely, multiplying the conditional probabilities along a path gives back the response probability; for example, $`P(y_A)=(3/4)(2/3)(1)=1/2`$. The probability at a single position therefore does not tell us how likely the complete response is.
+Conversely, multiplying the conditional probabilities along a response gives back the response probability; for example, $`P(y_A)=(3/4)(2/3)(1)=1/2`$. The probability at a single position therefore does not tell us how likely the complete response is.
 
 ```mermaid
 flowchart TD
-    S["Empty prefix"] -->|"R: 3/4"| R["R"]
-    S -->|"D: 1/4"| D["D"]
-    R -->|"D: 2/3"| A["R D STOP: reward 1"]
-    R -->|"STOP: 1/3"| C["R STOP: reward 0"]
-    D -->|"R: 1"| B["D R STOP: reward 1"]
+    S["Empty prefix"] -->|"3+4: 3/4"| P["3+4"]
+    S -->|"4+3: 1/4"| Q["4+3"]
+    P -->|"=7: 2/3"| A["3+4 =7 EOS: reward 1"]
+    P -->|"EOS: 1/3"| C["3+4 EOS: reward 0"]
+    Q -->|"=7: 1"| B["4+3 =7 EOS: reward 1"]
 ```
 
-The leaves include the final `STOP`. It has probability 1 on the two successful paths, but this is not true in general, so the formulas below always include termination tokens explicitly.
+The leaves include the final `EOS`. It has probability 1 on the two correct paths, but this is not true in general, so the formulas below always include termination tokens explicitly.
 
 ## 11.3 A language model as a decision process
 
@@ -187,7 +187,7 @@ Comparing (11.5) with (11.7) shows that pretraining and SFT both use maximum lik
 
 A natural question arises here. If a correct guess of the next token earns 1 point, is maximum likelihood not already maximizing a reward? A small example answers this.
 
-Suppose that, after one fixed prefix, the dataset contains token $`A`$ with probability $`0.7`$ and token $`B`$ with probability $`0.3`$. Let the model assign probability $`p`$ to $`A`$. Maximum likelihood solves
+Suppose that, after the prefix “Every morning I drink a glass of,” the dataset contains token $`A`$ (“milk”) with probability $`0.7`$ and token $`B`$ (“juice”) with probability $`0.3`$. Let the model assign probability $`p`$ to $`A`$. Maximum likelihood solves
 
 ```math
 \min_p\ -0.7\log p-0.3\log(1-p).
@@ -212,7 +212,7 @@ J_{\mathrm{match}}(p)=0.7p+0.3(1-p)=0.3+0.4p.
 
 This objective is maximized at $`p=1`$. It rewards always selecting the more frequent token, whereas cross-entropy fits the entire conditional distribution.
 
-Both procedures use the same labels, yet their optima differ, so the source of the data does not determine the objective. What differs is the thing being scored. Cross-entropy looks at the probability the model gives to tokens in the data; the expected reward evaluates tokens sampled by the model itself. The grid task is of the second kind: nobody tells the model what to output at each step, and the verifier judges only the finished route. The distribution under the expectation then depends on $`\theta`$. How do we compute its gradient?
+Both procedures use the same labels, yet their optima differ, so the source of the data does not determine the objective. What differs is the thing being scored. Cross-entropy looks at the probability the model gives to tokens in the data; the expected reward evaluates tokens sampled by the model itself. The word problem of Section 11.2 is of the second kind: nobody tells the model what to output at each step, and the verifier judges only the finished response. The distribution under the expectation then depends on $`\theta`$. How do we compute its gradient?
 
 ## 11.5 Deriving a policy gradient from response rewards
 
@@ -264,7 +264,7 @@ This theorem says the same thing as Theorem 9.1 of the original book. Given $`(s
 
 This has exactly the shape of (9.8) in the original book: weight the states, then sum over the actions, with $`\pi_\theta\nabla_\theta\log\pi_\theta`$ equal to $`\nabla_\theta\pi_\theta`$. The state distribution $`\eta(s)`$ is replaced by the probability of reaching prefix $`s`$, summed over positions. It is not normalized; its total is the average response length. The action value is not known in advance, and estimating it by the return of a complete response is the REINFORCE algorithm of Section 9.4 of the original book [4].
 
-The differentiated quantity is always the policy probability, so the reward need not be differentiable. A discrete outcome such as successful navigation or a passed program test can serve directly as a reward.
+The differentiated quantity is always the policy probability, so the reward need not be differentiable. A discrete outcome such as a correct answer or a passed program test can serve directly as a reward.
 
 Equation (11.11) is an expectation and can be estimated from samples. For $`B`$ independent input-response samples, an estimator is
 
@@ -314,9 +314,9 @@ Here $`J=0.5+0.25=0.75`$, so
 \qquad\text{(11.15)}
 ```
 
-The logits of both successful responses increase, while the logit of the failed response decreases. The components sum to zero. This agrees with the fact that adding the same constant to all softmax logits leaves the probabilities unchanged.
+The logits of both correct responses increase, while the logit of the wrong one decreases. The components sum to zero. This agrees with the fact that adding the same constant to all softmax logits leaves the probabilities unchanged.
 
-A real language model parameterizes the token policy and does not assign one logit to each response, so we repeat the calculation with a different parameterization. Let $`p`$ be the probability of choosing `R` at the first position and $`q`$ the probability of choosing `D` after prefix `R`. All other actions remain deterministic. The three leaf probabilities are $`\pi(y_A)=pq`$, $`\pi(y_B)=1-p`$, and $`\pi(y_C)=p(1-q)`$. Since only $`y_A`$ and $`y_B`$ receive reward 1,
+A real language model parameterizes the token policy and does not assign one logit to each response, so we repeat the calculation with a different parameterization. Let $`p`$ be the probability of writing `3+4` at the first position and $`q`$ the probability of writing `=7` after the prefix `3+4`. All other actions remain deterministic. The three leaf probabilities are $`\pi(y_A)=pq`$, $`\pi(y_B)=1-p`$, and $`\pi(y_C)=p(1-q)`$. Since only $`y_A`$ and $`y_B`$ receive reward 1,
 
 ```math
 J(p,q)=pq+(1-p)=1-p(1-q).
@@ -333,7 +333,7 @@ Take $`p=3/4`$, $`q=2/3`$, with $`p=\sigma(\theta_p)`$ and $`q=\sigma(\theta_q)`
 \qquad\text{(11.17)}
 ```
 
-Under the present policy, choosing `D` first always succeeds. The update therefore reduces the first-step probability of `R`, while also increasing the probability of continuing with `D` after `R`. Both changes improve expected success. Different parameterizations have different coordinate gradients, so the individual entries of (11.15) and (11.17) should not be compared directly.
+Under the present policy, a response that begins with `4+3` is always correct, whereas one that begins with `3+4` leaves out the answer a third of the time. The update therefore reduces the first-step probability of `3+4`, while also increasing the probability of continuing with `=7` after `3+4`. Both changes improve the expected accuracy. Different parameterizations have different coordinate gradients, so the individual entries of (11.15) and (11.17) should not be compared directly.
 
 ## 11.6 Locating the stages of a training pipeline
 
@@ -347,7 +347,7 @@ Let us try this on a documented example. Starting from a pretrained model, Instr
 | 2. Learn to score | Several responses written by the model | A ranking given by people | Predict the human comparisons | A scoring model is trained; the policy is not updated |
 | 3. Improve by the score | New responses written by the policy | The score given by the model of step 2 | Expected score, minus a cost for departing from the model of step 1 | Sample from the current policy and update by reward |
 
-The first step is the supervised fine-tuning of Section 11.4.2. The second prepares for the third. Whether a response is well written can hardly be checked by a program, as it can in the grid task, so a score must first be learned from human comparisons. Only the third step is reinforcement learning, and (11.11) is its starting point. Chapter 12 covers the second step, and Chapter 13 covers the third.
+The first step is the supervised fine-tuning of Section 11.4.2. The second prepares for the third. Whether a response is well written can hardly be checked by a program, as the answer to a word problem can, so a score must first be learned from human comparisons. Only the third step is reinforcement learning, and (11.11) is its starting point. Chapter 12 covers the second step, and Chapter 13 covers the third.
 
 The same questions can be asked whenever a new stage name appears. The optional block after the summary lists the training sequences of several other documented models; it is best read after the methods involved have been introduced.
 
@@ -359,7 +359,7 @@ Many later methods start from (11.12). Before turning it into code, we need to s
 
 A policy gradient sums only over actions actually generated by the model. Prompt tokens are supplied by the user or dataset; they condition the policy and are not counted in the response log probability. Tool outputs in a multi-turn task are supplied by the environment and are not counted either. These tokens often share a training tensor with generated tokens, so a mask must separate them.
 
-EOS is generated by the model and is an action. Removing it from a response probability can discard a learning signal about when to stop. Padding only aligns tensors and does not represent an action, so it must be excluded.
+EOS is generated by the model and is an action. Whether `=7` or `EOS` follows `3+4` is exactly what separates $`y_A`$ from $`y_C`$. Removing it from a response probability can discard a learning signal about when to stop. Padding only aligns tensors and does not represent an action, so it must be excluded.
 
 ### 11.7.2 What changes when a sum becomes an average?
 
@@ -400,7 +400,7 @@ The generation policy must match the policy at which the gradient is evaluated, 
 
 This chapter described language generation as a sequential decision-making process and compared the objectives of several training methods. The contents are summarized as follows.
 
-- Section 11.2 introduced a four-cell grid and three responses, and showed how response probabilities and token probabilities can be converted into each other. Later chapters keep returning to this small problem because every expectation in it can be computed by hand.
+- Section 11.2 introduced a word problem and three responses, and showed how response probabilities and token probabilities can be converted into each other. Later chapters keep returning to this small problem because every expectation in it can be computed by hand.
 - Section 11.3 described generation in the notation of the original book. An action is a token, a state is the input together with the tokens generated so far, and the response probability is the product of the token probabilities along the way. With this description, the policy gradient method applies directly to language models.
 - Section 11.4 introduced pretraining and supervised fine-tuning. Both are maximum likelihood: the dataset supplies the prefixes and the target tokens. They differ in their data and in which positions are scored.
 - Section 11.4.3 compared maximum likelihood with a reward for matching a sampled label. The two use the same labels but have different optima, so we cannot tell from the data alone which objective is being optimized.
@@ -448,9 +448,9 @@ It is sufficient for the generation problem defined in this chapter. A tool envi
 
 ### Exercise 11.1: Constructing a token policy from response probabilities
 
-Replace the probabilities in (11.1) with $`(0.2,0.5,0.3)`$. Construct consistent prefix probabilities and calculate the success rate.
+Replace the probabilities in (11.1) with $`(0.2,0.5,0.3)`$. Construct consistent prefix probabilities and calculate the accuracy.
 
-**Solution.** At the first position, $`P(R)=0.5`$ and $`P(D)=0.5`$. After `R`, $`P(D)=0.2/0.5=0.4`$ and $`P(STOP)=0.6`$. The remaining actions stay deterministic. The success rate is $`0.2+0.5=0.7`$.
+**Solution.** At the first position, $`P(\texttt{3+4})=0.5`$ and $`P(\texttt{4+3})=0.5`$. After `3+4`, $`P(\texttt{=7})=0.2/0.5=0.4`$ and $`P(\texttt{EOS})=0.6`$. The remaining actions stay deterministic. The accuracy is $`0.2+0.5=0.7`$.
 
 ### Exercise 11.2: The policy gradient under a softmax parameterization
 
@@ -481,7 +481,7 @@ $`1-q+p(2q-1)`$, so its optimum is $`p=1`$ if $`q>1/2`$ and $`p=0`$ if $`q\lt1/2
 4. Williams, R. J. *Simple Statistical Gradient-Following Algorithms for Connectionist Reinforcement Learning*. *Machine Learning* 8, 229–256, 1992. The original REINFORCE paper. [Published article](https://doi.org/10.1007/BF00992696).
 5. Meta. *The Llama 4 herd: The beginning of a new era of natively multimodal AI innovation*. 2025. “Post-training our new models” documents the lightweight SFT, online RL, and lightweight DPO sequence, without naming the algorithm used for online RL. [Official article](https://ai.meta.com/blog/llama-4-multimodal-intelligence/).
 
-The grid, probability tables, and numerical derivations in this chapter are teaching constructions.
+The word problem, probability tables, and numerical derivations in this chapter are teaching constructions.
 
 ---
 

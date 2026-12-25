@@ -263,74 +263,110 @@ z
      </g>
     </g>
     <g id="text_7">
-     <!-- 先右的概率 $p$ -->
-     <g style="fill: #222222" transform="translate(254.3325 272.108) scale(0.115 -0.115)">
+     <!-- 写 load 的概率 $p$ -->
+     <g style="fill: #222222" transform="translate(245.5925 272.108) scale(0.115 -0.115)">
       <defs>
-       <path id="NotoSansCJKsc-Regular-2a5d" d="M 2957 5376 
-L 2957 4378 
-L 1824 4378 
-C 1914 4634 1997 4890 2061 5126 
-L 1574 5229 
-C 1414 4557 1094 3706 653 3162 
-C 774 3117 960 3008 1069 2938 
-C 1286 3206 1478 3552 1638 3917 
-L 2957 3917 
-L 2957 2624 
-L 390 2624 
-L 390 2157 
-L 2061 2157 
-C 1952 1101 1664 282 301 -141 
-C 416 -237 550 -422 608 -544 
-C 2067 -38 2426 902 2560 2157 
-L 3782 2157 
-L 3782 275 
-C 3782 -256 3923 -410 4499 -410 
-C 4614 -410 5280 -410 5402 -410 
-C 5920 -410 6054 -160 6106 813 
-C 5971 851 5766 928 5664 1011 
-C 5638 179 5600 51 5363 51 
-C 5216 51 4666 51 4550 51 
-C 4307 51 4262 83 4262 275 
-L 4262 2157 
-L 6016 2157 
-L 6016 2624 
-L 3443 2624 
-L 3443 3917 
-L 5555 3917 
-L 5555 4378 
-L 3443 4378 
-L 3443 5376 
-L 2957 5376 
+       <path id="NotoSansCJKsc-Regular-2ade" d="M 499 5030 
+L 499 3776 
+L 979 3776 
+L 979 4582 
+L 5408 4582 
+L 5408 3776 
+L 5901 3776 
+L 5901 5030 
+L 499 5030 
+z
+M 582 1350 
+L 582 909 
+L 4211 909 
+L 4211 1350 
+L 582 1350 
+z
+M 1920 4454 
+C 1779 3699 1549 2656 1376 2042 
+L 4768 2042 
+C 4646 781 4506 230 4320 70 
+C 4250 6 4173 0 4026 0 
+C 3859 0 3430 6 2982 45 
+C 3072 -83 3130 -275 3142 -410 
+C 3558 -435 3974 -442 4186 -429 
+C 4429 -416 4576 -371 4723 -224 
+C 4973 19 5114 659 5267 2253 
+C 5280 2323 5286 2477 5286 2477 
+L 1984 2477 
+L 2170 3290 
+L 5114 3290 
+L 5114 3712 
+L 2259 3712 
+L 2400 4403 
+L 1920 4454 
 z
 " transform="scale(0.015625)"/>
-       <path id="NotoSansCJKsc-Regular-2e93" d="M 2637 5376 
-C 2554 4979 2445 4576 2310 4179 
-L 416 4179 
-L 416 3712 
-L 2138 3712 
-C 1728 2688 1114 1754 198 1133 
-C 301 1037 448 864 525 749 
-C 992 1082 1382 1485 1715 1939 
-L 1715 -518 
-L 2195 -518 
-L 2195 -160 
-L 5043 -160 
-L 5043 -486 
-L 5542 -486 
-L 5542 2470 
-L 2067 2470 
-C 2298 2861 2496 3277 2662 3712 
-L 6010 3712 
-L 6010 4179 
-L 2829 4179 
-C 2944 4544 3046 4909 3136 5280 
-L 2637 5376 
+       <path id="NotoSansCJKsc-Regular-1" transform="scale(0.015625)"/>
+       <path id="NotoSansCJKsc-Regular-4d" d="M 1203 -83 
+C 1363 -83 1459 -58 1542 -32 
+L 1459 416 
+C 1395 403 1370 403 1338 403 
+C 1248 403 1178 474 1178 653 
+L 1178 5094 
+L 589 5094 
+L 589 691 
+C 589 198 768 -83 1203 -83 
 z
-M 2195 307 
-L 2195 2003 
-L 5043 2003 
-L 5043 307 
-L 2195 307 
+" transform="scale(0.015625)"/>
+       <path id="NotoSansCJKsc-Regular-50" d="M 1939 -83 
+C 2790 -83 3546 582 3546 1734 
+C 3546 2893 2790 3565 1939 3565 
+C 1088 3565 333 2893 333 1734 
+C 333 582 1088 -83 1939 -83 
+z
+M 1939 403 
+C 1338 403 934 934 934 1734 
+C 934 2534 1338 3072 1939 3072 
+C 2541 3072 2950 2534 2950 1734 
+C 2950 934 2541 403 1939 403 
+z
+" transform="scale(0.015625)"/>
+       <path id="NotoSansCJKsc-Regular-42" d="M 1389 -83 
+C 1818 -83 2208 141 2541 416 
+L 2560 416 
+L 2611 0 
+L 3091 0 
+L 3091 2138 
+C 3091 3002 2739 3565 1888 3565 
+C 1325 3565 838 3315 525 3110 
+L 749 2707 
+C 1024 2893 1389 3078 1792 3078 
+C 2362 3078 2509 2650 2509 2202 
+C 1030 2035 378 1658 378 902 
+C 378 275 806 -83 1389 -83 
+z
+M 1555 390 
+C 1210 390 941 544 941 941 
+C 941 1389 1338 1677 2509 1811 
+L 2509 845 
+C 2170 544 1888 390 1555 390 
+z
+" transform="scale(0.015625)"/>
+       <path id="NotoSansCJKsc-Regular-45" d="M 1773 -83 
+C 2189 -83 2560 141 2829 410 
+L 2848 410 
+L 2899 0 
+L 3379 0 
+L 3379 5094 
+L 2790 5094 
+L 2790 3757 
+L 2822 3162 
+C 2515 3411 2253 3565 1843 3565 
+C 1050 3565 339 2861 339 1734 
+C 339 576 902 -83 1773 -83 
+z
+M 1901 410 
+C 1293 410 941 902 941 1741 
+C 941 2534 1389 3072 1946 3072 
+C 2234 3072 2502 2970 2790 2707 
+L 2790 883 
+C 2502 563 2221 410 1901 410 
 z
 " transform="scale(0.015625)"/>
        <path id="NotoSansCJKsc-Regular-6c33" d="M 3533 2707 
@@ -540,7 +576,6 @@ C 3552 4986 3398 5235 3251 5421
 L 2784 5299 
 z
 " transform="scale(0.015625)"/>
-       <path id="NotoSansCJKsc-Regular-1" transform="scale(0.015625)"/>
        <path id="Cmmi10-80" d="M -159 -1241 
 Q -219 -1241 -219 -1159 
 Q -197 -1019 -134 -1019 
@@ -596,13 +631,18 @@ Q 1388 97 1594 97
 z
 " transform="scale(0.015625)"/>
       </defs>
-      <use xlink:href="#NotoSansCJKsc-Regular-2a5d" transform="translate(0 0.296875)"/>
-      <use xlink:href="#NotoSansCJKsc-Regular-2e93" transform="translate(99.999908 0.296875)"/>
-      <use xlink:href="#NotoSansCJKsc-Regular-6c33" transform="translate(199.999817 0.296875)"/>
-      <use xlink:href="#NotoSansCJKsc-Regular-54ee" transform="translate(299.999725 0.296875)"/>
-      <use xlink:href="#NotoSansCJKsc-Regular-66ce" transform="translate(399.999634 0.296875)"/>
-      <use xlink:href="#NotoSansCJKsc-Regular-1" transform="translate(499.999542 0.296875)"/>
-      <use xlink:href="#Cmmi10-80" transform="translate(522.399521 0.296875)"/>
+      <use xlink:href="#NotoSansCJKsc-Regular-2ade" transform="translate(0 0.296875)"/>
+      <use xlink:href="#NotoSansCJKsc-Regular-1" transform="translate(99.999908 0.296875)"/>
+      <use xlink:href="#NotoSansCJKsc-Regular-4d" transform="translate(122.399887 0.296875)"/>
+      <use xlink:href="#NotoSansCJKsc-Regular-50" transform="translate(150.799866 0.296875)"/>
+      <use xlink:href="#NotoSansCJKsc-Regular-42" transform="translate(211.399811 0.296875)"/>
+      <use xlink:href="#NotoSansCJKsc-Regular-45" transform="translate(267.699753 0.296875)"/>
+      <use xlink:href="#NotoSansCJKsc-Regular-1" transform="translate(329.699692 0.296875)"/>
+      <use xlink:href="#NotoSansCJKsc-Regular-6c33" transform="translate(352.09967 0.296875)"/>
+      <use xlink:href="#NotoSansCJKsc-Regular-54ee" transform="translate(452.099579 0.296875)"/>
+      <use xlink:href="#NotoSansCJKsc-Regular-66ce" transform="translate(552.099487 0.296875)"/>
+      <use xlink:href="#NotoSansCJKsc-Regular-1" transform="translate(652.099396 0.296875)"/>
+      <use xlink:href="#Cmmi10-80" transform="translate(674.499374 0.296875)"/>
      </g>
     </g>
    </g>
@@ -1005,27 +1045,6 @@ L 1178 2598
 C 1510 2906 1811 3072 2099 3072 
 C 2765 3072 3021 2560 3021 1786 
 C 3021 928 2598 410 2022 410 
-z
-" transform="scale(0.015625)"/>
-      <path id="NotoSansCJKsc-Regular-42" d="M 1389 -83 
-C 1818 -83 2208 141 2541 416 
-L 2560 416 
-L 2611 0 
-L 3091 0 
-L 3091 2138 
-C 3091 3002 2739 3565 1888 3565 
-C 1325 3565 838 3315 525 3110 
-L 749 2707 
-C 1024 2893 1389 3078 1792 3078 
-C 2362 3078 2509 2650 2509 2202 
-C 1030 2035 378 1658 378 902 
-C 378 275 806 -83 1389 -83 
-z
-M 1555 390 
-C 1210 390 941 544 941 941 
-C 941 1389 1338 1677 2509 1811 
-L 2509 845 
-C 2170 544 1888 390 1555 390 
 z
 " transform="scale(0.015625)"/>
       <path id="NotoSansCJKsc-Regular-54" d="M 1498 -83 

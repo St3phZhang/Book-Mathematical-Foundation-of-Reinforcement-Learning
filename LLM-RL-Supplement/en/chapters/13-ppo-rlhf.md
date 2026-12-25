@@ -240,7 +240,7 @@ This explains why termination semantics and bootstrap accuracy affect bias.
 
 ### 13.3.3 Computing advantages for three tokens
 
-Let us run the recursion on a concrete response. Consider `R D STOP`, with terminal task reward 2. Suppose $`\pi_{\mathrm{old}}=\pi_{\mathrm{ref}}`$ this round, making its sampled KL penalties zero. The stepwise rewards are $`(0,0,2)`$. Choose the illustrative value predictions
+Let us run the recursion on a concrete response. The problem is still the word problem of Chapter 11, and the response is `3+4 =7 EOS`, with terminal task reward 2. Suppose $`\pi_{\mathrm{old}}=\pi_{\mathrm{ref}}`$ this round, making its sampled KL penalties zero. The stepwise rewards are $`(0,0,2)`$. Choose the illustrative value predictions
 
 ```math
 V_{\mathrm{old}}(s_1)=1.2,\qquad
@@ -263,9 +263,9 @@ For $`\lambda=0.5`$, compute backward:
 \widehat A_1=0.3+0.5\times0.4=0.5.
 ```
 
-![Figure 13.2: rewards, values, TD residuals, and the backward advantage recursion for the three steps of R D STOP](../../examples/figures/gae-timeline-en.svg)
+![Figure 13.2: rewards, values, TD residuals, and the backward advantage recursion for the three steps of 3+4 =7 EOS](../../examples/figures/gae-timeline-en.svg)
 
-**Figure 13.2** GAE for the response `R D STOP` with $`\gamma=1`$ and $`\lambda=0.5`$. Each TD residual comes from the reward and two adjacent values. Starting from the last step, each step back adds $`\gamma\lambda`$ times the later advantage to the current residual.
+**Figure 13.2** GAE for the response `3+4 =7 EOS` with $`\gamma=1`$ and $`\lambda=0.5`$. Each TD residual comes from the reward and two adjacent values. Starting from the last step, each step back adds $`\gamma\lambda`$ times the later advantage to the current residual.
 
 In Figure 13.2, the final reward appears only at the third step, yet the first two advantages are also positive. The value predictions rise along the way, and the recursion carries later residuals backward.
 
@@ -279,14 +279,14 @@ With the advantages in hand, a corresponding value-learning target is
 
 where $`\mathrm{sg}`$ is the stop gradient from Chapter 11, which holds the regression target fixed when updating the critic. The resulting targets are $`(1.7,1.9,2.0)`$. If $`\lambda=1`$, the advantages are $`(0.8,0.5,0.2)`$, and all three value targets equal the observed return 2. If $`\lambda=0`$, the advantages are simply $`(0.3,0.3,0.2)`$.
 
-**How a value error changes the expected update.** We said that value errors can enter the expected gradient when $`\lambda\lt1`$. The entire grid tree lets us compute this. The three responses `R D STOP`, `D R STOP`, and `R STOP` ($`y_A`$, $`y_B`$, and $`y_C`$ of Chapter 11) have old probabilities $`(0.5,0.25,0.25)`$ and rewards $`(2,1,0)`$; keep $`\gamma=1`$ and $`\pi_{\mathrm{old}}=\pi_{\mathrm{ref}}`$. At the root let $`p=\sigma(\alpha)=0.75`$ denote the probability of `R`. The `R` branch contains the responses with probabilities 0.5 and 0.25 and rewards 2 and 0, respectively; the `D` branch contains the response with probability 0.25 and reward 1. Thus the true continuation values are $`V^\pi(R)=(0.5\times2+0.25\times0)/0.75=4/3`$ and $`V^\pi(D)=1`$, so
+**How a value error changes the expected update.** We said that value errors can enter the expected gradient when $`\lambda\lt1`$. By listing every possible prefix, we can compute the effect exactly. The three responses `3+4 =7 EOS`, `4+3 =7 EOS`, and `3+4 EOS` ($`y_A`$, $`y_B`$, and $`y_C`$ of Chapter 11) have old probabilities $`(0.5,0.25,0.25)`$. The rewards $`(2,1,0)`$ are the user-preference rewards of Chapter 12: the first two responses are correct, but the user likes the first better because its expression follows the order of the problem; the third gives no answer and earns 0. Keep $`\gamma=1`$ and $`\pi_{\mathrm{old}}=\pi_{\mathrm{ref}}`$. At the root, where the model has seen the problem but written nothing, let $`p=\sigma(\alpha)=0.75`$ denote the probability of writing `3+4` first. Two responses begin with `3+4`, with probabilities 0.5 and 0.25 and rewards 2 and 0, respectively; one begins with `4+3`, with probability 0.25 and reward 1. Thus the true continuation values are $`V^\pi(\texttt{3+4})=(0.5\times2+0.25\times0)/0.75=4/3`$ and $`V^\pi(\texttt{4+3})=1`$, so
 
 ```math
 \frac{\partial J}{\partial\alpha}
 =p(1-p)\left(\tfrac43-1\right)=0.0625.
 ```
 
-Now use a critic with $`V_{\mathrm{old}}(s_1)=1.25`$, $`V_{\mathrm{old}}(R)=2`$, and $`V_{\mathrm{old}}(D)=1`$; it overestimates the value after `R`. The first-step TD residual is $`0.75`$ after `R` and $`-0.25`$ after `D`. With $`p=\sigma(\alpha)`$, the score function is $`\partial\log p/\partial\alpha=1-p=0.25`$ for `R` and $`\partial\log(1-p)/\partial\alpha=-p=-0.75`$ for `D`. Multiplying each residual by its score function and taking the expectation gives
+Now use a critic with $`V_{\mathrm{old}}(s_1)=1.25`$, $`V_{\mathrm{old}}(\texttt{3+4})=2`$, and $`V_{\mathrm{old}}(\texttt{4+3})=1`$; it overestimates the value after `3+4`, as if a correct expression guaranteed the full reward, and overlooks that the model sometimes stops there. The first-step TD residual is $`0.75`$ after `3+4` and $`-0.25`$ after `4+3`. With $`p=\sigma(\alpha)`$, the score function is $`\partial\log p/\partial\alpha=1-p=0.25`$ for `3+4` and $`\partial\log(1-p)/\partial\alpha=-p=-0.75`$ for `4+3`. Multiplying each residual by its score function and taking the expectation gives
 
 ```math
 0.75(1-0.75)(0.75)
@@ -340,7 +340,7 @@ The advantages are fixed during optimization. Differentiating at $`\theta=\theta
 
 The surrogate therefore has the desired advantage-weighted gradient at the sampling point, subject to the accuracy conditions for the advantage estimator.
 
-What happens away from the sampling point? Equation (13.10) retains the old-policy distribution of prefixes. A token ratio corrects the action distribution **given that prefix**, not the probability of having reached the prefix.
+What happens away from the sampling point? Equation (13.10) retains the old-policy distribution of prefixes. A token ratio corrects the action distribution **given that prefix**, not the probability of having written the prefix.
 
 An exact identity shows what is missing.
 
@@ -420,13 +420,13 @@ The nonzero linear objective uses the full quadratic budget, so $`\tfrac{1}{2\ka
 \qquad\text{(13.14)}
 ```
 
-We can check this result on a prefix with only two actions. Write the probability of the first action as $`p=\sigma(\theta)`$. The score functions of the two actions are $`1-p`$ and $`-p`$, so
+We can check this result on a prefix with only two actions. After `3+4`, for example, suppose that the next token can only be `=7` or `EOS`. Write the probability of the first action as $`p=\sigma(\theta)`$. The score functions of the two actions are $`1-p`$ and $`-p`$, so
 
 ```math
 F=p(1-p)^2+(1-p)p^2=p(1-p).
 ```
 
-At $`p=1/2`$, if only the first action receives reward 1, then $`g=p(1-p)=1/4`$. With $`\eta_{\mathrm{KL}}=0.005`$, (13.14) gives $`\Delta^*=0.2`$ and a new probability of approximately $`0.5498`$. Computed directly, the KL between these two Bernoulli distributions is approximately $`0.00499`$, almost equal to the budget $`0.005`$, so the second-order approximation is accurate for this step.
+At $`p=1/2`$, if only the first action, `=7`, receives reward 1, then $`g=p(1-p)=1/4`$. With $`\eta_{\mathrm{KL}}=0.005`$, (13.14) gives $`\Delta^*=0.2`$ and a new probability of approximately $`0.5498`$. Computed directly, the KL between these two Bernoulli distributions is approximately $`0.00499`$, almost equal to the budget $`0.005`$, so the second-order approximation is accurate for this step.
 
 The derivation also assumed $`g\ne0`$ and an invertible $`F`$. If $`g=0`$, the local linear model supplies no improvement direction; choose $`\Delta=0`$ rather than evaluate (13.14) with a zero denominator. Neural-network parameter redundancy can also make $`F`$ singular, and it is too large to invert explicitly. Practical algorithms use Fisher-vector products, approximate linear solves such as conjugate gradients, damping, and line searches.
 
@@ -566,7 +566,7 @@ PPO also does not project every probability ratio into $`[1-\epsilon,1+\epsilon]
 
 ## 13.7 A response-level PPO calculation
 
-Let us compute the objective in full on numbers. For simplicity, temporarily treat each complete response as one contextual-bandit action and ignore its token structure. Let
+Let us compute the objective in full on numbers. For simplicity, keep the three responses above and temporarily treat each complete response as one contextual-bandit action and ignore its token structure. Let
 
 ```math
 \pi_{\mathrm{old}}=\pi_{\mathrm{ref}}=(0.5,0.25,0.25),
@@ -738,7 +738,7 @@ V^{\pi_{\mathrm{old}}}(s_t)
 =\mathbb E[U_l\mid s_t].
 ```
 
-Check this at the root of the grid, whose exact value is $`1.25`$. After the first step the average value is $`0.75\times\tfrac43+0.25\times1=1.25`$. After the second step, `R D` has value 2, `R STOP` has ended with reward 0, and `D R` has value 1, so the average is $`0.5\times2+0.25\times0+0.25\times1=1.25`$. Neither step changes it.
+Check this on the three responses, where the exact value at the root is $`1.25`$. After the first token the average value is $`0.75\times\tfrac43+0.25\times1=1.25`$. After the second, `3+4 =7` has value 2, `3+4 EOS` has ended with reward 0, and `4+3 =7` has value 1, so the average is $`0.5\times2+0.25\times0+0.25\times1=1.25`$. Neither token changes it.
 
 Now return to the weighted average. For $`\lambda\lt1`$, the coefficient of $`R`$ can be written as $`\lambda^{T-t}=(1-\lambda)\sum_{l>T-t}\lambda^{l-1}`$, which supplies exactly the weights of the terms $`U_l=R`$ after the response has ended. Hence
 
@@ -755,19 +755,19 @@ Now return to the weighted average. For $`\lambda\lt1`$, the coefficient of $`R`
 
 For $`\lambda=1`$ the weighted average is $`R`$ itself, and its conditional expectation is again $`V^{\pi_{\mathrm{old}}}(s_t)`$. This proves (13.22).
 
-### 13.9.2 Working it out on the grid
+### 13.9.2 Working it out on the three responses
 
-How much do value errors change the policy gradient? Section 13.3.3 already computed one endpoint. There the value model overestimated the value after `R`, and at $`\lambda=0`$ the expected gradient at the root was $`0.1875`$, three times the true $`0.0625`$. We now fill in the intermediate values of $`\lambda`$.
+How much do value errors change the policy gradient? Section 13.3.3 already computed one endpoint. There the value model overestimated the value after `3+4`, and at $`\lambda=0`$ the expected gradient at the root was $`0.1875`$, three times the true $`0.0625`$. We now fill in the intermediate values of $`\lambda`$.
 
-Keep the probabilities $`(0.5,0.25,0.25)`$, the rewards $`(2,1,0)`$, and the values $`V_{\mathrm{old}}(s_1)=1.25`$, $`V_{\mathrm{old}}(R)=2`$, and $`V_{\mathrm{old}}(D)=1`$. Give the two longer prefixes their exact values, $`V_{\mathrm{old}}(RD)=2`$ and $`V_{\mathrm{old}}(DR)=1`$. There is then a single error: the true value after `R` is $`4/3`$, and the model overestimates it by $`2/3`$.
+Keep the probabilities $`(0.5,0.25,0.25)`$, the rewards $`(2,1,0)`$, and the values $`V_{\mathrm{old}}(s_1)=1.25`$, $`V_{\mathrm{old}}(\texttt{3+4})=2`$, and $`V_{\mathrm{old}}(\texttt{4+3})=1`$. Give the two longer prefixes their exact values, $`V_{\mathrm{old}}(\texttt{3+4 =7})=2`$ and $`V_{\mathrm{old}}(\texttt{4+3 =7})=1`$. There is then a single error: the true value after `3+4` is $`4/3`$, and the model overestimates it by $`2/3`$.
 
 For each response, write down the TD residuals and use the recursion to get the first-step advantage:
 
-- `R D STOP`: residuals $`(0.75,0,0)`$, advantage $`0.75`$.
-- `R STOP`: residuals $`(0.75,-2)`$, advantage $`0.75-2\lambda`$.
-- `D R STOP`: residuals $`(-0.25,0,0)`$, advantage $`-0.25`$.
+- `3+4 =7 EOS`: residuals $`(0.75,0,0)`$, advantage $`0.75`$.
+- `3+4 EOS`: residuals $`(0.75,-2)`$, advantage $`0.75-2\lambda`$.
+- `4+3 =7 EOS`: residuals $`(-0.25,0,0)`$, advantage $`-0.25`$.
 
-Given `R`, the first two responses have conditional probabilities $`2/3`$ and $`1/3`$, so the expected advantage is $`0.75-\tfrac23\lambda`$. The score functions of `R` and `D` are $`0.25`$ and $`-0.75`$, and the expected gradient is
+Given `3+4`, the first two responses have conditional probabilities $`2/3`$ and $`1/3`$, so the expected advantage is $`0.75-\tfrac23\lambda`$. The score functions of `3+4` and `4+3` are $`0.25`$ and $`-0.75`$, and the expected gradient is
 
 ```math
 0.75\times0.25\left[\left(0.75-\tfrac23\lambda\right)-(-0.25)\right]
@@ -775,9 +775,9 @@ Given `R`, the first two responses have conditional probabilities $`2/3`$ and $`
 \qquad\text{(13.23)}
 ```
 
-The first term is the true gradient. The second is the bias, which falls linearly as $`\lambda`$ grows. The variance is just as direct. The single-sample gradients of the three responses are $`0.1875`$, $`0.1875-0.5\lambda`$, and $`0.1875`$; only `R STOP`, with probability 0.25, differs from the others. The variance is therefore $`0.25\times0.75\times(0.5\lambda)^2=0.046875\lambda^2`$.
+The first term is the true gradient. The second is the bias, which falls linearly as $`\lambda`$ grows. The variance is just as direct. The single-sample gradients of the three responses are $`0.1875`$, $`0.1875-0.5\lambda`$, and $`0.1875`$; only `3+4 EOS`, with probability 0.25, differs from the others. The variance is therefore $`0.25\times0.75\times(0.5\lambda)^2=0.046875\lambda^2`$.
 
-| $`\lambda`$ | Expected advantage after `R` | Expected gradient | Gradient bias | Gradient variance, one response |
+| $`\lambda`$ | Expected advantage after `3+4` | Expected gradient | Gradient bias | Gradient variance, one response |
 |---:|---:|---:|---:|---:|
 | 0 | 0.7500 | 0.1875 | 0.1250 | 0 |
 | 0.5 | 0.4167 | 0.1250 | 0.0625 | 0.0117 |
@@ -785,9 +785,9 @@ The first term is the true gradient. The second is the bias, which falls linearl
 
 Bias goes down as variance goes up. If we average $`N`$ independent responses to the same prompt, the mean squared error is the squared bias plus $`1/N`$ of the variance. At $`N=1`$ the three rows give $`0.0156`$, $`0.0156`$, and $`0.0469`$, so $`\lambda=1`$ is worst. At $`N=64`$ they give $`0.0156`$, $`0.0041`$, and $`0.0007`$, and $`\lambda=1`$ is best. More samples reduce only the variance; the bias from the value model stays where it was.
 
-Now look at the choice made at prefix `R` itself. With $`\lambda=0`$, the inaccurate values give `D` and `STOP` advantages of $`0`$ and $`-2`$, while the true advantages are $`2/3`$ and $`-4/3`$. Both are too low by $`2/3`$, their difference is still 2, and the expected gradient of this choice is unchanged. This is the conclusion of Section 13.3.2: a value error at the current state amounts to a different baseline. The damage is done one step earlier, where the policy decides whether to enter `R` at all.
+Now look at the choice made at prefix `3+4` itself. With $`\lambda=0`$, the inaccurate values give `=7` and `EOS` advantages of $`0`$ and $`-2`$, while the true advantages are $`2/3`$ and $`-4/3`$. Both are too low by $`2/3`$, their difference is still 2, and the expected gradient of this choice is unchanged. This is the conclusion of Section 13.3.2: a value error at the current state amounts to a different baseline. The damage is done one step earlier, where the policy decides whether to begin with `3+4` at all.
 
-One action is especially exposed: `STOP`. The value after termination is zero by definition and carries no error, whereas any unfinished prefix may carry one. Suppose every unfinished prefix is underestimated by $`c`$. At prefix `R`, the advantage of `STOP` rises by $`c`$ but that of `D` only by $`\lambda c`$, so ending early looks better than it is. Exercise 13.6 completes the calculation. Yuan et al. saw something similar in long reasoning tasks. After they initialized the value model from a reward model, its predictions were lower for earlier prefixes; as soon as PPO training began, responses became markedly shorter and performance fell. Their explanation is that predictions rising along the response give early tokens systematically inflated advantages [7]. The calculation above adds another route: if those predictions lie below the true values, `STOP` gains more than continuing does, and the policy again leans toward stopping early.
+One action is especially exposed: `EOS`. The value after termination is zero by definition and carries no error, whereas any unfinished prefix may carry one. Suppose every unfinished prefix is underestimated by $`c`$. At prefix `3+4`, the advantage of `EOS` rises by $`c`$ but that of `=7` only by $`\lambda c`$, so stopping without an answer looks better than it is. Exercise 13.6 completes the calculation. Yuan et al. saw something similar in long reasoning tasks. After they initialized the value model from a reward model, its predictions were lower for earlier prefixes; as soon as PPO training began, responses became markedly shorter and performance fell. Their explanation is that predictions rising along the response give early tokens systematically inflated advantages [7]. The calculation above adds another mechanism: if those predictions lie below the true values, `EOS` gains more than continuing does, and the policy again leans toward stopping early.
 
 ### 13.9.3 Learn the value first, then decide how far to trust it
 
@@ -851,13 +851,13 @@ Another idea is to train no value model and estimate values directly by sampling
 \qquad\text{(13.26)}
 ```
 
-This estimate has no fitting error. At the grid prefix `R`, a continuation earns 2 with probability $`2/3`$ and 0 with probability $`1/3`$, which averages to $`4/3`$, so the expected gradient at the root is $`0.0625`$ even with $`K=1`$. The price is $`K`$ extra continuations at every position to be valued. VinePPO therefore values reasoning steps rather than individual tokens, with $`K=9`$ by default [9]. Section 17.4 will use the same continuation success rates to label reasoning steps.
+This estimate has no fitting error. At the prefix `3+4`, a continuation earns 2 with probability $`2/3`$ and 0 with probability $`1/3`$, which averages to $`4/3`$, so the expected gradient at the root is $`0.0625`$ even with $`K=1`$. The price is $`K`$ extra continuations at every position to be valued. VinePPO therefore values reasoning steps rather than individual tokens, with $`K=9`$ by default [9]. Section 17.4 will use the same continuation success rates to label reasoning steps.
 
 Repeated continuations have another use: they tell us how accurate a value model is. A common metric is the explained variance, which is 1 minus the ratio of the squared prediction errors to the squared deviations of the true values from their mean. A perfect model scores 1. Yet a high explained variance does not make the advantages reliable. Here is a small example. Take two adjacent prefixes from each of two problems, with true values $`(0.1,0.2)`$ and $`(0.8,0.9)`$, and suppose the value model outputs $`(0.15,0.15)`$ and $`(0.85,0.85)`$. The squared errors sum to $`4\times0.05^2=0.01`$ and the squared deviations to $`2\times(0.4^2+0.3^2)=0.5`$, so the explained variance is $`0.98`$. Within each problem, however, the model gives both prefixes the same number, and the gain of $`0.1`$ from the step between them is invisible. Problems differ greatly in difficulty, and telling hard ones from easy ones is enough for a high explained variance, whereas an advantage needs the small differences between adjacent prefixes of one response. When checking a value model, then, look beyond the value loss: sample several continuations from a few prefixes and compare the results with its predictions.
 
 The VinePPO authors made such a check with DeepSeekMath 7B on MATH, a dataset of mathematics problems. They sampled 256 continuations from each reasoning step and took the mean reward as ground truth. The errors of the value model grew toward the later part of the reasoning. When asked to pick the best of five candidate next steps, it did about as well as random choice for most of training. Its explained variance nevertheless reached $`0.7`$–$`0.9`$ across tasks, which looks well trained [9].
 
-A still cheaper approach does not estimate values at intermediate prefixes at all; Chapter 15 is devoted to methods of this kind. Set $`\lambda=1`$ in (13.21) and replace $`V_{\mathrm{old}}(s_t)`$ by the mean reward $`b`$ of several responses to the same prompt; every token then receives $`R-b`$. For `R D STOP` with $`b=1.25`$, the three advantages are $`(0.75,0.75,0.75)`$. An exact value model with $`\lambda=1`$ gives $`(0.75,0.667,0)`$: once `R D` has been written, a reward of 2 is certain, and the last step has no credit to earn.
+A still cheaper approach does not estimate values at intermediate prefixes at all; Chapter 15 is devoted to methods of this kind. Set $`\lambda=1`$ in (13.21) and replace $`V_{\mathrm{old}}(s_t)`$ by the mean reward $`b`$ of several responses to the same prompt; every token then receives $`R-b`$. For `3+4 =7 EOS` with $`b=1.25`$, the three advantages are $`(0.75,0.75,0.75)`$. An exact value model with $`\lambda=1`$ gives $`(0.75,0.667,0)`$: once `3+4 =7` has been written, a reward of 2 is certain, and the last step has no credit to earn.
 
 The choice between a value model and a group mean turns on whether such distinctions between positions can be trusted. A group mean saves a model and has no bootstrap bias, but it needs several responses per prompt and cannot tell which step mattered. A value model can tell positions apart, provided it is accurate; otherwise the distinctions are just another source of error. The two can also be combined: VAPO trains a value model and still samples several responses per prompt [8].
 
@@ -890,7 +890,7 @@ This chapter introduced PPO and used it to complete the training procedure of RL
 - Section 13.3 introduced GAE, which mixes multistep estimators with one parameter $`\lambda`$. By Lemma 13.1, the mixture is a weighted sum of TD residuals, so one backward pass computes all advantages. A smaller $`\lambda`$ relies more on the value model, whose errors may then enter the expected gradient. A larger $`\lambda`$ relies more on actual rewards and is exposed to more randomness.
 - Section 13.4 explained how responses from an old policy can support several updates. The surrogate weights each token by its own probability ratio. Its gradient is correct at the old policy, but it ignores the change in state visitation, so it is reliable only nearby. Lemma 13.2 shows exactly what is ignored.
 - Section 13.5 introduced TRPO, which limits the average KL between the old and new policies and obtains the step from the Fisher information matrix, which is the second derivative of the KL at the old policy. It explains why an update should be measured by how much the policy distribution changes.
-- Sections 13.6 and 13.7 introduced the clipped objective of PPO and computed it on the grid. Clipping removes the extra benefit of moving further in the favorable direction, so an ordinary first-order optimizer can be used. It does not bound every probability ratio, and an increase in the surrogate does not guarantee an increase in the true objective.
+- Sections 13.6 and 13.7 introduced the clipped objective of PPO and computed it on the three responses. Clipping removes the extra benefit of moving further in the favorable direction, so an ordinary first-order optimizer can be used. It does not bound every probability ratio, and an increase in the surrogate does not guarantee an increase in the true objective.
 - Section 13.8 assembled the components into Algorithm 13.1. The most important point in an implementation is to keep the roles of the models apart. In particular, the old policy supplies the ratio denominators, whereas the reference policy defines the regularization cost.
 - Sections 13.9.1 and 13.9.2 examined long responses. The share of the final reward in GAE decays with distance from the end, so the advantages at most positions depend on the value model, and more samples do not remove the bias caused by its errors.
 - Sections 13.9.3 and 13.9.4 introduced the remedies. We can pretrain the value model, use separate $`\lambda`$ values for the value target and the policy advantage, and adjust $`\lambda`$ with length. We can also estimate values by sampling, or use no intermediate values at all. When context compression cuts trajectories into different numbers of segments, group comparison loses its common starting point, and a value model becomes useful again.
@@ -929,7 +929,7 @@ First ask whether the trajectories in a group start from the same state. If they
 
 **Q: Once $`\lambda`$ depends on response length, is the expected advantage still correct when the values are exact?**
 
-Not in general. With a fixed $`\lambda`$, later residuals have conditional expectation zero, and a fixed coefficient leaves it at zero. Now the coefficient depends on how long the response eventually becomes, and hence on later actions. Take exact values on the grid and $`\alpha_{\mathrm{len}}=2/3`$, so that $`\lambda_\pi=0.5`$ at $`T=3`$ and $`\lambda_\pi=0.25`$ at $`T=2`$. After `R`, the second residual is $`2/3`$ with probability $`2/3`$ and $`-4/3`$ with probability $`1/3`$. Its weighted expectation is $`\tfrac23\times0.5\times\tfrac23-\tfrac13\times0.25\times\tfrac43=\tfrac19`$, and the expected advantage moves from $`1/12\approx0.083`$ to $`7/36\approx0.194`$. Length adaptation is a useful compromise, but the accuracy result for a fixed $`\lambda`$ does not carry over to it.
+Not in general. With a fixed $`\lambda`$, later residuals have conditional expectation zero, and a fixed coefficient leaves it at zero. Now the coefficient depends on how long the response eventually becomes, and hence on later actions. Return to the three responses, with exact values and $`\alpha_{\mathrm{len}}=2/3`$, so that $`\lambda_\pi=0.5`$ at $`T=3`$ and $`\lambda_\pi=0.25`$ at $`T=2`$. After `3+4`, the second residual is $`2/3`$ with probability $`2/3`$ and $`-4/3`$ with probability $`1/3`$. Its weighted expectation is $`\tfrac23\times0.5\times\tfrac23-\tfrac13\times0.25\times\tfrac43=\tfrac19`$, and the expected advantage moves from $`1/12\approx0.083`$ to $`7/36\approx0.194`$. Length adaptation is a useful compromise, but the accuracy result for a fixed $`\lambda`$ does not carry over to it.
 
 ## 13.12 Exercises and solutions
 
@@ -967,9 +967,9 @@ In every round, the KL of a model relative to the preceding round is small, but 
 
 ### Exercise 13.6: Underestimated values and early stopping
 
-Use the grid of Section 13.9.2. Suppose the value model underestimates every unfinished prefix by $`c`$, so $`V_{\mathrm{old}}(s)=V^\pi(s)-c`$, while the value after termination is still zero. Find the advantages of `D` and `STOP` at prefix `R`. At $`\lambda=0`$, how large must $`c`$ be to reverse the direction of the update?
+Use the three responses of Section 13.9.2. Suppose the value model underestimates every unfinished prefix by $`c`$, so $`V_{\mathrm{old}}(s)=V^\pi(s)-c`$, while the value after termination is still zero. Find the advantages of `=7` and `EOS` at prefix `3+4`. At $`\lambda=0`$, how large must $`c`$ be to reverse the direction of the update?
 
-**Solution.** The true values are $`V^\pi(R)=4/3`$ and $`V^\pi(RD)=2`$. `STOP` ends the response at once, so its advantage is $`0-(4/3-c)=-4/3+c`$. After `D`, the two residuals are $`(2-c)-(4/3-c)=2/3`$ and $`2-(2-c)=c`$, giving the advantage $`2/3+\lambda c`$. The difference is $`2-(1-\lambda)c`$, compared with a true value of 2. For $`c=1`$ it is 1 at $`\lambda=0`$, 1.5 at $`\lambda=0.5`$, and 2 again at $`\lambda=1`$. With $`\lambda=0`$ and $`c>2`$ the difference is negative, and the update raises the probability of `STOP` even though only continuing earns a reward.
+**Solution.** The true values are $`V^\pi(\texttt{3+4})=4/3`$ and $`V^\pi(\texttt{3+4 =7})=2`$. `EOS` ends the response at once, so its advantage is $`0-(4/3-c)=-4/3+c`$. After `=7`, the two residuals are $`(2-c)-(4/3-c)=2/3`$ and $`2-(2-c)=c`$, giving the advantage $`2/3+\lambda c`$. The difference is $`2-(1-\lambda)c`$, compared with a true value of 2. For $`c=1`$ it is 1 at $`\lambda=0`$, 1.5 at $`\lambda=0.5`$, and 2 again at $`\lambda=1`$. With $`\lambda=0`$ and $`c>2`$ the difference is negative, and the update raises the probability of `EOS` even though only writing the answer earns a reward.
 
 ### Exercise 13.7: A length-dependent $`\lambda`$
 

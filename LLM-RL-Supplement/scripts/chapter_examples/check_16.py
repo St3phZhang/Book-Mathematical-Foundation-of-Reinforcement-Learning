@@ -5,7 +5,7 @@ import json
 
 
 def success(p, n):
-    """Simulate the state distribution: a wrong route is repaired with probability p per pass."""
+    """Simulate the state distribution: a wrong answer is repaired with probability p per pass."""
     wrong = 1.0
     for _ in range(n):
         wrong *= 1 - p

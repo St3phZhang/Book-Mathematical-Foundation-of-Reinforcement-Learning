@@ -5,9 +5,9 @@ import random
 
 GAMMA = 1.0
 # Grid tree. A state is a tuple of actions already taken.
-TREE = {(): ("R", "D"), ("R",): ("D", "STOP"), ("R", "D"): ("STOP",),
-        ("D",): ("R",), ("D", "R"): ("STOP",)}
-REWARD = {("R", "D", "STOP"): 2.0, ("D", "R", "STOP"): 1.0, ("R", "STOP"): 0.0}
+TREE = {(): ("3+4", "4+3"), ("3+4",): ("=7", "EOS"), ("3+4", "=7"): ("EOS",),
+        ("4+3",): ("=7",), ("4+3", "=7"): ("EOS",)}
+REWARD = {("3+4", "=7", "EOS"): 2.0, ("4+3", "=7", "EOS"): 1.0, ("3+4", "EOS"): 0.0}
 
 
 def sig(z):
@@ -18,7 +18,7 @@ def logit(p):
     return math.log(p / (1 - p))
 
 
-Z = {(): logit(.75), ("R",): logit(2 / 3)}  # logits of the first listed action
+Z = {(): logit(.75), ("3+4",): logit(2 / 3)}  # logits of the first listed action
 
 
 def prob(z, s, a):
@@ -111,8 +111,8 @@ def near(x, y, msg, tol=1e-6):
 def check_derivations(out):
     """Derivations written out in Sections 13.2, 13.3, 13.5, 13.9.1 and 13.9.4."""
     # (13.3): a reward received at step 1 times the score at step 2 averages to zero.
-    first = {"R": 0.7, "D": -0.4}
-    m = sum(p * first[y[0]] * (score(("R",), y[1]) if y[0] == "R" else 0) for y, p in paths(Z))
+    first = {"3+4": 0.7, "4+3": -0.4}
+    m = sum(p * first[y[0]] * (score(("3+4",), y[1]) if y[0] == "3+4" else 0) for y, p in paths(Z))
     near(m, 0, "past reward times current score", 1e-9)
     # (13.5)-(13.7): mixture of n-step estimators against the backward recursion.
     rnd = random.Random(1)
@@ -188,7 +188,7 @@ def main() -> dict:
     out = {}
     check_derivations(out)
     near(J(Z), 1.25, "mean reward")
-    near(VPI[("R",)], 4 / 3, "true value after R")
+    near(VPI[("3+4",)], 4 / 3, "true value after 3+4")
     # Weights in (13.21): perturb each input of the backward recursion.
     lam, T = .7, 6
     rnd = random.Random(0)
@@ -225,25 +225,25 @@ def main() -> dict:
     near(out["reward_weight_lambda0.95_distance100"], .0059, "distance 100", 5e-5)
     near(out["reward_weight_lambda0.95_distance1000"] * 1e23, 5.3, "distance 1000", .1)
     # Main table: critic V(s1)=1.25, V(R)=2, V(D)=1, V(RD)=2, V(DR)=1.
-    bad = {(): 1.25, ("R",): 2.0, ("D",): 1.0, ("R", "D"): 2.0, ("D", "R"): 1.0}
+    bad = {(): 1.25, ("3+4",): 2.0, ("4+3",): 1.0, ("3+4", "=7"): 2.0, ("4+3", "=7"): 1.0}
     near(fd(()), .0625, "true root gradient")
-    near(fd(("R",)), 1 / 3, "true gradient at R (includes visit probability)", 1e-6)
+    near(fd(("3+4",)), 1 / 3, "true gradient at 3+4 (includes visit probability)", 1e-6)
     want = {0.0: (.75, -.25, .1875, 0.0), .5: (5 / 12, -.25, .125, .01171875),
             1.0: (1 / 12, -.25, .0625, .046875)}
     for lam, (aR, aD, g, v) in want.items():
-        near(cond_adv(bad, lam, (), "R"), aR, "E[A|R]")
-        near(cond_adv(bad, lam, (), "D"), aD, "E[A|D]")
+        near(cond_adv(bad, lam, (), "3+4"), aR, "E[A|3+4]")
+        near(cond_adv(bad, lam, (), "4+3"), aD, "E[A|4+3]")
         m, var = grad_stats(bad, lam, ())
         near(m, g, "root gradient")
         near(var, v, "root variance")
         out[f"root_grad_lam{lam}"], out[f"root_var_lam{lam}"] = m, var
-        near(grad_stats(bad, lam, ("R",))[0], 1 / 3, "own-state error is only a baseline")
+        near(grad_stats(bad, lam, ("3+4",))[0], 1 / 3, "own-state error is only a baseline")
         for N in (1, 64):
             out[f"mse_lam{lam}_N{N}"] = (m - .0625) ** 2 + var / N
-    near(cond_adv(bad, 0, ("R",), "D"), 0, "A(D|R) with bad critic")
-    near(cond_adv(bad, 0, ("R",), "STOP"), -2, "A(STOP|R) with bad critic")
-    near(cond_adv(VPI, 0, ("R",), "D"), 2 / 3, "true A(D|R)")
-    near(cond_adv(VPI, 0, ("R",), "STOP"), -4 / 3, "true A(STOP|R)")
+    near(cond_adv(bad, 0, ("3+4",), "=7"), 0, "A(=7|3+4) with bad critic")
+    near(cond_adv(bad, 0, ("3+4",), "EOS"), -2, "A(EOS|3+4) with bad critic")
+    near(cond_adv(VPI, 0, ("3+4",), "=7"), 2 / 3, "true A(=7|3+4)")
+    near(cond_adv(VPI, 0, ("3+4",), "EOS"), -4 / 3, "true A(EOS|3+4)")
     for (lam, N), w in {(0.0, 1): .015625, (.5, 1): .015625, (1.0, 1): .046875,
                         (0.0, 64): .015625, (.5, 64): .0040894, (1.0, 64): .00073242}.items():
         near(out[f"mse_lam{lam}_N{N}"], w, "mean squared error", 1e-7)
@@ -276,26 +276,26 @@ def main() -> dict:
                 m += p * (q / tot) * q0 * score((), y[0]) * (r - r0)
     near(m, .0625, "MC state values with K=1 are unbiased at the root")
     out["mc_value_root_grad_K1"] = m
-    # Section 13.9.4: R D STOP with constant baseline and with the exact critic.
+    # Section 13.9.4: 3+4 =7 EOS with constant baseline and with the exact critic.
     const = {s: 1.25 for s in TREE}
-    assert all(abs(a - .75) < 1e-9 for a in gae(("R", "D", "STOP"), const, 1.0))
-    for a, w in zip(gae(("R", "D", "STOP"), VPI, 1.0), (.75, 2 / 3, 0)):
+    assert all(abs(a - .75) < 1e-9 for a in gae(("3+4", "=7", "EOS"), const, 1.0))
+    for a, w in zip(gae(("3+4", "=7", "EOS"), VPI, 1.0), (.75, 2 / 3, 0)):
         near(a, w, "exact critic, lambda = 1")
     # Q&A: length-dependent lambda with an exact critic.
     lam_T = lambda T_: 1 - 1 / (2 / 3 * T_)
     near(lam_T(3), .5, "lambda at T=3")
     near(lam_T(2), .25, "lambda at T=2")
-    near(cond_adv(VPI, .5, (), "R"), 1 / 12, "fixed lambda is exact")
-    out["adaptive_lambda_exact_critic_E_A_R"] = cond_adv(VPI, lam_T, (), "R")
+    near(cond_adv(VPI, .5, (), "3+4"), 1 / 12, "fixed lambda is exact")
+    out["adaptive_lambda_exact_critic_E_A_R"] = cond_adv(VPI, lam_T, (), "3+4")
     near(out["adaptive_lambda_exact_critic_E_A_R"], 7 / 36, "adaptive lambda bias")
     # Exercise 13.6: every nonterminal prefix is underestimated by c.
     for c, lam, aD, aS, g in ((1, 0, 2 / 3, -1 / 3, 1 / 6), (1, 1, 5 / 3, -1 / 3, 1 / 3),
                               (1, .5, 7 / 6, -1 / 3, 1 / 4), (3, 0, 2 / 3, 5 / 3, -1 / 6)):
         V = {s: v - c for s, v in VPI.items()}
-        near(cond_adv(V, lam, ("R",), "D"), aD, "Ex 13.6 A(D)")
-        near(cond_adv(V, lam, ("R",), "STOP"), aS, "Ex 13.6 A(STOP)")
-        near(grad_stats(V, lam, ("R",))[0], g, "Ex 13.6 gradient")
-        out[f"ex13.6_c{c}_lam{lam}"] = grad_stats(V, lam, ("R",))[0]
+        near(cond_adv(V, lam, ("3+4",), "=7"), aD, "Ex 13.6 A(=7)")
+        near(cond_adv(V, lam, ("3+4",), "EOS"), aS, "Ex 13.6 A(EOS)")
+        near(grad_stats(V, lam, ("3+4",))[0], g, "Ex 13.6 gradient")
+        out[f"ex13.6_c{c}_lam{lam}"] = grad_stats(V, lam, ("3+4",))[0]
     # Exercise 13.7: distance 100 from the end.
     for T_, w in ((400, .00592), (2000, .366), (8000, .779)):
         x = chain([0.0] * 101, 1.0, lam_len(T_))[0]

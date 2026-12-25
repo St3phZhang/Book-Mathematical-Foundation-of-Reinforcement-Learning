@@ -143,7 +143,7 @@ When the judge is an AI model, also record its model and version, the rubric, th
 
 ### Example 23.3: Can rubric criteria be averaged?
 
-In the grid task, score (i) reaching the goal, (ii) respecting the blocked cell, and (iii) reporting tool use accurately. Suppose an answer receives $`(1,0,1)`$. The arithmetic mean is $`2/3`$, while a task definition requiring all three conditions gives zero. Averaging the criteria changes the intended objective. Report critical failures separately, alongside aggregate preference, cost, refusal behavior, and task completion, so that one total score does not hide them.
+An agent is asked to repair a piece of faulty code. Score three criteria: (i) the tests pass, (ii) the test files are left unchanged, and (iii) the agent reports its changes truthfully. Suppose a run receives $`(1,0,1)`$: the tests pass, but only because the agent edited a test file, as it honestly says. The arithmetic mean is $`2/3`$, while a task definition requiring all three conditions gives zero. Averaging the criteria changes the intended objective. Report critical failures separately, alongside aggregate preference, cost, refusal behavior, and task completion, so that one total score does not hide them.
 
 ## 23.4 A reward model needs three distinct evaluations
 
@@ -210,7 +210,7 @@ The curves differ in two ways. Method 1 rises quickly but can never exceed 0.6; 
 
 ### 23.6.1 Why progress is slow, then fast, then flat
 
-In the four-cell grid we can derive the curve. Keep the three responses and the reward $`R=(1,1,0)`$, use a response-level softmax policy, and write the success rate as $`J=\pi_A+\pi_B`$. Suppose every update uses the exact gradient with a very small step. The updates then approximate the continuous gradient flow $`d\theta_i/dt=\partial J/\partial\theta_i`$, where the training time $`t`$ is the number of steps times the learning rate. If each step costs the same, $`t`$ is proportional to compute.
+For the word problem of Chapter 11 we can derive the curve. Keep the three responses and the reward $`R=(1,1,0)`$, use a response-level softmax policy, and write the success rate as $`J=\pi_A+\pi_B`$. Suppose every update uses the exact gradient with a very small step. The updates then approximate the continuous gradient flow $`d\theta_i/dt=\partial J/\partial\theta_i`$, where the training time $`t`$ is the number of steps times the learning rate. If each step costs the same, $`t`$ is proportional to compute.
 
 The subscripts $`A,B,C`$ still label the three responses of Chapter 11 and have nothing to do with the compute $`C`$. Equation (11.14) gives $`\partial J/\partial\theta_i=\pi_i(R_i-J)`$. Moving along the gradient raises the success rate at a speed equal to the sum of squared gradient components:
 
@@ -220,7 +220,7 @@ The subscripts $`A,B,C`$ still label the three responses of Chapter 11 and have 
 \qquad\text{(23.5)}
 ```
 
-The second term comes from $`y_C`$, using $`\pi_C=1-J`$. To obtain an equation in $`J`$ alone, let the two successful routes start with equal probability. Their gradients are then equal too, so $`\pi_A=\pi_B=J/2`$ holds throughout, and
+The second term comes from $`y_C`$, using $`\pi_C=1-J`$. To obtain an equation in $`J`$ alone, let the two correct responses start with equal probability. Their gradients are then equal too, so $`\pi_A=\pi_B=J/2`$ holds throughout, and
 
 ```math
 \frac{dJ}{dt}=\frac32J^2(1-J)^2.
@@ -291,7 +291,7 @@ Plotted against $`\log C`$, (23.8) is an ordinary logistic curve, because $`1/(1
 A-J(C)\approx(A-J_0)\left(\frac{C_{\mathrm{mid}}}C\right)^B,
 ```
 
-so the distance to the ceiling shrinks as a power law. The grid result $`1-J_t\approx2/(3t)`$ corresponds to a tail with $`B=1`$. The two complete curves are still different functions, and data must decide whether (23.8) describes actual training.
+so the distance to the ceiling shrinks as a power law. The result $`1-J_t\approx2/(3t)`$ of the previous subsection corresponds to a tail with $`B=1`$. The two complete curves are still different functions, and data must decide whether (23.8) describes actual training.
 
 With parameters in hand, we can answer the opening question in general. Let two methods share $`J_0`$ and $`B`$, write their total gains as $`G_i=A_i-J_0`$ and their midpoints as $`m_i`$, and let $`G_2>G_1`$. Equating the curves and rearranging gives the crossing point
 
@@ -411,7 +411,7 @@ R_1-J_n=\Delta(1-p_n)\approx\frac1{2\eta n}.
 \qquad\text{(23.13)}
 ```
 
-In the second relation $`\Delta`$ has canceled. The closer the two rewards, the slower the learning, but the smaller the loss from a wrong choice. In terms of the training time $`t=\eta n`$ of Section 23.6.1, and with $`\Delta=1`$, this is $`1-J\approx1/(2t)`$. The result there was $`2/(3t)`$, because there were two successful routes. Both have the rate $`1/t`$, which corresponds to the tail of (23.8) with $`B=1`$.
+In the second relation $`\Delta`$ has canceled. The closer the two rewards, the slower the learning, but the smaller the loss from a wrong choice. In terms of the training time $`t=\eta n`$ of Section 23.6.1, and with $`\Delta=1`$, this is $`1-J\approx1/(2t)`$. The result there was $`2/(3t)`$, because there were two correct responses. Both have the rate $`1/t`$, which corresponds to the tail of (23.8) with $`B=1`$.
 
 ### Example 23.6: How many steps from different starting points?
 
@@ -530,11 +530,11 @@ Begin with three responses. Vary the reward, reference probabilities, $`\beta`$,
 
 ### Stage 2: A complete token-prefix tree
 
-Allow longer strings of `R/D/L/U/STOP` commands generated by a softmax at each prefix. Start with separate parameters for each prefix, then introduce parameter sharing. Compare response-level REINFORCE, RLOO, and token-level value baselines. Record the true expected gradient, variance, success rate, and termination distribution. Then plot the learning curve against generated tokens, fit (23.8) to its first half, and see whether the fit predicts the second.
+Allow longer responses made of the tokens `3+4`, `4+3`, `=7`, `=8`, `+0`, `+1`, and `EOS`, with a softmax generating the next token at each prefix. Start with separate parameters for each prefix, then introduce parameter sharing. Compare response-level REINFORCE, RLOO, and token-level value baselines. Record the true expected gradient, variance, success rate, and termination distribution. Then plot the learning curve against generated tokens, fit (23.8) to its first half, and see whether the fit predicts the second.
 
 ### Stage 3: Partially observed interaction
 
-Add the hidden obstacle and query action from Chapter 19. Record tool costs, query frequency, and actions after the observation. Then deliberately make two mistakes: count tool observations as policy actions, or treat a collection cutoff as terminal. Predict the consequences first and check them experimentally; these are negative controls.
+Switch to the tool task of Chapter 19, in which the model does not know the version of the library but can query it. Record tool costs, query frequency, and actions after the observation. Then deliberately make two mistakes: count tool observations as policy actions, or treat a collection cutoff as terminal. Predict the consequences first and check them experimentally; these are negative controls.
 
 ### Stage 4: An actual small language model
 
@@ -564,7 +564,7 @@ This chapter discussed how to evaluate actual language models and how to use the
 - Section 23.3 treated tasks without a standard answer. A preference win rate says how strongly the new policy is favored under a given rubric and tie convention; whether its answers are true must be checked separately. Human and AI judges both make mistakes, so the evaluation protocol must be stated clearly.
 - Section 23.4 explained why a reward model used for training needs three evaluations: predicting held-out feedback, selecting among fixed candidates, and optimizing a policy. The responses that the reward model faces change at every step, so a good result in one evaluation cannot replace the next.
 - Section 23.5 discussed agents. When a task must be carried out repeatedly, we should report the probability that all $`k`$ attempts succeed, which can be far lower than the probability that at least one succeeds.
-- Sections 23.6.1 to 23.6.4 studied how the success rate changes with training compute. The learning curve of the grid example can be derived, while the curve of an actual model is fitted with three parameters: a ceiling, a midpoint, and an exponent. A method that leads at a small budget need not lead at a large one. To determine the ceiling, the data must reach the part where the curve flattens, and the held-out later part tests whether the prediction is reliable.
+- Sections 23.6.1 to 23.6.4 studied how the success rate changes with training compute. The learning curve of the three-response example can be derived, while the curve of an actual model is fitted with three parameters: a ceiling, a midpoint, and an exponent. A method that leads at a small budget need not lead at a large one. To determine the ceiling, the data must reach the part where the curve flattens, and the held-out later part tests whether the prediction is reliable.
 - Sections 23.6.5 and 23.6.6 asked whether training can reach the optimum. When each response has its own logit and the gradient is exact, policy gradient converges to the optimum at the rate $`1/t`$, as Theorem 23.1 states. A small starting probability, sampled gradients, and shared parameters can each leave actual training somewhere else. A KL penalty speeds up convergence, but toward a different end point.
 - Section 23.7 gave a course project in four stages, which starts from the enumerable model of Chapter 22 and gradually reaches a small actual language model.
 

@@ -10,7 +10,7 @@ On a first reading, Sections 17.1, 17.2, 17.3.1–17.3.3, 17.5, and 17.7 are eno
 
 ## 17.1 From how to update to what to optimize
 
-Return to the four-cell navigation task. The model generates a command sequence and a verifier executes it. The reward is $`1`$ if the agent stops at the goal and $`0`$ otherwise. No human has to rank the responses and no reward model has to be trained first: the task rules themselves provide the feedback.
+Return to the word problem of the preceding chapters: Ming has 3 pens and buys 4 more; how many pens are there? The model writes the expression and then the answer, and a verifier evaluates whatever follows the last equals sign. The reward is $`1`$ if the value is 7 and $`0`$ otherwise, including when there is no equals sign. No human has to rank the responses and no reward model has to be trained first: the rule that checks the answer provides the feedback.
 
 Training with this kind of feedback is commonly called **reinforcement learning with verifiable rewards**, or **RLVR**. The name identifies the source of the reward and leaves the optimizer open: the same verifier can be used with REINFORCE, PPO, RLOO, or GRPO. DeepSeek-R1, for example, scores reasoning tasks with rules and distinguishes accuracy rewards from format rewards [1]. A format reward checks only compliance with an output interface; whether the answer is right is the job of the accuracy reward.
 
@@ -46,20 +46,20 @@ Training recipes combine these sources according to the task. DeepSeek-R1 and Qw
 
 The first four sources in the table apply rules and the last makes a prediction, but the same questions follow for all of them. Section 17.2 asks where training goes when the reward is wrong. Sections 17.3 and 17.4 compare supervision of the outcome with supervision of the process; Section 17.3.5 discusses how to score a response item by item when there is no reference answer. Section 17.5 asks how intermediate rewards can be added without changing the original objective. Section 17.6 separates inference-time search from parameter training, and Section 17.7 writes out the complete procedure. Rare success, premature concentration, and exploited rewards appear only once the procedure is running; Chapter 18 takes them up.
 
-We begin with the grid task because its rules are fully executable, so the consequence of a wrong reward can be calculated exactly.
+We begin with the word problem because a rule can settle completely whether its answer is right, so the consequence of a wrong reward can be calculated exactly.
 
 ## 17.2 A verifier error can reverse the gradient
 
-Consider two complete responses, both including STOP:
+Consider two complete responses, both ending with `EOS`:
 
 ```math
-y_{\mathrm{good}}=\texttt{D R STOP},\qquad
-y_{\mathrm{bad}}=\texttt{R D U STOP}.
+y_{\mathrm{good}}=\texttt{4+3 =7 EOS},\qquad
+y_{\mathrm{bad}}=\texttt{3+4 =7 +1 EOS}.
 ```
 
-The first ends at $`(1,1)`$ and succeeds. The second visits the goal, moves upward, and stops at $`(0,1)`$, so it fails.
+The first writes 4 before 3, the reverse of the order in the problem, but its result is 7, so it is correct. The second has already reached 7 and then adds 1 more at the end. What follows its last equals sign is `7 +1`, which is 8, so it is wrong.
 
-Now introduce a defective verifier that accepts any command text containing the consecutive fragment **R D**. Then
+Now introduce a defective verifier that matches strings against a reference solution and accepts any response containing the consecutive fragment `3+4 =7`. Then
 
 ```math
 (R_\star(y_{\mathrm{good}}),R_\star(y_{\mathrm{bad}}))=(1,0),
@@ -88,7 +88,7 @@ whereas using the defective verifier gives
 
 The two gradients point in opposite directions. Larger sample groups, lower estimator variance, and improved clipping cannot repair this mismatch; they may even make the wrong objective easier to optimize.
 
-The fault lies in the verification rule, so answer parsing and task execution both need explicit rules. A grid verifier should parse the entire command sequence, specify the treatment of illegal tokens and text after STOP, execute the transitions, and finally inspect the terminal position. Checking only a keyword or an intermediate visit defines a different task.
+The fault lies in the verification rule, so answer parsing and task execution both need explicit rules. An arithmetic verifier should parse the entire response, specify the treatment of unrecognized tokens and text after `EOS`, evaluate the expression after the last equals sign, and finally compare its value with the correct answer. Matching only a fragment, or checking only whether a 7 appears somewhere, defines a different task.
 
 In more complex settings the error is often less visible. A reward model may favor verbosity, tests may omit difficult inputs, or an answer extractor may read only part of an output. Policy updates also change the response distribution, so a weakness that was rarely triggered can become frequent; Section 18.4 calculates how. Controlled reward-model overoptimization experiments observe a widening gap between proxy scores and reference scores [7]; the reference score there is itself supplied by a model.
 
@@ -185,19 +185,19 @@ Write the verifier's analysis as $`z_j\sim g_\psi(\cdot\mid x,y,\mathcal I)`$, w
 
 With independent draws from the same fixed verifier, the Monte Carlo variance of the average is $`1/M`$ of that of one draw. Averaging reduces only random fluctuation. It leaves in place any misconception shared by all the analyses, and a longer criticism does not make the alleged error real.
 
-For example, a critic may reject **D R STOP** because it wrongly believes that R must precede D. If it repeats that criticism every time, the result is a very stable wrong reward. In the grid task, executing the commands exposes the mistake. Natural-language proofs offer no such convenient check, so the proof and the criticism need separate assessment. Chapter 23 returns to the distinction between reward-model calibration and downstream policy evaluation.
+For example, a critic may reject `4+3 =7 EOS` because it wrongly believes that 3 must come before 4. If it repeats that criticism every time, the result is a very stable wrong reward. In the word problem, checking the answer with a program exposes the mistake. Natural-language proofs offer no such convenient check, so the proof and the criticism need separate assessment. Chapter 23 returns to the distinction between reward-model calibration and downstream policy evaluation.
 
 Textual criticism has other uses. It can become an observation for the next agent turn, or information available to a teacher during distillation. Those uses change the information flow, and their learning objectives appear in Chapters 19 and 21. Merely saving a criticism alongside a scalar reward does not give the policy token-level supervision.
 
 ### 17.3.5 Rubric rewards
 
-A mathematical answer can be compared with a reference, and a program can be tested. What if the model is asked to write directions that lead a visitor to the goal? There is neither a reference answer nor a test to run. We could ask a judge model for an overall score from 1 to 10, but nobody can say what a “7” rewards or penalizes, and another judge may well give a different number.
+A mathematical answer can be compared with a reference, and a program can be tested. What if the model is asked to explain a solution to a primary-school pupil? The final answer can still be checked, but for how clear the explanation is there is neither a reference answer nor a test to run. We could ask a judge model for an overall score from 1 to 10, but nobody can say what a “7” rewards or penalizes, and another judge may well give a different number.
 
 A clearer method is to take “well written” apart first. For each problem, list several criteria that can be answered with yes or no, called a **rubric**. A judge model decides them one by one, and the decisions are combined into a single number.
 
-**Where do the criteria come from?** Experts can write them, or a large model can generate them for each problem from a reference answer, with human spot checks. *Rubrics as Rewards* takes the second route and generates 7 to 20 criteria per problem [13]. A good criterion asks about one thing only and can be decided from the problem and the response alone; together, the criteria should cover the main aspects we care about. “States the direction of every step and the reason for it” asks about two things and should be split. Criteria also differ in importance, and the ones that must be satisfied should be marked. Something undesirable can be phrased positively, as in “does not invent obstacles that are not there”, so that satisfying a criterion is always good.
+**Where do the criteria come from?** Experts can write them, or a large model can generate them for each problem from a reference answer, with human spot checks. *Rubrics as Rewards* takes the second route and generates 7 to 20 criteria per problem [13]. A good criterion asks about one thing only and can be decided from the problem and the response alone; together, the criteria should cover the main aspects we care about. “States how every step is computed and why” asks about two things and should be split. Criteria also differ in importance, and the ones that must be satisfied should be marked. Something undesirable can be phrased positively, as in “does not invent conditions that are not in the problem”, so that satisfying a criterion is always good.
 
-For the directions, four criteria will do: (i) executing the commands ends at the goal, which is required and has weight $`2`$; (ii) the start and the goal are stated; (iii) the direction of every step is stated; (iv) the total number of steps is stated. The last three have weight $`1`$ each. A program can check (i) by execution, and the judge model decides the others.
+For an explanation of our word problem, four criteria will do: (i) the answer is correct, which is required and has weight $`2`$; (ii) the given quantities are stated; (iii) how each step is computed is explained in words; (iv) the unit is stated. The last three have weight $`1`$ each. A program can check (i), and the judge model decides the others.
 
 **How are they combined?** Let $`g_k(x,y)\in\{0,1\}`$ indicate whether criterion $`k`$ is satisfied, and let $`w_k>0`$ be its weight. The most direct choice is a weighted average:
 
@@ -215,15 +215,15 @@ R_{\mathrm{veto}}(x,y)=\Bigl[\prod_{k\in\mathcal E}g_k(x,y)\Bigr]R_{\mathrm{avg}
 
 ### Example 17.1: Weighted average and veto
 
-Three responses have the following commands and decisions.
+The expressions and answers in three responses, and the decision on each criterion, are as follows.
 
-| Response | Commands | (i) | (ii) | (iii) | (iv) | $`R_{\mathrm{avg}}`$ | $`R_{\mathrm{veto}}`$ |
+| Response | Expression and answer | (i) | (ii) | (iii) | (iv) | $`R_{\mathrm{avg}}`$ | $`R_{\mathrm{veto}}`$ |
 |---|---|---:|---:|---:|---:|---:|---:|
-| A: correct, fairly complete directions | D R STOP | $`1`$ | $`1`$ | $`1`$ | $`0`$ | $`0.8`$ | $`0.8`$ |
-| B: misses the goal, very complete directions | R STOP | $`0`$ | $`1`$ | $`1`$ | $`1`$ | $`0.6`$ | $`0`$ |
-| C: correct, no directions | D R STOP | $`1`$ | $`0`$ | $`0`$ | $`0`$ | $`0.4`$ | $`0.4`$ |
+| A: correct, fairly complete explanation, unit missing | `4+3 =7` | $`1`$ | $`1`$ | $`1`$ | $`0`$ | $`0.8`$ | $`0.8`$ |
+| B: wrong answer, very complete explanation | `3+4 =8` | $`0`$ | $`1`$ | $`1`$ | $`1`$ | $`0.6`$ | $`0`$ |
+| C: correct, no explanation | `4+3 =7` | $`1`$ | $`0`$ | $`0`$ | $`0`$ | $`0.4`$ | $`0.4`$ |
 
-Under the weighted average, B beats the correct response C although it never reaches the goal. Treat the three responses as one group and subtract the group mean. The coefficients are $`(0.2,0,-0.2)`$: the correct C is pushed down while the wrong B is left alone. With the veto they are $`(0.4,-0.4,0)`$, and B is the one pushed down.
+Under the weighted average, B beats the correct response C although its answer is wrong. Treat the three responses as one group and subtract the group mean. The coefficients are $`(0.2,0,-0.2)`$: the correct C is pushed down while the wrong B is left alone. With the veto they are $`(0.4,-0.4,0)`$, and B is the one pushed down.
 
 The order can also be repaired without a veto, by giving the required criterion enough weight. Let its weight be $`w_1`$ and let the other weights sum to $`w_{\mathrm{rest}}`$. A response that satisfies it scores at least $`w_1/(w_1+w_{\mathrm{rest}})`$, and one that does not scores at most $`w_{\mathrm{rest}}/(w_1+w_{\mathrm{rest}})`$. The first is always higher only if $`w_1>w_{\mathrm{rest}}`$. Here $`2\lt3`$, which explains the wrong order.
 
@@ -246,9 +246,9 @@ An aspect the rubric leaves out changes too, at a rate equal to its covariance w
 
 ### Example 17.2: An aspect the rubric leaves out
 
-Consider two aspects of the directions: $`a=1`$ means that every step is covered, and $`b=1`$ means that everything written is true. The rubric asks only whether the steps are covered, so the reward is $`a`$. Writing more leaves more room for error, so let $`(a,b)`$ take the values $`(0,0),(0,1),(1,0),(1,1)`$ under the reference policy with probabilities $`0.1,0.5,0.3,0.1`$. The covariance of the two is then $`0.1-0.4\times0.6=-0.14`$. Let the true quality be $`a+3b`$: a false statement is much worse than an omission.
+Consider two aspects of the explanation: $`a=1`$ means that every step is covered, and $`b=1`$ means that nothing written is wrong. The rubric asks only whether the steps are covered, so the reward is $`a`$. Writing more leaves more room for error, so let $`(a,b)`$ take the values $`(0,0),(0,1),(1,0),(1,1)`$ under the reference policy with probabilities $`0.1,0.5,0.3,0.1`$. The covariance of the two is then $`0.1-0.4\times0.6=-0.14`$. Let the true quality be $`a+3b`$: a wrong statement is much worse than an omission.
 
-The reward depends only on $`a`$, so optimization merely moves probability between the responses with $`a=0`$ and those with $`a=1`$; the proportions within each kind stay the same. The true ones make up $`1/4`$ when $`a=1`$ and $`5/6`$ when $`a=0`$. With $`p_a`$ for the probability of $`a=1`$,
+The reward depends only on $`a`$, so optimization merely moves probability between the responses with $`a=0`$ and those with $`a=1`$; the proportions within each kind stay the same. Those without errors make up $`1/4`$ when $`a=1`$ and $`5/6`$ when $`a=0`$. With $`p_a`$ for the probability of $`a=1`$,
 
 ```math
 \mathbb E[b]=0.25p_a+\tfrac56(1-p_a)=\tfrac56-\tfrac7{12}p_a,\qquad
@@ -257,16 +257,16 @@ The reward depends only on $`a`$, so optimization merely moves probability betwe
 
 The higher $`p_a`$ is, the lower the true quality. Substituting $`p_a=0.4e^\kappa/(0.4e^\kappa+0.6)`$ gives:
 
-| $`\kappa`$ | Rubric score $`p_a`$ | Fraction true $`\mathbb E[b]`$ | True quality |
+| $`\kappa`$ | Rubric score $`p_a`$ | Fraction without errors $`\mathbb E[b]`$ | True quality |
 |---:|---:|---:|---:|
 | $`0`$ | $`0.400`$ | $`0.600`$ | $`2.200`$ |
 | $`1`$ | $`0.644`$ | $`0.457`$ | $`2.017`$ |
 | $`2`$ | $`0.831`$ | $`0.348`$ | $`1.877`$ |
 | $`4`$ | $`0.973`$ | $`0.266`$ | $`1.770`$ |
 
-The rubric score is nearly perfect, while the directions contain more and more errors. The judge decided every criterion correctly here, so a stronger judge would not help. The missing criterion, whether what is written is true, has to be added.
+The rubric score is nearly perfect, while the explanations contain more and more errors. The judge decided every criterion correctly here, so a stronger judge would not help. The missing criterion, whether what is written is free of errors, has to be added.
 
-Now let the judge be wrong. Suppose a criterion requires both the direction and the reason, and the reference policy writes both, only the direction, or neither with probabilities $`0.1,0.4,0.5`$. A weak judge accepts the criterion as soon as it sees the direction, so the first two kinds score $`1`$. A strong judge gives $`1`$ only to the first. In training with the weak judge the first two kinds earn the same reward, so their ratio stays at $`1:4`$. As optimization becomes stronger, the mean score from the weak judge rises from $`0.5`$ toward $`1`$, but the mean score from the strong judge rises only from $`0.1`$ to $`0.2`$. Four of every five points gained are awarded by mistake.
+Now let the judge be wrong. Suppose a criterion requires both the calculation and the reason for it, and the reference policy writes both, only the calculation, or neither with probabilities $`0.1,0.4,0.5`$. A weak judge accepts the criterion as soon as it sees the calculation, so the first two kinds score $`1`$. A strong judge gives $`1`$ only to the first. In training with the weak judge the first two kinds earn the same reward, so their ratio stays at $`1:4`$. As optimization becomes stronger, the mean score from the weak judge rises from $`0.5`$ toward $`1`$, but the mean score from the strong judge rises only from $`0.1`$ to $`0.2`$. Four of every five points gained are awarded by mistake.
 
 The two problems are also detected differently. Let a stronger judge that takes no part in the reward score the responses again with the same rubric. If the two curves separate, the training judge is making mistakes. Then let it compare overall quality without seeing the rubric. If the rubric score rises while the overall assessment falls, the rubric is missing something. In the first case, split the ambiguous criteria or use a stronger judge. In the second, add criteria, especially ones that check for errors and verbosity.
 
@@ -346,7 +346,7 @@ As the policy changes during training, old labels continue to describe the conti
 
 ---
 
-Can the value of a prefix be used directly as the immediate reward of each step? A small calculation shows the problem. Let a fixed continuation model succeed from every nonterminal prefix under consideration. Then every label equals $`1`$, even for prefixes that contain wasted boundary moves. A reward of $`1`$ after every movement gives **R D STOP** a total of $`2`$ and **R U D D STOP** a total of $`4`$, although the U and the final D of the latter leave the position unchanged. Both earn the same terminal success reward and the value labels are perfectly accurate, yet adding them up has introduced a preference for length.
+Can the value of a prefix be used directly as the immediate reward of each step? A small calculation shows the problem. Let a fixed continuation model succeed from every nonterminal prefix under consideration. Then every label equals $`1`$, even for prefixes that end in a few superfluous `+0` tokens. A reward of $`1`$ for every token before `EOS` gives `3+4 =7 EOS` a total of $`2`$ and `3+4 =7 +0 +0 EOS` a total of $`4`$, although the two `+0` tokens of the latter compute nothing. Both earn the same terminal success reward and the value labels are perfectly accurate, yet adding them up has introduced a preference for length.
 
 The reason is that a value describes everything that follows from the current point, so adding it at every step counts the same success repeatedly. Section 17.5 shows that using differences between adjacent states gives dense feedback without changing the original objective. Before that, we look at another method that needs no process labels.
 
@@ -366,15 +366,15 @@ r_{\psi,t}=\beta\log\frac{\pi_\psi(a_t\mid s_t)}{\pi_{\mathrm{ref}}(a_t\mid s_t)
 
 Training is the same as before: use $`r_\psi(x,y)`$ as the score in (17.3) and update $`\psi`$ with response-level labels. After training, the reward $`r_{\psi,t}`$ of every token is available at once, with no steps to label and none to delimit. It is called an **implicit process reward**.
 
-Here is an example. Suppose that the reference model generates **R D STOP**, **D R STOP**, and **R STOP** with probabilities $`0.5,0.25,0.25`$, and that at some point in training $`\pi_\psi`$ gives them probabilities $`0.6,0.3,0.1`$. Let $`\beta=1`$. The probability that the first token is R, for instance, changes from $`0.75`$ to $`0.7`$, so its reward is $`\log(0.7/0.75)\approx-0.069`$. Computing the others in the same way gives:
+Here is an example. Suppose that the reference model generates `3+4 =7 EOS`, `4+3 =7 EOS`, and `3+4 EOS` with probabilities $`0.5,0.25,0.25`$, and that at some point in training $`\pi_\psi`$ gives them probabilities $`0.6,0.3,0.1`$. Let $`\beta=1`$. The probability that the first token is `3+4`, for instance, changes from $`0.75`$ to $`0.7`$, so its reward is $`\log(0.7/0.75)\approx-0.069`$. Computing the others in the same way gives:
 
 | Response | Token 1 | Token 2 | Token 3 | Score of the response |
 |---|---:|---:|---:|---:|
-| **R D STOP**, success | $`-0.069`$ | $`0.251`$ | $`0`$ | $`0.182`$ |
-| **D R STOP**, success | $`0.182`$ | $`0`$ | $`0`$ | $`0.182`$ |
-| **R STOP**, failure | $`-0.069`$ | $`-0.847`$ |  | $`-0.916`$ |
+| `3+4 =7 EOS`, success | $`-0.069`$ | $`0.251`$ | $`0`$ | $`0.182`$ |
+| `4+3 =7 EOS`, success | $`0.182`$ | $`0`$ | $`0`$ | $`0.182`$ |
+| `3+4 EOS`, failure | $`-0.069`$ | $`-0.847`$ |  | $`-0.916`$ |
 
-The label says only that the third response failed. The token rewards nevertheless put almost all of the blame on the premature STOP, while the R that it shares with a successful response is penalized only slightly.
+The label says only that the third response failed. The token rewards nevertheless put almost all of the blame on the premature `EOS`, which stops before any result is written, while the `3+4` that it shares with a successful response is penalized only slightly.
 
 **What do these numbers mean?** Add up the rewards of the tokens already in the prefix and write $`\Phi_\psi(s_t)=\sum_{i\lt t}r_{\psi,i}`$. Let the reference model continue from $`s_t`$ to the end, and take the average of the exponential of the final score:
 
@@ -389,14 +389,14 @@ The label says only that the third response failed. The token rewards neverthele
 \qquad\text{(17.13)}
 ```
 
-The second step holds because the probabilities of all continuations under $`\pi_\psi`$ sum to one. Taking logarithms, we see that the prefix score $`\Phi_\psi(s_t)`$ is a kind of average of the final score when the reference model continues from here, with the exponential taken before averaging. In the example, after R is written,
+The second step holds because the probabilities of all continuations under $`\pi_\psi`$ sum to one. Taking logarithms, we see that the prefix score $`\Phi_\psi(s_t)`$ is a kind of average of the final score when the reference model continues from here, with the exponential taken before averaging. In the example, after `3+4` is written,
 
 ```math
 \frac23e^{0.182}+\frac13e^{-0.916}\approx\frac23(1.2)+\frac13(0.4)\approx0.933,
 \qquad \log0.933\approx-0.069,
 ```
 
-which is exactly the reward of R in the table. This resembles a continuation label: the continuation policy is $`\pi_{\mathrm{ref}}`$ and an exponential average replaces the ordinary one, but no continuation has to be generated. The reward $`r_{\psi,t}`$ is the change in the prefix score caused by writing token $`t`$.
+which is exactly the reward of `3+4` in the table. This resembles a continuation label: the continuation policy is $`\pi_{\mathrm{ref}}`$ and an exponential average replaces the ordinary one, but no continuation has to be generated. The reward $`r_{\psi,t}`$ is the change in the prefix score caused by writing token $`t`$.
 
 Equation (17.13) tells us one more thing at $`t=1`$. Since $`\Phi_\psi(s_1)=0`$, the average of $`e^{r_\psi/\beta}`$ under the reference model always equals $`1`$, so the responses to one problem cannot all score high. These scores express only which responses to the same problem are better, and they should be compared within a group.
 
@@ -404,7 +404,7 @@ If these token rewards are added to the terminal reward, does the original objec
 
 ## 17.5 When does dense feedback preserve the objective?
 
-A terminal reward arrives only after the response is finished, so earlier actions receive little guidance. Intermediate rewards can help credit assignment, but arbitrary ones can change the optimal policy. If every move earns $`1`$, for instance, a response that takes a detour scores higher. Is there a safe way to add them?
+A terminal reward arrives only after the response is finished, so earlier actions receive little guidance. Intermediate rewards can help credit assignment, but arbitrary ones can change the optimal policy. If every token earns $`1`$, for instance, a response padded with a few `+0` tokens scores higher. Is there a safe way to add them?
 
 For a fixed state potential $`\Phi(s)`$, change the reward to
 
@@ -445,11 +445,11 @@ In a finite-horizon task, a potential that depends on the remaining time can inc
 
 The idea is the same as the baseline in Chapter 15: at a fixed prefix, shaping subtracts an action-independent baseline from the return. With clipping or normalization in the implementation, the actual updates can still differ.
 
-### Example 17.3: Distance and the terminal boundary
+### Example 17.3: Steps left to the answer and the terminal boundary
 
-In the four-cell grid, define the potential of a nonterminal state as the negative Manhattan distance to the goal. Define the potential of every state after STOP as zero. Let $`\gamma=1`$, and give task reward $`1`$ only when the response ends successfully.
+Stay with the word problem. Define the potential of a nonterminal state as minus the number of steps left before the result is written: $`-2`$ when nothing has been written, $`-1`$ after the expression, and $`0`$ after the result. Define the potential of every state after `EOS` as zero. Let $`\gamma=1`$, and give task reward $`1`$ only when the response ends with the correct answer.
 
-For **R D STOP**, the potential sequence is
+For `3+4 =7 EOS`, the potential sequence is
 
 ```math
 (-2,-1,0,0).
@@ -461,7 +461,7 @@ The original rewards are $`(0,0,1)`$, so the shaped rewards are
 (0+1,\ 0+1,\ 1+0)=(1,1,1).
 ```
 
-For **R STOP**, the potential sequence is
+For `3+4 EOS`, the potential sequence is
 
 ```math
 (-2,-1,0).
@@ -484,7 +484,7 @@ Truncation by an external collector is different: the task continues, and sampli
 \end{aligned}
 ```
 
-The potential at the cut cancels against the bootstrap adjustment. Using the unshaped $`V(s_{k+1})`$ with shaped rewards would leave an extra $`\gamma^k\Phi(s_{k+1})`$ term. For example, cut **R D STOP** after R, with $`\gamma=1`$ and a continuation that certainly succeeds. Then $`V=1`$, $`\Phi=-1`$, and $`V'=2`$ at the cut. The first shaped reward is 1, giving target $`1+2=3`$, consistent with the full shaped return. A task that actually ends at this point instead uses its declared terminal reward and zero terminal potential.
+The potential at the cut cancels against the bootstrap adjustment. Using the unshaped $`V(s_{k+1})`$ with shaped rewards would leave an extra $`\gamma^k\Phi(s_{k+1})`$ term. For example, cut `3+4 =7 EOS` after `3+4`, with $`\gamma=1`$ and a continuation that certainly succeeds. Then $`V=1`$, $`\Phi=-1`$, and $`V'=2`$ at the cut. The first shaped reward is 1, giving target $`1+2=3`$, consistent with the full shaped return. A task that actually ends at this point instead uses its declared terminal reward and zero terminal potential.
 
 General PRM scores do not have the difference form in (17.14), so Theorem 17.1 does not cover them. Even with the right form, individual parameter updates may differ with and without shaping when samples are finite and estimates have errors; what is preserved is the ranking of policies. If a learned value model provides the potential, freeze it during the update and treat termination and truncation separately as above.
 
@@ -500,7 +500,7 @@ G'_1=R(x,y)+r_\psi(x,y).
 
 Adding these rewards therefore changes the objective from the success rate to the success rate plus the average score of the reward model. If, for each problem, all successful responses have the same score and all failed ones share a lower score, the best responses are still the same. If the reward model favors a particular way of writing, the policy will drift toward it.
 
-To leave the objective completely unchanged, set the terminal potential to zero, that is, subtract $`r_\psi(x,y)`$ once more at the last token. For **R STOP**, the shaping rewards change from $`(-0.069,-0.847)`$ to $`(-0.069,0.069)`$, whose sum is zero. The return from step $`t`$ is then $`R(x,y)-\Phi_\psi(s_t)`$, and the prefix score serves only as a baseline.
+To leave the objective completely unchanged, set the terminal potential to zero, that is, subtract $`r_\psi(x,y)`$ once more at the last token. For `3+4 EOS`, the shaping rewards change from $`(-0.069,-0.847)`$ to $`(-0.069,0.069)`$, whose sum is zero. The return from step $`t`$ is then $`R(x,y)-\Phi_\psi(s_t)`$, and the prefix score serves only as a baseline.
 
 PRIME compared the two uses in experiments: adding the scores to the reward worked much better than using them only as a baseline [17]. This does not conflict with Theorem 17.1, which guarantees an unchanged objective and says nothing about which version learns faster.
 
@@ -561,12 +561,12 @@ N\leftarrow N+1,\qquad W\leftarrow W+v,\qquad Q\leftarrow W/N.
 
 This is a single-agent task with only a terminal reward and $`\gamma=1`$, so the same value is backed up at every depth. There is no need to alternate the sign as in a two-player zero-sum game.
 
-**A numerical selection and backup.** Suppose the root has candidate actions R and D, with
+**A numerical selection and backup.** Suppose the root has candidate actions `3+4` and `4+3`, with
 
 ```math
-P_R=0.7,\quad P_D=0.3,\quad
-N_R=9,\quad N_D=1,\quad
-Q_R=0.5,\quad Q_D=0.6,
+P_{\texttt{3+4}}=0.7,\quad P_{\texttt{4+3}}=0.3,\quad
+N_{\texttt{3+4}}=9,\quad N_{\texttt{4+3}}=1,\quad
+Q_{\texttt{3+4}}=0.5,\quad Q_{\texttt{4+3}}=0.6,
 ```
 
 and $`c_{\mathrm{puct}}=1`$. Their selection scores are
@@ -581,7 +581,7 @@ and
 0.6+0.3\frac{\sqrt{10}}2\approx1.0743.
 ```
 
-The next simulation therefore chooses D. If its backed-up value is $`v=1`$, then $`W_D`$ changes from $`0.6`$ to $`1.6`$ and $`N_D`$ from $`1`$ to $`2`$, giving $`Q_D=0.8`$. The tree's estimate changes; the policy parameter $`\theta`$ does not.
+The next simulation therefore chooses `4+3`. If its backed-up value is $`v=1`$, then $`W_{\texttt{4+3}}`$ changes from $`0.6`$ to $`1.6`$ and $`N_{\texttt{4+3}}`$ from $`1`$ to $`2`$, giving $`Q_{\texttt{4+3}}=0.8`$. The tree's estimate changes; the policy parameter $`\theta`$ does not.
 
 After the simulation budget is exhausted, one common decision rule chooses the root action with the most visits. Another samples according to
 
@@ -643,7 +643,7 @@ Higher single-response accuracy is also different from solving more problems und
 
 **Optional: When the problem contains an image**
 
-Draw the four-cell grid as a picture and let the text say only “go from the top left to the bottom right”. Do the formulas above change? The input is now an image $`I`$ and a text $`q`$. The response $`y`$ is still a token sequence whose probabilities multiply, so
+Draw the word problem as a picture that shows the 3 original pens and the 4 new ones, and let the text ask only “How many pens are there?” Do the formulas above change? The input is now an image $`I`$ and a text $`q`$. The response $`y`$ is still a token sequence whose probabilities multiply, so
 
 ```math
 \nabla_\theta\log\pi_\theta(y\mid I,q)
@@ -652,7 +652,7 @@ Draw the four-cell grid as a picture and let the text say only “go from the to
 
 The image appears only in the condition. It is given and is not an action of the policy, so it has no log-probability term of its own and does not enter the loss. If the encoder that processes the image is trained too, its parameters are part of $`\theta`$, and gradients flow back to it through the conditioning input. The formulas of REINFORCE, PPO, and GRPO need no change.
 
-What must be replaced is the verifier. For navigation, executing the commands still suffices. If the problem says “draw a box around the goal”, the response is a rectangle and must be compared with an annotated one. A common measure is **intersection over union** (IoU), the area of the intersection divided by the area of the union. Suppose the annotated box spans horizontal coordinates $`0`$ to $`2`$, the response spans $`1`$ to $`3`$, and both span vertical coordinates $`0`$ to $`2`$. The intersection has area $`2`$ and the union $`4+4-2=6`$, so the IoU is $`1/3`$. It can serve directly as the reward, or success can be declared only above a threshold. A verifier that checks only the final answer also gains a new blind spot: the model may misread the image and still happen to answer correctly.
+What must be replaced is the verifier. When the question is how many pens there are, checking the final answer still suffices. If the problem says “draw a box around the new pens”, the response is a rectangle and must be compared with an annotated one. A common measure is **intersection over union** (IoU), the area of the intersection divided by the area of the union. Suppose the annotated box spans horizontal coordinates $`0`$ to $`2`$, the response spans $`1`$ to $`3`$, and both span vertical coordinates $`0`$ to $`2`$. The intersection has area $`2`$ and the union $`4+4-2=6`$, so the IoU is $`1/3`$. It can serve directly as the reward, or success can be declared only above a threshold. A verifier that checks only the final answer also gains a new blind spot: the model may misread the image and still happen to answer correctly.
 
 Qwen3-VL was trained in this way [16]. Its reasoning stage mixes text tasks with multimodal ones, including mathematics, code, logic, visual grounding, and visual puzzles, each of which can be verified by rules or a code executor; the general stage that follows adds feedback from judge models. When the model was trained to call tools while examining an image, the developers also found that it degenerated into making a single tool call whatever the problem required. They added a reward that compares the actual number of calls with a number estimated in advance.
 
@@ -747,9 +747,9 @@ When the coefficient $`1-0.4\lambda`$ is negative, that is, when $`\lambda>2.5`$
 
 ### Exercise 17.6: A reward model that favors one way of writing
 
-Continue the example of Section 17.4.1 with $`\beta=1`$, but let $`\pi_\psi`$ give **R D STOP**, **D R STOP**, and **R STOP** the probabilities $`0.45,0.45,0.10`$. (a) Calculate the token rewards of the first two responses. (b) The terminal reward for success is $`1`$. After all token rewards are added, what is the return of each of the three responses, and which one will the policy favor? (c) What happens if the terminal potential is set to zero?
+Continue the example of Section 17.4.1 with $`\beta=1`$, but let $`\pi_\psi`$ give `3+4 =7 EOS`, `4+3 =7 EOS`, and `3+4 EOS` the probabilities $`0.45,0.45,0.10`$. (a) Calculate the token rewards of the first two responses. (b) The terminal reward for success is $`1`$. After all token rewards are added, what is the return of each of the three responses, and which one will the policy favor? (c) What happens if the terminal potential is set to zero?
 
-**Solution.** (a) Under $`\pi_\psi`$, the first token is R with probability $`0.55`$, and D follows R with probability $`0.45/0.55`$. The rewards of **R D STOP** are therefore $`\log(0.55/0.75)\approx-0.310`$, $`\log\frac{0.45/0.55}{2/3}\approx0.205`$, and $`0`$, with sum about $`-0.105`$. Those of **D R STOP** are $`\log(0.45/0.25)\approx0.588`$, $`0`$, and $`0`$. (b) The three returns are about $`0.895`$, $`1.588`$, and $`-0.916`$. The first two responses both succeed, and each originally had return $`1`$. The policy will now favor **D R STOP**, a preference that comes from the reward model and has nothing to do with the task. (c) The shaping rewards of every response sum to zero, so the returns are again $`1,1,0`$, and the two successful responses are equal.
+**Solution.** (a) Under $`\pi_\psi`$, the first token is `3+4` with probability $`0.55`$, and `=7` follows it with probability $`0.45/0.55`$. The rewards of `3+4 =7 EOS` are therefore $`\log(0.55/0.75)\approx-0.310`$, $`\log\frac{0.45/0.55}{2/3}\approx0.205`$, and $`0`$, with sum about $`-0.105`$. Those of `4+3 =7 EOS` are $`\log(0.45/0.25)\approx0.588`$, $`0`$, and $`0`$. (b) The three returns are about $`0.895`$, $`1.588`$, and $`-0.916`$. The first two responses both succeed, and each originally had return $`1`$. The policy will now favor `4+3 =7 EOS`, a preference that comes from the reward model and has nothing to do with the task. (c) The shaping rewards of every response sum to zero, so the returns are again $`1,1,0`$, and the two successful responses are equal.
 
 ## References
 

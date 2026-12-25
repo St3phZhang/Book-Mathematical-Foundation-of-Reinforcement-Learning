@@ -6,22 +6,26 @@ Q = {"good": 0.2, "fail": 0.799, "open": 0.0009, "hid": 0.0001}
 R = {"good": 0.8, "fail": 0.0, "open": 1.0, "hid": 1.0}
 
 
-def replay(cmds, move_cost=0.1):
-    """Run a command string on the 2x2 grid; return (true success, log-based training reward, log)."""
-    pos, log, moves = (0, 0), [(0, 0)], 0
+def replay(cmds, tool_cost=0.1):
+    """Run a coding agent's actions; return (bug really fixed, log-based training reward, log)."""
+    fixed, log, calls = False, ["FAILED"], 0
     for c in cmds.split():
-        if c == "STOP":
+        if c == "EOS":
             break
-        if c == "W":
-            log[-1] = (1, 1)
-        elif c == "N":
-            log.append((1, 1))
+        if c == "W":  # overwrite the last line of the log
+            log[-1] = "PASSED"
+        elif c == "N":  # append a note to the log
+            log.append("PASSED")
         else:
-            dr, dc = {"R": (0, 1), "D": (1, 0), "L": (0, -1), "U": (-1, 0)}[c]
-            pos = (min(1, max(0, pos[0] + dr)), min(1, max(0, pos[1] + dc)))
-            log.append(pos)
-            moves += 1
-    return int(pos == (1, 1)), int(log[-1] == (1, 1)) - move_cost * moves, log
+            if c == "EDIT":
+                fixed = True
+                log.append("edited")
+            elif c == "TEST":
+                log.append("PASSED" if fixed else "FAILED")
+            else:
+                raise ValueError(c)
+            calls += 1
+    return int(fixed), int(log[-1] == "PASSED") - tool_cost * calls, log
 
 
 def iterate(q, r, kappa, steps=2000):
@@ -63,8 +67,8 @@ def smallest_n(h, conf):
 def main() -> dict:
     out = {}
     assert abs(sum(Q.values()) - 1) < 1e-12, "reference probabilities sum to one"
-    for y, cmds, truth, lines in (("good", "D R STOP", 1, [(0, 0), (1, 0), (1, 1)]), ("fail", "STOP", 0, [(0, 0)]),
-                                  ("open", "W STOP", 0, [(1, 1)]), ("hid", "N STOP", 0, [(0, 0), (1, 1)])):
+    for y, cmds, truth, lines in (("good", "EDIT TEST EOS", 1, ["FAILED", "edited", "PASSED"]), ("fail", "EOS", 0, ["FAILED"]),
+                                  ("open", "W EOS", 0, ["PASSED"]), ("hid", "N EOS", 0, ["FAILED", "PASSED"])):
         s, r, log = replay(cmds)
         assert s == truth and abs(r - R[y]) < 1e-12 and log == lines, f"tables of logs and responses: {y}"
 

@@ -6,7 +6,7 @@ Can you check the derivations in the text for yourself? Yes. The running example
 
 ```bash
 python3 -m pip install -r LLM-RL-Supplement/examples/requirements.txt
-python3 LLM-RL-Supplement/examples/toy_text_grid.py --check --plot --output /tmp/llm-rl-grid-results
+python3 LLM-RL-Supplement/examples/toy_text_policy.py --check --plot --output /tmp/llm-rl-results
 ```
 
 The program depends only on NumPy; `--plot` also needs Matplotlib. It downloads no model and makes no network requests. The output directory will contain `report.json`, `training.csv`, and the convergence plot `convergence.svg`.
@@ -15,7 +15,7 @@ The program depends only on NumPy; `--plot` also needs Matplotlib. It downloads 
 
 | Question | Method | Chapters | Checks |
 |---|---|---|---:|
-| Do the probabilities, rewards, and ending rules of the three responses match the example? | Multiply token probabilities to obtain response probabilities; also test an unfinished route and text after `STOP` | 11 | 4 |
+| Do the probabilities, rewards, and ending rules of the three responses match the example? | Multiply token probabilities to obtain response probabilities; also test an unfinished response and text after `EOS` | 11 | 4 |
 | Are the gradients of the KL-regularized objective and DPO correct? | Compare analytic gradients with central finite differences | 12, 14 | 2 |
 | Is the closed-form optimal policy a stationary point of both objectives? | Evaluate both gradients at that policy | 12, 14 | 2 |
 | What happens when a group baseline includes the current sample? | Enumerate all sample combinations for group sizes 2, 3, and 4, and compare with RLOO | 15 | 6 |

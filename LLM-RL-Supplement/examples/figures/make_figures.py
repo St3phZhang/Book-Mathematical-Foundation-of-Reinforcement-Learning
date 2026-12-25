@@ -7,7 +7,7 @@ Needs matplotlib and the font "Noto Sans CJK SC". Text is stored as outlines, so
 readers do not need the font. The output holds no date, and element ids use a
 fixed salt, so the same matplotlib and font versions give the same files.
 
-Figures: map-N (N.1 in every chapter), grid-routes (11.2), gae-timeline (13.2),
+Figures: map-N (N.1 in every chapter), answer-tokens (11.2), gae-timeline (13.2),
 ppo-clip (13.3), baseline-variance (15.2), entropy-paths (18.2),
 hacking-curves (18.3), finite-convergence (22.2), update-coefficients (16.2),
 safety-tradeoff (12.2), query-value (19.2), pass-at-k (21.2), scaling-fits (23.2).
@@ -23,7 +23,7 @@ matplotlib.use("svg")
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib import font_manager
-from matplotlib.patches import Circle, FancyArrowPatch, FancyBboxPatch, Rectangle
+from matplotlib.patches import FancyArrowPatch, FancyBboxPatch, Rectangle
 
 FONT = "Noto Sans CJK SC"
 WIDTH = 8.4  # inches; an SVG point is 4/3 CSS pixels, so about 806 px
@@ -85,87 +85,54 @@ def arrow(ax, start, end, color=INK, lw=1.4, shrink=0.0, **kwargs):
 
 # ---------------------------------------------------------------- Figure 11.2
 
-MOVES = {"R": (0, 1), "D": (1, 0), "L": (0, -1), "U": (-1, 0)}
-START, GOAL = (0, 0), (1, 1)
-RESPONSES = {"A": "R D STOP", "B": "D R STOP", "C": "R STOP"}
+RESPONSES = (  # name, tokens, value after the last equals sign (None if there is none)
+    ("A", ("3+4", "=7", "EOS"), 7),
+    ("B", ("4+3", "=7", "EOS"), 7),
+    ("C", ("3+4", "EOS"), None),
+)
+CORRECT = 7
 
 
-def walk(commands):
-    """Cells visited by a response; a move off the grid leaves the position unchanged."""
-    cells = [START]
-    for token in commands.split():
-        if token == "STOP":
-            break
-        row, col = (a + b for a, b in zip(cells[-1], MOVES[token]))
-        cells.append((row, col) if row in (0, 1) and col in (0, 1) else cells[-1])
-    return cells
-
-
-def grid_routes(cn):
-    fig = plt.figure(figsize=(WIDTH, 3.4))
-    for i, (name, commands) in enumerate(RESPONSES.items()):
-        # One data unit is one cell; x is the column and y the row, downward.
-        ax = blank_axes(fig, [i / 3, 0, 1 / 3, 1], (-1.07, 1.73), (2.03, -1.37))
-        cells = walk(commands)
-        success = cells[-1] == GOAL
+def answer_tokens(cn):
+    """The word problem, and each response as a row of tokens with the verifier's result."""
+    fig = plt.figure(figsize=(WIDTH, 3.3))
+    ax = blank_axes(fig, [0, 0, 1, 1], (0, WIDTH), (3.3, 0))
+    ax.add_patch(FancyBboxPatch((0.2, 0.17), WIDTH - 0.4, 0.42, fc=PALE, ec="none",
+                                boxstyle="round,pad=0,rounding_size=0.08"))
+    ax.text(0.4, 0.38, "题目 $x$：有 3 支笔，又买了 4 支，一共有几支？先列式，再写答案。" if cn else
+            "Problem $x$: 3 pens, then 4 more. How many? Write the expression, then the answer.",
+            ha="left", va="center_baseline")
+    columns, result = (1.75, 2.95, 4.15), 5.1
+    for x, t in zip(columns, (1, 2, 3)):
+        ax.text(x, 0.88, f"$t={t}$", ha="center", va="center_baseline", fontsize=SMALL, color=GREY)
+    ax.text(result, 0.88, "验证器读到的答案" if cn else "Answer found by the verifier",
+            ha="left", va="center_baseline", fontsize=SMALL, color=GREY)
+    for row, (name, tokens, value) in enumerate(RESPONSES):
+        y = 1.35 + 0.72 * row
+        success = value == CORRECT
         color = BLUE if success else ORANGE
-
-        for row in (0, 1):
-            for col in (0, 1):
-                ax.add_patch(Rectangle(
-                    (col - 0.5, row - 0.5), 1, 1, ec=GREY, lw=1.0,
-                    fc="#e6effa" if (row, col) == GOAL else "white"))
-                ax.text(col - 0.45, row - 0.44, f"({row},{col})",
-                        ha="left", va="top", fontsize=SMALL, color=GREY)
-
-        # Axis directions: columns to the right, rows downward.
-        arrow(ax, (-0.5, -0.66), (0.5, -0.66), GREY, 1.0)
-        ax.text(0.58, -0.66, "列号" if cn else "column", ha="left", va="center",
-                fontsize=SMALL, color=GREY)
-        arrow(ax, (-0.66, -0.5), (-0.66, 0.5), GREY, 1.0)
-        ax.text(-0.74 if cn else -0.66, 0.6, "行号" if cn else "row", ha="center", va="top",
-                fontsize=SMALL, color=GREY)
-
-        for (r0, c0), (r1, c1), token in zip(cells, cells[1:], commands.split()):
-            arrow(ax, (c0, r0), (c1, r1), color, 2.4, shrink=14)
-            horizontal = r0 == r1
-            ax.text((c0 + c1) / 2 + (0 if horizontal else 0.1),
-                    (r0 + r1) / 2 - (0.09 if horizontal else 0),
-                    rf"$\mathtt{{{token}}}$", color=color, fontsize=BASE + 2,
-                    ha="center" if horizontal else "left",
-                    va="bottom" if horizontal else "center",
-                    bbox=dict(fc="white", ec="none", pad=0.6))
-
-        for row, col in cells[1:-1]:
-            ax.plot(col, row, "o", ms=6, color=color)
-
-        for (row, col), label in ((START, "S"), (GOAL, "G")):
-            ax.add_patch(Circle((col, row), 0.15, fc="white", ec=INK, lw=1.3, zorder=4))
-            ax.text(col, row, f"${label}$", ha="center", va="center_baseline",
-                    fontsize=BASE + 1.5, zorder=5)
-        row, col = cells[-1]
-        if not success:
-            ax.plot(col, row, marker="X", ms=12, color=color, mec="white", zorder=4)
-        ax.text(col, row + 0.33, r"$\mathtt{STOP}$", ha="center", va="center",
-                color="white", fontsize=SMALL,
-                bbox=dict(boxstyle="round,pad=0.22", fc=color, ec="none"), zorder=5)
-
-        tokens = commands.replace(" ", r"\ ")
-        ax.text(0.5, -1.12, rf"$y_{name}=\mathtt{{{tokens}}}$",
-                ha="center", va="center", fontsize=BASE + 1.5)
+        ax.text(0.4, y, f"$y_{name}$", ha="left", va="center_baseline", fontsize=BASE + 2)
+        for t, (x, token) in enumerate(zip(columns, tokens)):
+            end = token == "EOS"
+            ax.add_patch(FancyBboxPatch(
+                (x - 0.46, y - 0.2), 0.92, 0.4, fc=color if end else "white", ec=color, lw=1.4,
+                boxstyle="round,pad=0,rounding_size=0.07"))
+            ax.text(x, y, rf"$\mathtt{{{token.replace('+', '{+}').replace('=', '{=}')}}}$",
+                    ha="center", va="center_baseline", fontsize=BASE + 1.5,
+                    color="white" if end else INK)
+            if t:
+                arrow(ax, (columns[t - 1] + 0.48, y), (x - 0.48, y), GREY, 1.0)
         if cn:
-            verdict = "成功" if success else "失败"
-            text = f"停在 ({row},{col})，奖励 {int(success)}（{verdict}）"
+            text = f"{value}，奖励 1（答对）" if success else "没有等号，奖励 0（答错）"
         else:
-            verdict = "success" if success else "failure"
-            text = f"Ends at ({row},{col}), reward {int(success)} ({verdict})"
-        ax.text(0.5, 1.78, text, ha="center", va="center", color=color)
+            text = f"{value}: reward 1 (correct)" if success else "no equals sign: reward 0"
+        ax.text(result, y, text, ha="left", va="center_baseline", color=color)
     return fig
 
 
 # ---------------------------------------------------------------- Figure 13.2
 
-TOKENS = ("R", "D", "STOP")
+TOKENS = ("3+4", "=7", "EOS")
 REWARDS = (0.0, 0.0, 2.0)
 VALUES = (1.2, 1.5, 1.8, 0.0)  # V_old(s_1), ..., V_old(s_4); s_4 is terminal
 GAMMA, LAMBDA = 1.0, 0.5
@@ -222,7 +189,7 @@ def gae_timeline(cn):
 
     for t, x in enumerate(columns[:3]):
         ax.text(x, 0.27, f"$t={t + 1}$", ha="center", va="center_baseline", color=GREY)
-        cell(x, y_token, rf"$\mathtt{{{TOKENS[t]}}}$", INK, "white")
+        cell(x, y_token, rf"$\mathtt{{{TOKENS[t].replace('+', '{+}').replace('=', '{=}')}}}$", INK, "white")
         ax.text(x, y_reward, num(REWARDS[t]), ha="center", va="center_baseline",
                 fontsize=BASE + 1.5)
         cell(x, y_value, num(VALUES[t]), GREY, "white")
@@ -642,7 +609,7 @@ def pass_at_k(cn):
                 color=GREY)
     ax.set(xlim=(0.5, 1), ylim=(0.48, 1.03), xticks=np.arange(0.5, 1.01, 0.1),
            yticks=np.arange(0.5, 1.01, 0.1))
-    ax.set_xlabel("先右的概率 $p$" if cn else "Probability $p$ of going right first", labelpad=3)
+    ax.set_xlabel("写 load 的概率 $p$" if cn else "Probability $p$ of writing load", labelpad=3)
     ax.set_ylabel("平均成功率" if cn else "Average success rate", labelpad=5)
     return fig
 
@@ -680,7 +647,7 @@ def scaling_fits(cn):
 
 
 FIGURES = {
-    "grid-routes": grid_routes,
+    "answer-tokens": answer_tokens,
     "gae-timeline": gae_timeline,
     "ppo-clip": ppo_clip,
     "update-coefficients": update_coefficients,

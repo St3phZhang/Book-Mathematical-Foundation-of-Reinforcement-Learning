@@ -50,15 +50,15 @@ The supplement was written independently with AI assistance; it is not written o
 
 Each chapter opens by saying which sections to read first. Passages marked "Optional" and Appendices E, F, and G can be skipped at first with little effect on later chapters. Section 22.5.2 refers back to the optional V-trace material in Chapter 20, which you can read at that point.
 
-## The running example: grid commands, responses, and tool actions
+## The running example: From a word problem to tool calls
 
-One four-cell task runs through the whole supplement. The agent starts at $`(0,0)`$ and generates the commands `R`, `D`, `L`, `U`, and `STOP`, aiming to reach $`(1,1)`$.
+The supplement starts from one word problem: "Ming has 3 pens and buys 4 more. How many pens are there? Write the expression, then the answer." To keep hand calculation easy, `3+4` and `=7` each count as one token, and `EOS` ends the response. A verifier looks at the final answer and accepts the response only if it equals 7.
 
-![Routes of the three responses in the four-cell grid](../examples/figures/grid-routes-en.svg)
+![Tokens and verifier results for the three responses](../examples/figures/answer-tokens-en.svg)
 
-At first the model only chooses among three complete responses, so every expectation can be worked out by hand. The task then grows: responses are split into token decisions, route preferences and different lengths are added, and finally a hidden obstacle appears together with a tool that can look ahead. Probability factorizations, preference losses, group baselines, tool costs, and off-policy corrections can therefore all be compared with explicit numbers in the same example.
+At first the model only chooses among three complete responses: `3+4 =7 EOS`, `4+3 =7 EOS`, and `3+4 EOS`, which stops after the expression. Every expectation can therefore be worked out by hand. The example then grows: responses are split into token decisions, and user preferences between ways of writing the answer and different lengths are added. Finally the task becomes writing code for a library whose installed version is unknown, with a tool that can look it up. Probability factorizations, preference losses, group baselines, tool costs, and off-policy corrections can therefore all be compared with explicit numbers in these small tasks.
 
-The success rewards of the three responses are $`(1,1,0)`$. Some chapters use preference scores $`(2,1,0)`$ instead, to separate the two successful routes; the objective being optimized then changes too. Each change is stated in the chapter where it occurs and listed in [Appendix A.5](appendices/notation-and-glossary.md).
+With rewards for correctness, the three responses receive $`(1,1,0)`$. Some chapters use preference scores $`(2,1,0)`$ instead, to separate the two correct responses; the objective being optimized then changes too. Each change is stated in the chapter where it occurs and listed in [Appendix A.5](appendices/notation-and-glossary.md).
 
 ## Running the experiments
 
@@ -66,7 +66,7 @@ From the repository root:
 
 ```bash
 python3 -m pip install -r LLM-RL-Supplement/examples/requirements.txt
-python3 LLM-RL-Supplement/examples/toy_text_grid.py --check --plot --output /tmp/llm-rl-grid-results
+python3 LLM-RL-Supplement/examples/toy_text_policy.py --check --plot --output /tmp/llm-rl-results
 ```
 
 The program depends only on NumPy, plus Matplotlib for plotting. It needs no GPU and downloads no model. It checks formulas from the text by exact enumeration and finite differences, and compares KL-regularized policy optimization with DPO on three candidate responses.
@@ -90,4 +90,4 @@ python3 LLM-RL-Supplement/scripts/build_reading_edition.py \
 
 The supplement covers the mathematics of training objectives, gradient estimators, and training pipelines. Model architecture, tokenizers, and distributed systems appear only where they affect these questions.
 
-Each chapter ends with the papers and official reports it relies on, with versions where possible. A paper's experimental findings apply to the models, tasks, and budgets it used; the grid examples, and derivations marked as teaching constructions, are the supplement's own. See [Appendix C](appendices/source-guide.md).
+Each chapter ends with the papers and official reports it relies on, with versions where possible. A paper's experimental findings apply to the models, tasks, and budgets it used; the running examples, and derivations marked as teaching constructions, are the supplement's own. See [Appendix C](appendices/source-guide.md).

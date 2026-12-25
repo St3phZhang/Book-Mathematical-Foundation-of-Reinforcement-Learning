@@ -52,12 +52,12 @@ These assumptions are what we mean below by the differentiation conditions of Se
 
 ### 15.2.1 Why can the same reward be used for every token?
 
-Suppose the navigation response is **R D STOP**, and its final success reward is $`1`$. Its contribution in (15.3) is
+Suppose the response is `3+4 =7 EOS`. Its answer is correct, and its final reward is $`1`$. Its contribution in (15.3) is
 
 ```math
-\nabla\log\pi_\theta(R\mid x)
-+\nabla\log\pi_\theta(D\mid x,R)
-+\nabla\log\pi_\theta(STOP\mid x,R,D).
+\nabla\log\pi_\theta(\texttt{3+4}\mid x)
++\nabla\log\pi_\theta(\texttt{=7}\mid x,\texttt{3+4})
++\nabla\log\pi_\theta(\texttt{EOS}\mid x,\texttt{3+4 =7}).
 ```
 
 All three coefficients are the same, but the actions and conditioning prefixes differ. Increasing the probability of the successful response involves all three conditional distributions.
@@ -77,7 +77,7 @@ With only a terminal task reward, every $`G_t`$ equals $`R`$. With a token-level
 
 ### 15.2.2 How far is a single sample from the exact gradient?
 
-Equation (15.3) is an expectation, and training can only estimate it from samples. How accurate is the estimate? Return to the three navigation responses of Example 11.1. Each has its own logit $`z_j`$, and the softmax gives the probabilities $`p=(0.50,0.25,0.25)`$. Here all responses can be enumerated. The expected reward is $`J=0.75`$, and Example 11.1 has already computed the exact gradient:
+Equation (15.3) is an expectation, and training can only estimate it from samples. How accurate is the estimate? Return to the three responses of Example 11.1. Each has its own logit $`z_j`$, and the softmax gives the probabilities $`p=(0.50,0.25,0.25)`$. Here all responses can be enumerated. The expected reward is $`J=0.75`$, and Example 11.1 has already computed the exact gradient:
 
 ```math
 \frac{\partial J}{\partial z_j}=p_j(R_j-J),
@@ -90,11 +90,11 @@ If we sample only one response $`y`$, the estimate from (15.3) is $`R(y)(e_y-p)`
 
 | Sampled response | Token sequence | Probability | Reward | Gradient from this sample |
 |---|---|---:|---:|---|
-| $`y_A`$ | **R D STOP** | $`0.50`$ | $`1`$ | $`(0.5,-0.25,-0.25)`$ |
-| $`y_B`$ | **D R STOP** | $`0.25`$ | $`1`$ | $`(-0.5,0.75,-0.25)`$ |
-| $`y_C`$ | **R STOP** | $`0.25`$ | $`0`$ | $`(0,0,0)`$ |
+| $`y_A`$ | `3+4 =7 EOS` | $`0.50`$ | $`1`$ | $`(0.5,-0.25,-0.25)`$ |
+| $`y_B`$ | `4+3 =7 EOS` | $`0.25`$ | $`1`$ | $`(-0.5,0.75,-0.25)`$ |
+| $`y_C`$ | `3+4 EOS` | $`0.25`$ | $`0`$ | $`(0,0,0)`$ |
 
-The average of the three rows, weighted by probability, is exactly (15.5), so the estimate is unbiased. Yet no single row equals it. When $`y_B`$ is drawn, the equally successful $`y_A`$ is pushed down. When the failed $`y_C`$ is drawn, nothing is learned.
+The average of the three rows, weighted by probability, is exactly (15.5), so the estimate is unbiased. Yet no single row equals it. When $`y_B`$ is drawn, the equally successful $`y_A`$ is pushed down. When $`y_C`$, which gives no answer, is drawn, nothing is learned.
 
 A sample gradient that differs from the exact one is therefore no sign of bias. Bias concerns the average over repeated sampling at the same parameter value. The trouble here is that the outcomes differ so much from one another; in other words, the variance is large. The next section reduces it.
 
@@ -407,7 +407,7 @@ The fewer successes a group contains, the larger the positive coefficient of eac
 
 Nor does a large coefficient for one response mean a large expected contribution from its prompt. When success is rare, most groups may contain no success at all, so the coefficient must be considered together with the probability of drawing such a group.
 
-**Can standardization change the direction even for one prompt?** Keep the three-response probabilities $`p=(1/2,1/4,1/4)`$, and use the route-preference rewards $`R=(2,1,0)`$ from Chapter 12. Independently draw $`K=2`$ responses. Evaluate at the sampling policy, omit length averaging, clipping, and KL, and take the zero-stabilizer limit, defining equal-reward groups to have zero coefficients.
+**Can standardization change the direction even for one prompt?** Keep the three-response probabilities $`p=(1/2,1/4,1/4)`$, and use the user-preference rewards $`R=(2,1,0)`$ from Chapter 12, where $`y_A`$ earns one more than $`y_B`$ because its expression follows the order of the problem. Independently draw $`K=2`$ responses. Evaluate at the sampling policy, omit length averaging, clipping, and KL, and take the zero-stabilizer limit, defining equal-reward groups to have zero coefficients.
 
 For two distinct responses, the standardized coefficients are $`+1,-1`$, regardless of the reward gap. Their averaged logit gradient is therefore $`(e_{\mathrm{higher}}-e_{\mathrm{lower}})/2`$. Combining the two orders of each pair gives:
 
@@ -544,7 +544,7 @@ Repeat:
     Discard the old data. Keeping them requires the off-policy methods of Chapter 20.
 ```
 
-Prompt tokens and padding are not generated actions. An actually generated STOP/EOS token is an action and contributes to $`T_i`$. A response cut off by the generation budget contains no sampled EOS to add. The reward assigned to that truncated response is part of the objective.
+Prompt tokens and padding are not generated actions. An actually generated `EOS` token is an action and contributes to $`T_i`$. A response cut off by the generation budget contains no sampled EOS to add. The reward assigned to that truncated response is part of the objective.
 
 ### 15.5.3 How should several rewards be normalized?
 
@@ -590,13 +590,13 @@ The authors compared GRPO and GDPO using one reward for correctness and one for 
 
 Theorem 15.1 requires a fixed reward function: the score of a response must not depend on which other responses are in its group. Without a reference answer, this condition often fails. Suppose, for example, that a judge model compares the responses in a group in pairs and the reward of a response is its win rate within the group. The same response then scores differently against different opponents. What does an update based on comparison within the group improve in this case? To see this clearly, we first use RLOO from Algorithm 15.1, without dividing by a standard deviation.
 
-**A small example.** Three annotators compare three responses that all reach the goal. Response $`y_1`$ gives only the commands **R D STOP**, $`y_2`$ adds one sentence of reasoning, and $`y_3`$ explains every action. Their tastes differ:
+**A small example.** Three annotators compare three responses that all answer correctly. Response $`y_1`$ is just `3+4 =7 EOS`, $`y_2`$ adds one sentence of reasoning, and $`y_3`$ explains every step. Their tastes differ:
 
 | Annotator | Taste | Ranking |
 |---|---|---|
 | First | The shorter the better | $`y_1\succ y_2\succ y_3`$ |
 | Second | Wants a reason, but finds the full explanation too long | $`y_2\succ y_3\succ y_1`$ |
-| Third | Wants either the full explanation or the commands alone | $`y_3\succ y_1\succ y_2`$ |
+| Third | Wants either the full explanation or just the expression and the answer | $`y_3\succ y_1\succ y_2`$ |
 
 One of them is chosen at random to judge each comparison. The first and the third prefer $`y_1`$ to $`y_2`$, so $`P(y_1\succ y_2)=2/3`$. Counting in the same way gives $`P(y_2\succ y_3)=P(y_3\succ y_1)=2/3`$. Each ranking is consistent, yet together they form a cycle, and no response can be called the best. Let the current policy generate the three with probabilities $`(1/2,1/4,1/4)`$.
 

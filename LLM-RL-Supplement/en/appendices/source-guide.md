@@ -12,9 +12,9 @@ The text contains roughly four kinds of material, and the wording shows which is
 
 **Which methods a model used.** The evidence is that model's technical report or an official article. Some reports say only that "reinforcement learning" was used, without naming the optimizer; the text then says no more than that.
 
-**Derivations and examples of this supplement.** The four-cell grid, the probabilities and rewards of the three candidate responses, and most hand calculations were designed for teaching. Each derivation states its assumptions at the start. A citation beside such an example refers to the method being used; the particular numbers were chosen for this supplement.
+**Derivations and examples of this supplement.** The word problem about pens with its three candidate responses, the tool task of reading a file with the library `tk`, the probabilities and rewards in both, and most hand calculations were designed for teaching. Each derivation states its assumptions at the start. A citation beside such an example refers to the method being used; the particular numbers were chosen for this supplement.
 
-One section often mixes several kinds. In Chapter 12, for instance, the paired-comparison model and the theory of regularized MDPs come from papers, while the optimal policy over three responses is obtained by applying that theory to the grid example.
+One section often mixes several kinds. In Chapter 12, for instance, the paired-comparison model and the theory of regularized MDPs come from papers, while the optimal policy over three responses is obtained by applying that theory to the running example.
 
 ## C.2 Main sources by chapter
 

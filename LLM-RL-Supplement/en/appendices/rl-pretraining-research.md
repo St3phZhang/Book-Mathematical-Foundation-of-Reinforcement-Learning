@@ -79,7 +79,7 @@ The expected score is the reduction in cross-entropy relative to the baseline. O
 
 ### Example E.1: Two thoughts with opposite predictive effects
 
-Suppose the next command in a navigation record is `D`. Its probability without a thought is $`0.25`$. Thought $`c_1`$ changes it to $`0.5`$, and thought $`c_2`$ changes it to $`0.125`$. Therefore,
+Suppose a passage in the corpus reads “Ming has 3 pens and buys 4 more. The total is” and the token that actually follows is `7`. Its probability without a thought is $`0.25`$. Thought $`c_1`$, “add the two numbers,” raises it to $`0.5`$, and thought $`c_2`$, “subtract 3 from 4,” lowers it to $`0.125`$. Therefore,
 
 ```math
 R_1=\log2\approx0.6931,\qquad

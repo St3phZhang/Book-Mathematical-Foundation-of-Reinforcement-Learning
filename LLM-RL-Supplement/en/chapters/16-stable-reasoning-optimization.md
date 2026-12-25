@@ -51,16 +51,16 @@ For one fixed batch, the gradients of (16.2) and (16.3) have the same direction 
 
 These weights are only the external multipliers. Token log-probability gradients can have different directions and norms, so equally weighted tokens can still change the parameters differently.
 
-### 16.2.1 A length example in the four-cell grid
+### 16.2.1 A length example on the word problem
 
-For this example, expand the response space beyond the three basic candidates. Commands that cross a boundary leave the position unchanged, and STOP counts toward length.
+For this example, keep the word problem of Chapter 11 but expand the response space beyond the three basic candidates. The verifier reads the value to the right of the last equals sign, so extra `+0` tokens at the end do not affect correctness; they only make the response longer. `EOS` counts toward length.
 
 | Response | Outcome | $`T_i`$ | Assigned coefficient $`A_i`$ |
 |---|---|---:|---:|
-| **R D STOP** | Reaches the goal | $`3`$ | $`+1`$ |
-| **R U D D STOP** | Reaches the goal | $`5`$ | $`+1`$ |
-| **R STOP** | Misses the goal | $`2`$ | $`-1`$ |
-| **R U U STOP** | Misses the goal | $`4`$ | $`-1`$ |
+| `3+4 =7 EOS` | Correct | $`3`$ | $`+1`$ |
+| `3+4 =7 +0 +0 EOS` | Correct | $`5`$ | $`+1`$ |
+| `3+4 EOS` | No answer | $`2`$ | $`-1`$ |
+| `3+4 =8 +0 EOS` | Wrong answer | $`4`$ | $`-1`$ |
 
 At $`\theta=\theta_{\mathrm{old}}`$, before clipping becomes active,
 
@@ -341,7 +341,7 @@ All tokens in one response share $`q_i`$. Restoring clipping makes them share th
 
 ### 16.5.2 Three token ratios
 
-Use the response **R D STOP**, but now allow additional command sequences. We are not using the fixed three-candidate prefix probabilities of Chapter 11. Along the three sampled prefixes, let old selected-token probabilities be $`(0.4,0.6,0.5)`$ and new probabilities be $`(0.6,0.3,0.5)`$. Other available tokens receive the remaining probability at each prefix.
+Use the response `3+4 =7 EOS`, but now allow a wider choice of tokens after each prefix. We are not using the fixed three-candidate prefix probabilities of Chapter 11. Along the three sampled prefixes, let old selected-token probabilities be $`(0.4,0.6,0.5)`$ and new probabilities be $`(0.6,0.3,0.5)`$. Other available tokens receive the remaining probability at each prefix.
 
 The ratios are then $`(1.5,0.5,1)`$. Let the advantage be $`+1`$ and, for illustration, use the same clipping interval $`[0.8,1.2]`$ for both methods.
 
@@ -479,7 +479,7 @@ The updates of Kimi k1.5 and K2 are obtained in this way [9, 10], and K2.5 later
 Z(x)=\mathbb E_{y\sim\mu}\exp(R(x,y)/\beta).
 ```
 
-Consider the smallest possible example. There are only two responses, each with probability $`1/2`$ under $`\mu`$, with rewards $`1`$ and $`0`$, and $`\beta=1`$. Then $`Z=(e+1)/2\approx1.859`$, and the target probabilities are $`0.731`$ and $`0.269`$. The response with the higher reward becomes more likely, but its probability does not reach $`1`$, because the KL penalty keeps the policy from moving too far from $`\mu`$ in one step.
+Consider the smallest possible example. There are only two responses, one correct and one wrong, each with probability $`1/2`$ under $`\mu`$, with rewards $`1`$ and $`0`$, and $`\beta=1`$. Then $`Z=(e+1)/2\approx1.859`$, and the target probabilities are $`0.731`$ and $`0.269`$. The response with the higher reward becomes more likely, but its probability does not reach $`1`$, because the KL penalty keeps the policy from moving too far from $`\mu`$ in one step.
 
 **How can the policy approach this target?** Take the logarithm of the optimum and multiply by $`\beta`$:
 
@@ -633,7 +633,7 @@ Sections 16.2 and 16.4 treated length as something to guard against: averaging s
 
 ### 16.8.1 Is it worth thinking longer?
 
-First ask how long a model should think. In the grid task, suppose that the model begins with a wrong route and then checks it repeatedly. Each pass writes $`\ell=4`$ tokens. If the route is still wrong, the pass repairs it with probability $`p`$, and a correct route is never spoiled. The model cannot tell for certain that the route is right, so its decision is how many passes to make. After $`n`$ passes the success rate is $`S(n)=1-(1-p)^n`$.
+First ask how long a model should think. Suppose that the model is solving a mathematics problem, begins with a wrong answer, and then checks it repeatedly. Each pass writes $`\ell=4`$ tokens. If the answer is still wrong, the pass corrects it with probability $`p`$, and a correct answer is never spoiled. The model cannot tell for certain that the answer is right, so its decision is how many passes to make. After $`n`$ passes the success rate is $`S(n)=1-(1-p)^n`$.
 
 Set a price $`c`$ per token and maximize success minus cost:
 
@@ -885,7 +885,7 @@ Consider only a response's own term, with $`A=0.5`$. (i) Under (16.20) with $`\b
 16. DeepSeek-AI. *DeepSeek-V4: Towards Highly Efficient Million-Token Context Intelligence*. arXiv:2606.19348v1, 2026, Section 5.1.1 and Tables 2–3. RL configurations for each reasoning mode. [Official technical report](https://arxiv.org/html/2606.19348v1).
 17. Kimi Team. *Kimi K2.5: Visual Agentic Intelligence*. arXiv:2602.02276v2, 2026, Section 4.4.2, Equation (1) and the text after it. Per-token clipping, the squared log-ratio penalty, and their differences from K1.5 and PPO. The text of the report disagrees with Equation (1) in a few places, and this chapter follows the equation: the equation clips the probability ratio, whereas the text speaks of the log ratio, so the endpoints must be converted; the text says that all gradients outside the interval are zeroed, but the squared term still has one; and the text speaks of minimizing Equation (1), which with its printed signs should be maximized. [Official technical report](https://arxiv.org/html/2602.02276v2).
 
-The grid examples, random-denominator counterexample, finite-group scaling calculation, Lemma 16.1, and Theorem 16.1 in this chapter are teaching constructions.
+The word-problem examples, random-denominator counterexample, finite-group scaling calculation, Lemma 16.1, and Theorem 16.1 in this chapter are teaching constructions.
 
 ---
 

@@ -6,7 +6,7 @@
 
 ```bash
 python3 -m pip install -r LLM-RL-Supplement/examples/requirements.txt
-python3 LLM-RL-Supplement/examples/toy_text_grid.py --check --plot --output /tmp/llm-rl-grid-results
+python3 LLM-RL-Supplement/examples/toy_text_policy.py --check --plot --output /tmp/llm-rl-results
 ```
 
 程序只依赖 NumPy，加 `--plot` 时还需要 Matplotlib。它不下载模型，也不联网。输出目录里会有 `report.json`、`training.csv` 和收敛图 `convergence.svg`。
@@ -15,7 +15,7 @@ python3 LLM-RL-Supplement/examples/toy_text_grid.py --check --plot --output /tmp
 
 | 要核对的问题 | 做法 | 相关章 | 项数 |
 |---|---|---|---:|
-| 三条回答的概率、奖励和结束规则是否与算例一致？ | 由 token 概率相乘得到回答概率；另外检查路线没走完，以及 `STOP` 之后还有文本的情形 | 11 | 4 |
+| 三条回答的概率、奖励和结束规则是否与算例一致？ | 由 token 概率相乘得到回答概率；另外检查回答没写完，以及 `EOS` 之后还有文本的情形 | 11 | 4 |
 | KL 正则目标与 DPO 的梯度是否正确？ | 将解析梯度与中心差分比较 | 12、14 | 2 |
 | 在闭式最优策略处，两个目标的梯度是否都为零？ | 在该策略处计算两种梯度 | 12、14 | 2 |
 | 组内基线含有当前样本时会怎样？ | 组大小取 2、3、4，枚举全部样本组合，与 RLOO 比较 | 15 | 6 |

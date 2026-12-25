@@ -108,7 +108,7 @@ def main() -> dict:
     out["mixed_p01"] = mixed(0.01)
 
     # 18.3.3 链式法则：由回答概率构造前缀条件分布
-    tokens = {("R", "D", "S"): 0.5, ("D", "R", "S"): 0.25, ("R", "S"): 0.25}
+    tokens = {("3+4", "=7", "EOS"): 0.5, ("4+3", "=7", "EOS"): 0.25, ("3+4", "EOS"): 0.25}
     reach, nxt = {}, {}
     for y, p in tokens.items():
         for t in range(len(y)):
@@ -118,7 +118,7 @@ def main() -> dict:
             nxt[s][y[t]] += p
     cond = {s: entropy([v / reach[s] for v in d.values()]) for s, d in nxt.items()}
     total, length = sum(reach[s] * cond[s] for s in reach), sum(p * len(y) for y, p in tokens.items())
-    close([cond[()], cond[("R",)]], (0.5623, 0.6365), 6e-5, "条件熵")
+    close([cond[()], cond[("3+4",)]], (0.5623, 0.6365), 6e-5, "条件熵")
     close(total, entropy(START1), 1e-12, "链式法则")
     close([length, total / length], (2.75, 0.378), 6e-4, "每 token 平均熵")
     out["entropy_per_token"] = total / length

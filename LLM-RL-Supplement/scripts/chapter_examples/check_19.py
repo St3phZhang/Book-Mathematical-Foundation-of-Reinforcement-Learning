@@ -24,7 +24,7 @@ def coefficients(group, key):
 
 
 def informed(group, i, j):
-    return j  # turn 1 is uninformed and turn 2 follows a query, which reveals the blocked cell
+    return j  # turn 1 is uninformed and turn 2 follows a query, which reveals the installed version
 
 
 def whole(group):
@@ -52,15 +52,15 @@ def sigmoid(z):
 
 
 def game_gradient(p, q, payoff):
-    """Score-function gradient of each role; payoff[a][b] is the walker's score, a = y_A, b = block (0,1)."""
-    g_walker = g_blocker = total = 0.0
+    """Score-function gradient of each role; payoff[a][b] is the coder's score, a = write y_A, b = test the weak point of y_A."""
+    g_coder = g_tester = total = 0.0
     for a, pa in ((1, p), (0, 1 - p)):
         for b, qb in ((1, q), (0, 1 - q)):
             r = payoff[a][b]
             total += pa * qb * r
-            g_walker += pa * qb * r * (a - p)
-            g_blocker += pa * qb * -r * (b - q)
-    return total, g_walker, g_blocker
+            g_coder += pa * qb * r * (a - p)
+            g_tester += pa * qb * -r * (b - q)
+    return total, g_coder, g_tester
 
 
 def respond(beta, history, rounds, start=(0.6, 0.8)):
@@ -138,7 +138,7 @@ def main():
     close([query(0.8), query(0.9), old_returns, -COST + max(1, 0)], [0.7, 0.8, 0.7, 0.9])
     out["max_bias"] = larger - 0.5
 
-    # Section 19.8.6: self-play between a walker and a blocker.
+    # Section 19.8.6: self-play between a coder and a tester.
     pennies = {1: {1: -1, 0: 1}, 0: {1: 1, 0: -1}}
     u, g_a, g_x = game_gradient(0.6, 0.8, pennies)
     close([u, g_a, g_x], [-0.12, -0.288, 0.064])

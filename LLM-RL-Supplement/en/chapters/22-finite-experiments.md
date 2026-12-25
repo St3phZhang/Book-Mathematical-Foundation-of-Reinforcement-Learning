@@ -18,11 +18,11 @@ We therefore proceed in two steps. This chapter checks formulas in a small envir
 
 ## 22.2 What the accompanying experiment does
 
-The supplement provides [toy_text_grid.py](../../examples/toy_text_grid.py). It uses Python and NumPy to optimize a softmax policy over three complete responses. Matplotlib is optional and is used only for plotting. From the repository root, run:
+The supplement provides [toy_text_policy.py](../../examples/toy_text_policy.py). It uses Python and NumPy to optimize a softmax policy over three complete responses. Matplotlib is optional and is used only for plotting. From the repository root, run:
 
 ```bash
 python3 -m pip install -r LLM-RL-Supplement/examples/requirements.txt
-python3 LLM-RL-Supplement/examples/toy_text_grid.py --check --plot --output /tmp/llm-rl-grid-results
+python3 LLM-RL-Supplement/examples/toy_text_policy.py --check --plot --output /tmp/llm-rl-results
 ```
 
 The outputs are `report.json`, `training.csv`, and, when plotting is enabled, `convergence.svg`. Saved results are available in [examples/results](../../examples/results/). The script does not download a model or call an external inference service [1].
@@ -35,13 +35,13 @@ Chapter 14 showed that, under certain conditions, DPO and KL-regularized policy 
 
 ### 22.3.1 Computing the correct answer first
 
-To test an optimization result, we want an answer that does not depend on the optimization itself. Use the three grid responses from Chapter 11 and the reference probabilities
+To test an optimization result, we want an answer that does not depend on the optimization itself. Use the three responses to the word problem of Chapter 11 and the reference probabilities
 
 ```math
 \pi_{\mathrm{ref}}=(0.5,0.25,0.25).
 ```
 
-To distinguish the two successful routes, this experiment deliberately uses the optimization reward $`R=(2,1,0)`$ and sets $`\beta=1`$. The original navigation-success indicator remains $`(1,1,0)`$. We record these quantities separately: a preference score and a task success rate answer different questions.
+To distinguish the two correct responses, this experiment deliberately uses the optimization reward $`R=(2,1,0)`$, which says that the user prefers the expression in the order of the problem, and sets $`\beta=1`$. The original indicator of a correct answer remains $`(1,1,0)`$. We record these quantities separately: a preference score and a task success rate answer different questions.
 
 By the derivation in Chapter 12, the exact optimal policy is
 
@@ -291,7 +291,7 @@ In the example of Section 22.5.1, change $`\lambda`$ to 1 and keep everything el
 
 All examples in this chapter are teaching constructions; numerical values come from the supplied code and data.
 
-1. This supplement's experimental implementation: [toy_text_grid.py](../../examples/toy_text_grid.py); full numerical results: [report.json](../../examples/results/report.json); optimization sequences: [training.csv](../../examples/results/training.csv).
+1. This supplement's experimental implementation: [toy_text_policy.py](../../examples/toy_text_policy.py); full numerical results: [report.json](../../examples/results/report.json); optimization sequences: [training.csv](../../examples/results/training.csv).
 2. Rafael Rafailov et al. **Direct Preference Optimization: Your Language Model is Secretly a Reward Model.** NeurIPS 2023; arXiv:2305.18290v3, 29 July 2024. The reward-policy transformation and preference objective; see Chapter 14 for their assumptions. [Paper](https://arxiv.org/abs/2305.18290v3).
 3. John Schulman et al. **High-Dimensional Continuous Control Using Generalized Advantage Estimation.** ICLR 2016; arXiv:1506.02438v6, 20 October 2018. The GAE estimator and value-based temporal-difference construction. [Paper](https://arxiv.org/abs/1506.02438v6).
 4. Lasse Espeholt et al. **IMPALA: Scalable Distributed Deep-RL with Importance Weighted Actor-Learner Architectures.** ICML 2018, PMLR 80:1407–1416. Section 4 defines V-trace; the fixed-point analysis identifies the effect of clipped importance weights. [Proceedings](https://proceedings.mlr.press/v80/espeholt18a.html).

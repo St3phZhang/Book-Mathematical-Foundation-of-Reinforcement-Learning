@@ -18,11 +18,11 @@
 
 ## 22.2 配套实验做了什么
 
-本教材附有脚本 [toy_text_grid.py](../../examples/toy_text_grid.py)，用 Python 和 NumPy 写成，在三条完整的回答上优化一个 softmax 策略。Matplotlib 只用来画图，可以不装。在仓库根目录运行：
+本教材附有脚本 [toy_text_policy.py](../../examples/toy_text_policy.py)，用 Python 和 NumPy 写成，在三条完整的回答上优化一个 softmax 策略。Matplotlib 只用来画图，可以不装。在仓库根目录运行：
 
 ```bash
 python3 -m pip install -r LLM-RL-Supplement/examples/requirements.txt
-python3 LLM-RL-Supplement/examples/toy_text_grid.py --check --plot --output /tmp/llm-rl-grid-results
+python3 LLM-RL-Supplement/examples/toy_text_policy.py --check --plot --output /tmp/llm-rl-results
 ```
 
 运行后会得到 `report.json` 和 `training.csv`，如果开了绘图，还有 `convergence.svg`。我们把一份运行结果随教材存放在 [examples/results](../../examples/results/)。脚本不下载模型，也不调用外部的推理服务 [1]。
@@ -35,13 +35,13 @@ python3 LLM-RL-Supplement/examples/toy_text_grid.py --check --plot --output /tmp
 
 ### 22.3.1 先算出正确答案
 
-要检验优化的结果，最好先有一个不靠优化得到的答案。仍用第 11 章的三条网格回答，参考概率取为
+要检验优化的结果，最好先有一个不靠优化得到的答案。仍用第 11 章应用题的三条回答，参考概率取为
 
 ```math
 \pi_{\mathrm{ref}}=(0.5,0.25,0.25).
 ```
 
-为了区分两条都能成功的路线，这里优化时用的奖励改为 $`R=(2,1,0)`$，并取 $`\beta=1`$。原来的导航成功指标仍是 $`(1,1,0)`$。偏好分数和任务成功率问的是两件事，所以分别记录。
+为了区分两条都答对的回答，这里优化时用的奖励改为 $`R=(2,1,0)`$，表示用户更喜欢算式次序与题意一致的写法，并取 $`\beta=1`$。原来记录答对与否的指标仍是 $`(1,1,0)`$。偏好分数和任务成功率问的是两件事，所以分别记录。
 
 按第 12 章的推导，最优策略的精确值为
 
@@ -291,7 +291,7 @@ g=(0.125,0.0625,-0.1875).
 
 本章算例都是为讲解而自拟的，数值来自随附的代码与数据。
 
-1. 本补充教材的实验实现：[toy_text_grid.py](../../examples/toy_text_grid.py)；完整数值结果：[report.json](../../examples/results/report.json)；优化序列：[training.csv](../../examples/results/training.csv)。
+1. 本补充教材的实验实现：[toy_text_policy.py](../../examples/toy_text_policy.py)；完整数值结果：[report.json](../../examples/results/report.json)；优化序列：[training.csv](../../examples/results/training.csv)。
 2. Rafael Rafailov 等。**Direct Preference Optimization: Your Language Model is Secretly a Reward Model.** NeurIPS 2023；arXiv:2305.18290v3，2024 年 7 月 29 日。奖励与策略怎样互相换算，偏好目标怎样推导，都出自这里；需要哪些假设，见第 14 章。[论文](https://arxiv.org/abs/2305.18290v3)。
 3. John Schulman 等。**High-Dimensional Continuous Control Using Generalized Advantage Estimation.** ICLR 2016；arXiv:1506.02438v6，2018 年 10 月 20 日。GAE 的定义，以及怎样用价值函数构造时序差分。[论文](https://arxiv.org/abs/1506.02438v6)。
 4. Lasse Espeholt 等。**IMPALA: Scalable Distributed Deep-RL with Importance Weighted Actor-Learner Architectures.** ICML 2018，PMLR 80:1407–1416。V-trace 的定义，以及截断重要性权重以后最终收敛到哪个价值函数，见第 4 节。[会议论文集](https://proceedings.mlr.press/v80/espeholt18a.html)。
