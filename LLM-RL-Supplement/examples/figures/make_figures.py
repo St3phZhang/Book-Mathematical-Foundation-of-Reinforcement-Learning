@@ -387,9 +387,9 @@ MAP_BOXES = {
     15: (3.17, 2.14, "第 15 章\nRLOO 与 GRPO", "Chapter 15:\nRLOO and GRPO"),
     16: (1.10, 2.14, "第 16 章\n长回答的稳定性", "Chapter 16:\nStability for\nLong Responses"),
     17: (0.95, 3.62, "第 17 章\n可验证奖励与搜索", "Chapter 17:\nVerifiable Rewards\nand Search"),
-    18: (2.575, 3.62, "第 18 章\n探索、熵与\n奖励投机", "Chapter 18:\nExploration and\nReward Hacking"),
+    18: (2.575, 3.62, "第 18 章\n探索、熵与\nreward hacking", "Chapter 18:\nExploration and\nReward Hacking"),
     19: (4.20, 3.62, "第 19 章\n多轮智能体", "Chapter 19:\nMulti-Turn\nAgents"),
-    20: (5.825, 3.62, "第 20 章\n离策略与系统", "Chapter 20:\nOff-Policy\nand Systems"),
+    20: (5.825, 3.62, "第 20 章\noff-policy 与系统", "Chapter 20:\nOff-Policy\nand Systems"),
     21: (7.45, 3.62, "第 21 章\n自训练与蒸馏", "Chapter 21:\nSelf-Training\nand Distillation"),
     22: (3.17, 5.10, "第 22 章\n有限算例", "Chapter 22:\nFinite Examples"),
     23: (5.23, 5.10, "第 23 章\n评估", "Chapter 23:\nEvaluation"),
@@ -526,7 +526,7 @@ def hacking_curves(cn):
             "\ntrue success peaks"), ha="left", va="center", linespacing=1.4)
     series = [(INK, (0, (4, 2.5)), "平均训练奖励" if cn else "Mean training\nreward", 4),
               (BLUE, "-", "真实成功率 $S$" if cn else "True success\nrate $S$", 0),
-              (ORANGE, (0, (6, 1.5, 1.2, 1.5)), "投机率 $X$" if cn else "Hacking\nrate $X$", -20)]
+              (ORANGE, (0, (6, 1.5, 1.2, 1.5)), "作弊率 $X$" if cn else "Hacking\nrate $X$", -20)]
     for row, (color, style, label, shift) in zip(values, series):
         ax.plot(kappa, row, color=color, lw=2.4, ls=style)
         ax.annotate(label, (40, row[-1]), (8, shift), textcoords="offset points",

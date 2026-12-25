@@ -282,7 +282,7 @@ def check_layout(out):
         clock = max(clock, finish) + 1
     assert clock == 9, "验证与采样重叠时只多等一分钟"
 
-    # 式 (20.33)：在 [0, m*u) 上均匀取点，逐个数学习器完成的更新
+    # 式 (20.33)：在 [0, m*u) 上均匀取点，逐个数训练端完成的更新
     def staleness(m, u, h, n=20000):
         tot = 0
         for j in range(n):
