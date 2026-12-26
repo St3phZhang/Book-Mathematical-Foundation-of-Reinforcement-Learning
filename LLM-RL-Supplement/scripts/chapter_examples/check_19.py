@@ -52,7 +52,7 @@ def sigmoid(z):
 
 
 def game_gradient(p, q, payoff):
-    """Score-function gradient of each role; payoff[a][b] is the coder's score, a = write y_A, b = test the weak point of y_A."""
+    """Score-function gradient of each role; payoff[a][b] is the coder's score, a = write y_1, b = test the weak point of y_1."""
     g_coder = g_tester = total = 0.0
     for a, pa in ((1, p), (0, 1 - p)):
         for b, qb in ((1, q), (0, 1 - q)):

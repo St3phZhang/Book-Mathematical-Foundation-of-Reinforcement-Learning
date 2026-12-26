@@ -1,6 +1,6 @@
 # 中文版的术语与翻译经验
 
-这份文档记录补充教材中文版怎样选术语、怎样改译文腔，供后续修改和其他中英双语技术写作参考。术语的完整中英对照见[附录 A.7](cn/appendices/notation-and-glossary.md)，这里主要讲**为什么这样选**。
+这份文档记录补充教材中文版怎样选术语、怎样改翻译腔，供后续修改和其他中英双语技术写作参考。术语的完整中英对照见[附录 A.7](cn/appendices/notation-and-glossary.md)，这里主要讲**为什么这样选**。
 
 网上的用法查于 2026 年 12 月。这个领域的叫法变得很快，过一段时间应当重新查。
 
@@ -12,7 +12,7 @@
 2. **没有公认译名，就用英文。** 首次出现时用括号说明意思，之后直接写英文。硬造一个译名，读者还得先猜它对应哪个英文词。
 3. **能说白话，就不用术语。** 数学词只留在定义、定理和推导的条件里，叙述部分说清楚发生了什么。
 4. **同一个概念只用一个词，同一个词只指一个概念。** 避不开时写全称。
-5. **别名要有出处。** “也译作某某”必须能指到一篇真实的文章，凭印象写的一律删掉。
+5. **别名尽量附出处。** “也译作某某”最好能指到一篇真实的文章；确实见过、暂时没有留存链接的，列在第 6 节。
 
 ## 2. 术语取舍
 
@@ -32,7 +32,7 @@
 | harness | 智能体的脚手架，即包在模型外面的整套运行程序 | [驾驭层](https://developer.aliyun.com/article/1740694)、[运行框架](https://gitcode.csdn.net/6a0c2d76662f9a54cb75a9d4.html)都有；MiniMax Forge 博客把 scaffold 写作“脚手架” |
 | inoculation prompting | 训练时言明允许钻空子；有人译作免疫提示或接种提示 | [免疫提示](https://ai.codefather.cn/news/1992813085345193986)、[接种提示](https://www.mlpod.com/1283.html)、[接种提示词](https://www.donews.com/news/detail/4/6270641.html) |
 | checkpoint | 训练中存下来的模型 | [slime 中文文档](https://thudm.github.io/slime/zh/get_started/quick_start.html)直接写英文。能说“旧版模型、存下的模型”时更好 |
-| partial rollout、scaling law、mini-batch、one-hot、logit | 视需要说明 | scaling law 也有人译作[扩展规律](https://hao-yiwen.github.io/yiwen-blog-website/en/docs/ai/deployment/scaling-law) |
+| partial rollout、scaling law、mini-batch、one-hot、logit | 视需要说明 | scaling law 正文用英文，也有人译作[扩展规律](https://hao-yiwen.github.io/yiwen-blog-website/en/docs/ai/deployment/scaling-law) |
 
 ### 2.2 用中文
 
@@ -66,7 +66,7 @@
 
 “支撑集”在离线强化学习的文章里[有人用](https://cloud.tencent.com/developer/article/2119884)，但在讲大模型训练的文章里很少见到。
 
-## 3. 怎样改掉译文腔
+## 3. 怎样改掉翻译腔
 
 先不看英文，把中文从头读一遍。凡是要在脑子里翻回英文才懂的句子，就重写，而不是换个词。下面的例子都来自本书的实际修改。
 
@@ -83,7 +83,9 @@
 
 还有几条经验：
 
-- **先说问题，再说办法，最后说代价。** 看过的几篇大厂技术博客大多是这个次序，中文读起来也顺。
+- **先说问题，再说办法。** 代价要紧时才说，不必每介绍一种做法都用“代价是”收尾。
+- **设问不要密。** 一个小节至多留一个真正推动内容的问题，其余改成陈述。
+- **不要防御性写作。** 删去“仅作示意”“还要看具体情况”这类句子，能下结论就下结论。
 - **主语用“我们、模型、策略、推理侧”。** 少用“这一性质”“该方法的成立”。
 - **引公式用“设……为……，其中……”。** 公式前后各用一两句话交代来意。
 - **不要改过头。** 俏皮话、口号和四字词堆砌，同样不像讲义。已经通顺的句子不动。
@@ -132,9 +134,13 @@ grep -rnE "奖励投机|评分准则|评判模型|采样端|训练端|路由重�
 |---|---|---|
 | misalignment | 不对齐 | 网上有[错位](https://www.donews.com/news/detail/4/6270641.html)、[失调](https://news.qq.com/rain/a/20251123A00L9D00)、[非对齐](https://www.mlpod.com/1283.html)，很不统一 |
 | entropy collapse | 熵坍缩 | 坍缩、崩溃、坍塌都常见 |
-| scaling law | scaling law（缩放定律） | 正文用英文；“缩放定律”没有找到大厂文档作依据 |
+| scaling law | scaling law | “缩放定律”没有找到大厂文档作依据，别名只写有出处的“扩展规律” |
 | sycophancy | 谄媚 | 没有留存可靠的出处，也有人说“迎合” |
 | abstention | 弃答 | 按意思定的，没有留存出处 |
 | co-located / disaggregated | 共置、分离部署 | 按意思定的，没有留存出处 |
+| rollout、partial rollout | rollout、partial rollout | 别名“展开”“部分展开、部分回滚、部分滚动”没有留存出处 |
+| on-policy / off-policy | 直接用英文 | 别名“同轨策略、离轨策略”没有留存出处 |
+| support | 支撑集 | 别名“支持集”没有留存出处 |
+| reward hacking | reward hacking | 别名“奖励操纵”没有留存出处 |
 
 如果你所在的团队有更通行的叫法，欢迎提 issue，最好附上使用这个叫法的链接。

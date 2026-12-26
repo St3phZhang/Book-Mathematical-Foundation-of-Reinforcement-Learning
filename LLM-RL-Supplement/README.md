@@ -10,7 +10,7 @@ An independent supplement to *Mathematical Foundations of Reinforcement Learning
 | 连续阅读版 / Continuous edition | [BOOK.md](cn/BOOK.md) | [BOOK.md](en/BOOK.md) |
 | 从第 11 章开始 / Start with Chapter 11 | [从语言建模到序列决策](cn/chapters/11-language-model-as-policy.md) | [From language modeling to sequential decision-making](en/chapters/11-language-model-as-policy.md) |
 
-两版内容相同，共用一套[小规模数值实验](examples/toy_text_policy.py)，运行方法见各版的目录页。中文版怎样选术语、怎样改译文腔，见[术语与翻译经验](TERMINOLOGY.md)。
+两版内容相同，共用一套[小规模数值实验](examples/toy_text_policy.py)，运行方法见各版的目录页。中文版怎样选术语、怎样改翻译腔，见[术语与翻译经验](TERMINOLOGY.md)。
 
 Both editions have the same content and share one set of [small numerical experiments](examples/toy_text_policy.py). Each contents page explains how to run them. Notes on how the Chinese terms were chosen are in [TERMINOLOGY.md](TERMINOLOGY.md) (in Chinese).
 

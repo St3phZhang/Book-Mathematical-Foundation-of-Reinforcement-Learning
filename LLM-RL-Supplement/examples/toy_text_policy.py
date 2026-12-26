@@ -28,19 +28,17 @@ PREFERENCE_REWARDS = np.array([2.0, 1.0, 0.0])
 def check_answer(text: str) -> dict:
     """Verify an answer to "3 pens, 4 more: how many?"; format errors and truncation are explicit.
 
-    Tokens are separated by spaces: an expression such as 3+4, then a result such as
-    =7, then EOS. The answer is the value to the right of the last equals sign, so
-    3+4 =7 +1 EOS answers 8. Stopping after the expression gives no answer.
+    Tokens are separated by spaces: an expression such as 3+4, a result such as =7,
+    then EOS. The answer is the number after the last equals sign, so 3+4 =7 =8 EOS
+    answers 8. Stopping after the expression gives no answer.
     """
     tokens = text.split()
     terminated = "EOS" in tokens
     body = tokens[:tokens.index("EOS")] if terminated else tokens
     valid = bool(tokens) and (not terminated or tokens[-1] == "EOS" and tokens.count("EOS") == 1)
-    sides = "".join(body).split("=")
-    valid = valid and all(re.fullmatch(r"\d+(?:[+-]\d+)*", side) for side in sides)
-    answer = None
-    if valid and len(sides) > 1:
-        answer = sum(int(term) for term in re.findall(r"[+-]?\d+", sides[-1]))
+    valid = valid and all(re.fullmatch(r"\d+(?:[+-]\d+)*|=-?\d+", token) for token in body)
+    results = [int(token[1:]) for token in body if token.startswith("=")]
+    answer = results[-1] if valid and results else None
     return {
         "answer": answer, "terminated": terminated,
         "truncated": valid and not terminated, "valid": valid,
@@ -171,11 +169,11 @@ def check_assertions() -> dict:
         tests.append({"name": name, "max_abs_error": float(np.max(np.abs(left - right)))})
 
     # The three candidates, then the longer responses of Sections 16.2.1 and 17.2.
-    longer = ("3+4 =7 +0 +0 EOS", "3+4 =8 +0 EOS", "3+4 =7 +1 EOS")
+    longer = ("3+4 =7 4+3 =7 EOS", "3+4 4+3 =8 EOS", "3+4 =7 =8 EOS")
     checked("task_rewards", [check_answer(y)["reward"] for y in CANDIDATES + longer],
             [*TASK_REWARDS, 1.0, 0.0, 0.0])
     checked("truncated_answer_not_success", check_answer("3+4 =7")["reward"], 0.0)
-    checked("tokens_after_eos_invalid", check_answer("3+4 =7 EOS +1")["valid"], 0.0)
+    checked("tokens_after_eos_invalid", check_answer("3+4 =7 EOS =8")["valid"], 0.0)
     # Independent reconstruction using the token prefix tree.
     checked("sequence_probability_product", [0.75 * (2 / 3), 0.25, 0.75 / 3], REFERENCE)
 
@@ -214,13 +212,13 @@ def check_assertions() -> dict:
     checked("ppo_positive_advantage", surrogate(1.5, 2), 2.4)
     checked("ppo_negative_advantage", surrogate(0.5, -2), -1.6)
 
-    # Ch21: group centering cancels a shared no-think log-score.
+    # Appendix E: group centering cancels a shared no-think log-score.
     scores = np.array([-1.0, -2.0, -3.0])
     for baseline in (-1.5, -2.5):
         gain = scores - baseline
         checked(f"shared_reward_baseline_cancels_{baseline}", gain - gain.mean(), [1, 0, -1])
 
-    # Ch19's hidden-obstacle interaction, differentiated independently.
+    # Ch19's tool task (query the installed version, or guess), differentiated independently.
     alpha, eta = math.log(0.4 / 0.6), math.log(0.8 / 0.2)
     def agent_return(v):
         p, q = sigmoid(float(v[0])), sigmoid(float(v[1]))
@@ -268,6 +266,25 @@ def check_assertions() -> dict:
         failure_sets = math.comb(n - count, k) if n - count >= k else 0
         expected_pass += mass * (1 - failure_sets / math.comb(n, k))
     checked("pass_at_k_unbiased_binomial_enumeration", expected_pass, 1 - (1 - success) ** k)
+
+    # Ch22: compare the reported results of the three experiments with independent values.
+    report, _ = run_experiments()
+    weights = np.array([2 * math.e ** 2, math.e, 1.0])
+    checked("both_methods_reach_exact_optimum", [report["rl_final"], report["dpo_final"]],
+            [weights / weights.sum()] * 2, 1e-8)
+    # With c of K=4 responses correct, each correct one has standardized advantage
+    # sqrt((4-c)/c), so together they contribute sqrt(c(4-c))/4 to the group mean.
+    correct = 0.75
+    moment = sum(math.comb(4, c) * correct ** c * (1 - correct) ** (4 - c)
+                 * math.sqrt(c * (4 - c)) / 4 for c in range(1, 4))
+    # A correct response is y_A with probability 2/3 and y_B with probability 1/3.
+    checked("standardized_group_gradient_K4", report["group_gradient_expectations"]["4"]["standardized"],
+            [moment * 2 / 3, moment / 3, -moment])
+    checked("importance_sampling_and_truncation", [
+        report["importance_sampling"]["exact_is_expectation"],
+        report["importance_sampling"]["clipped_unnormalized_is_expectation"],
+        *report["importance_sampling"]["vtrace_fixed_point_policy_at_cap_1"]],
+        [0.6, 0.2, 2 / 3, 1 / 3])
     return {"passed": len(tests), "checks": tests, "largest_error": max(t["max_abs_error"] for t in tests)}
 
 

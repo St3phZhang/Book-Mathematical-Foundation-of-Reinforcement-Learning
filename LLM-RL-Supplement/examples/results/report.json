@@ -107,7 +107,7 @@
     ]
   },
   "verification": {
-    "passed": 33,
+    "passed": 36,
     "checks": [
       {
         "name": "task_rewards",
@@ -240,6 +240,18 @@
       {
         "name": "pass_at_k_unbiased_binomial_enumeration",
         "max_abs_error": 1.1102230246251565e-16
+      },
+      {
+        "name": "both_methods_reach_exact_optimum",
+        "max_abs_error": 6.38378239159465e-16
+      },
+      {
+        "name": "standardized_group_gradient_K4",
+        "max_abs_error": 2.7755575615628914e-17
+      },
+      {
+        "name": "importance_sampling_and_truncation",
+        "max_abs_error": 0.0
       }
     ],
     "largest_error": 1.0767720048932006e-10

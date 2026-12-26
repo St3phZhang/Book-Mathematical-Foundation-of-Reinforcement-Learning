@@ -6,7 +6,7 @@ An independent English supplement to *Mathematical Foundations of Reinforcement 
 
 **What you will learn.** A language model generates one token at a time, choosing each by probability, so it can be treated as a policy. Where, then, does the reward come from? How is an advantage estimated? How should we update when the data came from an older policy? When a model calls tools over several turns, which step deserves the credit? Following these questions, the supplement derives the update methods most often used to train large models (PPO, DPO, RLOO, GRPO, and later variants), then turns to verifiable rewards, tool agents, asynchronous training, distillation, and evaluation. Each chapter starts from a problem, states the objective and its estimator, and continues with hand calculations, a summary, questions and answers, and exercises with solutions; most chapters also give algorithms.
 
-**Where it stops.** The supplement covers the core mechanisms of mainstream training pipelines for text language models. RL with safety constraints is covered in Section 12.9. Two topics are left to optional appendices: Appendix F.3 finds an equilibrium when preferences form a cycle, and Appendix G treats majority-vote rewards and self-proposed problems. Problems that contain images appear only in a short optional passage at the end of Section 17.7. Diffusion language models, robot control, and the details of multimodal training are not developed.
+**Where it stops.** The supplement covers the core mechanisms of mainstream training pipelines for text language models. RL with safety constraints is covered in Section 12.9. Two topics are left to optional appendices: Appendix F.3 finds an equilibrium when preferences form a cycle, and Appendix G treats majority-vote rewards and self-proposed problems. For problems that contain images, see the optional passage at the end of Section 17.7; for agents that observe screenshots, see Section 19.9.2. Diffusion language models, robot control, and the details of multimodal training are not developed.
 
 **Where to start.** Go straight to [Chapter 11](chapters/11-language-model-as-policy.md). For a refresher, reread Chapters 9–10 of the original book first. If you have one topic in mind, choose chapters from the [reading routes](#three-reading-routes) below.
 
@@ -30,7 +30,7 @@ The supplement was written independently with AI assistance; it is not written o
 | 20 | [Behavior policies, asynchronous sampling, and training systems](chapters/20-offpolicy-and-systems.md) | Which policy generated the data, and which differences can importance sampling and V-trace correct? Can trajectories from an expert, or the model's own past successes, be mixed in? What if the routes of an MoE model change? How should sampling and training share the machines, and how stale do the data become as a result? |
 | 21 | [Pretraining, self-training, reinforcement learning, and distillation](chapters/21-pretraining-distillation.md) | How do filtering, reinforcement learning, and teacher distillation fit together in real training pipelines? Can a model teach itself when no stronger teacher exists? In what order should several domains be trained? Does RL teach new solutions or make old ones more frequent? How can a model keep learning from user feedback after deployment? |
 | 22 | [Checking formulas with finite examples](chapters/22-finite-experiments.md) | Can formulas and gradient estimates be verified independently on a small example? If two methods share an end point, do they share a path? |
-| 23 | [Evaluating actual language models](chapters/23-evaluation.md) | How should success rates, preference win rates, and reward models each be evaluated? How do we know that a gain comes from the reward used in training? How can two methods be compared fairly under a stated budget, and how can results at a larger budget be predicted? If training simply continues, does it reach the optimum? |
+| 23 | [Evaluating real language models](chapters/23-evaluation.md) | How should success rates, preference win rates, and reward models each be evaluated? How do we know that a gain comes from the reward used in training? Is a gap between 70% and 80% real? How can two methods be compared fairly under a stated budget, and how can results at a larger budget be predicted? If training simply continues, does it reach the optimum? |
 
 ### Appendices
 
@@ -45,10 +45,10 @@ The supplement was written independently with AI assistance; it is not written o
 ## Three reading routes
 
 1. **Complete course:** study Chapters 1–10 of the original book, then read Chapters 11–23 in order.
-2. **Preference learning and RLHF:** review original Chapters 9–10, then read Chapters 11–14, 20, and 23. Continue with Appendix F to compare further preference losses.
-3. **Reasoning and tool agents:** read Chapters 11–13 and 15–23, returning to Chapter 14 when direct preference losses come up.
+2. **Preference learning and RLHF:** review original Chapters 9–10, then read Chapters 11–15, Section 18.4, and Sections 23.1–23.4. Add Sections 20.1–20.5 when the data come from an older policy, and Appendix F to compare preference losses.
+3. **Reasoning and tool agents:** read Chapter 11, Sections 12.1–12.5 and 13.1–13.8, and Chapters 15–19 and 23, and turn to Chapters 20 and 21 as needed.
 
-Each chapter opens by saying which sections to read first. Passages marked "Optional" and Appendices E, F, and G can be skipped at first with little effect on later chapters. Section 22.5.2 refers back to the optional V-trace material in Chapter 20, which you can read at that point.
+Each chapter opens by saying which sections to read first. Passages marked "Optional" and Appendices E, F, and G can be skipped at first.
 
 ## The running example: From a word problem to tool calls
 
@@ -56,7 +56,7 @@ The supplement starts from one word problem: "Ming has 3 pens and buys 4 more. H
 
 ![Tokens and verifier results for the three responses](../examples/figures/answer-tokens-en.svg)
 
-At first the model only chooses among three complete responses: `3+4 =7 EOS`, `4+3 =7 EOS`, and `3+4 EOS`, which stops after the expression. Every expectation can therefore be worked out by hand. The example then grows: responses are split into token decisions, and user preferences between ways of writing the answer and different lengths are added. Finally the task becomes writing code for a library whose installed version is unknown, with a tool that can look it up. Probability factorizations, preference losses, group baselines, tool costs, and off-policy corrections can therefore all be compared with explicit numbers in these small tasks.
+At first the model only chooses among three complete responses: `3+4 =7 EOS`, `4+3 =7 EOS`, and `3+4 EOS`, which stops after the expression. Every expectation can therefore be worked out by hand. The example then grows: responses are split into token decisions, and user preferences between ways of writing the answer and different lengths are added. Finally the task becomes writing code for a library whose installed version is unknown, with a tool that can look it up. Probability factorizations, preference losses, group baselines, tool costs, and off-policy corrections can therefore all be compared with explicit numbers.
 
 With rewards for correctness, the three responses receive $`(1,1,0)`$. Some chapters use preference scores $`(2,1,0)`$ instead, to separate the two correct responses; the objective being optimized then changes too. Each change is stated in the chapter where it occurs and listed in [Appendix A.5](appendices/notation-and-glossary.md).
 
@@ -90,4 +90,4 @@ python3 LLM-RL-Supplement/scripts/build_reading_edition.py \
 
 The supplement covers the mathematics of training objectives, gradient estimators, and training pipelines. Model architecture, tokenizers, and distributed systems appear only where they affect these questions.
 
-Each chapter ends with the papers and official reports it relies on, with versions where possible. A paper's experimental findings apply to the models, tasks, and budgets it used; the running examples, and derivations marked as teaching constructions, are the supplement's own. See [Appendix C](appendices/source-guide.md).
+Each chapter ends with the papers and official reports it relies on, with versions where possible. [Appendix C](appendices/source-guide.md) explains how to tell reported results from the supplement's own derivations and examples.

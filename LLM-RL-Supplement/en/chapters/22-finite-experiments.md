@@ -4,17 +4,17 @@
 
 **Figure 22.1** Where we are in this book.
 
-The preceding chapters derived many formulas. This chapter tests them in a small environment where every outcome can be enumerated: it compares the end points and paths of two optimization procedures, checks the expectation of gradient estimators, and then examines termination, truncation, and off-policy corrections. By the end, you should be able to distinguish mathematical identities, properties of estimators, and optimization results in finite models, and to say what a numerical check establishes. The evaluation of actual language models is left to Chapter 23.
+The preceding chapters derived many formulas. This chapter checks them in an environment small enough to enumerate every outcome. It compares the end points and paths of two optimization procedures, then the expectation of gradient estimators, and finally termination, truncation, and off-policy corrections.
 
-All sections are best read in order. Section 22.5.2 uses V-trace from the optional Section 20.6; skip that subsection for now if you have not read it.
+Read the sections in order. If you have not read about V-trace in Section 20.6, skip the last paragraph of Section 22.5.2.
 
-## 22.1 Motivating question: What does an increasing reward show?
+## 22.1 Motivation: What an increasing reward shows
 
-Suppose that training raises the mean reward from 0.5 to 0.8. What have we learned? Before answering, we need to know whether the tasks became easier, the verifier became more permissive, the answers used more computation, or the sampling policy changed. We also need to check performance on independent test data.
+Suppose that training raises the mean reward from 0.5 to 0.8. The policy may have improved. Or the tasks may have become easier, the verifier more permissive, or the responses more expensive. There is also a less visible possibility: the code computes the wrong gradient, and the reward rises all the same.
 
-Derivations and large-scale experiments each answer part of the question. A derivation gives a conclusion with specified conditions: for example, a leave-one-out baseline preserves the expected gradient under independent on-policy sampling. The final success rate of a complex system has to be measured. Conversely, a higher benchmark score tells us that the whole system performs better, while the bias of its gradient estimator is still a matter for derivation or enumeration.
+Experiments can separate the first few cases; the last one calls for derivation. A higher benchmark score shows that the whole system performs better, not that its gradient estimator is unbiased. Conversely, a derivation can prove that a leave-one-out baseline preserves the expected gradient under independent on-policy sampling, but it cannot give the final success rate of a complex system.
 
-We therefore proceed in two steps. This chapter checks formulas in a small environment where every outcome can be enumerated, gradually adding sampling and trajectory boundaries. How to report success rates for actual models, and how to evaluate answers that have no standard solution, is the subject of Chapter 23. At each step, we identify what an experiment measures before deciding what conclusions it supports.
+This chapter checks formulas in an environment that can be enumerated. Chapter 23 then evaluates real models.
 
 ## 22.2 What the accompanying experiment does
 
@@ -27,21 +27,21 @@ python3 LLM-RL-Supplement/examples/toy_text_policy.py --check --plot --output /t
 
 The outputs are `report.json`, `training.csv`, and, when plotting is enabled, `convergence.svg`. Saved results are available in [examples/results](../../examples/results/). The script does not download a model or call an external inference service [1].
 
-The experiment checks mathematical expressions and finite-policy optimization. It contains no Transformer, natural-language generalization, GPU communication, learned reward model, or realistic long response, and an update on the plot does not correspond to a fixed amount of computation in a real system. Which algorithm is faster or better on actual LLMs must be evaluated separately, using the methods of Chapter 23.
+The experiment checks formulas. It does not tell us which algorithm is faster or better on real models; that is the subject of Chapter 23.
 
 ## 22.3 Experiment 1: KL-regularized policy optimization and population DPO
 
-Chapter 14 showed that, under certain conditions, DPO and KL-regularized policy optimization share the same optimum. The first experiment checks this claim and compares the paths taken by the two optimization procedures.
+Chapter 14 showed that, under certain conditions, DPO and KL-regularized policy optimization share the same optimum. The first experiment checks this and compares the paths of the two methods.
 
 ### 22.3.1 Computing the correct answer first
 
-To test an optimization result, we want an answer that does not depend on the optimization itself. Use the three responses to the word problem of Chapter 11 and the reference probabilities
+To test an optimization result, we need an answer that does not come from the optimization. Use the three responses to the word problem of Chapter 11 and the reference probabilities
 
 ```math
 \pi_{\mathrm{ref}}=(0.5,0.25,0.25).
 ```
 
-To distinguish the two correct responses, this experiment deliberately uses the optimization reward $`R=(2,1,0)`$, which says that the user prefers the expression in the order of the problem, and sets $`\beta=1`$. The original indicator of a correct answer remains $`(1,1,0)`$. We record these quantities separately: a preference score and a task success rate answer different questions.
+The reward is the preference score of Chapter 12, $`R=(2,1,0)`$, which says that the user prefers the expression in the order of the problem. Set $`\beta=1`$.
 
 By the derivation in Chapter 12, the exact optimal policy is
 
@@ -52,7 +52,7 @@ By the derivation in Chapter 12, the exact optimal policy is
 \qquad\text{(22.1)}
 ```
 
-This gives a target that can be computed without either optimization routine. We next approach it in two ways.
+We now approach this target in two ways.
 
 The first method uses the exact gradient of
 
@@ -118,19 +118,21 @@ where $`e_i`$ is the unit vector indexed by $`i`$. Both methods now have explici
 | Exact policy gradient, 3,000 updates | 0.79897261 | 0.14696280 | 0.05406459 |
 | Population DPO, 3,000 updates | 0.79897261 | 0.14696280 | 0.05406459 |
 
-Both methods use learning rate 0.3 and start from the reference policy. The numbers come from the accompanying script [1].
+Both methods start from the reference policy with learning rate 0.3 [1].
 
-The endpoints agree. Do the paths agree as well? The first step already answers the question. At initialization, (22.3) gives ascent direction $`(0.375,-0.0625,-0.3125)`$. Negating (22.5) and averaging the three pairs instead gives approximately $`(0.203952,0,-0.203952)`$. These vectors are not parallel: DPO initially leaves the second logit unchanged, while the reward objective decreases it. What agrees in the table is the optimum; the same learning rate, or the same single update, represents different progress in the two methods.
+The endpoints agree, but the paths do not, as the first step already shows. At initialization, (22.3) gives the ascent direction $`(0.375,-0.0625,-0.3125)`$. Negating (22.5) and averaging the three pairs gives approximately $`(0.203952,0,-0.203952)`$. These vectors are not parallel: the first DPO step leaves the second logit unchanged, while the reward objective decreases it.
 
 ![Figure 22.2: Objective value and distance to the optimum for the two methods](../../examples/figures/finite-convergence-en.svg)
 
 **Figure 22.2** Optimization by exact policy gradient and population DPO, recorded every 10 steps. Left: the KL-regularized objective over the first 100 steps. Right: the $`L_1`$ distance to the closed-form solution, on a logarithmic axis.
 
-In Figure 22.2, the two methods differ clearly over the first few dozen steps: the policy gradient raises the objective faster at first, and DPO gets closer to the optimum later. Both error curves end near $`10^{-15}`$, the precision of floating-point numbers. DPO here satisfies the conditions for the correspondence in Chapter 14: a complete comparison graph, exact population preference probabilities, and a policy family that can represent the optimum. Sparse noisy labels, missing comparison edges, limited model capacity, or an inconsistent reward scale would require a new analysis.
+In Figure 22.2, policy gradient raises the objective faster at first, and DPO gets closer to the optimum later. Both error curves end near $`10^{-15}`$, the precision of floating-point numbers. Which method is ahead, however, depends on how the loss is normalized. If the three pair losses are summed instead of averaged, DPO leads from the first step. What belongs to the methods is the direction. Policy gradient multiplies the push on response $`i`$ by $`\pi_i`$, so rare responses move slowly, while DPO here weights every pair equally and has no such factor.
 
-## 22.4 Experiment 2: Does a baseline preserve the gradient?
+The common end point rests on three conditions: the preference probabilities are exact population values, the comparisons connect all three responses, and the policy family can represent the optimum. With a finite set of noisy labels, or a model that is not expressive enough, the two end points generally separate.
 
-Experiment 1 kept updating the policy. We now hold the policy fixed and ask a single question: does a gradient estimated from samples equal the true gradient on average?
+## 22.4 Experiment 2: How baselines affect the expected gradient
+
+Experiment 1 kept updating the policy. We now hold the policy fixed and check whether a gradient estimated from samples equals the true gradient on average.
 
 Restore the binary task reward $`R=(1,1,0)`$ and fix the policy at $`(0.5,0.25,0.25)`$. Chapter 11 gives the exact logit gradient
 
@@ -148,7 +150,7 @@ Take a group size of $`K=4`$ and draw responses independently. There are $`3^4=8
  P(\mathsf g)\widehat g(\mathsf g).
 ```
 
-For example, $`(A,B,C,C)`$ has probability $`(1/2)(1/4)^3=1/128`$. Its rewards are $`(1,1,0,0)`$, with mean $`1/2`$ and population standard deviation $`1/2`$. Standardization gives advantages $`(1,1,-1,-1)`$, so its estimate is $`(1/4,1/4,-1/2)`$ and its contribution to the sum is $`(1/512,1/512,-1/256)`$. Repeating this calculation over all 81 groups gives the exact expectation; a large Monte Carlo run is unnecessary.
+For example, $`(A,B,C,C)`$ has probability $`(1/2)(1/4)^3=1/128`$. Its rewards are $`(1,1,0,0)`$, with mean $`1/2`$ and population standard deviation $`1/2`$. Standardization gives advantages $`(1,1,-1,-1)`$, so its estimate is $`(1/4,1/4,-1/2)`$ and its contribution to the sum is $`(1/512,1/512,-1/256)`$. Repeating this calculation over all 81 groups gives the exact expectation.
 
 | Advantage construction | First component of expected gradient | Relationship to the true gradient |
 |---|---:|---|
@@ -159,21 +161,21 @@ For example, $`(A,B,C,C)`$ has probability $`(1/2)(1/4)^3=1/128`$. Its rewards a
 
 The last row isolates the standardized group advantage used in GRPO, without PPO clipping, KL regularization, or length normalization. The script uses the population standard deviation within each group and assigns zero advantage when that standard deviation is zero [1].
 
-For this one-input, binary-reward example, the standardized expected gradient has the same direction as the original gradient, as if only the learning rate had changed. With several inputs or reward levels, however, different groups can receive different scaling. Their relative contributions then change, and standardization can no longer be treated as a learning-rate adjustment.
+With one input and a binary reward, the standardized expected gradient has the same direction as the original, as if only the learning rate had changed. With several inputs or reward levels, different groups are scaled by different amounts. Their relative weights then change, and so does the direction.
 
-### How should we test a new baseline?
+### Testing a new baseline
 
-First freeze the policy and input distribution. Compare the estimator's expectation with the true gradient. Separate reward randomness, sampling randomness, and changes caused by optimization. If a baseline uses information about the current action, examine its correlation with the score function. Finally, add clipping and normalization one at a time so that their effects remain identifiable.
+First freeze the policy and the input distribution, and compare the expectation of the estimator with the true gradient. Add randomness one layer at a time: keep the reward fixed so that only sampling is random, then let the reward be random as well, and only then let the policy update. A baseline that uses information about the current action may be correlated with the score function and bias the expectation. Add clipping and normalization one at a time too, comparing after each.
 
 ## 22.5 Experiment 3: Termination, truncation, and off-policy corrections
 
-In the first two experiments, every response was complete and the sampling policy was the policy being evaluated. How should the calculation change when a trajectory is cut at a boundary, or when the data come from another policy?
+In the first two experiments, every response was complete and the sampling policy was the policy being evaluated. This section treats two other cases: a trajectory cut off midway, and data from another policy.
 
 ### 22.5.1 Boundary conditions for GAE
 
-Consider a trajectory segment with rewards $`(0,1)`$ and value estimates $`(0.4,0.7)`$. Set $`\gamma=1`$ and $`\lambda=0.9`$. The GAE recurrence from Chapter 13 can then be evaluated by hand [3].
+Consider two turns of a tool interaction: an agent queries the version of a library and then writes the code. Count each turn as one step, with rewards $`(0,1)`$ and value estimates $`(0.4,0.7)`$, and set $`\gamma=1`$ and $`\lambda=0.9`$. The GAE recurrence of Chapter 13 can then be evaluated by hand [3].
 
-If the second step truly terminates the task, its successor value is zero. Hence
+If the task ends once the code is written, the successor value is zero. Hence
 
 ```math
 \delta_2=1-0.7=0.3,\qquad
@@ -186,7 +188,7 @@ If the second step truly terminates the task, its successor value is zero. Hence
 \qquad\text{(22.7)}
 ```
 
-Suppose instead that only the collection window ends. The task permits continuation, and the boundary state has bootstrap value 0.5. Then
+Suppose instead that only the collection window ends here, while the agent still has other files to change, and the boundary state has bootstrap value 0.5. Then
 
 ```math
 \delta_2=1+0.5-0.7=0.8,\qquad
@@ -194,11 +196,11 @@ Suppose instead that only the collection window ends. The task permits continuat
 \qquad\text{(22.8)}
 ```
 
-Which result is correct depends on the task definition. If the environment's token budget defines genuine termination, the terminal treatment applies. If the training system merely cuts a continuing trajectory into fragments, the continuation value applies. A single undifferentiated “timeout” flag loses this distinction.
+Which result is correct depends on the task. If the token budget is a termination condition set by the environment, treat it as termination. If the training system merely cut a continuing trajectory into pieces, use the continuation value. Recording both cases under the same "timeout" flag loses the distinction.
 
 ### 22.5.2 Clipping importance weights changes the estimate
 
-Now consider data from another policy, using the two-action example in Chapter 20. The behavior policy is $`\mu=(0.8,0.2)`$, the target policy is $`\pi=(0.4,0.6)`$, and the rewards are $`(0,1)`$. Expected reward is 0.2 under the behavior policy and 0.6 under the target. Exact importance weights are $`(0.5,3)`$, giving
+Now consider data from another policy. After `3+4`, the old policy $`\mu`$ writes `EOS` with probability $`0.8`$ and `=7` with probability $`0.2`$; for the new policy $`\pi`$ the two probabilities are $`0.4`$ and $`0.6`$. Writing `EOS` earns zero and writing `=7` earns one, so the expected reward is 0.2 under $`\mu`$ and 0.6 under $`\pi`$. The exact importance weights are $`(0.5,3)`$, giving
 
 ```math
 \mathbb E_\mu\left[\frac\pi\mu R\right]
@@ -206,54 +208,48 @@ Now consider data from another policy, using the two-action example in Chapter 2
 \qquad\text{(22.9)}
 ```
 
-Capping these weights at one changes the unnormalized weighted mean to 0.2, far below the 0.6 of the target policy.
+Capping these weights at one, that is, truncated importance sampling (TIS), changes the weighted mean to 0.2. This is far below 0.6 and no better than making no correction at all.
 
-V-trace in Section 20.6 also caps the weights, but it uses the weighted TD residuals to update values repeatedly, and it does not settle at 0.2. By Theorem 20.2, it settles at the value of another policy. With a cap of one, the probabilities of this policy are proportional to $`\min(\mu,\pi)=(0.4,0.2)`$, which normalizes to $`(2/3,1/3)`$, and its one-step value is $`1/3`$. The first quantity is a clipped reward estimate and the second is the value of this fixed-point policy; they must not be interchanged. Theorem 20.2 also requires that the values be represented by a table and that both policies be stationary [4].
+V-trace also caps the weights but settles at a different number. It updates values with weighted TD residuals, and by Theorem 20.2 it ends at the value of another policy. With a cap of one, the probabilities of that policy are proportional to $`\min(\mu,\pi)=(0.4,0.2)`$, which normalizes to $`(2/3,1/3)`$, and its one-step value is $`1/3`$. Neither the 0.2 of truncated weights nor the $`1/3`$ of V-trace is the 0.6 of the new policy [4].
 
 ## 22.6 What the mathematical checks establish
 
-The supplied script performs 33 checks, covering formulas from the preceding chapters as well as the three experiments above. For example, the PPO clipping of Chapter 13 is computed once for a positive and once for a negative advantage. For several baselines from Chapter 15, the variance of the gradient is enumerated. For the tool example of Chapter 19, finite differences check the gradient of the two-turn interaction. For the pass@k estimator of Chapter 23, the number of successes is enumerated to verify that it is unbiased [1]. The table in Appendix D.1 lists the question and method of every check.
+The supplied script performs 36 checks. They include the results of the three experiments above: the end points of training are compared with the closed form, gradients with finite differences, and enumerated expectations with fractions worked out by hand. The others check formulas from earlier chapters, such as the PPO clipping of Chapter 13, the gradient variance of several baselines in Chapter 15, the gradient of the two-turn interaction in Chapter 19, and the pass@k estimator of Chapter 23 [1]. The table in Appendix D.1 lists what each check tests and how.
 
-All 33 checks pass. The largest absolute error is approximately $`1.08\times10^{-10}`$ and comes from numerical finite differences. Passing them shows that these specific expressions and examples agree with one another. Whether a stochastic training procedure converges, or whether a production implementation is correct, requires its own analysis and tests.
+All 36 checks pass. The largest absolute error is approximately $`1.08\times10^{-10}`$ and comes from finite differences. The formulas agree with the examples. Whether stochastic training converges, and whether a production implementation is correct, is beyond the reach of these checks.
 
-When you implement an algorithm yourself, a useful order of verification is:
+When you implement an algorithm yourself, verify it in this order:
 
 1. Derive a finite answer independently, so that the implementation is not compared with itself.
 2. Check analytic gradients by finite differences at parameters away from nondifferentiable clipping boundaries.
 3. Enumerate outcomes to check an estimator's expectation, then use random experiments to investigate variance.
-4. Construct deliberate failure cases involving zero probabilities, zero standard deviation, truncation, and incomplete support.
+4. Build cases that are likely to break the code: zero probabilities, zero standard deviation, truncated trajectories, and outcomes that the behavior policy never produces.
 5. Carry established results to larger models while tracking the new sources of error.
 
 ## 22.7 Summary
 
-This chapter tested formulas derived in the preceding chapters in a small environment where every outcome can be enumerated. The contents are summarized as follows.
+- A higher benchmark score shows that the whole system performs better. Whether the gradient estimator is unbiased has to be checked by derivation or enumeration (Section 22.1).
+- KL-regularized policy optimization and population DPO converge to the same closed-form optimum, but their directions differ from the first step (Section 22.3).
+- A leave-one-out baseline preserves the expected gradient. A mean that includes the current sample shrinks it to $`3/4`$, and dividing by the within-group standard deviation also changes the scale and the relative weights of the groups (Section 22.4).
+- At true termination the successor value is zero. When only the collection is cut off, the continuation value must be added (Section 22.5.1).
+- Clipping importance weights changes the result, which is no longer the expected reward of the target policy (Section 22.5.2).
+- To find errors with a small example, compute the answer independently and check at a point where an error would show (Sections 22.6 and 22.8).
 
-- Section 22.1 explained how derivations and experiments divide the work. A derivation gives a conclusion with specified conditions, while an experiment measures the performance of a whole system. When the reward increases, we should first identify what the experiment measures and then decide what conclusion it supports.
-- Section 22.2 introduced the accompanying script. It optimizes a softmax policy over three complete responses. Since every outcome can be enumerated, expectations can be computed exactly.
-- Section 22.3 compared KL-regularized policy optimization with population DPO. Both converge to the closed-form optimum of Chapter 12, but even their first steps are not parallel. Sharing an optimum therefore does not mean sharing an optimization path.
-- Section 22.4 enumerated 81 ordered groups to test several group baselines. The leave-one-out baseline preserves the expected gradient. A mean that includes the current sample shrinks the expected gradient to $`3/4`$ of its original size, and normalization by the within-group standard deviation changes both scale and weighting. The same procedure, which fixes the policy and compares expectations, can be used to test a new baseline.
-- Section 22.5 examined trajectory boundaries and off-policy data. True termination and a collection cutoff use different successor values and therefore give different advantages. The clipped reward estimate and the value of the V-trace fixed-point policy are two different quantities, and neither equals the expected reward of the target policy.
-- Section 22.6 summarized the 33 checks and gave an order of verification for readers who implement an algorithm themselves. Passing the checks shows that the expressions and examples agree with one another. Whether training converges, or whether a system is implemented correctly, requires its own analysis and tests.
-
-The results checked here come from the preceding chapters: the closed-form optimum from Chapter 12, advantage estimation from Chapter 13, DPO from Chapter 14, group baselines from Chapter 15, and off-policy corrections from Chapter 20. The responses of an actual model cannot be enumerated and can only be sampled. How to draw reliable conclusions from samples is the subject of the next chapter.
+The responses of a real model cannot be enumerated and can only be sampled. The next chapter discusses how to draw reliable conclusions from samples.
 
 ## 22.8 Questions and answers
 
-**Q: What does it show when a numerical check passes once?**
+**Q: At which point should we run the check?**
 
-It shows that, for these parameters and this example, the formula agrees with an answer computed independently. How convincing this is depends on the point chosen for the check. For example, if all three responses have the same reward, the true gradient is zero, and a baseline that includes the current sample also gives an expected gradient of zero, so the missing factor $`3/4`$ goes unnoticed. The difference appears in Section 22.4 because the rewards there are $`(1,1,0)`$. We should therefore choose points where the gradient is nonzero and its components differ, and repeat the check with several sets of parameters. Even if every check passes, we have only failed to find an error. That the formula holds for all parameters still has to be derived.
+At a point where an error would show. Suppose the code omits the KL term entirely. Training starts from $`\pi_{\mathrm{ref}}`$, where the KL gradient is exactly zero, so at the start both the correct and the faulty gradient are $`(0.375,-0.0625,-0.3125)`$ and the error is invisible. At logits $`(0.2,-0.4,0.7)`$ the correct gradient is about $`(0.574,0.127,-0.701)`$ and the faulty one $`(0.376,0.035,-0.411)`$, a difference that is easy to see. The same holds for rewards: if all three responses score the same, the true gradient is zero and the missing factor $`3/4`$ of Section 22.4 goes unnoticed. So choose points where the gradient is nonzero and its components differ, and repeat with several sets of parameters.
+
+**Q: How large should the finite-difference step $`h`$ be?**
+
+A central difference has two errors. The error of the formula is proportional to $`h^2`$, and the floating-point rounding error is proportional to $`1/h`$, so $`h`$ can be too large or too small. At the point above with $`\beta=0.7`$, the error is about $`5\times10^{-6}`$ for $`h=10^{-2}`$, falls to the order of $`10^{-11}`$ for $`h=10^{-5}`$, and rises again to $`10^{-6}`$ for $`h=10^{-10}`$. In double precision, $`10^{-5}`$ or $`10^{-6}`$ works well. In single precision, rounding errors are far larger and $`h`$ should be $`10^{-3}`$ or $`10^{-2}`$.
 
 **Q: Why enumerate all 81 groups? Could we estimate the expectation by random sampling?**
 
 We could, but the error would be much larger. In the example of Section 22.4, the first component of the RLOO gradient estimate from one group has a standard deviation of approximately 0.114. Averaging $`N`$ groups gives a standard error of $`0.114/\sqrt N`$, so an error of $`10^{-4}`$ requires about 1.3 million groups. Enumeration computes only 81 groups, and the only remaining error is floating-point rounding, so even a small bias cannot hide. When there are too many outcomes to enumerate, we turn to sampling and report the standard error as well.
-
-**Q: What is the value of a small example if it cannot represent a real model?**
-
-The correct answer to a small example can be computed independently, so it is well suited to finding sign errors, changes in normalization, estimator bias, and wrong gradient paths. Generalization and efficiency have to be studied by experiments on actual models. Each kind of experiment answers its own questions.
-
-**Q: The plot shows DPO and policy gradient reaching the same point. Are they always equivalent?**
-
-No. The experiment was set up to satisfy several conditions: the preferences follow the population Bradley–Terry model, every pair is compared, and the policy family can represent the optimum. Chapter 14 explains what changes when these conditions fail.
 
 ## 22.9 Exercises and solutions
 
@@ -273,7 +269,7 @@ Why should a finite-difference check avoid a PPO clipping kink?
 
 Remove every preference comparison involving $`y_C`$ from the finite-candidate experiment. Can its relative probability still be uniquely determined?
 
-**Solution.** No. Comparisons between $`y_A`$ and $`y_B`$ constrain their log-probability ratio. They do not identify the total probability assigned to this connected component relative to $`y_C`$. Connectivity of the comparison graph or an additional constraint is required.
+**Solution.** No. Comparisons between $`y_A`$ and $`y_B`$ fix only the ratio of their probabilities. How much probability the two share with $`y_C`$ remains undetermined. We need either more comparisons, so that the comparison graph is connected, or another constraint.
 
 ### Exercise 22.4: A different group size
 
@@ -289,7 +285,7 @@ In the example of Section 22.5.1, change $`\lambda`$ to 1 and keep everything el
 
 ## References
 
-All examples in this chapter are teaching constructions; numerical values come from the supplied code and data.
+Numerical values come from the supplied code and data.
 
 1. This supplement's experimental implementation: [toy_text_policy.py](../../examples/toy_text_policy.py); full numerical results: [report.json](../../examples/results/report.json); optimization sequences: [training.csv](../../examples/results/training.csv).
 2. Rafael Rafailov et al. **Direct Preference Optimization: Your Language Model is Secretly a Reward Model.** NeurIPS 2023; arXiv:2305.18290v3, 29 July 2024. The reward-policy transformation and preference objective; see Chapter 14 for their assumptions. [Paper](https://arxiv.org/abs/2305.18290v3).
@@ -298,4 +294,4 @@ All examples in this chapter are teaching constructions; numerical values come f
 
 ---
 
-[Previous: Pretraining, Self-Training, Reinforcement Learning, and Distillation](21-pretraining-distillation.md) · [Contents](../README.md) · [Next: Evaluating Actual Language Models](23-evaluation.md)
+[Previous: Pretraining, Self-Training, Reinforcement Learning, and Distillation](21-pretraining-distillation.md) · [Contents](../README.md) · [Next: Evaluating Real Language Models](23-evaluation.md)

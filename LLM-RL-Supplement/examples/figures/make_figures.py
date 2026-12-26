@@ -99,8 +99,8 @@ def answer_tokens(cn):
     ax = blank_axes(fig, [0, 0, 1, 1], (0, WIDTH), (3.3, 0))
     ax.add_patch(FancyBboxPatch((0.2, 0.17), WIDTH - 0.4, 0.42, fc=PALE, ec="none",
                                 boxstyle="round,pad=0,rounding_size=0.08"))
-    ax.text(0.4, 0.38, "题目 $x$：有 3 支笔，又买了 4 支，一共有几支？先列式，再写答案。" if cn else
-            "Problem $x$: 3 pens, then 4 more. How many? Write the expression, then the answer.",
+    ax.text(0.4, 0.38, "题目 $x$：小明有 3 支笔，又买了 4 支，一共有几支？" if cn else
+            "Problem $x$: Ming has 3 pens and buys 4 more. How many pens does he have now?",
             ha="left", va="center_baseline")
     columns, result = (1.75, 2.95, 4.15), 5.1
     for x, t in zip(columns, (1, 2, 3)):
@@ -123,9 +123,9 @@ def answer_tokens(cn):
             if t:
                 arrow(ax, (columns[t - 1] + 0.48, y), (x - 0.48, y), GREY, 1.0)
         if cn:
-            text = f"{value}，奖励 1（答对）" if success else "没有等号，奖励 0（答错）"
+            text = f"{value}，奖励 1（答对）" if success else "没写答案，奖励 0（答错）"
         else:
-            text = f"{value}: reward 1 (correct)" if success else "no equals sign: reward 0"
+            text = f"{value}: reward 1 (correct)" if success else "no answer: reward 0 (wrong)"
         ax.text(result, y, text, ha="left", va="center_baseline", color=color)
     return fig
 
@@ -265,6 +265,7 @@ def ppo_clip(cn):
 # ---------------------------------------------------------------- Figure 16.2
 
 UPPER, TAU, RHO_MARK = 1.2, 4.0, 1.3
+TAU_PAPER = 1.0  # temperature in the controlled experiments of the SAPO paper
 
 
 def sapo_coefficient(rho, tau=TAU):
@@ -300,6 +301,7 @@ def update_coefficients(cn):
     ax.plot(above, f["ppo"](above + 1e-9), color=BLUE, lw=2.6, clip_on=False)
     ax.plot(rho, f["plain"](rho), color=INK, lw=1.3, ls=(0, (4, 2.5)))
     ax.plot(rho, f["sapo"](rho), color=PURPLE, lw=2.4, ls=(0, (6, 1.5, 1.2, 1.5)))
+    ax.plot(rho, sapo_coefficient(rho, TAU_PAPER), color=PURPLE, lw=1.6)
     ax.plot(UPPER, 0, "o", ms=7, mfc="white", mec=BLUE, mew=1.8, clip_on=False, zorder=4)
 
     marks = {"plain": (INK, (-7, 5), "right"), "cispo": (ORANGE, (8, -15), "left"),
@@ -323,6 +325,9 @@ def update_coefficients(cn):
         ax.annotate(label, (right, float(f[key](right))), (8, 0),
                     textcoords="offset points", va="center", linespacing=1.4,
                     color=marks[key][0], annotation_clip=False)
+    ax.annotate(r"SAPO（$\tau=1$）" if cn else r"SAPO ($\tau=1$)",
+                (right, float(sapo_coefficient(right, TAU_PAPER))), (8, 0),
+                textcoords="offset points", va="center", color=PURPLE, annotation_clip=False)
     ax.text(1.53, 0.77, (r"SAPO（$\tau=4$）：" if cn else r"SAPO ($\tau=4$): ")
             + "$4v(1-v)\\rho$\n$v=\\sigma(\\tau(\\rho-1))$",
             ha="left", va="center", linespacing=1.4, color=PURPLE)

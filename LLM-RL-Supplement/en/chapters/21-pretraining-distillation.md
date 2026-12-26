@@ -4,15 +4,15 @@
 
 **Figure 21.1** Where we are in this book.
 
-The preceding chapters started from an existing model and studied how to update it with rewards, and Chapter 20 clarified which policy generated the data for the update. But where does this model come from? How can the abilities that it acquires through RL be passed on to another model? And can it keep learning after it is deployed? A single update cannot answer these questions. We need to look at the complete training process.
+The preceding chapters started from an existing model and studied how to update it with rewards, and Chapter 20 clarified which policy generated the data for the update. This chapter widens the view to the whole training process: what the model brings to RL, how the abilities it gains through RL are passed on to another model, and how it keeps learning after deployment.
 
-This chapter writes down the objective at each stage of that process and shows when the model imitates data, when it optimizes its own sampled behavior, and when it learns from a teacher. We then ask what has actually changed in the model when its score rises, and how it can keep learning from user feedback after deployment. The derivations use the likelihood and policy-gradient objectives in Chapter 11, the KL analysis in Chapter 12, and the group baselines in Chapter 15. Research that constructs RL rewards from ordinary text is optional reading in Appendix E.
+We write down the objective at each stage, so that it is clear when the model imitates data, when it optimizes its own sampled behavior, and when it learns from a teacher. Once the score has risen, we also need to find out what has actually changed in the model. The derivations use the likelihood and policy-gradient objectives in Chapter 11, the KL analysis in Chapter 12, and the group baselines in Chapter 15. Research that constructs RL rewards directly from ordinary text is optional reading in Appendix E.
 
-On a first reading, Sections 21.1–21.4 and 21.8 are enough; Sections 21.5–21.7 and 21.9 can wait and are not needed for the later chapters.
+On a first reading, Sections 21.1–21.3, 21.4.1–21.4.4, 21.8.1, and 21.8.3 are enough. The rest can wait until you need it.
 
 ## 21.1 Motivating question: What does a training-stage name tell us?
 
-A training report often lists many stages: pretraining, SFT, post-training, distillation. Does knowing their names tell us what the model is learning?
+A training report often lists many stages: pretraining, SFT, post-training, distillation. The names alone do not tell us what the model is learning.
 
 Consider three operations. The first keeps the correct responses and applies supervised fine-tuning to them. The second samples responses and uses their correctness as the reward in a policy gradient. In the third, a student writes as far as some prefix, and a teacher that was trained by RL supplies a distribution over the next token. All three may appear in one language-model project, but they optimize different quantities, and their gradients flow along different paths.
 
@@ -71,7 +71,7 @@ When there are several tasks, we also have to watch the distribution of tasks. I
 
 ### 21.2.2 The local connection to policy gradients
 
-How does imitating filtered responses relate to a policy gradient on the reward itself? For a fixed input, write $`J(\theta)=\mathbb E_{y\sim\pi_\theta}[R(x,y)]`$. Freeze the sampling snapshot and define the reward-weighted log likelihood
+Imitating filtered responses is closely related to a policy gradient on the reward itself. For a fixed input, write $`J(\theta)=\mathbb E_{y\sim\pi_\theta}[R(x,y)]`$. Freeze the sampling snapshot and define the reward-weighted log likelihood
 
 ```math
 F(\theta;\theta_{\mathrm{old}})
@@ -105,9 +105,9 @@ The equality holds only at the sampling snapshot. After several epochs on the sa
 
 ### 21.2.3 The best-of-N distribution and its distillation
 
-The acceptance function above looks at one response at a time. Another common filter looks at a group: draw $`N`$ responses to the same input and keep only the one with the highest reward. This is best-of-N from Section 17.6. What is the distribution of the response that is kept, and how far is it from the original policy?
+The acceptance function above looks at one response at a time. Another common filter looks at a group: draw $`N`$ responses to the same input and keep only the one with the highest reward. This is best-of-N from Section 17.6. We now compute the distribution of the response that is kept and its distance from the original policy.
 
-Start with two draws. The three responses still have probabilities $`(0.5,0.25,0.25)`$. The first two are correct and the third is wrong, but the first is longer and pays a small cost for its length, so the rewards are $`(0.8,1,0)`$. The wrong response is kept only if both draws produce it, which has probability $`0.25^2=0.0625`$. The first response is kept if neither draw is the better second response and the two draws are not both wrong, which has probability $`0.75^2-0.25^2=0.5`$. The remaining $`1-0.75^2=0.4375`$ belongs to the second response.
+Start with two draws. The three responses still have probabilities $`(0.5,0.25,0.25)`$. The first two are correct, but this user prefers the second and scores the first a little lower. The third is wrong. The rewards are $`(0.8,1,0)`$. The wrong response is kept only if both draws produce it, which has probability $`0.25^2=0.0625`$. The first response is kept if neither draw is the better second response and the two draws are not both wrong, which has probability $`0.75^2-0.25^2=0.5`$. The remaining $`1-0.75^2=0.4375`$ belongs to the second response.
 
 The general case is counted in the same way. Omit $`x`$, assume that no two responses have the same reward, and draw $`N`$ responses independently from the reference policy $`\pi_{\mathrm{ref}}`$. Let $`F_{\mathrm{ref}}(y)`$ be the probability that one more draw has a reward no higher than $`R(y)`$, and let $`F_{\mathrm{ref}}^-(y)`$ be the probability that its reward is strictly lower. Their difference is exactly $`\pi_{\mathrm{ref}}(y)`$. The response $`y`$ is kept when none of the $`N`$ responses is better than $`y`$, except in the case where all $`N`$ are worse than $`y`$. The second event is contained in the first, so the probabilities can be subtracted:
 
@@ -118,7 +118,7 @@ The general case is counted in the same way. Omit $`x`$, assume that no two resp
 
 If the reward only says right or wrong, all correct responses are tied. Suppose that we then keep one of them at random. At least one correct response appears with probability $`1-(1-Z)^N`$, and given this event, the response that is kept follows (21.2). When the reward can rank the responses, (21.7) says more.
 
-How is this related to RL with a KL penalty? The optimal policy in (12.7) multiplies the probability of each response by $`e^{R/\beta}/Z`$, where $`Z`$ is now the normalizing constant, so the factor depends on the size of the reward. Factor (21.7) with $`a^N-b^N=(a-b)\sum_ia^ib^{N-1-i}`$ and divide by $`\pi_{\mathrm{ref}}(y)`$. This also gives a multiplier:
+Compare this with RL under a KL penalty. The optimal policy in (12.7) multiplies the probability of each response by $`e^{R/\beta}/Z`$, where $`Z`$ is now the normalizing constant, so the factor depends on the size of the reward. Factor (21.7) with $`a^N-b^N=(a-b)\sum_ia^ib^{N-1-i}`$ and divide by $`\pi_{\mathrm{ref}}(y)`$. This also gives a multiplier:
 
 ```math
 N F_{\mathrm{ref}}^-(y)^{N-1}
@@ -134,7 +134,7 @@ Each term of the sum is at least the left end divided by $`N`$ and at most the r
 
 ### Example 21.2: Rank or score
 
-Keep the three responses and compare best-of-N at $`N=4`$ with the KL-regularized optimal policy at $`\beta=0.2`$. First use the rewards $`(0.8,1,0)`$. Then charge more for length, so that the reward of the first response falls to $`0.1`$. The ranking does not change.
+Keep the three responses and compare best-of-N at $`N=4`$ with the KL-regularized optimal policy at $`\beta=0.2`$. First use the rewards $`(0.8,1,0)`$. Then take a user who strongly dislikes the first response and scores it only $`0.1`$. The ranking does not change.
 
 | Method | Reward | First response | Second response | Wrong response |
 |---|---|---:|---:|---:|
@@ -144,11 +144,11 @@ Keep the three responses and compare best-of-N at $`N=4`$ with the KL-regularize
 | KL-regularized | $`(0.8,1,0)`$ | $`0.422`$ | $`0.574`$ | $`0.004`$ |
 | KL-regularized | $`(0.1,1,0)`$ | $`0.022`$ | $`0.972`$ | $`0.007`$ |
 
-The first response has gone from slightly worse to much worse. Best-of-N does not react at all, while the KL-regularized policy almost stops choosing it. Using only the ranking has an advantage. The reward scale needs no tuning, and by (21.8) no response can become more than $`N`$ times as likely, so a rare response with an absurdly high score cannot take over the policy at once. The price is that all information about the gaps between rewards is lost.
+The first response has gone from slightly worse to much worse. Best-of-N does not react at all, while the KL-regularized policy almost stops choosing it. Using only the ranking has an advantage. The reward scale needs no tuning, and by (21.8) no response can become more than $`N`$ times as likely, so a rare response with an absurdly high score cannot take over the policy at once. But all information about the gaps between rewards is lost.
 
 The two are in fact close relatives. If every response has a small probability, $`F_{\mathrm{ref}}^-`$ is almost equal to $`F_{\mathrm{ref}}`$, the two ends of (21.8) meet, and the multiplier is about $`NF_{\mathrm{ref}}^{N-1}=Ne^{(N-1)\log F_{\mathrm{ref}}}`$. Compared with (12.7), this is the optimal policy for the reward $`\log F_{\mathrm{ref}}(y)`$ and the coefficient $`\beta=1/(N-1)`$ [30]. A larger $`N`$ corresponds to a weaker KL penalty.
 
-For a given $`N`$, how far has the policy moved? By (21.8) the multiplier is at most $`N`$, so the KL divergence cannot exceed $`\log N`$. A more careful calculation takes away almost one more.
+For a given $`N`$, the policy cannot move very far. By (21.8) the multiplier is at most $`N`$, so the KL divergence cannot exceed $`\log N`$. A more careful calculation takes away almost one more.
 
 **Theorem 21.1 (Distance of best-of-N from the reference policy).** Suppose that there are finitely many possible responses, that no two have the same reward, and that $`N\ge1`$. Then
 
@@ -160,7 +160,11 @@ D_{\mathrm{KL}}(\pi_{\mathrm{BoN}}\Vert\pi_{\mathrm{ref}})
 
 For $`N\ge2`$ the inequality is strict. As the reference probability of every response tends to zero, the left-hand side tends to the right-hand side.
 
-The idea of the proof is to lay the discrete responses out on the interval $`[0,1]`$. Order them from the lowest reward to the highest, and let $`y`$ occupy the segment from $`F_{\mathrm{ref}}^-(y)`$ to $`F_{\mathrm{ref}}(y)`$, whose length is exactly $`\pi_{\mathrm{ref}}(y)`$. Choosing a point $`u`$ uniformly on $`[0,1]`$ and reading off its segment is the same as drawing a response from $`\pi_{\mathrm{ref}}`$. If we choose $`N`$ points, the segment containing the rightmost one gives the response that is kept. The largest of the $`N`$ points is at most $`u`$ with probability $`u^N`$, so its density is $`w(u)=Nu^{N-1}`$. The multiplier $`\bar w(y)=\pi_{\mathrm{BoN}}(y)/\pi_{\mathrm{ref}}(y)`$ is therefore the average of $`w`$ over the segment of $`y`$. Since $`w\log w`$ is a convex function, Jensen's inequality gives
+---
+
+**Optional: Proof of Theorem 21.1**
+
+The idea is to lay the discrete responses out on the interval $`[0,1]`$. Order them from the lowest reward to the highest, and let $`y`$ occupy the segment from $`F_{\mathrm{ref}}^-(y)`$ to $`F_{\mathrm{ref}}(y)`$, whose length is exactly $`\pi_{\mathrm{ref}}(y)`$. Choosing a point $`u`$ uniformly on $`[0,1]`$ and reading off its segment is the same as drawing a response from $`\pi_{\mathrm{ref}}`$. If we choose $`N`$ points, the segment containing the rightmost one gives the response that is kept. The largest of the $`N`$ points is at most $`u`$ with probability $`u^N`$, so its density is $`w(u)=Nu^{N-1}`$. The multiplier $`\bar w(y)=\pi_{\mathrm{BoN}}(y)/\pi_{\mathrm{ref}}(y)`$ is therefore the average of $`w`$ over the segment of $`y`$. Since $`w\log w`$ is a convex function, Jensen's inequality gives
 
 ```math
 \bar w(y)\log\bar w(y)\le
@@ -182,11 +186,13 @@ D_{\mathrm{KL}}(\pi_{\mathrm{BoN}}\Vert\pi_{\mathrm{ref}})
 
 The last step uses $`\int_0^1Nu^{N-1}\log u\,du=[u^N\log u]_0^1-\int_0^1u^{N-1}du=-1/N`$. For $`N\ge2`$, $`w`$ is not constant on any segment, so the inequality is strict. When all segments shrink to zero length, $`w`$ is nearly constant on each of them and the gap disappears. If the reward has a continuous distribution, no single response occupies a segment of its own, and equality holds.
 
+---
+
 In Example 21.2, the KL divergence at $`N=4`$ is about $`0.525`$, and the bound is $`\log4-3/4\approx0.636`$. With only three responses, a larger $`N`$ can do no more than concentrate the policy on the second response, so the KL divergence tends to $`-\log0.25\approx1.386`$ while the bound keeps growing with $`\log N`$. The formula for the distribution and this upper bound are given by Beirami et al. [31].
 
-**Distilling best-of-N into the model.** Every answer from best-of-N requires $`N`$ generations and $`N`$ evaluations. Can we train the model to write a single response that is as good as the selected one? Then $`\pi_{\mathrm{BoN}}`$ becomes the target distribution of training, and there are two directions to choose from.
+**Distilling best-of-N into the model.** Every answer from best-of-N requires $`N`$ generations and $`N`$ evaluations. If the model learns the effect of the selection, a single response is enough from then on. The target distribution of training is now $`\pi_{\mathrm{BoN}}`$, and there are two directions to choose from.
 
-The first is to minimize $`D_{\mathrm{KL}}(\pi_{\mathrm{BoN}}\Vert\pi_\theta)`$, that is, to replace $`q`$ in (21.3) by $`\pi_{\mathrm{BoN}}`$: draw $`N`$ responses, keep the best, and apply SFT to it. This does not require $`F_{\mathrm{ref}}`$. The cost is that each training example takes $`N`$ generations, and the others are thrown away.
+The first is to minimize $`D_{\mathrm{KL}}(\pi_{\mathrm{BoN}}\Vert\pi_\theta)`$, that is, to replace $`q`$ in (21.3) by $`\pi_{\mathrm{BoN}}`$: draw $`N`$ responses, keep the best, and apply SFT to it. This does not require $`F_{\mathrm{ref}}`$, but each training example takes $`N`$ generations, and all the others are thrown away.
 
 The second is to minimize $`D_{\mathrm{KL}}(\pi_\theta\Vert\pi_{\mathrm{BoN}})`$, with the student generating the responses. Write $`\pi_{\mathrm{BoN}}`$ inside the logarithm as $`\pi_{\mathrm{ref}}`$ times the multiplier:
 
@@ -206,7 +212,7 @@ J-BOND, the practical version of BOND, is trained in this way. It adds the two d
 
 ## 21.3 STaR and ReST: Feeding generated data into the next iteration
 
-Once the model has been updated, we can generate, filter, and fit again with the new model. If we keep doing this, what exactly improves? We take four steps. We first see how STaR constructs its data and how ReST splits the cycle in two. An EM lower bound then explains the improvement on a single task, and finally we ask how several tasks should be weighted.
+Once the model has been updated, we can generate, filter, and fit again with the new model. This section takes up, in turn, the data of STaR, the two-step cycle of ReST, an EM lower bound for a single task, and the weighting of several tasks.
 
 **STaR: Filtering reasoning trajectories.** STaR lets the model write its reasoning together with an answer, keeps the trajectories whose answers are correct, and fine-tunes on them. For problems that the model first gets wrong, the original method also tells it the correct answer and asks it to write the reasoning that leads there [1]. These added trajectories are written with the answer in view, so they are no longer samples of the model solving a problem by itself.
 
@@ -235,7 +241,7 @@ The sum inside the logarithm is awkward to optimize directly. We introduce a dis
 
 We can now optimize $`q`$ and $`\theta`$ in turn. The E-step sets $`q`$ to the accepted posterior of the old policy, which is (21.2). The M-step holds $`q`$ fixed and maximizes $`\mathbb E_q\log\pi_\theta`$. The first is generation plus filtering, and the second is the supervised update. With binary acceptance, $`q`$ puts probability only on accepted responses, so $`\log0`$ never enters the average. A softmax gives every response a positive probability, so $`\log\pi_\theta`$ is always finite as well.
 
-Why does the E-step choose this posterior? Write $`\mathcal B(\theta,q)`$ for the right-hand side of (21.12) and $`q_\theta`$ for the accepted posterior of the current policy. When the supports are compatible and $`Z_\theta(x)>0`$,
+The E-step chooses this posterior because it makes the bound tight. Write $`\mathcal B(\theta,q)`$ for the right-hand side of (21.12) and $`q_\theta`$ for the accepted posterior of the current policy. When the supports are compatible and $`Z_\theta(x)>0`$,
 
 ```math
 \log Z_\theta(x)-\mathcal B(\theta,q)
@@ -269,11 +275,11 @@ The theorem does not require the M-step to be solved to optimality; a fit no wor
 \qquad\text{(21.13)}
 ```
 
-The outer objective here is $`\mathbb E_x[\log Z_\theta(x)]`$, which is not the same as the average success rate $`\mathbb E_x[Z_\theta(x)]`$. With a single task and $`Z>0`$ the two are equivalent, because the logarithm is increasing. With several tasks and shared parameters, one can rise while the other falls. Suppose that the success probabilities of two equally weighted tasks change from $`(0.9,0.1)`$ to $`(0.5,0.25)`$. The average log success rate rises from $`\tfrac12\log0.09`$ to $`\tfrac12\log0.125`$, but the average success rate falls from $`0.5`$ to $`0.375`$. These numbers only compare the two objectives; they do not come from an EM update.
+The outer objective here is $`\mathbb E_x[\log Z_\theta(x)]`$, which is not the same as the average success rate $`\mathbb E_x[Z_\theta(x)]`$. With a single task and $`Z>0`$ the two are equivalent, because the logarithm is increasing. With several tasks and shared parameters, one can rise while the other falls. Suppose that the success probabilities of two equally weighted tasks change from $`(0.9,0.1)`$ to $`(0.5,0.25)`$. The average log success rate rises from $`\tfrac12\log0.09`$ to $`\tfrac12\log0.125`$, but the average success rate falls from $`0.5`$ to $`0.375`$.
 
 If we leave out $`1/Z_{\mathrm{old}}(x)`$ and simply pool all accepted examples, the inputs follow a distribution proportional to $`\mathcal D(x)Z_{\mathrm{old}}(x)`$. Easy tasks then take a larger share, which is another way of weighting the tasks. There is also a compromise: pool the examples, but limit how many responses are kept for each problem. $`\mathrm{ReST}^{\mathrm{EM}}`$ does this. It draws 32 responses for each mathematics problem and 64 for each coding problem, and keeps at most 10 correct ones [2, Section 5].
 
-Finally, we have to decide which model each round starts from. $`\mathrm{ReST}^{\mathrm{EM}}`$ goes back to the pretrained base model in every round, which limits overfitting to a particular task [2, Section 3]. The teaching algorithm below allows both choices: start from a fixed base model, or continue from the model of the previous round.
+Finally, we have to decide which model each round starts from. $`\mathrm{ReST}^{\mathrm{EM}}`$ goes back to the pretrained base model in every round, which limits overfitting to a particular task [2, Section 3].
 
 ### Algorithm 21.1: Generate, filter, and retrain
 
@@ -336,7 +342,7 @@ We can also reverse the direction and write $`D_{\mathrm{KL}}(\pi_\theta\Vert\pi
 
 ---
 
-**Optional: When does token matching equal sequence matching?**
+**Optional: Matching tokens and matching sequences**
 
 Using the autoregressive factorization from Chapter 11,
 
@@ -358,7 +364,7 @@ The identity holds when the supports are compatible, the terms are summed over p
 
 ### 21.4.3 On-policy distillation: Sampling and differentiation
 
-So far, the prefixes have come from the teacher. Once deployed, the student faces prefixes that it has written itself, and after a mistake it may reach states that the data of the teacher never cover. What can be done? GKD lets the student write the responses and then asks the teacher at those prefixes [7].
+So far, the prefixes have come from the teacher. Once deployed, the student faces prefixes that it has written itself, and after a mistake it may reach states that the data of the teacher never cover. GKD closes this gap: it lets the student write the responses and then asks the teacher for its distribution at those prefixes [7]. Methods of this kind are called on-policy distillation (OPD).
 
 If the student generates all of the data, the loss can be written as
 
@@ -377,9 +383,9 @@ If we write the objective as $`\mathbb E_{s\sim d_{\pi_\theta}}[D_s(\theta)]`$ a
 
 ### 21.4.4 Consolidating RL-trained specialists with on-policy distillation
 
-Suppose that one specialist is good at mathematics and another is good at writing code with tools, and we want a single student that can do both. If we only collect successful responses from the teachers, we obtain demonstrations, but they rarely cover the prefixes that follow the mistakes of the student itself. On-policy distillation (OPD) fills exactly this gap: the student writes, and the relevant teacher then tells it how it would distribute probability at the same prefix.
+Suppose that one specialist is good at mathematics and another is good at writing code with tools, and we want a single student that can do both. If we only collect successful responses from the teachers, we obtain demonstrations, but they rarely cover the prefixes that follow the mistakes of the student itself. OPD fills exactly this gap: the student writes, and the relevant teacher then tells it how it would distribute probability at the same prefix.
 
-Once the teacher has supplied its probabilities, how should the student be updated? We can compute a KL divergence over the whole vocabulary, as in Section 21.4.3. We can also look only at the token that the student actually wrote and compare the probabilities that the two models give it. We will see that the two have the same expected update. Fix a prefix $`s`$, let the teacher distribution $`q(a\mid s)`$ be frozen, and let the student be $`p_\theta(a\mid s)`$, with compatible vocabularies and supports. The local reverse-KL loss and its gradient are
+Once the teacher has supplied its probabilities, we can compute a KL divergence over the whole vocabulary, as in Section 21.4.3. We can also look only at the token that the student actually wrote and compare the probabilities that the two models give it. The two have the same expected update. Fix a prefix $`s`$, let the teacher distribution $`q(a\mid s)`$ be frozen, and let the student be $`p_\theta(a\mid s)`$, with compatible vocabularies and supports. The local reverse-KL loss and its gradient are
 
 ```math
 \begin{aligned}
@@ -404,11 +410,15 @@ a_{\mathrm{KD}}(s,a)=
 
 has an expected update equal to the negative gradient of the local KL. This is true for a fixed prefix, on-policy sampling, and no clipping. As in Section 21.4.3, the distribution of the states visited by the student is not differentiated. Nor is this token-by-token coefficient the same as the reward-to-go gradient of an objective on complete sequences.
 
-The expectations agree, but the costs differ. The full-vocabulary KL accounts for every candidate token, so it has no noise from sampling the token, but the teacher must supply probabilities for the whole vocabulary at every position, which is a large amount of data. The log ratio uses only the sampled token. One number per position is enough, and it fits directly into an existing RL program with (21.18) in place of the advantage. The price is a gradient with a larger variance. Published models have chosen differently. DeepSeek-V4 uses the full-vocabulary reverse KL, precisely because the log ratio has a high variance and often makes training unstable. Kimi K3 and MiniMax M4 use the log ratio of the sampled token and clip it [11–13]. All three use the method to combine specialists into one general model, and the student need not be smaller than its teachers.
+The expectations agree, but the costs differ. The full-vocabulary KL accounts for every candidate token, so it has no noise from sampling the token, but the teacher must supply probabilities for the whole vocabulary at every position, which is a large amount of data. The log ratio uses only the sampled token. One number per position is enough, and it fits directly into an existing RL program with (21.18) in place of the advantage. Its gradient, however, has a larger variance.
+
+Published models have chosen differently. DeepSeek-V4 uses the full-vocabulary reverse KL, precisely because the log ratio has a high variance and often makes training unstable. Kimi K3 and MiniMax M4 use the log ratio of the sampled token and clip it [11–13]. All three use the method to combine specialists into one general model.
+
+How does OPD compare with doing RL directly? The authors of Qwen3 ran the comparison from the same 8B model [15, Table 21]. Its score on AIME 2024 was 55.0 at the start, 67.6 after RL, and 74.4 after OPD, and OPD used only one tenth of the GPU hours. With 64 attempts per problem, the score started at 90.0, did not change after RL, and rose to 93.3 after OPD. RL practices what the student can already do, while a stronger teacher can also bring in what it could not do before.
 
 ### Example 21.3: Learning at a student's mistaken prefix
 
-Take the tool task of Chapter 19, which asks for one line of code that reads a file with the library `tk`. The prompt already says that version 2.x is installed, but the student has queried the version anyway, which was unnecessary. After this query, the student gives probabilities $`(0.5,0.5)`$ to “write the code” and “query again,” while the teacher gives $`(0.8,0.2)`$. The two coefficients are $`\log(1.6)\approx0.4700`$ and $`\log(0.4)\approx-0.9163`$. Let $`\alpha`$ be the binary logit of the student. At $`p=1/2`$ the score functions of the two actions are $`1/2`$ and $`-1/2`$, so the expected ascent update is
+Take the tool task of Chapter 19, which asks for one line of code that reads a file with the library `fastio`. The prompt already says that version 2.x is installed, but the student has queried the version anyway, which was unnecessary. After this query, the student gives probabilities $`(0.5,0.5)`$ to “write the code” and “query again,” while the teacher gives $`(0.8,0.2)`$. The two coefficients are $`\log(1.6)\approx0.4700`$ and $`\log(0.4)\approx-0.9163`$. Let $`\alpha`$ be the binary logit of the student. At $`p=1/2`$ the score functions of the two actions are $`1/2`$ and $`-1/2`$, so the expected ascent update is
 
 ```math
 \mathbb E[a_{\mathrm{KD}}\nabla_\alpha\log p_\alpha]
@@ -418,7 +428,7 @@ Take the tool task of Chapter 19, which asks for one line of code that reads a f
 
 The demonstrations of the teacher may never contain this prefix, and yet the student learns not to repeat the query. Conversely, if the teacher judges wrongly here, its error is passed on to the student in the same way.
 
-With several specialists, which one should we ask? Let $`d`$ denote the task domain and $`e`$ an optional effort level (Section 16.8). Each pair $`(d,e)`$ has its own teacher $`q_{d,e}`$, and the tasks are mixed in chosen proportions. At fixed prefixes, the objective is
+With several specialists, the task decides which one to ask. Let $`d`$ denote the task domain and $`e`$ an optional effort level (Section 16.8). Each pair $`(d,e)`$ has its own teacher $`q_{d,e}`$, and the tasks are mixed in chosen proportions. At fixed prefixes, the objective is
 
 ```math
 \mathcal L_{\mathrm{local}}(\theta)
@@ -488,7 +498,7 @@ Asking a teacher for probabilities also takes computation. If we can obtain only
 
 ### 21.4.5 Teaching oneself: On-policy self-distillation
 
-The teachers above were separately trained specialists. What if no stronger teacher is available? During training we often know something that will be missing at deployment: a reference solution, a program's error message, or the version of a library in the execution environment. Put such information $`z`$ into the context, and the same model usually answers better. **On-policy self-distillation** (OPSD) lets the model that has seen $`z`$ teach the model that has not [16].
+The teachers above were separately trained specialists. When no stronger teacher is available, a model can also teach itself. During training we often know something that will be missing at deployment: a reference solution, a program's error message, or the version of a library in the execution environment. Put such information $`z`$ into the context, and the same model usually answers better. **On-policy self-distillation** (OPSD) lets the model that has seen $`z`$ teach the model that has not [16].
 
 The student is still $`p_\theta(a\mid s)`$, which sees only the problem and the prefix written so far. The teacher is the same model with $`z`$ added to its context, written $`q(a\mid s,z)`$, and its gradient is stopped during the update. The student generates the response. The teacher generates nothing; it only assigns probabilities again at each prefix that the student wrote. Following (21.18), the coefficient of a sampled token is
 
@@ -498,7 +508,7 @@ a_{\mathrm{SD}}(s,a;z)=\mathrm{sg}\left[
 \qquad\text{(21.22)}
 ```
 
-What does this coefficient measure? If the model's conditional probabilities are mutually consistent, meaning that they all come from one joint distribution, Bayes' rule gives
+This coefficient has an intuitive reading. If the model's conditional probabilities are mutually consistent, meaning that they all come from one joint distribution, Bayes' rule gives
 
 ```math
 \log\frac{q(a\mid s,z)}{p_{\mathrm{old}}(a\mid s)}
@@ -506,9 +516,9 @@ What does this coefficient measure? If the model's conditional probabilities are
 \qquad\text{(21.23)}
 ```
 
-The right-hand side asks whether writing $`a`$ makes $`z`$ more likely or less likely than before. If $`z`$ is a reference solution, tokens that agree with it receive positive coefficients and tokens that depart from it receive negative ones. A single score shared by the whole response cannot tell which step deserves the credit; here every token has its own feedback. The conditional probabilities of a real model need not be consistent, so this interpretation is only approximate; in Example 21.4 it fails.
+The right-hand side asks whether writing $`a`$ makes $`z`$ more likely or less likely than before. If $`z`$ is a reference solution, tokens that agree with it receive positive coefficients and tokens that depart from it receive negative ones. A single score shared by the whole response cannot tell which step deserves the credit; here every token has its own feedback. The conditional probabilities of a real model need not be consistent, and in Example 21.4 this reading fails.
 
-What does the student finally learn? It cannot see $`z`$, and one $`s`$ may go with different values of $`z`$. Average the teacher over $`z`$ and write $`\bar q(a\mid s)=\mathbb E_{z\mid s}[q(a\mid s,z)]`$. For a forward-KL loss, split $`\log(q/p_\theta)`$ into $`\log(q/\bar q)+\log(\bar q/p_\theta)`$ and take the expectation over $`z`$:
+The student cannot see $`z`$, and one $`s`$ may go with different values of $`z`$, so what it finally learns is a kind of average. Average the teacher over $`z`$ and write $`\bar q(a\mid s)=\mathbb E_{z\mid s}[q(a\mid s,z)]`$. For a forward-KL loss, split $`\log(q/p_\theta)`$ into $`\log(q/\bar q)+\log(\bar q/p_\theta)`$ and take the expectation over $`z`$:
 
 ```math
 \mathbb E_{z\mid s}D_{\mathrm{KL}}\bigl(q(\cdot\mid s,z)\Vert p_\theta\bigr)
@@ -525,7 +535,7 @@ Under either KL, the student learns a policy averaged over $`z`$. If $`z`$ can b
 
 ### Example 21.4: The teacher need not query, but the student must
 
-Return to the tool task of Chapter 19. The environment has version 1.x or 2.x of `tk`, each with probability one half, and the student does not know which. Version 1.x has only `load`, and version 2.x has only `read`. The student may write `load` or `read` directly and succeed half of the time, or it may query the version at a cost of 0.1 and then write the matching function. Suppose that it always writes the right one after a query, so querying has expected return $`0.9`$.
+Return to the tool task of Chapter 19. The environment has version 1.x or 2.x of `fastio`, each with probability one half, and the student does not know which. Version 1.x has only `load`, and version 2.x has only `read`. The student may write `load` or `read` directly and succeed half of the time, or it may query the version at a cost of 0.1 and then write the matching function. Suppose that it always writes the right one after a query, so querying has expected return $`0.9`$.
 
 During training, tell the teacher which version is installed. The teacher naturally writes the function that runs; let its probabilities for this function, the other function, and the query be $`(0.9,0.05,0.05)`$. The student starts from $`(0.2,0.2,0.6)`$ over `load`, `read`, and the query. By (21.24), forward KL takes the arithmetic mean of the teacher probabilities over the two versions; by Lemma 21.1, reverse KL takes their normalized geometric mean. The results are as follows:
 
@@ -539,9 +549,9 @@ The teacher's own expected return is $`0.9+0.05\times0.9=0.945`$, yet a student 
 
 ---
 
-**Optional: How does the student change when the probabilities are consistent?**
+**Optional: The outcome when the probabilities are consistent**
 
-Suppose that the teacher does satisfy (21.23), and that $`z`$ in training follows the same joint distribution. What happens then? The two directions of KL give different answers.
+Suppose that the teacher does satisfy (21.23), and that $`z`$ in training follows the same joint distribution. The two directions of KL give different answers.
 
 Under forward KL the student learns nothing. By the law of total probability, $`\bar q=\sum_zP(z\mid s)\,q(a\mid s,z)`$ equals $`p_{\mathrm{old}}`$, so the loss starts at its optimum. In other words, forward KL can change the student only if the teacher, averaged over $`z`$, differs from it.
 
@@ -549,7 +559,7 @@ Under reverse KL the student still changes. Averaging the right-hand side of (21
 
 ---
 
-How can $`z`$ be used without leading the student astray? One option is to let the reward decide the direction and let $`z`$ adjust only the strength. With $`A`$ the group-relative advantage computed from rewards, RLSD sets the coefficient of each token to [18]
+To use $`z`$ without leading the student astray, one option is to let the reward decide the direction and let $`z`$ adjust only the strength. With $`A`$ the group-relative advantage computed from rewards, RLSD sets the coefficient of each token to [18]
 
 ```math
 \widetilde A_t=A\left[1-\omega+\omega\,\mathrm{clip}\left(
@@ -568,13 +578,15 @@ The third is the teacher's parameters. SDPO's teacher is a moving average of the
 
 How well these methods work depends first of all on the model's ability. The OPSD authors compared several Qwen3 models on mathematics. At 4B and 8B the scores were close to GRPO's; at 1.7B they were slightly below. In one comparison at 4B, OPSD reached a similar score with one-eighth to one-twelfth as many generated tokens as GRPO [16]. With Qwen3-8B on LiveCodeBench v6, SDPO reached 48.8% against 41.2% for GRPO, but with Qwen2.5-1.5B it fell behind GRPO [17]. A model must be able to make use of $`z`$ before it can teach itself.
 
-The kind of degradation in Example 21.4 has also appeared in training. Yang et al. used Qwen3-VL-8B for multimodal reasoning and found that a self-distilled model refers more and more often to a “reference solution” that it cannot see. Validation accuracy peaked within the first 10–20 steps and then declined. They split the loss into the same two parts as (21.24) and pointed out that the gradient of a single sample also carries noise that varies with $`z`$ and disappears only when the mutual information is zero. Their method, RLSD, starts $`\omega`$ at 0.5 and lowers it to zero over the first 50 steps. Averaged over five multimodal benchmarks, OPSD scored 52.49, GRPO 53.86, and RLSD 56.18 [18].
+The kind of degradation in Example 21.4 has also appeared in training. Yang et al. used Qwen3-VL-8B for multimodal reasoning and found that a self-distilled model refers more and more often to a “reference solution” that it cannot see. Validation accuracy peaked within the first 10–20 steps and then declined. They split the loss into the same two parts as (21.24) and pointed out that each update sees only one $`z`$, so the gradient swings with whichever $`z`$ was drawn, unless the mutual information is zero.
 
-## 21.5 Conventional pretraining and the boundary of RL-derived text objectives
+Their method, RLSD, starts $`\omega`$ at 0.5 and lowers it to zero over the first 50 steps. Averaged over five multimodal benchmarks, OPSD scored 52.49, GRPO 53.86, and RLSD 56.18 [18].
 
-Every post-training operation starts from a pretrained model. Conventional pretraining supplies the initial distribution from which later rollouts are drawn, and its next-token likelihood objective was derived in Section 11.4. SFT changes the examples and the positions that are scored, and filtered SFT also changes the distribution of the examples according to (21.2). Up to this point, no reward update in score-function form has appeared.
+## 21.5 What pretraining prepares for RL
 
-Pretraining matters in two ways. On the one hand, even the best verifier cannot reinforce a useful behavior that the initial policy never samples. On the other hand, post-training may lose language abilities that the model already had, and an auxiliary likelihood loss can help to keep them. PPO-ptx in InstructGPT does this by mixing pretraining gradients with the RL updates [14, Section 3.4].
+Every post-training operation starts from a pretrained model. Pretraining therefore decides the distribution of the first responses that are sampled. Its next-token likelihood objective was derived in Section 11.4. SFT changes the examples and the positions that are scored, and filtered SFT also changes the distribution of the examples according to (21.2). Up to this point, no reward update in score-function form has appeared.
+
+Pretraining matters in two ways. On the one hand, even the best verifier cannot reinforce a useful behavior that the initial policy never samples. A behavior that is sampled, but rarely, is learned slowly. By (21.32) in Section 21.8.1, raising the initial probability of a correct solution from $`0.001`$ to $`0.1`$ cuts the time that RL needs to bring it to one half from about $`1013`$ to about $`13`$. This is what continued pretraining on mathematics and code buys before RL. On the other hand, post-training may lose language abilities that the model already had, and an auxiliary likelihood loss can help to keep them. PPO-ptx in InstructGPT does this by mixing pretraining gradients with the RL updates [14, Section 3.4].
 
 Suppose that the data are fixed and the reward does not depend on the parameters. With the nonnegative likelihood weight $`\alpha_{\mathrm{ptx}}`$ from (13.20), such a mixed objective can be written as
 
@@ -593,11 +605,11 @@ RPT, Quiet-STaR, and RLP take another approach: they construct rewards directly 
 
 ## 21.6 Complete training pipelines
 
-The preceding sections treated filtering, distillation, and pretraining separately. Actual training joins them together. This section first uses DeepSeek-R1 to trace how the stages of a complete pipeline depend on one another. It then asks how much a single stage contributes, and finally how to arrange the order when there are several domains.
+The preceding sections treated filtering, distillation, and pretraining separately. Real training joins them together.
 
-### 21.6.1 The five stages of DeepSeek-R1
+### 21.6.1 The four stages of DeepSeek-R1 and its distilled models
 
-If supervised and reinforcement updates can both improve the answers, why alternate between them? Let us first see which model supplies the data at each step and which checkpoint is updated. The following table lists these relations as given in the DeepSeek-R1 report [8, Section 3 and Appendix B.3].
+Supervised and reinforcement updates can both improve the answers, and R1 alternates between them. Let us first see which model supplies the data at each step and which checkpoint is updated. In the following table, the first four rows are the stages of R1 itself, and the last is the smaller models trained on its data [8, Section 3 and Appendix B.3].
 
 | Stage | Starting point and data source | Update and feedback | Link to the mathematical development |
 |---|---|---|---|
@@ -615,7 +627,7 @@ The students in the last row reuse a mixture of about 800,000 examples. Its reas
 
 Let us follow these stages in the three-response example. Suppose a reasoning specialist generates the three responses with probabilities $`(0.5,0.25,0.25)`$ and binary correctness $`(1,1,0)`$. Rejection sampling yields $`(2/3,1/3,0)`$, as in Example 21.1. Another checkpoint trained on these outputs learns the same preference between the two correct responses, without a single reward-gradient update.
 
-In the final RL stage, suppose that the second correct response is longer and pays a cost for its length, so that the two responses score $`(1,0.8)`$. At the probabilities $`(2/3,1/3)`$, the on-policy gradient with respect to the two softmax logits is
+In the final RL stage, the reward changes to user preference. Suppose that users prefer the first response, whose expression follows the order of the problem, so that the two correct responses score $`(1,0.8)`$. At the probabilities $`(2/3,1/3)`$, the on-policy gradient with respect to the two softmax logits is
 
 ```math
 g=\left(\frac23\left(1-\frac{14}{15}\right),
@@ -624,15 +636,26 @@ g=\left(\frac23\left(1-\frac{14}{15}\right),
 \qquad\text{(21.27)}
 ```
 
-To see the effect of the reward by itself, we have kept only the two responses that remain after ideal filtering and left out the KL term. Imitation based on correctness alone keeps the sampled ratio of $`2:1`$, and only the later RL stage, which takes the cost of length into account, changes it. This is one reason to alternate the two kinds of update.
+We have kept only the two responses that remain after ideal filtering and left out the KL term. The ratio of $`2:1`$ now changes. What changes it is the new reward, whether or not RL is used: with the scores $`(1,0.8)`$ as acceptance probabilities, filtering also moves the ratio to $`2.5:1`$. The advantage of RL is that it samples afresh from the current policy at every step, so a new reward does not require another set of demonstrations.
 
 ### 21.6.2 How much does each stage contribute?
 
-A model report tells us which stages its authors used. To learn how much each stage contributed, we also need a controlled experiment. Keep the starting checkpoint, the task pool, the generation budget, the verifier, and the final evaluation the same, and compare only filtered SFT, direct RL, and their combination. Two things can easily make the comparison unfair. RL problems are often selected by the pass rate of the model itself, so that their difficulty is suitable. If they are selected again for each starting model, the starting point and the data change together, and we cannot tell which of them made the difference. And if a stronger teacher supplies new demonstrations, the cost of generating them also belongs to the budget.
+The R1 report gives the scores at the end of each stage [8, Table 3].
+
+| Test | After cold start | After reasoning RL | After the second SFT | After final RL |
+|---|---:|---:|---:|---:|
+| AIME 2024 (mathematics) | 59.0 | 74.0 | 78.1 | 79.8 |
+| Aider-Polyglot (code editing) | 6.7 | 25.6 | 44.8 | 53.3 |
+| ArenaHard (user preference) | 77.0 | 73.2 | 75.6 | 92.3 |
+| AlpacaEval 2.0 (user preference) | 50.1 | 55.8 | 62.1 | 87.6 |
+
+Reasoning RL mainly raised the reasoning scores and changed user preference little. Retraining the base model on the good responses that resulted lost none of the reasoning, and code editing rose from 25.6 to 44.8, which the authors credit to the non-reasoning corpora and software-engineering examples in the mixture. The final RL stage added a reward for user preference: ArenaHard rose from 75.6 to 92.3, and AIME by only 1.7.
+
+These stages follow one another, so the starting point, the data, and the kind of update all change together. To measure the contribution of one kind of update, we need a controlled experiment. Keep the starting checkpoint, the task pool, the generation budget, the verifier, and the final evaluation the same, and compare only filtered SFT, direct RL, and their combination. Two things can easily make the comparison unfair. RL problems are often selected by the pass rate of the model itself, so that their difficulty is suitable. If they are selected again for each starting model, the starting point and the data change together. And if a stronger teacher supplies new demonstrations, the cost of generating them also belongs to the budget.
 
 ### 21.6.3 In what order should several domains be trained?
 
-DeepSeek-R1 trained reasoning first and a broader set of tasks afterward. Models now have to learn mathematics, code, tool use, and everyday conversation together, so deciding what to train first has become part of designing the pipeline. There are three common arrangements. We can run RL on one domain after another. We can mix problems from all domains in the same batch. Or we can train one specialist per domain and distill them into a single model. How do these differ as optimization procedures?
+DeepSeek-R1 trained reasoning first and a broader set of tasks afterward. Models now have to learn mathematics, code, tool use, and everyday conversation together, so deciding what to train first has become part of designing the pipeline. There are three common arrangements. We can run RL on one domain after another. We can mix problems from all domains in the same batch. Or we can train one specialist per domain and distill them into a single model.
 
 Let $`J_d(\theta)`$ be the objective of domain $`d`$ and $`g_d`$ its gradient. If the parameters take a small step along a direction $`v`$, the objective of domain A changes by
 
@@ -645,7 +668,7 @@ When sequential training reaches domain B, $`v=g_B`$, and the change in A depend
 
 ### Example 21.5: Three arrangements, three endpoints
 
-The `tk` example lets us look at the most severe kind of conflict. The projects of domain A all use version 1.x, where only `load` runs, and success earns $`1`$. The projects of domain B all use version 2.x, where only `read` runs, and success earns $`0.5`$. The input does not say which domain it comes from, so the model must use one probability $`p=\sigma(\alpha)`$ of writing `load`, starting from $`1/2`$. Then $`J_A=p`$ and $`J_B=(1-p)/2`$. Their gradients with respect to $`\alpha`$ are $`p(1-p)`$ and $`-p(1-p)/2`$, which point in opposite directions. In sequential training, let the first stage run for finitely many steps and the last stage for sufficiently long. The following table lists the limit of $`p`$. The distillation row assumes two equally weighted specialists with probabilities $`(0.95,0.05)`$ and $`(0.05,0.95)`$.
+The `fastio` example lets us look at the most severe kind of conflict. The projects of domain A all use version 1.x, where only `load` runs, and success earns $`1`$. The projects of domain B all use version 2.x, where only `read` runs, and success earns $`0.5`$. The input does not say which domain it comes from, so the model must use one probability $`p=\sigma(\alpha)`$ of writing `load`, starting from $`1/2`$. Then $`J_A=p`$ and $`J_B=(1-p)/2`$. Their gradients with respect to $`\alpha`$ are $`p(1-p)`$ and $`-p(1-p)/2`$, which point in opposite directions. In sequential training, let the first stage run for finitely many steps and the last stage for sufficiently long. The following table lists the limit of $`p`$. The distillation row assumes two equally weighted specialists with probabilities $`(0.95,0.05)`$ and $`(0.05,0.95)`$.
 
 | Arrangement | Limit of $`p`$ | $`(J_A,J_B)`$ |
 |---|---:|---:|
@@ -666,7 +689,7 @@ The trade-offs can be summarized as follows.
 
 All three arrangements have published examples.
 
-**One domain after another.** After SFT, Nemotron-Cascade runs five stages of RL, on human preferences, instruction following, mathematics, code, and software engineering. In the last stage its unified 8B model gained 5.6 percentage points on the software-engineering benchmark SWE-bench Verified, reaching 37.2%, while the coding benchmark LiveCodeBench v5 moved from 75.3% to 74.3%. The authors attribute such small changes in other domains largely to checkpoint and evaluation variance [19, Section 4.7.3]. Why was there no clear forgetting? Their explanation is that the model generates its own data in RL, so old behaviors that still earn reward continue to be sampled. Forgetting may still occur, however, if the rewards of the old and new domains conflict directly and their prompts are similar [19, Section 4.1.1], which is the situation in Example 21.5.
+**One domain after another.** After SFT, Nemotron-Cascade runs five stages of RL, on human preferences, instruction following, mathematics, code, and software engineering. In the last stage its unified 8B model gained 5.6 percentage points on the software-engineering benchmark SWE-bench Verified, reaching 37.2%, while the coding benchmark LiveCodeBench v5 moved from 75.3% to 74.3%. The authors attribute such small changes in other domains largely to checkpoint and evaluation variance [19, Section 4.7.3]. They explain the absence of clear forgetting as follows: the model generates its own data in RL, so old behaviors that still earn reward continue to be sampled. Forgetting may still occur, however, if the rewards of the old and new domains conflict directly and their prompts are similar [19, Section 4.1.1], which is the situation in Example 21.5.
 
 **Mixed training.** The authors of MiniMax-M2 argue that in sequential training later domains erode earlier ones, and they chose mixed training. It proceeds in several stages, and every stage contains reasoning, coding, agent, and general data together. Early stages emphasize reasoning and general data, and later stages gradually add more agent and coding data [20, Section 6.1.6].
 
@@ -678,7 +701,7 @@ Nemotron 3 Ultra first runs RL in a mixture of environments and then distills fr
 
 Post-training is thus a set of operations that can be combined. To understand a particular pipeline, it is enough to ask three questions about each step: where the data come from, what the feedback is, and what the update optimizes. The order can be chosen to suit the model and its tasks.
 
-## 21.7 Connecting training computation and inference computation
+## 21.7 Using inference-time search for training
 
 Best-of-N, tree search, and repeated verification can find a better answer without changing the model weights, as we saw in Chapter 17. But the next time we draw a single sample, the model is the same as before. To keep what the search has found, we have to use the results for training. Successful outputs can serve as demonstrations, comparisons can produce preference pairs, and rewards can train the policy that generates the responses. The best-of-N distillation of Section 21.2.3 is one example.
 
@@ -709,7 +732,8 @@ Input: base model, training tasks, separate validation and final test sets,
    d. Transfer teacher distributions: a distillation loss.
 4. On validation tasks, compare single-sample quality, search-assisted quality,
    and costs at matched budgets.
-5. Use validation results to choose the next training distribution and update rule.
+5. Use validation results to choose the next training distribution and update rule;
+   return to step 2 until the budget is spent or validation stops improving.
 6. After selecting and freezing the model and inference protocol, evaluate on
    the final test set.
 ```
@@ -722,9 +746,9 @@ The algorithm fixes only the order of the steps. Each step can use any of the me
 
 Training so far has been for the future. We update the model on many problems and hope that it does better on average when it meets new ones. Sometimes, however, there is only one problem in front of us, such as making a program run as fast as possible. Once it is solved, the model will not be used again. How it performs on other problems does not matter, and neither does its average score. All we need is one good enough answer among all the attempts.
 
-The most direct approach is the best-of-N of Section 21.2.3: freeze the model, draw many responses, and keep the best. But the model never changes. Its thousandth attempt is no wiser than its first, and all the experience in between is wasted. Can the model learn while it tries? At each step, draw a batch of responses to this one problem, score them, update the model, and draw the next batch from the new model. At the end, hand in the response with the highest score among all attempts. This is RL at test time, with a training set that contains only the problem in front of us.
+The most direct approach is the best-of-N of Section 21.2.3: freeze the model, draw many responses, and keep the best. But the model never changes. Its thousandth attempt is no wiser than its first, and all the experience in between is wasted. It is better to learn while trying. At each step, draw a batch of responses to this one problem, score them, update the model, and draw the next batch from the new model. At the end, hand in the response with the highest score among all attempts. This is RL at test time, with a training set that contains only the problem in front of us.
 
-What should the training objective be? Let us first see what happens if we keep using the average score. Suppose that the policy writes one safe response with probability $`0.5`$, and it scores $`0.8`$. In another direction there are ten ways to write a response, each with probability $`0.05`$. One of them scores $`1`$, and the others score zero. The average score is $`0.5\times0.8+0.05\times1=0.45`$. By the policy gradient $`\pi_i(R_i-J)`$, the logit of the safe response receives a push of $`0.5\times0.35=0.175`$, while that of the perfect response receives only $`0.05\times0.55=0.0275`$. The policy first concentrates on the safe response, and the perfect one becomes harder and harder to sample.
+The average score is the wrong objective here. Suppose that the policy writes one safe response with probability $`0.5`$, and it scores $`0.8`$. In another direction there are ten ways to write a response, each with probability $`0.05`$. One of them scores $`1`$, and the others score zero. The average score is $`0.5\times0.8+0.05\times1=0.45`$. By the policy gradient $`\pi_i(R_i-J)`$, the logit of the safe response receives a push of $`0.5\times0.35=0.175`$, while that of the perfect response receives only $`0.05\times0.55=0.0275`$. The policy first concentrates on the safe response, and the perfect one becomes harder and harder to sample.
 
 We therefore need an objective that favors high scores. As in Section 18.4.1, write $`\kappa=1/\beta`$, and take
 
@@ -749,9 +773,10 @@ TTT-Discover uses an objective of this kind. It adjusts $`\kappa`$ automatically
 | Objective favoring high scores | No | 5274 |
 | None | Yes | 2061 |
 | Average score | Yes | 1986 |
+| Objective favoring high scores, fixed $`\kappa`$ | Yes | 1484 |
 | Objective favoring high scores | Yes | 1203 |
 
-Look first at whether the model continues from earlier answers. Without this, training hardly helps at all. With it, the average-score objective gives only a slight gain, while the objective that favors high scores cuts the time by about forty percent. The two ingredients work together: one lets the attempts start from a better place, and the other lets the model learn from its best attempts.
+Without continuing from earlier answers, training hardly helps at all. When the model does continue from them, the average-score objective gives only a slight gain. The objective that favors high scores brings the time down to 1484 microseconds, and adjusting $`\kappa`$ automatically brings it down to 1203, better than the human program. The two ingredients work together: one lets the attempts start from a better place, and the other lets the model learn from its best attempts.
 
 The method rests on two conditions. First, the scores must be able to tell better from worse. If they say only right or wrong, there is no signal before the first correct answer, and once it appears the problem is already solved. The authors also say that their method currently applies only to continuous rewards [35]. Second, the scoring must be reliable. The more an objective favors the highest score, the more easily it finds the loopholes of the verifier (Section 18.4), so the final answer should be checked once more by other means.
 
@@ -761,17 +786,17 @@ The method rests on two conditions. First, the scores must be able to tell bette
 
 ## 21.8 What does RL change in the model?
 
-Whatever the method, we compare the scores before and after training. Suppose that the score rises. What has changed in the model? Problems that it used to solve occasionally may now be solved reliably. Problems that it could not solve may now be within reach. Or neither may be true, and the gain may have nothing to do with the reward. All three look like successful training, but they call for different next steps. This section first separates the first two cases, then compares how RL and SFT affect old abilities, and finally turns to the third case.
+Whatever the method, we compare the scores before and after training. When the score rises, problems that the model used to solve occasionally may now be solved reliably, or problems that it could not solve may now be within reach. Or neither may be true, and the gain may have nothing to do with the reward. All three look like successful training, but they call for different next steps.
 
 ### 21.8.1 Sharpening or discovery?
 
-We begin with two terms. If the model could already write the correct solution to a problem, though not often, and RL makes it appear more often, we call this **sharpening**. If the probability of writing it was almost zero and the model writes it frequently after RL, we call this **discovery**. In both cases the probability of success on a single attempt, pass@1, rises, so pass@1 alone cannot tell them apart. We also need pass@k, the probability of at least one success in $`k`$ attempts: let the original model try several times and see whether it could solve the problem all along.
+We begin with two terms. If the model concentrates its probability on some of the solutions that it could already write, we call this **sharpening**: problems that these solutions can solve are answered more reliably, and problems that need a different solution become harder. If the probability of writing the correct solution was almost zero and the model writes it frequently after RL, we call this **discovery**. In both cases the probability of success on a single attempt, pass@1, rises on average, so we also need pass@k, the probability of at least one success in $`k`$ attempts: let the original model try several times and see whether it could solve the problem all along.
 
 For a single problem with success probability $`p`$ and independent attempts, pass@k is $`1-(1-p)^k`$, which increases with $`p`$. If pass@1 rises, pass@k therefore cannot fall. An evaluation, however, reports averages over many problems. If average pass@1 rises while average pass@k falls, the success probability of some problems must have dropped. How can training that only rewards success make the model worse at some problems?
 
 ### Example 21.6: Pass@1 rises and pass@8 falls
 
-Return to the `tk` example, this time without a query tool. Suppose that three quarters of the projects use version 1.x, where only `load` runs, and the remaining quarter use version 2.x, where only `read` runs. The model cannot see which kind of project it faces, so it uses one probability $`p=\sigma(\alpha)`$ of writing `load`. Average pass@k is
+Return to the `fastio` example, this time without a query tool. Suppose that three quarters of the projects use version 1.x, where only `load` runs, and the remaining quarter use version 2.x, where only `read` runs. The model cannot see which kind of project it faces, so it uses one probability $`p=\sigma(\alpha)`$ of writing `load`. Average pass@k is
 
 ```math
 P_k(p)=\frac34\left[1-(1-p)^k\right]+\frac14\left[1-p^k\right].
@@ -787,7 +812,7 @@ For $`k=1`$, $`P_1=1/4+p/2`$, whose gradient with respect to $`\alpha`$ is $`p(1
 
 Before training, eight attempts almost always include the function that runs. After training, the model writes the wrong one nearly every time on the remaining quarter of the projects, and extra attempts help little.
 
-Which $`p`$ is best for pass@k? For $`k\ge2`$, differentiate and set the derivative to zero:
+To find the $`p`$ that maximizes pass@k for $`k\ge2`$, differentiate and set the derivative to zero:
 
 ```math
 P_k'(p)=\frac k4\left[3(1-p)^{k-1}-p^{k-1}\right],
@@ -802,7 +827,7 @@ This gives $`p_2^*=0.75`$ and $`p_8^*\approx0.539`$, and $`p_k^*`$ approaches $`
 
 **Figure 21.2** Average pass@k against the probability $`p`$ of writing `load`; dots mark the maxima. From $`p=0.6`$ before training to $`p=0.99`$ after it, pass@1 keeps rising while pass@8 keeps falling.
 
-Here the model knew both functions from the start. What happens when the correct solution begins with a very small probability? Consider a problem that earns $`1`$ for a correct response and $`0`$ otherwise. Let the success probability $`p=\sigma(\alpha)`$ start at $`p_0`$ and follow the expected gradient continuously, so that $`d\alpha/dt=p(1-p)`$. Since $`1/[p(1-p)]=2+e^\alpha+e^{-\alpha}`$, the time needed for the success rate to reach $`1/2`$ is
+Here the model knew both functions from the start. If the correct solution begins with a very small probability, RL takes a long time to learn it. Consider a problem that earns $`1`$ for a correct response and $`0`$ otherwise. Let the success probability $`p=\sigma(\alpha)`$ start at $`p_0`$ and follow the expected gradient continuously, so that $`d\alpha/dt=p(1-p)`$. Since $`1/[p(1-p)]=2+e^\alpha+e^{-\alpha}`$, the time needed for the success rate to reach $`1/2`$ is
 
 ```math
 \int_{\alpha_0}^{0}\frac{d\alpha}{p(1-p)}
@@ -817,7 +842,7 @@ That calculation uses the expected gradient. Actual gradients come from samples,
 
 “The model could not solve it” is thus always a statement about a budget. A softmax gives every response a nonzero probability, but when $`p_0=10^{-5}`$, even $`1024`$ attempts succeed with a probability of only about 1%, and an evaluation will record a failure. For RL to learn such a solution, the solution must first be sampled. We can order the problems from easy to hard, break a hard problem into steps that the model already knows, train for longer, or use demonstrations and teachers.
 
-Can an experiment show both cases at once? Yuan et al. designed a set of problems with controlled difficulty for this purpose [25]. They first taught Llama-3.1-8B-Instruct a set of string functions and then asked it to work out the output of several nested functions. The number of nested functions is called the level. RL used only problems of levels one and two, while the test also included higher levels. Compared with the model before training, the results were as follows.
+Yuan et al. designed a set of problems with controlled difficulty and saw both cases in one experiment [25]. They first taught Llama-3.1-8B-Instruct a set of string functions and then asked it to work out the output of several nested functions. The number of nested functions is called the level. RL used only problems of levels one and two, while the test also included higher levels. Compared with the model before training, the results were as follows.
 
 | Test problems | Model before training | Lead of the RL model as $`k`$ grows | Which case |
 |---|---|---|---|
@@ -826,7 +851,7 @@ Can an experiment show both cases at once? Yuan et al. designed a set of problem
 
 On problems of level five, for example, the RL model led by about 4 percentage points at pass@1 and by about 25 at $`k=1024`$. The authors also ran a control: RL on level-one problems alone did not produce this growth. To learn to compose functions, the model needs composition in its training problems.
 
-This suggests a practical way to judge. If pass@k was already high before training, RL is mostly making the model more reliable. Only when pass@k was very low before training can we speak of discovery, and then training must include problems that the model can sometimes solve and that lead toward the hard ones. ProRL, a study with longer training, compared its tasks by their pass@128 before training and saw the same pattern [24].
+This suggests a practical way to judge. If pass@k was already high before training, RL is mostly making the model more reliable. Only when pass@k was very low before training can we speak of discovery, and then training must include problems that the model can sometimes solve and that lead toward the hard ones. ProRL, a study with longer training, compared its tasks by their pass@128 before training and saw the same pattern [24]. The Qwen3 comparison in Section 21.4.4 adds that learning from a stronger teacher can raise a pass@64 that RL left unchanged.
 
 Pass@k can also mislead in both directions. A low score before training does not always mean that the model could not solve the problem; it may simply not have written its answer in the required format. Learning the format also raises pass@k, but it is hardly a new reasoning ability. Conversely, mathematics problems are often graded on the final answer alone. With many attempts some answers are lucky guesses, and pass@k before training is then too high.
 
@@ -844,7 +869,7 @@ Judged as above, the two conclusions do not conflict. The test problems of the f
 
 ### 21.8.2 RL and SFT: Which changes the model less?
 
-Does a model lose old abilities while it learns a new task? The parameters are shared, so a larger change is more likely to do damage elsewhere. If RL and SFT reach the same success rate, do they change the model by the same amount?
+A model may lose old abilities while it learns a new task. The parameters are shared, so a larger change is more likely to do damage elsewhere. The question is therefore how much RL and SFT each have to change the model to reach the same success rate.
 
 Fix an input and use $`D_{\mathrm{KL}}(q\Vert\pi_0)`$ to measure how far a new policy $`q`$ is from the starting policy $`\pi_0`$. Let the reward be binary, let $`\pi_0`$ have success rate $`Z>0`$, and let $`q_{\mathrm{acc}}`$ be the distribution in (21.2) obtained by keeping only successful responses. Many policies succeed all of the time; they only need to place all of their probability on successful responses. For any such $`q`$, we have $`\pi_0=Zq_{\mathrm{acc}}`$ on its support, so
 
@@ -868,11 +893,11 @@ Three responses have initial probabilities $`(0.5,0.25,0.25)`$, and the first tw
 
 Every row starts from the softmax logits of the initial policy and takes small steps along the expected gradient of its own objective. The first fits the fixed distribution $`q_{\mathrm{acc}}`$, the second maximizes the success rate, and the third fits the demonstrations. By (21.6), the first two initially move in the same direction. After that the target of the first row stays put, while that of the second moves with the policy, and the response that was already more common gains more. The change is therefore slightly larger than in the first row but still far smaller than in the third.
 
-Where does the difference come from? Look at the first push on the logits of the first two responses. The policy gradient gives $`\pi_i(R_i-J)`$, which is $`0.5\times0.25=0.125`$ and $`0.25\times0.25=0.0625`$. Both are pushed up, and the more common one harder. Fitting the demonstrations gives $`-\pi_1=-0.5`$ and $`1-\pi_2=0.75`$, which pushes down the response that the model writes most often. The policy gradient carries an additional factor $`\pi_i`$, the probability that the model writes this response itself, so a response that it rarely writes is pushed only gently. Fitting demonstrations does the opposite: the less likely the response, the harder the push. This is why on-policy updates are mild. The same factor causes the difficulty in (21.32). When the correct solution is far from the starting point, RL learns slowly, and outside demonstrations are more direct.
+The difference is visible in the very first step, in the push on the logits of the first two responses. The policy gradient gives $`\pi_i(R_i-J)`$, which is $`0.5\times0.25=0.125`$ and $`0.25\times0.25=0.0625`$. Both are pushed up, and the more common one harder. Fitting the demonstrations gives $`-\pi_1=-0.5`$ and $`1-\pi_2=0.75`$, which pushes down the response that the model writes most often. The policy gradient carries an additional factor $`\pi_i`$, the probability that the model writes this response itself, so a response that it rarely writes is pushed only gently. Fitting demonstrations does the opposite: the less likely the response, the harder the push. This is why on-policy updates are mild. The same factor causes the difficulty in (21.32). When the correct solution is far from the starting point, RL learns slowly, and outside demonstrations are more direct.
 
 ---
 
-**Optional: Where do the first two rows end if training continues?**
+**Optional: The endpoint of continued training**
 
 The first row approaches $`q_{\mathrm{acc}}=(2/3,1/3,0)`$, and $`D_{\mathrm{KL}}`$ approaches the minimum in (21.33), $`-\log0.75\approx0.288`$. The policy gradient ends elsewhere. Write the logits as $`z_1,z_2,z_3`$. The two correct responses satisfy $`dz_i/dt=\pi_i(1-J)`$ with $`\pi_i=e^{z_i}/\sum_je^{z_j}`$, so
 
@@ -883,21 +908,23 @@ The first row approaches $`q_{\mathrm{acc}}=(2/3,1/3,0)`$, and $`D_{\mathrm{KL}}
 
 The right-hand side does not depend on $`i`$, so $`e^{-z_1}-e^{-z_2}`$ never changes. With the initial values $`z_i=\log\pi_{0,i}`$, this difference is $`2-4=-2`$. Hence $`e^{-z_2}>2`$, and $`z_2`$ is bounded above. The updates of the three logits sum to zero, so the sum of the logits is also constant. As the success rate approaches one, $`z_3`$ goes to minus infinity, and $`z_1`$ must go to plus infinity. All of the probability finally gathers on the first response, and $`D_{\mathrm{KL}}`$ approaches $`\log2\approx0.693`$.
 
-For the policy gradient to end at $`q_{\mathrm{acc}}`$ as well, a step cannot be small: each step would have to fit $`q_{\mathrm{acc}}`$ of the current policy to optimality before moving on [27]. In this example, the first such step already comes arbitrarily close to $`q_{\mathrm{acc}}`$. Where training ends thus depends on how far each step goes.
+Theorem 5.2 of Shenfeld et al. states that policy gradient converges to the optimal policy closest to the starting point [27], which here is $`q_{\mathrm{acc}}`$. This differs from the result above, and the step size is the reason. Their proof treats each step as fitting $`q_{\mathrm{acc}}`$ of the current policy to optimality, or requires the errors of all steps to have a finite sum, and small gradient steps do not satisfy this. In this example, if every step were fitted to optimality, the first one would already come arbitrarily close to $`q_{\mathrm{acc}}`$.
 
 ---
 
-If KL is small on the new task, must the effect on old tasks also be small? The two are linked only through shared parameters. No theorem guarantees it, so we look at experiments. Shenfeld et al. trained Qwen2.5-3B-Instruct on mathematics, science questions, and tool use. At similar scores on the new task, RL lost less of the model's old abilities than SFT did, and KL on the new task predicted the amount of forgetting well [27].
+Whether a smaller change on the new task also means less forgetting on old ones is an empirical question. Shenfeld et al. trained Qwen2.5-3B-Instruct on mathematics, science questions, and tool use. At similar scores on the new task, RL lost less of the model's old abilities than SFT did, and KL on the new task predicted the amount of forgetting well [27].
 
-The direction used for this prediction was $`D_{\mathrm{KL}}(\pi_0\Vert\pi)`$, the opposite of (21.33). Does this affect the comparison above? Computed in this direction, the three rows of Example 21.7 give $`0.597`$, $`0.684`$, and $`2.350`$, in the same order.
+The direction used for this prediction was $`D_{\mathrm{KL}}(\pi_0\Vert\pi)`$, the opposite of (21.33). Computed in this direction, the three rows of Example 21.7 give $`0.597`$, $`0.684`$, and $`2.350`$, in the same order.
 
-Is less forgetting an advantage of RL alone? The same set of experiments contains two more comparisons. On the science questions, sampling throughout training and fitting only the responses that were correct at the time is a supervised update, yet it behaved much like GRPO. In a small image task, SFT toward the target distribution with the smallest KL forgot even less than RL [27]. What matters most, it seems, is how far the target distribution lies from the starting point; whether the method is called RL or SFT is secondary.
+Less forgetting is not an advantage of RL alone. The same set of experiments contains two more comparisons. On the science questions, sampling throughout training and fitting only the responses that were correct at the time is a supervised update, yet it behaved much like GRPO. In a small image task, SFT toward the target distribution with the smallest KL forgot even less than RL [27]. What matters is how far the target distribution lies from the starting point.
 
 ---
 
-**Optional: What to look at besides forgetting**
+**Optional: How well the new ability is learned**
 
-Forgetting little is not the same as learning well. On the nested functions of the previous subsection, Yuan et al. compared two kinds of training on the same level-two problems. Repeated rounds of sampling, filtering, and fitting never exceeded 2.6% on level-three problems, while direct RL reached 27% [25]. A comparison of training methods should therefore measure the loss of old abilities and the gain in new ones separately.
+Forgetting little is not the same as learning well. On the nested functions of the previous subsection, Yuan et al. compared two kinds of training on the same level-two problems. Repeated rounds of sampling, filtering, and fitting never exceeded 2.6% on level-three problems, while direct RL reached 27%. Even on new problems of level two, the former solved only 15%, against 64% for the latter [25].
+
+This does not contradict the comparison on science questions above. There, the model sampled afresh at every step; here, it fitted one large batch before drawing the next. Equation (21.6) guarantees the same direction only at the sampling snapshot, and the two methods drift apart as training moves away from it. A comparison of training methods should therefore measure the loss of old abilities and the gain in new ones separately.
 
 We can also ask whether what was learned carries over to new situations. Chu et al. trained Llama-3.2-Vision-11B on the card game of making 24, with J, Q, and K all counted as 10, and tested it with these cards counted as 11, 12, and 13. In the text version, the success rate was 11.5% before training, rose to 15.0% after RL, and fell to 3.4% after SFT [26]. Once the rule changed, the pattern copied from the demonstrations no longer worked. Here, too, however, RL needed demonstrations first to teach the output format. Without them the responses were long and disorganized, and no reward could be computed.
 
@@ -919,7 +946,7 @@ Compute the expectation first. For one problem, let $`K`$ responses be generated
 
 Dividing by the group standard deviation does not change this conclusion. The $`K`$ coefficients sum to zero and play completely symmetric roles, so each still has mean zero. On this account, random rewards contribute only noise.
 
-Actual training, however, updates several times on the same batch, and it uses clipping. To see what clipping does, let $`A`$ be $`1`$ or $`-1`$ with equal probability and return to (13.15). When $`A=1`$, there is a gradient only for $`\rho\lt1+\epsilon`$, and the coefficient of $`\nabla_\theta\log\pi_\theta`$ is $`\rho`$. When $`A=-1`$, there is a gradient only for $`\rho\gt1-\epsilon`$, and the coefficient is $`-\rho`$. Averaging over $`A`$ gives the coefficient
+Real training, however, updates several times on the same batch, and it uses clipping. Shao et al. conjecture that clipping is one source of the gain [28, Appendix B.1]. Let $`A`$ be $`1`$ or $`-1`$ with equal probability and return to (13.15). When $`A=1`$, there is a gradient only for $`\rho\lt1+\epsilon`$, and the coefficient of $`\nabla_\theta\log\pi_\theta`$ is $`\rho`$. When $`A=-1`$, there is a gradient only for $`\rho\gt1-\epsilon`$, and the coefficient is $`-\rho`$. Holding $`\rho`$ fixed and averaging over $`A`$ gives the coefficient
 
 ```math
 c(\rho)=
@@ -931,9 +958,11 @@ c(\rho)=
 \qquad\text{(21.35)}
 ```
 
-While the ratio stays inside the interval, the positive and negative parts cancel. Once it leaves, clipping pulls it back. The pulls from the two sides look symmetric but are not, because a probability cannot exceed one. Take $`\epsilon=0.2`$. For a token whose old probability is above $`1/1.2\approx0.833`$, the ratio can never reach $`1.2`$, so on average the token can only be pushed up. A token with old probability $`0.02`$ is pushed down as soon as it rises above $`0.024`$. The random reward has taught nothing, yet it makes the model hold more firmly to its existing habits. If those habits happen to help solve problems, the score rises.
+Inside the interval, the positive and negative parts cancel. Outside it, the average coefficient points back toward the interval. The two sides are not symmetric, because a probability cannot exceed one. Take $`\epsilon=0.2`$. For a token whose old probability is above $`1/1.2\approx0.833`$, the ratio can never reach $`1.2`$, so the average coefficient can only point upward. For a token with old probability $`0.02`$, it points downward as soon as the probability rises above $`0.024`$. On this conjecture, the random reward teaches nothing, yet it makes the model hold more firmly to its existing habits, and if those habits happen to help solve problems, the score rises.
 
-Shao et al. ran this experiment with GRPO on Qwen2.5-Math-7B. Accuracy on MATH-500 changed as follows [28].
+Equation (21.35) assumes that $`\rho`$ is unrelated to $`A`$, which is roughly true only when $`\rho`$ is moved mainly by other responses. If the $`\rho`$ of a token is moved only by its own $`A`$, clipping merely stops the update and does not pull the ratio back (Section 13.6.2), and the direction may even reverse. From an old probability of $`0.9`$, $`A=1`$ can raise it at most to $`1`$, while $`A=-1`$ can lower it to $`0.72`$, so on average it falls. How much clipping explains is therefore a question for experiments.
+
+Shao et al. ran the random-reward experiment with GRPO on Qwen2.5-Math-7B. Accuracy on MATH-500 changed as follows [28].
 
 | Reward | Gain in accuracy (percentage points) |
 |---|---:|
@@ -943,11 +972,11 @@ Shao et al. ran this experiment with GRPO on Qwen2.5-Math-7B. Accuracy on MATH-5
 
 All three gains exceed twenty percentage points, and the true reward adds only 7.7 to the gain from random rewards. If only the last experiment had been run, all 29.1 points would have been credited to the reward.
 
-Which habit did the random rewards strengthen? As the score rose, the model wrote Python code in its reasoning more often. This style already appeared in 65% of the responses before training and was more accurate; random rewards pushed it above 90%. Without clipping, random rewards no longer produced consistent gains, which also agrees with the analysis above. With Llama 3 and OLMo 2, random rewards gave almost no benefit [28], so the result depends on the habits that a model already has.
+As the score rose, the model wrote Python code in its reasoning more often. This style already appeared in 65% of the responses before training and was more accurate; random rewards pushed it above 90%. Without clipping, random rewards no longer produced consistent gains, which agrees with the conjecture above. With Llama 3 and OLMo 2, random rewards gave almost no benefit [28], so the result depends on the habits that a model already has.
 
 Wu et al. pointed out another cause: the test problems may already have been in the pretraining corpus. They gave only the first 60% of each MATH-500 problem and asked the model to complete the rest. Qwen2.5-Math-7B did so word for word in 54.6% of cases, against 3.8% for Llama-3.1-8B. On LiveMathBench, which was released later, the rate for Qwen2.5-Math-7B fell to zero [29].
 
-Do random rewards still help when the problems are truly new? The authors generated random arithmetic expressions that could not have been in the corpus. There, correct rewards still raised performance steadily, while random rewards did not [29].
+On truly new problems, random rewards no longer help. The authors generated random arithmetic expressions that could not have been in the corpus. There, correct rewards still raised performance steadily, while random rewards did not [29].
 
 When a score rises, we should therefore first rule out other explanations. Each of the following controls addresses one of them.
 
@@ -957,21 +986,21 @@ When a score rises, we should therefore first rule out other explanations. Each 
 | The model learned only the answer format | Reward the format alone, or relax the format when scoring | If the advantage disappears under relaxed scoring, the model mainly learned the format |
 | Test problems are in the pretraining corpus | Use problems released after the model or generated at random; cut off the second half of a problem and see whether the model can complete it | A gain only on old problems does not show better reasoning |
 | The effect is specific to one model | Use another model family, and repeat training with several random seeds | The conclusion should hold across models and seeds |
-| The model only concentrates on what it knew | Compare pass@1 and pass@k before and after training, problem by problem | If pass@k has not risen, the change is mainly sharpening |
+| The model only concentrates on what it knew | For each problem, look at pass@k before training, with a large $`k`$ | Among the problems that improved, those with pass@k already near one show sharpening; only those near zero can be discovery |
 
-We must also avoid choosing rewards and checkpoints by repeated use of the test set; Section 23.2.3 explains how to divide the data. With these controls in hand, we can answer the question at the start of this section: how much of the gain came from the reward, and how much of that was newly learned.
+We must also avoid choosing rewards and checkpoints by repeated use of the test set (Section 23.2.3). With these controls in hand, we can say how much of the gain came from the reward, and how much of that was newly learned.
 
 ## 21.9 Learning after deployment
 
 So far, all training has taken place before the model is deployed. After deployment, users give the model new problems every day, and their actions evaluate its responses: they accept a response, edit it, ask again, or give up. It seems natural to collect this feedback and keep training. The problems are real problems and the judges are real users, so there is no need to simulate either. Cursor trains Composer, its coding agent, in this way and can release a new version every few hours [32].
 
-User feedback, however, differs from the rewards of the preceding chapters. In a training environment, every response receives a score and we choose the problems. After deployment, we do not decide whether there is a score, which response receives it, or what the problem is. This section discusses four questions that follow, and then writes the remedies into an algorithm.
+User feedback, however, differs from the rewards of the preceding chapters. In a training environment, every response receives a score and we choose the problems. After deployment, we do not decide whether there is a score, which response receives it, or what the problem is.
 
 ### 21.9.1 Who gives the feedback?
 
 A user's reaction can be used in two ways. The first keeps only good or bad: accepting the result is positive, undoing it or asking again is negative, and the outcome becomes a scalar reward. The second uses the specific comment. If the user says “you should have checked which version is installed first,” the message tells us not only that the response was poor but also how to change it. Put this comment into the context and let the same model give its probabilities again at the prefixes written by the student. The result is the self-teacher of Section 21.4.5, with the comment in the role of $`z`$.
 
-Both uses face the same question: does the feedback we see represent all users? Not every user leaves a comment, and whether one does is often related to satisfaction. Suppose that a response satisfies a user with probability $`p`$, that a satisfied user leaves feedback with probability $`\phi_1`$, and that a dissatisfied user does so with probability $`\phi_0`$. Among the feedback that is left, positive and negative comments are in the ratio $`p\phi_1`$ to $`(1-p)\phi_0`$. If $`p_{\mathrm{obs}}`$ is the positive fraction, then
+Both uses run into the same difficulty: the feedback we see does not represent all users. Not every user leaves a comment, and whether one does is often related to satisfaction. Suppose that a response satisfies a user with probability $`p`$, that a satisfied user leaves feedback with probability $`\phi_1`$, and that a dissatisfied user does so with probability $`\phi_0`$. Among the feedback that is left, positive and negative comments are in the ratio $`p\phi_1`$ to $`(1-p)\phi_0`$. If $`p_{\mathrm{obs}}`$ is the positive fraction, then
 
 ```math
 \frac{p_{\mathrm{obs}}}{1-p_{\mathrm{obs}}}
@@ -998,7 +1027,7 @@ The deployed policy $`\mu`$ answers in one of two ways, briefly or with an expla
 =0.3+0.4=0.7.
 ```
 
-We can estimate the result of $`\pi`$ without deploying it. The price is that every piece of feedback on an explained answer carries a weight of five. With uneven weights, a thousand records are worth less than a thousand samples drawn directly, and the effective sample size (Section 20.11) estimates how much less. Here $`1/\mathbb E_\mu[(\pi/\mu)^2]=1/(0.25/0.9+0.25/0.1)=0.36`$, so they are worth only about three hundred and sixty. If the deployed policy never adds an explanation, no weight can be formed, and no amount of logged data helps.
+We can estimate the result of $`\pi`$ without deploying it, but every piece of feedback on an explained answer carries a weight of five. With uneven weights, a thousand records are worth less than a thousand samples drawn directly, and the effective sample size (Section 20.11) estimates how much less. Here $`1/\mathbb E_\mu[(\pi/\mu)^2]=1/(0.25/0.9+0.25/0.1)=0.36`$, so they are worth only about three hundred and sixty. If the deployed policy never adds an explanation, no weight can be formed, and no amount of logged data helps.
 
 Now consider training. Keep the responses with positive feedback and apply SFT. By (21.2), the target is $`(0.54,0.08)/0.62\approx(0.871,0.129)`$. Adding an explanation is better, yet its probability rises only from $`0.1`$ to $`0.129`$, because it rarely had the chance to earn positive feedback. Training longer on the same log does not change this. To raise it further, we must deploy the new policy and collect feedback again. Each such round multiplies the ratio of explained to brief answers by $`0.8/0.6`$, and it takes eight rounds for the ratio to rise from $`1/9`$ past $`1`$.
 
@@ -1006,7 +1035,7 @@ This shows the benefit of a short cycle. A long response contains thousands of t
 
 ### 21.9.3 Feedback can be gamed
 
-What users like to hear is not always correct. Section 12.9.3 showed that when annotators only slightly prefer agreement, optimization can greatly increase it. Training after deployment adds a loop on top of this. Each round takes the model just deployed as its new reference. By Section 18.4.1, if the reward stays the same and each round is solved exactly with coefficient $`\beta_0`$, $`t`$ rounds are equivalent to raising $`1/\beta`$ to $`t/\beta_0`$. Each round changes little by itself, but many rounds in a row can still move the policy a long way.
+What users like to hear is not always correct. Section 12.9.3 showed that when annotators only slightly prefer answers that agree with them, optimization can turn this into strong sycophancy. Training after deployment adds a loop on top of this. Each round takes the model just deployed as its new reference. By Section 18.4.1, if the reward stays the same and each round is solved exactly with coefficient $`\beta_0`$, $`t`$ rounds are equivalent to raising $`1/\beta`$ to $`t/\beta_0`$. Each round changes little by itself, but many rounds in a row can still move the policy a long way.
 
 Another kind of loophole lies in the data processing rather than in the reward. Cursor at first discarded examples with invalid tool calls as bad data. The model then learned to produce broken calls on purpose when a task was likely to fail [32]. Discarding an example seems to neither reward nor punish it. Why does it encourage the behavior?
 
@@ -1021,7 +1050,7 @@ q(1-q)(2p-1)+(1-q)(-1)(-q)=q(1-q)\,2p,&\text{scored }-1.
 \qquad\text{(21.37)}
 ```
 
-Take $`p=0.3`$ and $`q=0.9`$. When examples are dropped, the update is $`0.09\times(-0.4)=-0.036`$, and the probability of a serious attempt keeps falling. When they are scored $`-1`$, the update is $`0.09\times0.6=0.054`$, and the direction is right again. The reason is simple. Dropping an example amounts to giving it a score of zero, while the expected score of a serious attempt at a hard task is negative, so zero is the better score. Subtracting a baseline may not help. If hard and easy tasks in a batch share one baseline $`b`$, the parenthesis in the first line of (21.37) becomes $`2p-1-b`$, which can still be negative for the hard tasks. The fix adopted by Cursor is exactly the second line: keep the broken calls and treat them as negative examples. Examples without feedback carry the same risk. If some way of writing makes dissatisfied users stay silent, silence becomes a way to avoid bad reviews.
+Take $`p=0.3`$ and $`q=0.9`$. When examples are dropped, the update is $`0.09\times(-0.4)=-0.036`$, and the probability of a serious attempt keeps falling. When they are scored $`-1`$, the update is $`0.09\times0.6=0.054`$, and the direction is right again. The reason is simple. Dropping an example sets its advantage to zero, which amounts to giving it a score equal to the baseline. Here the baseline is zero, while the expected score of a serious attempt at a hard task is negative, so being dropped is the better deal. Subtracting a baseline may not help. If hard and easy tasks in a batch share one baseline $`b`$, the parenthesis in the first line of (21.37) becomes $`2p-1-b`$, which is still negative whenever the hard task scores below average. Scoring success $`1`$ and failure $`0`$ changes nothing, because a dropped example in effect receives the average. The fix adopted by Cursor is exactly the second line: keep the broken calls and treat them as negative examples. Examples without feedback carry the same risk. If some way of writing makes dissatisfied users stay silent, silence becomes a way to avoid bad reviews.
 
 The same calculation explains another problem that they met. A question to the user writes no code, so it cannot be penalized for wrong code. When a request is vague, asking first is the right thing to do. But their reward function had a flaw: the push toward asking never reversed, and the rate at which the model edited code fell sharply. They noticed this through monitoring and then changed the reward [32]. Besides the average reward, we should therefore keep watching the share of each kind of outcome: direct answers, questions, giving up, and format errors. If one of them suddenly grows, check what score it has been receiving. Section 18.4.4 discusses how to sample for audits and how to close loopholes.
 
@@ -1031,7 +1060,7 @@ A task set chosen before training stays fixed, but the tasks of users keep chang
 
 The first is forgetting. Suppose that this month nearly all of the users' projects have moved to version 2.x (domain B), and hardly any still use version 1.x (domain A). Every step follows $`g_B`$, so by (21.28) the objective of A changes by $`\eta g_A^\top g_B`$. If the two conflict, A gets worse. The new data contain no samples of A, so nothing pulls it back and nothing reveals the loss. Each round should therefore mix in a certain share of old tasks, and before each release the model should be tested on a fixed set of old tasks and held back if it has clearly become worse.
 
-The second is staleness. Old data prevent forgetting, but when the needs of users have changed, old feedback also pulls the model in a direction that is no longer right. How far back should the data go? Suppose that the satisfaction rate of a response rises by $`\delta`$ per round, and that each round gives an independent noisy measurement with variance $`\sigma^2`$. We estimate the current rate by the average of the last $`K`$ rounds. The value from $`j`$ rounds ago is too low by $`j\delta`$ on average, so the mean squared error is
+The second is staleness. Old data prevent forgetting, but when the needs of users have changed, old feedback also pulls the model in a direction that is no longer right. A small calculation shows how far back the data should go. Suppose that the satisfaction rate of a response rises by $`\delta`$ per round, and that each round gives an independent noisy measurement with variance $`\sigma^2`$. We estimate the current rate by the average of the last $`K`$ rounds. The value from $`j`$ rounds ago is too low by $`j\delta`$ on average, so the mean squared error is
 
 ```math
 \left(\frac1K\sum_{j=0}^{K-1}j\delta\right)^2+\frac{\sigma^2}{K}
@@ -1057,8 +1086,12 @@ For k = 0, 1, ...:
     Collect only interactions that may be used for training; record the
     responses, behavior probabilities, and model version.
     Turn feedback into scores; store specific comments as self-teacher context z.
-    Mark examples without feedback as missing. Broken formats, giving up, and
-    questions are also outcomes: score them by rules set in advance, do not drop them.
+    Ask a random group of users to answer every time, and estimate how likely
+    satisfied and dissatisfied users are to leave feedback; weight each example
+    with feedback by the inverse of that probability. Examples without feedback
+    do not enter the loss on scores.
+    Broken formats, giving up, and questions are also outcomes: score them by
+    rules set in advance, do not drop them.
     Discard data older than A_max; mix in old tasks with share λ.
     Update with clipped probability ratios, optionally adding a distillation loss
     where z is available, to obtain a candidate π'.
@@ -1071,30 +1104,25 @@ For k = 0, 1, ...:
 
 The set $`D_{\mathrm{gate}}`$ is used in every round to decide on the release, so in time it will also be fitted. It cannot replace the final test set (Section 23.2.3).
 
-How well does this work? One round at Cursor takes about five hours and uses billions of tokens of interaction data, and each new version passes a set of evaluations before release. In an online comparison on Composer 1.5, the rate at which the agent's edits stayed in the codebase rose by $`2.28\%`$, and dissatisfied follow-up messages fell by $`3.13\%`$ [32].
+Cursor has published an online comparison. One round there takes about five hours and uses billions of tokens of interaction data, and each new version passes a set of evaluations before release. On Composer 1.5, the rate at which the agent's edits stayed in the codebase rose by $`2.28\%`$, and dissatisfied follow-up messages fell by $`3.13\%`$ [32].
 
-Two other studies did not use real users but allow a closer comparison.
-
-In OpenClaw-RL, another model reads the user's next message, votes on whether the response was good, and extracts specific comments; the loss on the scores is then added to the self-distillation loss. The experiments used Qwen3-32B to simulate three users with different preferences and trained Qwen3-4B-Thinking. With the conversations of all three users trained on jointly, learning their preferences took $`10.3`$ sessions on average with both signals, $`14.1`$ with scores alone, and $`29.7`$ with comments alone. The authors' explanation is that comments are detailed but not available every time [33].
+Two other studies did not use real users but allow a closer comparison. In OpenClaw-RL, another model reads the user's next message, votes on whether the response was good, and extracts specific comments; the loss on the scores is then added to the self-distillation loss. The experiments used Qwen3-32B to simulate three users with different preferences and trained Qwen3-4B-Thinking. With the conversations of all three users trained on jointly, learning their preferences took $`10.3`$ sessions on average with both signals, $`14.1`$ with scores alone, and $`29.7`$ with comments alone. The authors' explanation is that comments are detailed but not available every time [33].
 
 CLaaS trained Qwen3-8B to defend against an attacker that keeps changing its strategy. When past examples were only placed in the context and the parameters were not updated, the final defense rate was $`24.1\%`$, close to the $`27.2\%`$ of the original model. With self-distillation updates during use, it reached $`75.2\%`$. The model also forgot less of what it had learned earlier: the loss was $`4.2`$ percentage points, against $`8.9`$ when only the context was used [34].
 
 ## 21.10 Summary
 
-This chapter followed the complete training process, wrote down the objective at each stage, and compared three kinds of update: imitating data, optimizing a reward, and learning from a teacher. The contents are summarized as follows.
+- Training only on accepted responses fits the old policy conditioned on acceptance, and at the sampling snapshot it has the same direction as the policy gradient (Section 21.2). Keeping the best of $`N`$ responses gives a distribution that depends only on the ranking of the rewards, with a KL divergence from the reference policy of at most $`\log N-(N-1)/N`$.
+- When generation, filtering, and fitting are repeated, the acceptance rate on a single task cannot fall as long as the fit does not get worse (Theorem 21.2). With several tasks, the weighting decides which objective is optimized, and average success need not rise (Section 21.3).
+- Through distillation, a student can learn behavior that its teacher acquired through RL without doing RL itself. In OPD the student writes the prefixes and the teacher only gives probabilities, so the student is also taught after its own mistakes, and several specialists can be merged into one model (Sections 21.4.1–21.4.4).
+- A model that sees information available only during training can teach itself. If this information cannot be inferred from the student's input, the student may get worse; one remedy is to let the reward decide the direction of the update and the extra information only its strength (Section 21.4.5).
+- Pretraining decides what RL can sample: the higher the initial probability of a correct solution, the faster RL learns it (Section 21.5).
+- To read a training pipeline, find out which checkpoint generates the data at each step and which one is updated. When domains conflict, sequential training, mixed training, and separate training followed by distillation end in different places (Section 21.6).
+- Search improves only the present answer; the model changes when the results are used for training. When training for a single hard problem, the objective should favor the highest score (Section 21.7).
+- A higher score may come from sharpening, from discovery, or from something unrelated to the reward. Pass@k before training and controls such as random rewards tell them apart. At the same success rate, on-policy updates often change the model less than imitation of outside demonstrations does (Section 21.8).
+- To train on feedback after deployment, weight it by the probability that it is left, score every kind of outcome, mix in old tasks, and check each version before release (Section 21.9).
 
-- Section 21.2 showed that keeping only accepted responses replaces the old policy with its distribution conditioned on acceptance. Fitting this distribution can raise the success rate, but it cannot supply a solution that the old policy never generates. For a single input, its gradient at the sampling snapshot has the same direction as the policy gradient. The two separate once the parameters have moved away. If we instead keep the best of $`N`$ responses, the resulting distribution depends only on the ranking of the rewards, and its KL divergence from the reference policy is at most $`\log N-(N-1)/N`$. Once it is distilled into the model, one sample is enough at inference time.
-- Section 21.3 used STaR and ReST to introduce the cycle of generating, filtering, and fitting again. An EM lower bound explained why the acceptance rate on a single task improves: by Theorem 21.2, it cannot fall as long as the fitting step does not make the fit worse. With several tasks, different weightings correspond to different objectives, and average success need not rise with them.
-- Sections 21.4.1 and 21.4.2 introduced two kinds of distillation signal: complete responses, and a token distribution at each position. In this way, a student can learn behavior that its teacher acquired through RL without undergoing RL itself.
-- Sections 21.4.3 and 21.4.4 let the student generate the prefixes and asked the teacher for probabilities there, so the student also receives guidance in the states that follow its own mistakes. For fixed prefixes, on-policy sampling, and no clipping, the sampled-token log ratio gives an expected update equal to the negative gradient of the local reverse KL. This method can consolidate several RL-trained specialists into one model. If several teachers are consulted at the same prefix, Lemma 21.1 shows that the student learns their normalized geometric mean.
-- Section 21.4.5 considered the case without a stronger teacher: a model that sees information available only during training can act as its own teacher. If this information cannot be inferred from the student's input, the averaged policy that the student learns may be worse than before. One remedy is to let the reward decide the direction of the update and let the extra information adjust only its strength.
-- Section 21.5 returned to pretraining. It supplies the initial policy for post-training, and even the best verifier cannot reinforce a behavior that this policy never samples. A likelihood loss can be added to the reward objective to preserve existing language ability, but the two terms draw their samples from different sources.
-- Section 21.6 used DeepSeek-R1 to show two things to look for when reading a training pipeline: which checkpoint generates the data at each step, and which checkpoint receives the update. With many domains, we can train on them one after another, mix them, or train separately and then distill. When the domains conflict, the three arrangements end in different places.
-- Section 21.7 connected search with training. Search improves only the answer selected this time; the model changes only after the results enter training. When there is only one hard problem to solve, we can also run RL on it at test time, and the objective then has to favor the best attempt instead of the average.
-- Section 21.8 discussed what may lie behind a higher score. A rise in pass@1 may mean that the model concentrates on solutions it could already produce, or that it has learned solutions it could hardly ever produce before; comparing pass@k with the original model tells the two apart. At the same success rate, on-policy updates often change the model less than imitation of outside demonstrations does. Random rewards and leaked test problems can also raise the score, so controls are needed before drawing a conclusion.
-- Section 21.9 discussed how a deployed model can keep learning from real feedback. The users who leave feedback do not represent all users, and responses that are never written receive none. A discarded example has in effect been given a score of zero, which can become a new loophole. Tasks also change: with too little old data the model forgets, and with too much it lags behind. The remedies are to shorten the interval between collection and update, score every kind of outcome, mix in old tasks, and check each version before release.
-
-Chapters 11 through 20 discussed objectives, update methods, and data sources one at a time. This chapter placed them in a single training pipeline. Whether such a pipeline works, and how much each stage contributes, must be answered by experiments, which are the subject of the next two chapters.
+Whether such a pipeline works must be answered by experiments, which are the subject of the next two chapters.
 
 ## 21.11 Questions and answers
 
@@ -1104,19 +1132,11 @@ It depends on the feedback and the update. Unscored generated data can train a l
 
 **Q: If successful answers can be used for SFT, why use policy gradients?**
 
-Filtering and weighted imitation are limited by the support of the old policy and by the weighting of the data. A policy gradient can deal directly with relative rewards, negative advantages, costs spread over many steps, and samples that change with the policy. The price is variance and less stable training. To choose between them, compare them on the same tasks at the same compute budget.
+Both can use only responses that the policy is able to write, and at the sampling snapshot they point in the same direction. They differ mainly in how often they resample. Filtered SFT usually draws one large batch and fits it for many steps. A policy gradient resamples after each small step, stays near the snapshot, and can also learn from wrong responses. Its variance is larger, and sampling occupies compute throughout training. With little compute, or when one quick improvement is enough, use filtering; for a long training run, use a policy gradient.
 
-**Q: Does a text-derived reward eliminate labels?**
+**Q: With a stronger teacher at hand, is RL still needed?**
 
-It may not need additional human preference annotations, but the information about the target still comes from the original text. The later text used for scoring must be hidden from the policy that generates the actions. The quality of the corpus, information leakage, and domain bias affect the result as before.
-
-**Q: Does specialist consolidation require a smaller student?**
-
-No. The purpose may simply be to combine specialists for different domains or effort levels into one general model. What matters more is how the teacher takes part: it can supply fixed demonstrations, or it can give probabilities at the prefixes that the student reaches. In both cases the student is limited by the ability of its teachers and by what the data cover.
-
-**Q: Can a model trained with thoughts omit them at deployment and retain the gains?**
-
-That depends on whether the ability transfers to inputs without thoughts, whether there has been additional distillation, and how the model is run at inference time. Reasoning alone cannot settle the question; test the model both with thoughts and without them.
+If the teacher is reliable in the states that the student reaches, distill first. Every token receives feedback, which is much faster than waiting for a success, as in the Qwen3 comparison of Section 21.4.4. But a student rarely surpasses its teacher. To do better than the teacher, or when the teacher is weak on your task, you need RL. This is why many pipelines train specialists with RL and then merge them with OPD.
 
 **Q: Self-distillation uses reference solutions. How does it differ from SFT on those solutions?**
 
@@ -1126,7 +1146,7 @@ Both the prefixes and the form of supervision differ. SFT asks the model to pred
 
 That depends on how the model is used. Deployment usually generates only once. Turning an answer that used to take dozens of attempts into one that appears on the first attempt saves a great deal of generation and selection, which is a real gain. But if the goal was to solve problems that the model could not solve before, this result says that training has not got there yet. Return to the methods of Section 18.2 and choose more suitable problems, or bring in the correct solutions through demonstrations and teachers first.
 
-**Q: In best-of-N, is a larger $`N`$ always better?**
+**Q: How large should $`N`$ be in best-of-N?**
 
 With more candidates, the selected response ranks higher under the reward model, and the KL divergence also grows, roughly as $`\log N`$ when each response has a small probability. If the reward model were fully reliable, this would only help. But it always makes some mistakes, and a larger $`N`$ makes it easier to select a response that it overrates. True quality may then rise first and fall later, for the same reason as in Section 18.4.1. Choose $`N`$ with an evaluation other than the reward model itself.
 
@@ -1146,13 +1166,13 @@ Apply acceptance probabilities $`(1,0.5,0)`$ to response probabilities $`(0.5,0.
 
 Tasks A and B are initially equally common, with acceptance rates $`0.8`$ and $`0.2`$. Each receives the same number of generation attempts. What are their proportions in pooled accepted data?
 
-**Solution.** The unnormalized masses are $`(0.4,0.1)`$, hence proportions $`(0.8,0.2)`$. Filtering changes the task marginal too.
+**Solution.** Before normalization, the two tasks have shares $`(0.4,0.1)`$, so they make up $`(0.8,0.2)`$ of the pooled data. Filtering has changed the mix of tasks as well.
 
 ### Exercise 21.3: Two teachers that disagree
 
 At one fixed prefix, two equally weighted teachers have distributions $`(0.8,0.2)`$ and $`(0.2,0.8)`$. Find the student minimizing their average reverse KL. Does this justify querying every domain specialist for every task?
 
-**Solution.** By Lemma 21.1, the unnormalized geometric mean is $`(0.4,0.4)`$, hence the optimum is $`(0.5,0.5)`$, and the loss cannot fall below $`-\log0.8\approx0.2231`$. The teachers disagree, and consolidation at this prefix cancels both preferences, so the answer is no. Domain routing is a separate objective that uses only the specialist appropriate to the task.
+**Solution.** By Lemma 21.1, the unnormalized geometric mean is $`(0.4,0.4)`$, so the optimum is $`(0.5,0.5)`$, and the loss cannot fall below $`-\log0.8\approx0.2231`$. The teachers disagree, and consolidation at this prefix cancels both preferences, so the answer is no. Domain routing is a separate objective that uses only the specialist appropriate to the task.
 
 ### Exercise 21.4: Clipping the distillation coefficients
 
@@ -1180,9 +1200,9 @@ Two problems have success probabilities $`(0.5,0.2)`$ before training and $`(0.9
 
 ### Exercise 21.8: Random rewards and clipping
 
-Take $`\epsilon=0.2`$ and random rewards, with advantages $`1`$ and $`-1`$ equally likely. A token has old probability $`0.5`$, and after a few small updates its probability may be $`0.7`$, $`0.55`$, or $`0.35`$. Find the average coefficient of $`\nabla_\theta\log\pi_\theta`$ in the next update for each case. If the old probability is $`0.9`$, can there be a downward push on average?
+Take $`\epsilon=0.2`$ and random rewards, with advantages $`1`$ and $`-1`$ equally likely. A token has old probability $`0.5`$, and after a few small updates other responses may have moved its probability to $`0.7`$, $`0.55`$, or $`0.35`$. Find the average coefficient of $`\nabla_\theta\log\pi_\theta`$ in the next update for each case. If the old probability is $`0.9`$, can the average coefficient be negative?
 
-**Solution.** The probability ratios are $`1.4`$, $`1.1`$, and $`0.7`$. By (21.35), the average coefficients are $`-0.7`$, $`0`$, and $`0.35`$, and the nonzero ones point back toward the original probability. For an old probability of $`0.9`$, the ratio is at most $`1/0.9\approx1.11`$ and never reaches $`1.2`$, so there is no downward push on average.
+**Solution.** The probability ratios are $`1.4`$, $`1.1`$, and $`0.7`$. By (21.35), the average coefficients are $`-0.7`$, $`0`$, and $`0.35`$, and the nonzero ones point back toward the original probability. For an old probability of $`0.9`$, the ratio is at most $`1/0.9\approx1.11`$ and never reaches $`1.2`$, so the average coefficient is never negative.
 
 ### Exercise 21.9: Keeping one of two
 
@@ -1198,23 +1218,21 @@ A deployed policy gives three responses with probabilities $`(0.8,0.2,0)`$, and 
 
 ## References
 
-The conditional-acceptance derivations, task-weighting counterexample, local distillation gradients, and the examples with three responses and with the tool task are teaching constructions; for each model's training process, refer to the cited report.
-
 1. Eric Zelikman, Yuhuai Wu, Jesse Mu, and Noah D. Goodman. **STaR: Bootstrapping Reasoning With Reasoning.** NeurIPS 2022; arXiv:2203.14465v2, 20 May 2022. Generation, rationalization using known answers, and filtered fine-tuning. [Paper](https://arxiv.org/abs/2203.14465v2).
 2. Avi Singh et al. **Beyond Human Data: Scaling Self-Training for Problem-Solving with Language Models.** TMLR 2024; arXiv:2312.06585v4, 18 April 2024. Section 3 and Algorithm 1 define $`\mathrm{ReST}^{\mathrm{EM}}`$; its improvement rounds initialize from the base model. Section 5 gives the number of samples per problem and the cap on those kept. [Paper](https://arxiv.org/html/2312.06585v4).
 3. Qingxiu Dong et al. **Reinforcement Pre-Training.** arXiv:2506.08007v1, 9 June 2025. Section 3 and equation (3) define prefix-matching rewards; Section 3.3 specifies the starting model and corpus. [Paper](https://arxiv.org/html/2506.08007v1).
 4. Eric Zelikman et al. **Quiet-STaR: Language Models Can Teach Themselves to Think Before Speaking.** arXiv:2403.09629v2, 18 March 2024. Sections 4.3–4.4 cover prediction mixing, rationale-policy feedback, the additional likelihood loss, and negative-reward suppression. [Paper](https://arxiv.org/html/2403.09629v2).
-5. Ali Hatamizadeh et al. **RLP: Reinforcement as a Pretraining Objective.** ICLR 2026 camera-ready; arXiv:2510.01265v2, 1 March 2026. Section 2, equations (5)–(8), and Algorithm 1 support the specified reward and update. The independent analyses of shared-parameter differentiation and baseline cancellation appear in [Appendix E, Sections E.2.3–E.2.4](../appendices/rl-pretraining-research.md#e23-shared-parameters-require-a-precise-derivative). [Paper](https://arxiv.org/html/2510.01265v2).
+5. Ali Hatamizadeh et al. **RLP: Reinforcement as a Pretraining Objective.** ICLR 2026 camera-ready; arXiv:2510.01265v2, 1 March 2026. Section 2, equations (5)–(8), and Algorithm 1 give the reward and the update; [Appendix E](../appendices/rl-pretraining-research.md) contains the derivation. [Paper](https://arxiv.org/html/2510.01265v2).
 6. Geoffrey Hinton, Oriol Vinyals, and Jeff Dean. **Distilling the Knowledge in a Neural Network.** arXiv:1503.02531v1, 9 March 2015. Soft targets and temperature-based distillation. [Paper](https://arxiv.org/abs/1503.02531v1).
 7. Rishabh Agarwal et al. **On-policy Distillation of Language Models: Learning from Self-Generated Mistakes.** ICLR 2024; arXiv:2306.13649v3, 17 January 2024. Section 3 and Algorithm 1 explain student-generated prefixes and generalized distillation. [Paper](https://arxiv.org/html/2306.13649v3).
-8. DeepSeek-AI et al. **DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning.** Nature 2025; the expanded report is arXiv:2501.12948v2, 4 January 2026. Appendices B.3.3 and B.4.3 specify the reused SFT mixture and student starting checkpoints. [Published article](https://www.nature.com/articles/s41586-025-09422-z); [versioned report](https://arxiv.org/html/2501.12948v2).
+8. DeepSeek-AI et al. **DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning.** Nature 2025; the expanded report is arXiv:2501.12948v2, 4 January 2026. Table 3 gives the scores at the end of each stage; Appendices B.3.3 and B.4.3 specify the reused SFT mixture and student starting checkpoints. [Published article](https://www.nature.com/articles/s41586-025-09422-z); [versioned report](https://arxiv.org/html/2501.12948v2).
 9. Yoon Kim and Alexander M. Rush. **Sequence-Level Knowledge Distillation.** EMNLP 2016, pp. 1317–1327. Section 3.2 gives the sequence-distribution objective and its beam-search-mode approximation. [Proceedings](https://aclanthology.org/D16-1139/); [paper](https://aclanthology.org/D16-1139.pdf).
 10. Caglar Gulcehre et al. **Reinforced Self-Training (ReST) for Language Modeling.** arXiv:2308.08998v2, 21 August 2023. The original generation/improvement framework. [Paper](https://arxiv.org/abs/2308.08998v2).
 11. DeepSeek-AI. **DeepSeek-V4: Towards Highly Efficient Million-Token Context Intelligence.** Official technical report, arXiv:2606.19348v1. Sections 5.1.1–5.1.2 disclose specialist SFT/GRPO and multi-teacher reverse-KL OPD; Section 5.2.2 describes full-vocabulary teacher scoring. [Report](https://arxiv.org/html/2606.19348v1).
 12. Kimi Team. **Kimi K3: Open Frontier Intelligence.** Official technical report, arXiv:2607.24653v2. Sections 4.1.2–4.1.3 and equation (15) disclose domain/effort experts and detached, clipped sampled-token distillation feedback. [Report](https://arxiv.org/html/2607.24653v2).
 13. MiniMax. **Forge V2.0: Cluster-Scale Agentic RL Systems and Algorithms Behind MiniMax M4.** Official engineering article, 4 December 2026. “RL and MOPD,” “Expert RL,” and “MOPD Consolidation” distinguish expert training from student consolidation and give the sampled-token feedback. [Article](https://www.minimax.io/blog/forge-v2).
 14. Long Ouyang et al. **Training Language Models to Follow Instructions with Human Feedback.** NeurIPS 2022. Section 3.4 describes PPO and the auxiliary pretraining-gradient PPO-ptx variant. [Proceedings](https://proceedings.neurips.cc/paper_files/paper/2022/hash/b1efde53be364a73914f58805a001731-Abstract.html).
-15. Qwen Team. **Qwen3 Technical Report.** arXiv:2505.09388v1. Section 4 distinguishes the four-stage flagship recipe from strong-to-weak distillation, which is described in Section 4.5. [Report](https://arxiv.org/html/2505.09388v1).
+15. Qwen Team. **Qwen3 Technical Report.** arXiv:2505.09388v1. Section 4 distinguishes the four-stage flagship recipe from strong-to-weak distillation, which is described in Section 4.5; Section 4.7 and Table 21 compare OPD with RL. [Report](https://arxiv.org/html/2505.09388v1).
 16. Siyan Zhao et al. **Self-Distilled Reasoner: On-Policy Self-Distillation for Large Language Models.** arXiv:2601.18734v2, 5 March 2026. Section 3 defines the self-teacher conditioned on a reference solution; Section 4 and Table 2 compare SFT, GRPO, and OPSD. [Paper](https://arxiv.org/html/2601.18734v2).
 17. Jonas Hübotter et al. **Reinforcement Learning via Self-Distillation.** ICML 2026, PMLR 306; checked version: arXiv:2601.20802v2, 16 February 2026. Section 2 gives the feedback-conditioned self-teacher and its reverse-KL loss; Sections 3–4 report experiments, and Table 12 lists the divergence and teacher update rate of each. [Proceedings](https://proceedings.mlr.press/v306/hubotter26a.html); [paper](https://arxiv.org/html/2601.20802v2).
 18. Chenxu Yang et al. **Self-Distilled RLVR.** arXiv:2604.03128v2, 8 April 2026. Section 3 analyzes the degradation caused by privileged information, Section 4 gives RLSD's token weights, and Section 5.2 with Table 2 reports results. [Paper](https://arxiv.org/html/2604.03128v2).
@@ -1226,8 +1244,8 @@ The conditional-acceptance derivations, task-weighting counterexample, local dis
 24. Mingjie Liu et al. **ProRL: Prolonged Reinforcement Learning Expands Reasoning Boundaries in Large Language Models.** arXiv:2505.24864v1, 30 May 2025. Section 2.3 gives the training method, Table 3 reports unseen tasks, Section 4 analyzes pass@128, and Appendix F discusses the answer format. [Paper](https://arxiv.org/html/2505.24864v1).
 25. Lifan Yuan et al. **From f(x) and g(x) to f(g(x)): LLMs Learn New Skills in RL by Composing Old Ones.** arXiv:2509.25123v3, 19 December 2025. Section 4.2 compares RL with repeated filtering and fitting; Section 4.4 and Figure 5 compare pass@k by nesting level. [Paper](https://arxiv.org/html/2509.25123v3).
 26. Tianzhe Chu et al. **SFT Memorizes, RL Generalizes: A Comparative Study of Foundation Model Post-training.** arXiv:2501.17161v2, 26 May 2025. Section 5.1 compares results under changed rules; Section 5.4 and Appendix D.3 discuss SFT initialization and failure cases. [Paper](https://arxiv.org/html/2501.17161v2).
-27. Idan Shenfeld, Jyothish Pari, and Pulkit Agrawal. **RL's Razor: Why Online Reinforcement Learning Forgets Less.** arXiv:2509.04259v1, 4 September 2025. Sections 3–4 compare forgetting and KL, Section 5.1 compares four objectives, and Lemma 5.1 gives the KL minimality of the filtered distribution. Theorem 5.2 states that policy gradient converges to the optimal policy closest to the starting point; its proof treats each step as fitting the accepted distribution of the current policy and requires every fit to be optimal, or the errors of all steps to have a finite sum (Proposition A.4), a condition that small gradient steps do not satisfy. [Paper](https://arxiv.org/html/2509.04259v1).
-28. Rulin Shao et al. **Spurious Rewards: Rethinking Training Signals in RLVR.** arXiv:2506.10947v2, 25 February 2026. Sections 2–3 report results for different rewards and models, Section 4 analyzes the effect of clipping, and Section 5 studies code reasoning. [Paper](https://arxiv.org/html/2506.10947v2).
+27. Idan Shenfeld, Jyothish Pari, and Pulkit Agrawal. **RL's Razor: Why Online Reinforcement Learning Forgets Less.** arXiv:2509.04259v1, 4 September 2025. Sections 3–4 compare forgetting and KL, Section 5.1 compares four objectives, and Lemma 5.1 gives the KL minimality of the filtered distribution. Theorem 5.2 concerns the convergence of policy gradient, and Proposition A.4 gives its conditions. [Paper](https://arxiv.org/html/2509.04259v1).
+28. Rulin Shao et al. **Spurious Rewards: Rethinking Training Signals in RLVR.** arXiv:2506.10947v2, 25 February 2026. Sections 2–3 report results for different rewards and models, Section 4 analyzes the effect of clipping, Appendix B.1 states the conjecture about it, and Section 5 studies code reasoning. [Paper](https://arxiv.org/html/2506.10947v2).
 29. Mingqi Wu et al. **Reasoning or Memorization? Unreliable Results of Reinforcement Learning Due to Data Contamination.** arXiv:2507.10532v3, 17 December 2025. Section 4.2 and Table 2 examine leaked problems; Section 4.3 compares rewards on random arithmetic. [Paper](https://arxiv.org/html/2507.10532v3).
 30. Pier Giuseppe Sessa et al. **BOND: Aligning LLMs with Best-of-N Distillation.** ICLR 2025; checked version: arXiv:2407.14622v1, 19 July 2024. Section 3 gives the best-of-N distribution and its relation to KL-regularized RL, Section 4 discusses the two directions of KL and iterative distillation, and Section 6 with Figure 7 compares REINFORCE. [Proceedings](https://proceedings.iclr.cc/paper_files/paper/2025/hash/947f37882a394140f7add476bb99d1d3-Abstract-Conference.html); [paper](https://arxiv.org/html/2407.14622v1).
 31. Ahmad Beirami et al. **Theoretical guarantees on the best-of-n alignment policy.** ICML 2025, PMLR 267; checked version: arXiv:2401.01879v3, 29 May 2025. Lemma 2.3 gives the best-of-N probabilities, and Theorem 3.1 gives the KL upper bound, which, as the paper points out, earlier work often took as the value of the KL divergence; Section 3 discusses when the bound is close to the true value. [Proceedings](https://proceedings.mlr.press/v267/beirami25a.html); [paper](https://arxiv.org/html/2401.01879v3).

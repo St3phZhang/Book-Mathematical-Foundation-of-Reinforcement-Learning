@@ -4,13 +4,25 @@
 
 **Figure 16.1** Where we are in this book.
 
-Chapters 13 and 15 introduced clipped policy updates and group-relative coefficients. Before its final answer, a reasoning model writes out a long stretch of reasoning, called the **chain of thought**, so a single response often contains several thousand tokens. When the methods are applied to them, choices in the formulas that used to look minor become important: what to average over, what to divide by, and what to clip. This chapter examines one by one what these choices change, and ends by asking how one model can think more or less on request.
+Before its final answer, a reasoning model writes out a long stretch of reasoning, called the **chain of thought**, so a single response often contains several thousand tokens. For responses this long, details in the formulas of Chapters 13 and 15 that looked minor become important: what to average over, what to divide by, and what to clip. This chapter examines them one by one and ends by asking how one model can think more or less on request.
 
-On a first reading, Sections 16.1–16.6 are enough; Sections 16.7 and 16.8 can wait and are not needed for the later chapters.
+Sections 16.7 and 16.8 can be skipped on a first reading.
 
 ## 16.1 Motivating question: Why study a denominator in a formula?
 
-Suppose that a GRPO implementation is running and its training reward is increasing. At the same time, responses become longer, especially unsuccessful responses. Several explanations are possible: the task may require more computation, the initial policy may be changing its behavior, the reward may favor length, or the optimization weights may favor particular tokens. A length curve alone does not distinguish these explanations.
+What does a long response look like? Take the word problem of Chapter 11 again: Ming has 3 pens and buys 4 more; how many pens are there? A reasoning model might answer as follows:
+
+```text
+Ming had 3 pens and bought 4 more. The question asks for the total, so I add.
+3 + 4 = 8.
+Wait, counting four up from 3 gives 4, 5, 6, 7, so it should be 7.
+Check in the other order: 4 + 3 = 7. The two agree.
+Answer: 3 + 4 = 7 EOS
+```
+
+The verifier looks only at the 7 after the last equals sign and gives the whole response 1 point. The problem itself does not enter the loss. Every token in these five lines does, including the 8 that was written and then corrected, and all of them are multiplied by the same coefficient. On a competition problem, such attempts, corrections, and checks can run to thousands of tokens.
+
+Suppose that a GRPO implementation is running and its training reward is increasing. At the same time, responses become longer, especially unsuccessful responses. Several explanations are possible: the task may require more computation, the initial policy may be changing its behavior, the reward may favor length, or the optimization weights may favor particular tokens.
 
 The last explanation can be checked directly in the formula. The GRPO objective in Chapter 15 averages token terms within each response before averaging across responses. This ordinary-looking average gives a smaller coefficient to each token in a longer response. Following the question further, updating a policy once from a response involves three decisions:
 
@@ -18,7 +30,7 @@ The last explanation can be checked directly in the formula. The GRPO objective 
 - **Which data are kept?** Section 16.4 uses DAPO to discuss the selection of informative groups and length control.
 - **How far may we push after leaving the old policy?** Section 16.5 moves the ratio from the token to the whole response, and Section 16.6 changes the gradient beyond the clipping boundary.
 
-Section 16.7 takes a different approach and fits a KL-regularized improvement target directly. Section 16.8 returns to length itself and turns it into reasoning effort that a user can adjust. All of these concern a single update. Chapter 18 follows many updates in succession and asks why training can stall.
+Section 16.7 takes a different approach and fits a KL-regularized improvement target directly. Section 16.8 returns to length itself and turns it into reasoning effort that a user can adjust.
 
 All sections share one setting. The responses are sampled from a frozen old policy $`\pi_{\mathrm{old}}`$, and the advantages are computed first and treated as constants during the update. To keep the attention on the three decisions, the formulas omit the KL penalty toward a reference policy. It can be added back as in (15.17) when needed; DAPO and CISPO do not use it in the first place [2, 4].
 
@@ -53,14 +65,14 @@ These weights are only the external multipliers. Token log-probability gradients
 
 ### 16.2.1 A length example on the word problem
 
-For this example, keep the word problem of Chapter 11 but expand the response space beyond the three basic candidates. The verifier reads the value to the right of the last equals sign, so extra `+0` tokens at the end do not affect correctness; they only make the response longer. `EOS` counts toward length.
+For this example, keep the word problem but expand the response space beyond the three basic candidates. The second response, already correct, checks the sum again in the other order. The fourth writes the expression twice and still gets the result wrong. The verifier takes the number after the last equals sign, and `EOS` counts toward length.
 
 | Response | Outcome | $`T_i`$ | Assigned coefficient $`A_i`$ |
 |---|---|---:|---:|
 | `3+4 =7 EOS` | Correct | $`3`$ | $`+1`$ |
-| `3+4 =7 +0 +0 EOS` | Correct | $`5`$ | $`+1`$ |
+| `3+4 =7 4+3 =7 EOS` | Correct | $`5`$ | $`+1`$ |
 | `3+4 EOS` | No answer | $`2`$ | $`-1`$ |
-| `3+4 =8 +0 EOS` | Wrong answer | $`4`$ | $`-1`$ |
+| `3+4 4+3 =8 EOS` | Wrong answer | $`4`$ | $`-1`$ |
 
 At $`\theta=\theta_{\mathrm{old}}`$, before clipping becomes active,
 
@@ -80,19 +92,15 @@ The coefficient multiplying each token's score gradient is therefore as follows.
 
 Under response averaging, each token in the longer failed response has half the negative coefficient of a token in the shorter failed response. The longer successful response also has a smaller positive coefficient per token. This offers one possible explanation for the observation in Section 16.1: the longer a failed response is, the more lightly each of its tokens is pushed down. Liu et al. pointed out this bias in their analysis of GRPO; after they removed the length average and the group standard deviation, incorrect responses became markedly shorter [1].
 
-How length eventually evolves also depends on shared parameters, reward design, and sampling, and cannot be read from this table alone.
-
 ### 16.2.2 Over which tokens do we average?
 
-An “average over tokens” also depends on which tokens are included. Suppose a large batch is divided into microbatches of unequal token counts. Averaging within each microbatch and then averaging their gradients is generally different from a single token average over the large batch.
+An “average over tokens” also depends on which tokens are included. Suppose a large batch is divided into two microbatches with $`10`$ and $`90`$ valid tokens. If we average within each microbatch and then average the two gradients, a token in the first microbatch counts nine times as much as one in the second. Reproducing a global token average requires accumulating unnormalized numerators and dividing by the global valid-token count.
 
-For example, let two microbatches contain $`10`$ and $`90`$ valid tokens. Giving their local averages equal weight makes a token in the first microbatch count nine times as much as one in the second. Reproducing a global token average requires accumulating unnormalized numerators and using the global valid-token count, or using mathematically equivalent weights.
+The DAPO objective in Section 16.4 uses (16.3), with the denominator $`\sum_iT_i`$ counted within a single prompt group. A framework may instead count all tokens in a training batch. When groups have different total lengths, these conventions give different results. We use the single-group form below.
 
-The DAPO objective in Section 16.4 uses (16.3), with the denominator $`\sum_iT_i`$ counted within a single prompt group. A framework may instead count all tokens in a training batch. When groups have different total lengths, these conventions give different results. We use the single-group form below and leave distributed aggregation to Chapter 20.
+### 16.2.3 Optional: How a random denominator changes the mean direction
 
-### 16.2.3 How can a random denominator change the mean direction?
-
-We saw that (16.2) and (16.3) have the same direction within each fixed batch. Is this still true after averaging over batches? Consider two kinds of batches, each occurring with probability $`1/2`$ and containing $`K=2`$ responses. Batch A has two valid tokens, each with gradient $`(1,0)`$. Batch B has six valid tokens, each with gradient $`(0,1)`$. We specify the token gradients directly to isolate aggregation from reward and clipping.
+Within each fixed batch, (16.2) and (16.3) have the same direction. After averaging over batches this need not hold. Consider two kinds of batches, each occurring with probability $`1/2`$ and containing $`K=2`$ responses. Batch A has two valid tokens, each with gradient $`(1,0)`$. Batch B has six valid tokens, each with gradient $`(0,1)`$.
 
 For a fixed $`C=3`$, the constant-average gradients are $`(1/3,0)`$ and $`(0,1)`$, so
 
@@ -106,7 +114,7 @@ Token averaging instead gives $`(1,0)`$ and $`(0,1)`$, and hence
 \mathbb E[g_{\mathrm{token}}]=(1/2,1/2).
 ```
 
-The two expected vectors are not parallel. The random denominator changes the relative contribution of different batches, and with it the mean direction. Statements about unbiasedness therefore require an expectation over the entire sampling process; checking one batch is not enough.
+The two expected vectors are not parallel. The random denominator changes the relative contribution of different batches, and with it the mean direction.
 
 ## 16.3 Separating reward centering from normalization
 
@@ -122,9 +130,9 @@ J_{\mathrm{center}}=
 \qquad\text{(16.4)}
 ```
 
-Here $`\ell_\epsilon`$ is the clipping function from Chapter 15. A fixed generation budget is one possible choice of $`C`$. If that budget changes during training, the size of the update changes with it, just as if the learning rate had been changed.
+Here $`\ell_\epsilon`$ is the clipping function from Chapter 15. A fixed generation budget is one possible choice of $`C`$. If that budget changes during training, so does the size of the gradient; under SGD this amounts to changing the learning rate.
 
-Removing the standard deviation gives equal scales to equal reward differences across prompts. For rewards $`(1,1,0,0)`$, the centered coefficients are $`(0.5,0.5,-0.5,-0.5)`$, while standardized coefficients are $`(1,1,-1,-1)`$. The preceding length example used coefficients of $`\pm1`$. Substituting centered coefficients multiplies its constant-average column by another $`0.5`$.
+Removing the standard deviation gives equal scales to equal reward differences across prompts. Dividing by it instead favors very hard and very easy prompts [1]. For $`K=8`$, compared with centering alone, standardization multiplies the expected gradient of a prompt with success rate $`0.5`$ by $`2.12`$, and that of a prompt with success rate $`0.05`$ or $`0.95`$ by $`2.83`$. For rewards $`(1,1,0,0)`$, the centered coefficients are $`(0.5,0.5,-0.5,-0.5)`$, while standardized coefficients are $`(1,1,-1,-1)`$, so centering multiplies the coefficients of the preceding length example by another $`0.5`$.
 
 ### What does “unbiased” require?
 
@@ -154,15 +162,11 @@ Keep the conditions above and evaluate at $`\theta=\theta_{\mathrm{old}}`$, wher
 
 Using the RLOO baseline or multiplying by $`K/(K-1)`$ removes the group-mean factor and gives an unbiased estimate of $`\nabla(J/C)`$. To estimate $`\nabla J`$ itself, one must also multiply by $`C`$ or remove it from the averaging denominator.
 
-Fixed common factors can be absorbed into the learning rate. Still, being proportional to a gradient and being a numerically unbiased estimate of it are distinct statements.
-
-Once clipping becomes active, or several updates are made on data from the old policy, other biases appear. Removing the two normalizations eliminates only the part that the normalizations cause.
-
 ---
 
 ## 16.4 Selecting informative groups and controlling length: The DAPO recipe
 
-With the weights settled, we turn to the second decision: which data to keep. Section 15.6 showed that all-correct and all-incorrect groups give no group-relative task signal. Responses that run too long, or never finish, also need a rule. DAPO answers these two questions with dynamic sampling and overlength handling, and MiniMax-M1 adopts its dynamic sampling and length penalty [2, 4]. In addition, DAPO retains group-standardized coefficients, uses token aggregation, and separates the lower and upper clipping ranges. Define
+The second decision is which data to keep. Section 15.6 showed that all-correct and all-incorrect groups give no group-relative task signal. Responses that run too long, or never finish, also need a rule. DAPO answers these two questions with dynamic sampling and overlength handling, and MiniMax-M1 adopts its dynamic sampling and length penalty [2, 4]. In addition, DAPO retains group-standardized coefficients, uses token aggregation, and separates the lower and upper clipping ranges. Define
 
 ```math
 \ell_{l,h}(\rho,A)=
@@ -183,7 +187,7 @@ J_{\mathrm{DAPO}}=
 
 where $`c_i\in\lbrace 0,1\rbrace`$ denotes final-answer correctness and $`\widehat A_i`$ is standardized from the actual training reward. The condition after the vertical bar keeps only groups with both correct and incorrect answers. Sampling and selection are carried out with the frozen old policy, so they are fixed data during the update, and only $`\rho_{i,t}`$ is differentiated.
 
-The original paper uses $`+1`$ for correctness and $`-1`$ for incorrectness. For those two rewards alone, changing to $`1/0`$ leaves standardized coefficients unchanged when the numerical stabilizer is ignored. Adding a length penalty breaks this simple equivalence unless all reward components are transformed consistently. The stabilizer can also prevent exact scale invariance.
+The original paper uses $`+1`$ for correctness and $`-1`$ for incorrectness. For those two rewards alone, changing to $`1/0`$ leaves standardized coefficients unchanged. Adding a length penalty breaks this simple equivalence unless all reward components are transformed consistently.
 
 ### 16.4.1 Clip-Higher: Raising the upper bound
 
@@ -195,7 +199,7 @@ These are statements about that term's own derivative. Other samples update shar
 
 ### 16.4.2 Dynamic sampling and its distribution
 
-Now consider selection. Dynamic sampling discards groups that are all correct or all incorrect and continues sampling until enough informative groups have been collected. If independent responses to prompt $`x`$ succeed with probability $`p(x)`$, the retention probability is
+Now consider selection. Dynamic sampling discards groups that are all correct or all incorrect and continues sampling until enough informative groups have been collected. If independent responses to prompt $`x`$ succeed with probability $`p(x)`$, then by (15.26) the retention probability is
 
 ```math
 h(x)=1-p(x)^K-(1-p(x))^K.
@@ -204,7 +208,7 @@ h(x)=1-p(x)^K-(1-p(x))^K.
 
 The retained prompt marginal is proportional to $`\mathcal D(x)h(x)`$. Retention increases the fraction of nonzero task signals in the update batch, but the discarded generations have already incurred a cost.
 
-The prompt distribution has changed. Does the direction of the expected gradient change with it? Not if the discarded groups had no gradient in the first place.
+Discarding groups changes the prompt distribution. Does the direction of the expected gradient change with it? Not if the discarded groups had no gradient in the first place.
 
 **Lemma 16.1 (Filtering and the expected gradient).** Draw a prompt and generate a group of responses. Let $`g`$ be the gradient of this group before filtering, and let $`E`$ be the event that the group is kept. Suppose that $`g`$ has a finite expectation, that $`P(E)\gt0`$, and that discarded groups have zero gradient, that is, $`g=0`$ on $`E^c`$. Then
 
@@ -219,7 +223,7 @@ The proof is one line. Split the expectation according to whether the group is k
 =P(E)\,\mathbb E[g\mid E].
 ```
 
-The probability $`P(E)`$ includes the randomness of both the prompt and the responses, and it is the same number for all prompts. Filtering therefore only multiplies the expected gradient by a common factor, with the same effect as a larger learning rate.
+The probability $`P(E)`$ includes the randomness of both the prompt and the responses, and it is the same number for all prompts, so filtering only multiplies the expected gradient by a common factor. Under SGD this is the same as a larger learning rate. AdamW rescales each step by the size of the gradient, and there the factor has almost no effect. The real benefit of filtering is a better signal-to-noise ratio: an update batch of the same size no longer contains groups with zero gradient.
 
 A different way of resampling changes the conclusion. Suppose that, once a prompt is drawn, we sample it again and again until an informative group appears. The contribution of each prompt is then divided by its own $`h(x)`$. For $`K=4`$, a prompt with success probability $`0.5`$ has $`h=0.875`$, and its contribution is multiplied by about $`1.14`$. A prompt with success probability $`0.1`$ has $`h=0.3438`$, and its contribution is multiplied by about $`2.91`$. Prompts that are too hard gain weight, and so do prompts that are too easy, so the direction of the expected gradient may change.
 
@@ -229,7 +233,7 @@ The other condition of the lemma is also easy to break. If a length penalty is a
 
 **Optional: How does a finite sampling budget change the expected gradient?**
 
-Actual training cannot resample forever. Suppose we permit at most $`M`$ independent, identically distributed group proposals, with acceptance probability $`p_E=P(E)`$. A cap on proposal count alone preserves the conditional distribution of each retained group. It changes the number retained and gives an empty buffer with probability $`(1-p_E)^M`$. Averaging over the actual number of retained groups gives the following expected gradient supplied to the optimizer, counting a skipped empty-buffer iteration as zero:
+Real training cannot resample forever. Suppose we permit at most $`M`$ independent, identically distributed group proposals, with acceptance probability $`p_E=P(E)`$. A cap on proposal count alone preserves the conditional distribution of each retained group. It changes the number retained and gives an empty buffer with probability $`(1-p_E)^M`$. Averaging over the actual number of retained groups gives the following expected gradient supplied to the optimizer, counting a skipped empty-buffer iteration as zero:
 
 ```math
 \bigl[1-(1-p_E)^M\bigr]\mathbb E[g\mid E].
@@ -256,9 +260,11 @@ R_{\mathrm{len}}(T)=
 
 For $`L_{\max}=10`$ and $`L_{\mathrm{buf}}=4`$, lengths $`6,8,10`$ receive penalties $`0,-0.5,-1`$. Adding this quantity to a correctness reward optimizes a joint objective involving correctness and length, which differs from an objective that rewards only correctness.
 
-A response reaching the hard limit may not yet contain its final answer. Labeling it as an ordinary error, masking it entirely, and adding a soft length penalty have different effects. The DAPO paper studies overlength filtering and the soft penalty separately. The aim here is only to stop responses that run too long; Section 16.8 asks how a model can be made to write long or short as requested.
+A response reaching the hard limit may not yet contain its final answer. It can be labeled as an ordinary error, masked entirely, or given a soft length penalty. The DAPO paper studies overlength filtering and the soft penalty separately.
 
-### Algorithm 16.1: An educational DAPO loop
+The published DAPO setup is a reasonable starting point for training: a Qwen2.5-32B base model; AdamW with learning rate $`10^{-6}`$; 512 prompts per step with 16 responses each and a minibatch of 512, which gives 16 updates per batch of data; generation up to 20,480 tokens, with a penalty beginning at 16,384 [2]. The changes do not all matter equally. Starting from GRPO at 30% and adding them one at a time, AIME 2024 accuracy is 36% with overlength filtering, 38% with the higher upper bound, 41% with the soft length penalty, 42% with token averaging, and 50% with dynamic sampling [2]. Dynamic sampling helps most; the change of average adds only one point.
+
+### Algorithm 16.1: A simplified DAPO loop
 
 ```text
 Input: policy πθ, group size K, target B retained groups, cap M on candidate groups
@@ -273,20 +279,22 @@ For each iteration:
     If the buffer is empty:
         Skip this update.
     Otherwise:
-        Compute the standardized Ai within each group and stop its gradient.
-        Compute the clipped term of each token by (16.5).
-        Average each group over its valid tokens,
-        then average over the actual number of groups in the buffer.
-        Update πθ along the gradient of this objective.
+        Compute the standardized Ai within each group;
+        freeze Ai and the old log probabilities.
+        Split the buffer into minibatches and take one update on each:
+            Recompute ρi,t with the current πθ and apply (16.5).
+            Average each group over its valid tokens,
+            then average over the groups in the minibatch.
+            Update πθ along the gradient of this objective.
 ```
 
-The cap $`M`$ keeps the loop from running forever: if every prompt gives all-correct or all-incorrect groups, the buffer never fills (Exercise 16.5). During training it is worth watching the fraction of candidate groups that are kept. The lower it is, the more computation goes into discarded responses, often a sign that the tasks are too easy or too hard for the current model.
+At the first update $`\rho=1`$ and clipping is inactive; it matters only from the second on. The cap $`M`$ keeps the loop from running forever: if every prompt gives all-correct or all-incorrect groups, the buffer never fills (Exercise 16.5). During training it is worth watching the fraction of candidate groups that are kept. The lower it is, the more computation goes into discarded responses, often a sign that the tasks are too easy or too hard for the current model.
 
 ## 16.5 Updating at response level: GSPO
 
-Once kept, data are often used for several updates, and the current policy gradually moves away from the sampling policy. This raises the third decision: how far may we push after the two have separated?
+Once kept, data are often used for several updates, and the current policy gradually moves away from the sampling policy. The third decision is how far we may push after the two have separated.
 
-So far, the limit has been applied to tokens: each token has its own ratio $`\rho_{i,t}`$ and its own clipping decision. The whole response, however, has a single terminal reward. When the ratios vary substantially, some tokens of a response continue to update while others have stopped. GSPO uses one length-normalized ratio for the whole response [3], and the later Qwen3 Instruct, Coder, and Thinking models use it [6].
+So far, the limit has been applied to tokens: each token has its own ratio $`\rho_{i,t}`$ and its own clipping decision. Token ratios, however, are noisy. The GSPO authors point out that only one token is sampled after each prefix. Its ratio cannot correct the distribution and instead adds noise, which accumulates over thousands of tokens. Mixture-of-experts (MoE) models suffer more: about a tenth of the experts that a response activates change after one update, token probabilities can jump, and GRPO may even fail to converge [3]. GSPO uses one length-normalized ratio for the whole response, in which most token-level fluctuations average out [3], and the later Qwen3 Instruct, Coder, and Thinking models use it [6].
 
 The GSPO ratio is adapted from a familiar quantity. The exact response importance ratio is
 
@@ -337,13 +345,13 @@ Hence
 \qquad\text{(16.12)}
 ```
 
-All tokens in one response share $`q_i`$. Restoring clipping makes them share the same clipping decision, which still depends on the advantage sign. Note that the factor $`1/T_i`$ remains: GSPO changes the clipping granularity, while tokens in a longer response still receive smaller coefficients, unlike the fixed length weighting of Dr. GRPO.
+All tokens in one response share $`q_i`$. Restoring clipping makes them share the same clipping decision, which still depends on the advantage sign. The factor $`1/T_i`$ remains: GSPO changes the clipping granularity, while tokens in a longer response still receive smaller coefficients. In Dr. GRPO, by contrast, the token weight does not depend on the response length.
 
 ### 16.5.2 Three token ratios
 
 Use the response `3+4 =7 EOS`, but now allow a wider choice of tokens after each prefix. We are not using the fixed three-candidate prefix probabilities of Chapter 11. Along the three sampled prefixes, let old selected-token probabilities be $`(0.4,0.6,0.5)`$ and new probabilities be $`(0.6,0.3,0.5)`$. Other available tokens receive the remaining probability at each prefix.
 
-The ratios are then $`(1.5,0.5,1)`$. Let the advantage be $`+1`$ and, for illustration, use the same clipping interval $`[0.8,1.2]`$ for both methods.
+The ratios are then $`(1.5,0.5,1)`$. Let the advantage be $`+1`$. GRPO clips to $`[0.8,1.2]`$, and GSPO to the range in the paper, $`[1-0.0003,1+0.0004]`$.
 
 GRPO's three local objective terms are $`1.2,0.5,1`$. The first term is flat in the direction of further probability increase; the other two retain local gradients. GSPO instead gives
 
@@ -355,11 +363,13 @@ w=1.5\times0.5\times1=0.75,
 
 This response ratio remains below the positive-advantage upper threshold. All three tokens retain gradients, each with coefficient $`q/3`$ before averaging across responses.
 
-If all three token ratios equal $`1.3`$, then $`q=1.3`$. A positive advantage makes the entire response term flat. A negative advantage does not, because it stops an update only when the ratio falls below the lower bound. A ratio outside the interval does not always remove the sample's contribution.
+If all three token ratios equal $`1.3`$, then $`q=1.3`$. A positive advantage makes the entire response term flat. A negative advantage does not, because it stops an update only when the ratio falls below the lower bound.
+
+The GSPO range is narrow. In a response of $`1000`$ tokens, if a single token ratio rises to $`1.5`$ and the others stay the same, then $`q=1.5^{1/1000}\approx1.000405`$, already past the upper bound.
 
 ### 16.5.3 Geometric normalization is not exact importance sampling
 
-The GSPO ratio is a root of the importance ratio. Does it still correct the sampling distribution? Consider exact importance sampling first. When the behavior distribution covers the target support and the relevant expectations exist,
+The GSPO ratio is the $`T`$th root of the importance ratio, and the root no longer corrects the sampling distribution. Consider exact importance sampling first. When the behavior policy can write every response that the target policy can write, and the relevant expectations exist,
 
 ```math
 \mathbb E_{y\sim\pi_\theta}f(y)
@@ -368,8 +378,6 @@ The GSPO ratio is a root of the importance ratio. Does it still correct the samp
 ```
 
 Replacing $`w`$ by $`w^{1/T}`$ generally destroys this identity. GSPO's ratio is a surrogate design for controlling numerical scale and update behavior.
-
-A token ratio has a limitation of its own. At a fixed prefix, it corrects the distribution of the next token. The prefix itself also comes from the old policy, however, and the token ratio does not correct this part. Chapter 20 returns to this problem.
 
 ### Algorithm 16.2: The core GSPO update
 
@@ -409,15 +417,11 @@ J_{\mathrm{CISPO}}=
 \qquad\text{(16.15)}
 ```
 
-The coefficient of the score gradient is $`\widehat\rho_{i,t}\widehat A_i`$. Take $`A=1`$, $`\rho=1.3`$, and an upper bound of $`1.2`$. A PPO-style term is already flat, with coefficient $`0`$, while the CISPO coefficient is still $`1.2`$. Both formulas contain a clipping operation, but PPO clips the objective being differentiated and CISPO clips a weight that is not, so their derivatives differ.
-
-The expression above is the general two-sided form; the original experiments tune only the upper bound and leave the lower bound inactive [4].
-
-The price is bias. After the weight is clipped, the estimate no longer equals exact importance sampling, and the difference in prefix distributions is still not corrected.
+The coefficient of the score gradient is $`\widehat\rho_{i,t}\widehat A_i`$. Take $`A=1`$, $`\rho=1.3`$, and an upper bound of $`1.2`$. A PPO-style term is already flat, with coefficient $`0`$, while the CISPO coefficient is still $`1.2`$. PPO clips the objective being differentiated and CISPO clips a weight that is not, so their derivatives differ. Once the weight is clipped, the estimate is no longer exact importance sampling and is therefore biased. The expression above is the general two-sided form; the original experiments tune only the upper bound and leave the lower bound inactive [4].
 
 ### 16.6.2 SAPO: Smooth control of the update
 
-Beyond the boundary, the CISPO coefficient stays at the upper bound. Could it instead shrink gradually with the size of the deviation? Qwen's **Soft Adaptive Policy Optimization** (SAPO) replaces the hard clip by a smooth function and was used to train the vision-language models Qwen3-VL [5]. Define
+Beyond the boundary, the CISPO coefficient stays at the upper bound. Qwen's **Soft Adaptive Policy Optimization** (SAPO) instead lets it shrink gradually with the size of the deviation. It replaces the hard clip by a smooth function and was used to train the vision-language models Qwen3-VL [5]. Define
 
 ```math
 f_\tau(\rho)=\frac4\tau\sigma(\tau(\rho-1)),
@@ -446,7 +450,7 @@ f_\tau'(\rho)=4v(1-v),
 
 At $`\rho=1`$, the gating factor $`4v(1-v)`$ equals $`1`$, so the local gradient agrees with the unclipped term. As $`\lvert\rho-1\rvert`$ grows, this gating factor decreases smoothly; increasing $`\tau`$ makes the decrease sharper.
 
-The full gradient coefficient is also multiplied by $`\rho A`$. The update direction therefore depends on the advantage sign, and the coefficient need not decrease monotonically in $`\rho`$.
+The full gradient coefficient is also multiplied by $`\rho A`$, so it need not decrease monotonically in $`\rho`$.
 
 Again take $`A=1`$ and $`\rho=1.3`$, with $`\tau=4`$. Then $`v=\sigma(1.2)\approx0.7685`$ and
 
@@ -454,25 +458,36 @@ Again take $`A=1`$ and $`\rho=1.3`$, with $`\tau=4`$. Then $`v=\sigma(1.2)\appro
 4v(1-v)\rho\approx0.9251.
 ```
 
-We can now compare the methods side by side, as shown in Figure 16.2.
+Figure 16.2 compares the methods side by side.
 
 ![Figure 16.2: Score-gradient coefficients of several methods as the probability ratio varies, for advantage 1 and upper clipping bound 1.2](../../examples/figures/update-coefficients-en.svg)
 
-**Figure 16.2** The coefficient of the score gradient as a function of the probability ratio $`\rho`$, for $`A=1`$ and upper bound $`1.2`$. At $`\rho=1.3`$, the unclipped coefficient is $`1.3`$, PPO clipping gives $`0`$, CISPO gives $`1.2`$, and SAPO ($`\tau=4`$) gives approximately $`0.9251`$.
+**Figure 16.2** The coefficient of the score gradient as a function of the probability ratio $`\rho`$, for $`A=1`$ and upper bound $`1.2`$. At $`\rho=1.3`$, the unclipped coefficient is $`1.3`$, PPO clipping gives $`0`$, and CISPO gives $`1.2`$; SAPO gives approximately $`0.9251`$ with $`\tau=4`$ and $`1.2712`$ with $`\tau=1`$.
 
-Beyond the upper bound, the PPO coefficient drops to zero at once, CISPO stays at the bound, and SAPO decreases smoothly, lying between the two at $`\rho=1.3`$. Just past $`\rho=1`$, the SAPO curve first rises slightly before falling; this is the effect of the factor $`\rho`$ in the coefficient.
+Beyond the upper bound, the PPO coefficient drops to zero at once and CISPO stays at the bound. For SAPO, $`\tau`$ decides where the coefficient starts to fall. With $`\tau=4`$, the curve rises only slightly past $`\rho=1`$ before falling. The controlled experiments in the paper use $`\tau_{\mathrm{pos}}=1`$ and $`\tau_{\mathrm{neg}}=1.05`$ [5], for which the curve is much flatter: at $`\rho=1.3`$ the coefficient is larger than that of CISPO, and it starts to fall only at $`\rho\approx2.06`$. SAPO therefore mainly suppresses tokens that have moved very far.
 
-SAPO still uses group standardization and response-length averaging, so the weighting questions of Sections 16.2 and 16.3 remain. Smoothness changes only how the gradient decays beyond the boundary.
+For negative advantages the differences are not the same. In the following table, CISPO clips only from above and SAPO uses $`\tau=1`$.
+
+| Ratio $`\rho`$ | $`A`$ | PPO clipping | CISPO | SAPO |
+|---:|---:|---:|---:|---:|
+| $`1.3`$ | $`+1`$ | $`0`$ | $`1.2`$ | $`1.2712`$ |
+| $`1.3`$ | $`-1`$ | $`-1.3`$ | $`-1.2`$ | $`-1.2712`$ |
+| $`0.7`$ | $`+1`$ | $`0.7`$ | $`0.7`$ | $`0.6845`$ |
+| $`0.7`$ | $`-1`$ | $`0`$ | $`-0.7`$ | $`-0.6845`$ |
+
+In the second row the probability has moved the wrong way. PPO keeps the full coefficient and pushes harder as $`\rho`$ grows, while CISPO caps it at $`1.2`$. In the last row the probability is already low enough: PPO stops, and the other two keep pushing down. SAPO uses a slightly larger $`\tau_{\mathrm{neg}}`$ for negative advantages, so that they decay faster, because pushing one token down raises many unsampled tokens in the vocabulary and makes the update less stable [5].
+
+SAPO still uses group standardization and response-length averaging, so the weighting questions of Sections 16.2 and 16.3 remain.
 
 ## 16.7 Another approach: Fitting a KL-regularized improvement step
 
-The preceding sections all start from a ratio multiplied by an advantage, and modify the weights, the data, or the derivative beyond the boundary. This section asks a different question: if the response distribution could be chosen freely, where should this step end? Chapter 12 has already given the KL-regularized optimum. Once the target is known, the policy can be fitted to it directly.
+The preceding sections all start from a ratio multiplied by an advantage, and modify the weights, the data, or the derivative beyond the boundary. This section works differently. Chapter 12 has already given the KL-regularized optimal distribution; once the target is known, the policy can be fitted to it directly.
 
 The updates of Kimi k1.5 and K2 are obtained in this way [9, 10], and K2.5 later moved the method to the token level [17]. Training proceeds in rounds. At the start of each round, freeze the current policy and call it $`\mu`$. It is used both to generate the samples and as the reference of the KL penalty. Within the round, the sampled responses and their rewards stay fixed; the next round uses a new $`\mu`$. The KL penalty here therefore limits only how far one round can go. The reference policy of Chapter 12 never changes, so it limits how far the whole of training can go.
 
 ### 16.7.1 Fitting the improvement target for a whole response
 
-**Where should this step end?** Fix the prompt $`x`$ and maximize $`\mathbb E_\pi R-\beta D_{\mathrm{KL}}(\pi\Vert \mu)`$ over all response distributions. By Theorem 12.1, the optimum reweights $`\mu`$ by $`\exp(R/\beta)`$:
+**Target distribution.** Fix the prompt $`x`$ and maximize $`\mathbb E_\pi R-\beta D_{\mathrm{KL}}(\pi\Vert \mu)`$ over all response distributions. By Theorem 12.1, the optimum reweights $`\mu`$ by $`\exp(R/\beta)`$:
 
 ```math
 \pi^*(y\mid x)=\frac{\mu(y\mid x)\exp(R(x,y)/\beta)}{Z(x)},\qquad
@@ -481,7 +496,7 @@ Z(x)=\mathbb E_{y\sim\mu}\exp(R(x,y)/\beta).
 
 Consider the smallest possible example. There are only two responses, one correct and one wrong, each with probability $`1/2`$ under $`\mu`$, with rewards $`1`$ and $`0`$, and $`\beta=1`$. Then $`Z=(e+1)/2\approx1.859`$, and the target probabilities are $`0.731`$ and $`0.269`$. The response with the higher reward becomes more likely, but its probability does not reach $`1`$, because the KL penalty keeps the policy from moving too far from $`\mu`$ in one step.
 
-**How can the policy approach this target?** Take the logarithm of the optimum and multiply by $`\beta`$:
+**Fitting it.** Take the logarithm of the optimum and multiply by $`\beta`$:
 
 ```math
 \beta\log\frac{\pi^*(y\mid x)}{\mu(y\mid x)}
@@ -502,7 +517,7 @@ L(\theta)=\frac1K\sum_i
 
 The ratio uses the probability of the entire response, including its reasoning tokens. Neither its denominator nor the centered rewards receive gradients.
 
-**How does one step on this loss change the policy?** Write $`A_i=R_i-\bar R`$ and $`d_i=\log[\pi_\theta(y_i\mid x)/\mu(y_i\mid x)]`$. Since $`\mu`$ is frozen, $`\nabla d_i=\nabla\log\pi_\theta(y_i\mid x)`$. Differentiate the square, and divide the descent direction by the positive constant $`2\beta`$:
+**Update direction.** Write $`A_i=R_i-\bar R`$ and $`d_i=\log[\pi_\theta(y_i\mid x)/\mu(y_i\mid x)]`$. Since $`\mu`$ is frozen, $`\nabla d_i=\nabla\log\pi_\theta(y_i\mid x)`$. Differentiate the square, and divide the descent direction by the positive constant $`2\beta`$:
 
 ```math
 \begin{aligned}
@@ -518,7 +533,7 @@ The update coefficient of each response is $`A_i-\beta d_i`$. At the start, $`\p
 
 In the example above, $`A=(0.5,-0.5)`$. When the log ratio of the first response reaches $`0.2`$, its coefficient has fallen to $`0.3`$; at $`0.5`$ it is zero; beyond that it is negative and pulls the probability back. No clipping is needed here. The quadratic term acts like a spring, pulling harder the farther the policy is from $`\mu`$.
 
-**How much is lost by using the group mean in place of $`\beta\log Z`$?** Suppose that the rewards are bounded. For large $`\beta`$,
+**The error of using the group mean in place of $`\beta\log Z`$.** Suppose that the rewards are bounded. For large $`\beta`$,
 
 ```math
 \beta\log Z=\mathbb E_\mu R+\frac{\mathrm{Var}_\mu(R)}{2\beta}+O(\beta^{-2}).
@@ -558,9 +573,9 @@ With $`\log(1+u)=u-u^2/2+O(u^3)`$, this gives
 
 ### 16.7.2 Moving to the token level: Kimi K2.5
 
-**Why is a constraint on the whole response not enough?** Equation (16.20) controls the update through the log ratio $`d_i`$ of the whole response. For a long response, $`d_i`$ is a sum over thousands of token log ratios. Some are positive and some negative, so the sum may be close to zero while individual tokens have moved far away. Real systems add another source: sampling and training often run on two different frameworks, which do not compute exactly the same probability for the same token, and this amplifies the drift. Kimi K2.5 therefore moves the constraint to each token [17].
+**Why constrain each token.** Equation (16.20) controls the update through the log ratio $`d_i`$ of the whole response. For a long response, $`d_i`$ is a sum over thousands of token log ratios. Some are positive and some negative, so the sum may be close to zero while individual tokens have moved far away. Real systems add another source: sampling and training often run on two different frameworks, which do not compute exactly the same probability for the same token. This **training–inference mismatch** amplifies the drift. Kimi K2.5 therefore moves the constraint to each token [17].
 
-**How is the objective rewritten?** First expand the squared error. Take the square for one response in (16.19), drop $`A_i^2`$, which does not depend on $`\theta`$, and divide by $`-2\beta`$:
+**Rewriting the objective.** First expand the squared error. Take the square for one response in (16.19), drop $`A_i^2`$, which does not depend on $`\theta`$, and divide by $`-2\beta`$:
 
 ```math
 -\frac1{2\beta}\left[(\beta d_i-A_i)^2-A_i^2\right]
@@ -588,7 +603,7 @@ J_{\mathrm{K2.5}}=
 
 Here $`A_i=R_i-\bar R`$ is still the group-centered reward, and $`\tau_{\mathrm{reg}}\gt0`$ is the strength of the pull, playing the role of $`\beta/2`$ above.
 
-**What does the gradient look like?** Differentiate term by term. Away from the two boundary points,
+**The gradient.** Differentiate term by term. Away from the two boundary points,
 
 ```math
 \nabla(\log\rho_{i,t})^2=2\log\rho_{i,t}\,\nabla\log\pi_\theta(a_{i,t}\mid s_{i,t}),
@@ -610,7 +625,7 @@ Apart from the common denominator $`\sum_iT_i`$, the coefficient of the token sc
 
 At $`\rho=1`$ it equals $`A_i`$, as in the group-centered update. Once the ratio leaves the interval, the reward term has no effect, whether the advantage is positive or negative, and only the squared term remains, pulling the ratio back toward $`1`$.
 
-**How does this differ from PPO clipping?** PPO clipping depends on the sign of the advantage. With the interval $`[0.8,1.2]`$ and $`\tau_{\mathrm{reg}}=0.1`$, the two compare as follows:
+**The difference from PPO clipping.** PPO clipping depends on the sign of the advantage. With the interval $`[0.8,1.2]`$ and $`\tau_{\mathrm{reg}}=0.1`$, the two compare as follows:
 
 | Ratio $`\rho`$ | $`A`$ | Coefficient, PPO clipping | Coefficient, K2.5 |
 |---:|---:|---:|---:|
@@ -629,7 +644,7 @@ The K2.5 report found this clipping essential for stable training on tasks that 
 
 ## 16.8 How can reasoning effort be made adjustable?
 
-Sections 16.2 and 16.4 treated length as something to guard against: averaging should not favor long responses by accident, and responses should not grow out of control. Length can also be chosen on purpose. More reasoning makes a hard problem more likely to be solved, at the cost of more tokens and a longer wait. Some users will wait and others will not. Can one model think more or less on request?
+So far we have treated length as something to guard against. Length can also be chosen on purpose. More reasoning makes a hard problem more likely to be solved, but it takes more tokens and a longer wait. Some users will wait and others will not. This section asks how one model can think more or less on request.
 
 ### 16.8.1 Is it worth thinking longer?
 
@@ -663,7 +678,7 @@ Take an easy problem with $`p=0.9`$ and a hard one with $`p=0.3`$, and apply (16
 
 Lowering the price raises the effort. The easy problem soon needs no further thought, and almost all of the extra tokens go to the hard one.
 
-What if, instead of setting a price, we require four passes on every problem? The two problems together still use eight passes, as at $`c=0.01`$, but average success falls from $`0.936`$ to $`0.880`$. The easy problem gets too much thought and the hard one too little.
+If, instead of setting a price, we require four passes on every problem, the two problems together still use eight passes, as at $`c=0.01`$, but average success falls from $`0.936`$ to $`0.880`$. The easy problem gets too much thought and the hard one too little.
 
 This is not special to these two problems. The next theorem makes no assumption about the shape of the success curves.
 
@@ -715,19 +730,19 @@ R_e=R-\alpha_{\mathrm{L}}\left|n_e-T\right|,\qquad
 \qquad\text{(16.25)}
 ```
 
-During training $`n_e`$ is drawn at random between 100 and 4000. How well does the trained model control its length? On mathematics, the average length over a dataset differs from the request by only about 3%, but individual responses vary more, with a root-mean-square error of about 18%. In domains not used for training, the error of the average rises to 20%–40% [13].
+During training $`n_e`$ is drawn at random between 100 and 4000. After training, on mathematics, the average length over a dataset differs from the request by only about 3%, but individual responses vary more, with a root-mean-square error of about 18%. In domains not used for training, the error of the average rises to 20%–40% [13].
 
 The interface is direct, but the user must estimate how many tokens a problem needs. Giving every problem the same number brings back the common-length difficulty of Example 16.1.
 
-**Third form: Specify a relative length.** Fix no absolute number, and measure instead against the length that the problem usually needs. In e1, Kleinman et al. let $`e`$ be a proportion between 0.2 and 1. During training, the problem and $`e`$ go into the prompt together, 16 responses are sampled, and the average length $`\bar T_{+}`$ of the correct ones is computed. A response scores only if it is correct and $`T\lt 2.5\,e\,\bar T_{+}`$ [12].
+**Third form: Specify a relative length.** Fix no absolute number, and measure instead against how much the model itself writes on the problem. In e1, Kleinman et al. let $`e`$ be a proportion between 0.2 and 1. During training, the problem and $`e`$ go into the prompt together, 16 responses are sampled, and the average length $`\bar T_{+}`$ of the correct ones is computed. A response scores only if it is correct and $`T\lt 2.5\,e\,\bar T_{+}`$ [12].
 
 For example, suppose that three responses in a group are correct, with lengths $`8,10,12`$ and average $`10`$. At $`e=0.4`$ the limit is $`2.5\times0.4\times10=10`$, and only the response of length $`8`$ scores. At $`e=1`$ the limit is $`25`$, and all three score.
 
-Setting the limit in this way has three benefits. Correct responses to hard problems are longer to begin with, so hard problems automatically receive a looser limit. As the model learns to write less, the average falls and the limit tightens with it. The reward is a product, so every wrong response scores zero; a group that fails entirely still has no task gradient and does not favor short responses. The L1 paper contains a comparison on this last point: in another version that sets only an upper limit, replacing the product by a sum made the chain of thought collapse to extremely short lengths [13, Appendix A.7].
+Setting the limit in this way has three properties. First, correct responses to hard problems are longer to begin with, so hard problems automatically receive a looser limit. Second, no absolute length has to be estimated in advance. The reference, however, is the model's own current length: at $`e=0.2`$ the limit is always half the current average, so it keeps falling as the model writes less, and only wrong answers stop it. Third, the reward is a product, so every wrong response scores zero; a group that fails entirely still has no task gradient and does not favor short responses. The L1 paper contains a comparison on this last point: in another version that sets only an upper limit, replacing the product by a sum made the chain of thought collapse to extremely short lengths [13, Appendix A.7].
 
 The e1 authors report that, on mathematics and at the same performance as the model before RL, tokens fall to about one-third on average. Larger models save less, about half at 32B [12].
 
-Kimi K3 also sets a limit per problem, but measures it against a fixed reference: the model before RL gives an initial budget for each problem, and each level multiplies it by its own factor. The reward of any response over budget, right or wrong, is replaced by $`-1`$ [11].
+Kimi K3 also sets a limit per problem, but measures it against a fixed reference: the model before RL gives an initial budget for each problem, and each level multiplies it by its own factor. With a fixed reference, the limit does not keep tightening as the model writes less. The reward of any response over budget, right or wrong, is replaced by $`-1`$ [11].
 
 ### 16.8.3 Combining several effort levels in one model
 
@@ -739,11 +754,11 @@ Published approaches fall roughly into three groups.
 
 Truncation and low effort are different. A high-effort policy that is interrupted may still be partway through an unfinished line of thought, whereas a policy trained at short lengths has had a chance to learn to write a usable answer early. The authors of L1 compared their 1.5-billion-parameter model with S1, which controls length only at generation time: it stops at the budget and forces an answer. At budgets of 512 and 1024 tokens, the accuracy of L1 was 20–25 percentage points higher [13].
 
-How large the gap is for other models has to be measured. Record success and actual token use at every level (see Section 23.2.2), check that success really rises with effort, and compare low effort with truncated high effort at the same number of tokens.
+To find out how large the gap is for another model, record success and actual token use at every level (see Section 23.2.2), and compare low effort with truncated high effort at the same number of tokens.
 
 ### 16.8.4 Agent tasks: Charging for thinking and turns together
 
-So far a response has been a single piece of text. If the model can call tools over several turns, a price on thinking alone leaves a gap.
+So far a response has been a single piece of text. If the model can call tools over several turns, a price on thinking alone leaves a loophole.
 
 Suppose that each thinking token costs $`0.01`$, and that each tool call takes $`3`$ tokens to write but is free. Both of the following ways complete the task:
 
@@ -766,43 +781,34 @@ Kimi K3 takes another approach: the budget for agent tasks is set on cumulative 
 
 ## 16.9 Summary
 
-This chapter discussed what length, normalization, importance ratios, and clipping each change when a policy is updated from long responses. The contents are summarized as follows.
+When a policy is updated from long responses, length, normalization, probability ratios, and clipping all affect the result.
 
-- Section 16.1 divided one update into three decisions: how much each token counts, which data to keep, and how far to push once the policy has moved away from the old one. Sections 16.2 through 16.6 took them up in order.
-- Sections 16.2 and 16.3 discussed the weights. Under response averaging, each token in a long response receives a smaller coefficient. When the denominator varies with the samples, the direction of the expected update may also change. Subtracting the group mean and dividing by the group standard deviation are two independent choices and should be analyzed separately.
-- Section 16.4 used DAPO to discuss the data. Dynamic sampling raises the proportion of informative groups, but the discarded responses have also incurred generation cost. If the discarded groups have zero gradient, filtering changes the size of the expected gradient but not its direction (Lemma 16.1). A length penalty changes the reward itself and therefore the objective being optimized.
-- Section 16.5 introduced GSPO. All tokens of a response share one ratio and hence one clipping decision. This ratio is a geometric mean and generally cannot replace the exact importance weight.
-- Section 16.6 compared the gradients beyond the clipping boundary. The coefficient drops to zero at once under PPO clipping, stays at the upper bound in CISPO, and decreases smoothly in SAPO. To judge the effect of clipping, we must therefore look at the derivative; seeing a clipping operation in the formula is not enough.
-- Section 16.7 took another approach. It first wrote down the KL-regularized optimal policy and then fitted the policy to it with a squared error. At the current policy, the direction is the same as that of the group-centered update. Away from this point, the coefficient falls linearly with the log ratio until it changes sign and pulls the policy back. Kimi K2.5 moves the constraint to each token: once the ratio leaves the interval, the reward term stops updating whatever the sign of the advantage, and only the pull of the squared term remains.
-- Section 16.8 turned length into adjustable reasoning effort. At an equal budget, a common price for all problems is never worse than a common length (Theorem 16.1). When RL trains one model to think more or less on request, the prompt must state the level and the reward must vary with it. In agent tasks, turns must be charged for as well; otherwise the model trades shorter thinking for more turns.
+- Under response averaging, each token in a long response receives a smaller coefficient. Dividing by the group standard deviation favors very hard and very easy prompts (Sections 16.2 and 16.3).
+- Dynamic sampling discards all-correct and all-incorrect groups, which raises the signal-to-noise ratio of an update batch; among the changes in DAPO it helps most. If the discarded groups have zero gradient, filtering changes the size of the expected gradient but not its direction (Lemma 16.1). A length penalty changes the reward itself and therefore the objective (Section 16.4).
+- Token ratios are noisy, above all on long responses and in MoE models. GSPO uses one ratio for the whole response; it is a geometric mean and generally cannot replace the exact importance weight (Section 16.5).
+- To judge what a clipping rule does, look at the derivative. Beyond the upper bound, the coefficient drops to zero at once under PPO clipping, stays at the bound in CISPO, and in SAPO falls only once the ratio is far enough away, with $`\tau`$ setting where (Section 16.6).
+- One can also write down the KL-regularized optimal policy first and then fit it with a squared error. The coefficient falls linearly with the log ratio until it changes sign and pulls the policy back. Kimi K2.5 moves the constraint to each token: once the ratio leaves the interval, only the pull of the squared term remains (Section 16.7).
+- At an equal budget, a common price for all problems is never worse than a common length (Theorem 16.1). For one model to think more or less on request, the prompt must state the level and the reward must vary with it; agent tasks must charge for turns as well (Section 16.8).
 
-Most methods of this chapter modify the clipping of Chapter 13 and the group-relative coefficients of Chapter 15. They take the correctness reward as given and concern a single update. How a program can verify a response and supply the reward is the subject of Chapter 17. What happens when many updates follow one another is left to Chapter 18.
+The chapter took the correctness reward as given and concerned a single update. Chapter 17 explains how a program can verify a response and supply the reward, and Chapter 18 what happens when many updates follow one another.
 
 ## 16.10 Questions and answers
 
 **Q: Where should we start when reading a new training recipe?**
 
-Leave the scores aside at first, and write the recipe down by answering the three questions of Section 16.1. Weights: what is subtracted from the reward, is it divided by a standard deviation, and over which tokens is it averaged? Data: which policy generated the responses, which groups are discarded, and how does length enter the reward? Update: is the ratio computed per token or per response, what is the derivative beyond the boundary, and is there a KL penalty? Then compare the answers with GRPO in Chapter 15, item by item, to see what has really changed. If nothing here has changed, look for the source of the improvement elsewhere, for example in the training problems, the teacher model, or the verifier, which are the subjects of Chapters 17 through 21.
+Write the recipe down by answering the three questions of Section 16.1. Weights: what is subtracted from the reward, is it divided by a standard deviation, and over which tokens is it averaged? Data: which policy generated the responses, which groups are discarded, and how does length enter the reward? Update: is the ratio computed per token or per response, what is the derivative beyond the boundary, and is there a KL penalty? Then compare the answers with GRPO in Chapter 15, item by item, to see what has really changed. If nothing here has changed, look for the source of the improvement elsewhere, for example in the training problems, the teacher model, or the verifier, which are the subjects of Chapters 17 through 21.
 
-**Q: Which algorithm is mathematically best?**
+**Q: How much do these update methods differ, and which should we use first?**
 
-It depends on what it is used for. The methods make different tradeoffs among bias, variance, sample reuse, generation cost, and behavioral constraints. An exact gradient can have high variance, and a biased surrogate can be more useful within a finite budget. They should therefore be compared by experiments with the same budget on the same tasks.
+Controlled comparisons exist. On math problems with an 8B model, ScaleRL found that with a simple recipe GSPO and CISPO reached clearly higher asymptotes than DAPO. Once everything else was tuned, going back from CISPO to DAPO left the asymptote about the same and only slowed progress [18]. So settle numerical precision, batch size, and data first, and choose the loss afterward (Section 23.6.4).
 
-**Q: Does increasing response length demonstrate improved reasoning?**
+**Q: What clipping fraction is normal?**
 
-Length alone is not enough. Also examine task correctness, equal-budget performance, unsuccessful-response length, redundant patterns, and generalization. As this chapter has shown, optimization weights by themselves can change length.
-
-**Q: Does a larger clipping fraction always mean worse training?**
-
-Not necessarily. A clipping fraction depends on granularity, advantage sign, and averaging. One clipped response contains several tokens and cannot be directly compared with one clipped token. Reward, gradient behavior, and generation cost must also be examined.
+There is no universal number; compare only within one algorithm. In the GSPO paper, GSPO clips about two orders of magnitude more tokens than GRPO and still trains better [3]. Within one algorithm, a sudden rise in the fraction usually means that the current policy has moved too far from the sampling policy, and fewer updates per batch of data will help.
 
 **Q: K2.5 clips without looking at the sign of the advantage. Does this discard useful gradients?**
 
 It discards some. When the advantage is negative and the probability has already risen, pushing it back down is right. PPO keeps this gradient, while K2.5 keeps only the pull of the squared term. In exchange, a token that has drifted far away can no longer dominate the update through a large ratio. The staler the data, and the larger the mismatch between training and sampling probabilities, the more worthwhile this exchange becomes.
-
-**Q: Should all proposed changes be combined?**
-
-A combination may help, but it can also counteract the original mechanism. Removing group standardization, changing to global token averaging, and introducing sequence ratios each change the weights; changing them together makes their separate effects hard to identify. Begin with a specified baseline and isolate changes through ablations.
 
 **Q: To get shorter responses, why not simply lower the generation limit?**
 
@@ -845,7 +851,7 @@ The second term is additional. The update rules can differ even though the forwa
 
 Suppose every prompt currently has success probability $`1`$. What happens if the sampling loop in (16.6) has no budget limit? Can a numerical stabilizer fix it?
 
-**Solution.** No group contains both correct and incorrect responses, so the buffer never fills. A stabilizer prevents division by zero but cannot create a qualifying group. A finite sampling budget is needed; once it is exhausted, the training objective determines whether to stop, change the task distribution, or introduce a meaningful quality dimension.
+**Solution.** No group contains both correct and incorrect responses, so the buffer never fills. A stabilizer prevents division by zero but cannot create a qualifying group. A finite sampling budget is needed; if it runs out without a single informative group, it is time for harder problems.
 
 ### Exercise 16.6: How a price sets the effort
 
@@ -873,7 +879,7 @@ Consider only a response's own term, with $`A=0.5`$. (i) Under (16.20) with $`\b
 4. MiniMax. *MiniMax-M1: Scaling Test-Time Compute Efficiently with Lightning Attention*. arXiv:2506.13585v1, 2025, Section 3.1, Equations (4)–(7). CISPO's stopped-gradient weights and the reported training recipe. [Versioned paper](https://arxiv.org/html/2506.13585v1).
 5. Gao et al. *Soft Adaptive Policy Optimization*. arXiv:2511.20347v2, 2025, Sections 3–4 and 5.2. Objective, gradient, and Qwen3-VL training. [Versioned paper](https://arxiv.org/html/2511.20347v2).
 6. Qwen Team. *GSPO: Towards Scalable Reinforcement Learning for Language Models*. 27 July 2025. Use of GSPO in later Qwen3 Instruct, Coder and Thinking releases. [Official engineering article](https://qwenlm.github.io/blog/gspo/).
-7. MiniMax. *Forge V2.0: Cluster-Scale Agentic RL Systems and Algorithms Behind MiniMax M4*. 4 December 2026, “RL and MOPD” / “Expert RL”. Use of CISPO in M4 specialist training, and the joint penalty on thinking length and turns. Output tokens are given as about 80% of the “original” number, without saying which training run is meant. [Official engineering article](https://www.minimax.io/blog/forge-v2).
+7. MiniMax. *Forge V2.0: Cluster-Scale Agentic RL Systems and Algorithms Behind MiniMax M4*. 4 December 2026, “RL and MOPD” / “Expert RL”. Use of CISPO in M4 specialist training, and the joint penalty on thinking length and turns. [Official engineering article](https://www.minimax.io/blog/forge-v2).
 8. DeepSeek-AI. *DeepSeek-V3.2: Pushing the Frontier of Open Large Language Models*. arXiv:2512.02556v1, 2025, Section 3.1. Centered rewards and separately specified stability corrections. [Official technical report](https://arxiv.org/html/2512.02556v1).
 9. Kimi Team. *Kimi k1.5: Scaling Reinforcement Learning with LLMs*. arXiv:2501.12599v1, 2025, Section 2.3.2, Equations (2)–(3). Changing-reference mirror descent, log-ratio regression, and approximation of the log normalizer. [Official technical report](https://arxiv.org/html/2501.12599v1).
 10. Kimi Team. *Kimi K2: Open Agentic Intelligence*. arXiv:2507.20534v1, 2025, Section 3.2.3. Reward-centered squared-error objective inherited from K1.5. [Official technical report](https://arxiv.org/html/2507.20534v1).
@@ -883,9 +889,8 @@ Consider only a response's own term, with $`A=0.5`$. (i) Under (16.20) with $`\b
 14. Qwen Team. *Qwen3 Technical Report*. arXiv:2505.09388v1, 2025, Sections 4.3 and 4.7. Thinking-mode fusion and thinking budgets. [Official technical report](https://arxiv.org/html/2505.09388v1).
 15. OpenAI. *gpt-oss-120b & gpt-oss-20b Model Card*. arXiv:2508.10925v1, 8 August 2025, Section 2.5.2. Training for three effort levels. [Model card](https://arxiv.org/html/2508.10925v1).
 16. DeepSeek-AI. *DeepSeek-V4: Towards Highly Efficient Million-Token Context Intelligence*. arXiv:2606.19348v1, 2026, Section 5.1.1 and Tables 2–3. RL configurations for each reasoning mode. [Official technical report](https://arxiv.org/html/2606.19348v1).
-17. Kimi Team. *Kimi K2.5: Visual Agentic Intelligence*. arXiv:2602.02276v2, 2026, Section 4.4.2, Equation (1) and the text after it. Per-token clipping, the squared log-ratio penalty, and their differences from K1.5 and PPO. The text of the report disagrees with Equation (1) in a few places, and this chapter follows the equation: the equation clips the probability ratio, whereas the text speaks of the log ratio, so the endpoints must be converted; the text says that all gradients outside the interval are zeroed, but the squared term still has one; and the text speaks of minimizing Equation (1), which with its printed signs should be maximized. [Official technical report](https://arxiv.org/html/2602.02276v2).
-
-The word-problem examples, random-denominator counterexample, finite-group scaling calculation, Lemma 16.1, and Theorem 16.1 in this chapter are teaching constructions.
+17. Kimi Team. *Kimi K2.5: Visual Agentic Intelligence*. arXiv:2602.02276v2, 2026, Section 4.4.2, Equation (1) and the text after it. Per-token clipping, the squared log-ratio penalty, and their differences from K1.5 and PPO. This chapter follows Equation (1), which clips the probability ratio and is maximized. [Official technical report](https://arxiv.org/html/2602.02276v2).
+18. Khatri et al. *The Art of Scaling Reinforcement Learning Compute for LLMs*. arXiv:2510.13786v1, 15 October 2025, Sections 3.2 and 4. Controlled comparison of several losses, and experiments that replace one component of the full recipe at a time. [Versioned paper](https://arxiv.org/html/2510.13786v1).
 
 ---
 

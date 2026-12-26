@@ -4,23 +4,23 @@
 
 **Figure 19.1** Where we are in this book.
 
-Chapter 18 examined why training stalls or goes astray. Up to that point, a task ended once the model had written a response and received its reward. Many tasks, however, require the model to query a tool first, look at the result, and only then decide what to do next. This chapter extends a single response to a sequence of model calls and environment interactions and asks three questions: how to define states and actions, how a final reward can train an earlier decision, and how to treat text returned by a tool. We first derive a multi-turn policy gradient from the trajectory probability and then verify it by hand on a small task in which the model can look up a library version. Readers should be familiar with Chapters 11, 13, 15, and 17 and with the policy-gradient and actor-critic theory of the original book [5] before studying this chapter.
+Chapter 18 examined why training stalls or goes astray. In almost all earlier chapters, the model wrote everything at once and then received its reward. Many tasks, however, require the model to call a tool first and look at the result before deciding what to do next. This chapter settles three points: how states and actions are defined, how a final reward trains an earlier decision, and how text returned by a tool is treated in training. We first derive a multi-turn policy gradient from the trajectory probability and then verify it by hand on a small task in which the model can look up a library version. Readers should be familiar with Chapters 11, 13, 15, and 17 and with the policy-gradient and actor-critic theory of the original book [5].
 
-On a first reading, Sections 19.1–19.7 (except 19.6.1) and 19.8.1–19.8.3 are enough; Sections 19.6.1, 19.8.4–19.8.6, and 19.9 can wait and are not needed for the later chapters.
+On a first reading, you can skip Sections 19.6.1, 19.8.4–19.8.6, and 19.9; the later chapters do not depend on them.
 
 ## 19.1 Motivating example: Choosing an action before answering
 
-In the word problem of the earlier chapters, everything needed for the answer was in the prompt. Writing code is often different. Here is a minimal example: the user asks for one line of code that reads a file with the library `tk`, which we have invented for this chapter. Version 2.0 of the library renamed a function, so 1.x has only `load` and 2.x has only `read`. There are two candidate responses: $`y_A=`$ `tk. load() EOS` runs only on 1.x, and $`y_B=`$ `tk. read() EOS` runs only on 2.x. To keep the hand calculations short, we omit the file name and count each response as three tokens. At the beginning of each episode, the environment installs 1.x or 2.x, each with probability $`1/2`$, and the model does not know which. It can submit code only once. Code that runs and reads the file earns one, and code that raises an error earns zero.
+In the word problem of the earlier chapters, everything needed for the answer was in the prompt. Writing code is often different. Suppose the user asks for one line of code that reads a file with the library `fastio`, which we have invented for this chapter. Version 2.0 of the library renamed a function, so 1.x has only `load` and 2.x has only `read`. The evaluation accepts only two lines of code, and the code may not check the version itself: $`y_A=`$ `fastio. load() EOS` runs only on 1.x, and $`y_B=`$ `fastio. read() EOS` runs only on 2.x. To keep the hand calculations short, we omit the file name and count each response as three tokens. At the beginning of each episode, the environment installs 1.x or 2.x, each with probability $`1/2`$, and the model does not know which. It can submit code only once. Code that runs and reads the file earns one, and code that raises an error earns zero.
 
 A model that writes the code immediately can succeed with probability at most $`1/2`$. Alternatively, it can first call a query tool that reports the installed version, then decide which function to call. The query has a cost. We therefore need to evaluate the information obtained from a call together with its cost.
 
-This example raises three questions:
+Training a model to do this well has three parts:
 
-1. Should the model query the tool?
-2. After querying, can it use the result correctly?
-3. When the final code runs, how should the earlier query decision be updated?
+1. the model queries only when the query is worth its cost;
+2. after querying, it uses the result correctly;
+3. when the final code runs, the earlier query decision is updated accordingly.
 
-The third question connects tool use to policy gradients. A final reward must influence earlier decisions, while a tool result becomes information available to later decisions, and training must preserve this causal order. Kimi K2 and MiniMax-M1 train with executable agent environments [3, 4]; Search-R1 and Agent Lightning provide public implementations that can be consulted [1, 2]. We develop the probability model first and then return to the design of training environments.
+The third part is the work of the policy gradient. A final reward must reach back to earlier decisions, while a tool result is available only to later ones, and training must preserve this order. We build the probability model first and then turn to the design of training environments.
 
 ## 19.2 States, observations, histories, and actions
 
@@ -47,7 +47,7 @@ P(z_{j+1},o_{j+1},r_j\mid z_{1:j},u_{1:j})
 \qquad\text{(19.1)}
 ```
 
-The model may not observe $`z_j`$. Before a query, the installed version is part of the environment state but is absent from the model's information. This is a **partially observable Markov decision process**, or POMDP. It distinguishes the state from the observation [6]. A model call can be treated as a complete action regardless of the software framework implementing it.
+The model may not observe $`z_j`$. Before a query, the installed version is part of the environment state but is absent from the model's information. This is a **partially observable Markov decision process**, or POMDP. It distinguishes the state from the observation [6].
 
 The complete history $`h_j`$ contains the information acquired so far. With a fixed environment model and initial distribution, the history and the next action together determine the conditional distribution of the next observation. We can therefore formulate a decision process whose states are histories. A shortened context $`c_j`$ need not preserve this property.
 
@@ -76,7 +76,7 @@ Normalize the right-hand side to sum to one. This belief is a sufficient informa
 
 ### 19.2.2 One turn and one token
 
-Write the output of turn $`j`$ as
+Whatever the software framework, one model call can be treated as one complete action. Write the output of turn $`j`$ as
 
 ```math
 u_j=(a_{j,1},\ldots,a_{j,T_j}).
@@ -99,7 +99,7 @@ Taking the logarithm and differentiating gives
 \qquad\text{(19.3)}
 ```
 
-Equation (19.3) connects two time scales. The environment executes an action after a complete model output, while the model constructs that output one token at a time. The tokens of a tool call jointly specify its name and arguments.
+The model writes an action one token at a time, and the environment executes it only once the output is complete. The tokens of a tool call jointly specify its name and arguments.
 
 We have only factored the probability of one action; no separate high-level policy has been introduced. Hierarchical-control machinery is needed only if a method explicitly defines high-level decisions, skill termination rules, or separate subpolicies.
 
@@ -132,7 +132,7 @@ Take the logarithm and differentiate. Since $`p_0`$ and $`P`$ are independent of
 
 The probability that the query tool returns “2.x is installed” belongs to $`P`$. Adding a term $`\log\pi_\theta(\text{tool result})`$ would replace an environment probability with a policy probability and would give a different gradient.
 
-In storage, the whole interaction is usually one token sequence, so an action-loss mask $`m_t`$ marks the positions that belong to the policy. It is one for tokens sampled by the policy being trained, and zero for external observations, user inputs, and fixed template tokens. The policy objective sums only positions with $`m_t=1`$. Search-R1's retrieved-token mask follows this rule [1]. The same interaction may also contain text written by other models, for example a summary generated by a separate frozen model. It is not an action of the policy either, and its mask is zero as well; the training system of MiniMax M4 separates policy turns from such auxiliary calls [11].
+In storage, the whole interaction is usually one token sequence. It should be assembled from the token IDs recorded at sampling time. If the text is tokenized again, or if the training side uses a slightly different chat template, the tokens may differ from those the model actually wrote [32]. Once the sequence is in place, an action-loss mask $`m_t`$ marks the positions that belong to the policy. It is one for tokens sampled by the policy being trained, and zero for external observations, user inputs, and fixed template tokens. The policy objective sums only positions with $`m_t=1`$. Search-R1's retrieved-token mask follows this rule [1]. The same interaction may also contain text written by other models, for example a summary generated by a separate frozen model. It is not an action of the policy either, and its mask is zero as well; the training system of MiniMax M4 separates policy turns from such auxiliary calls [11].
 
 **A loss mask differs from an attention mask.** The model must read the tool result to choose its next action. The loss mask removes only the loss term for “the policy generating the tool result”; the result still takes part in later computation, and losses on later actions still update the parameters that process this input.
 
@@ -142,25 +142,25 @@ The table lists one query trajectory by content fragment. Each row may represent
 
 | Order | Content | Origin | Action-loss mask |
 |---|---|---|---:|
-| 1 | “Write one line that reads the file with `tk`” | User input | 0 |
+| 1 | “Write one line that reads the file with `fastio`” | User input | 0 |
 | 2 | `QUERY` | Model action | 1 |
 | 3 | “2.x is installed” | Tool result | 0 |
-| 4 | `tk. read() EOS` | Model action | 1 at each of the three token positions |
+| 4 | `fastio. read() EOS` | Model action | 1 at each of the three token positions |
 
 The policy log probability is
 
 ```math
 \log\pi_\theta(\texttt{QUERY}\mid c_1)
-+\log\pi_\theta(\texttt{tk. read() EOS}\mid c_2).
++\log\pi_\theta(\texttt{fastio. read() EOS}\mid c_2).
 ```
 
-Expand the second term using (19.2). The context $`c_2`$ contains the tool result, but the objective contains no policy-probability term for generating that result. The query cost occurs after action 2, and the success reward occurs after action 4. The next section explains how these rewards enter the corresponding returns.
+Expand the second term using (19.2). The context $`c_2`$ contains the tool result, but the objective contains no policy-probability term for generating that result. The query cost occurs after action 2, and the success reward occurs after action 4.
 
 ---
 
 **Optional: Letting the model predict tool outputs**
 
-A failed trajectory still contains genuine feedback from the commands that were run: which file does not exist, which step raised an error. Under the mask above, this text serves only as input and never as a learning target. Can it be put to use as well? ECHO adds a prediction loss alongside the policy-gradient loss [22]. Let $`\mathcal O`$ be the positions of tool output and $`x_t`$ the $`t`$-th token of the whole interaction. Then
+A failed trajectory still contains genuine feedback from the commands that were run: which file does not exist, which step raised an error. Under the mask above, this text serves only as input and never as a learning target. ECHO puts it to use as well by adding a prediction loss alongside the policy-gradient loss [22]. Let $`\mathcal O`$ be the positions of tool output and $`x_t`$ the $`t`$-th token of the whole interaction. Then
 
 ```math
 \mathcal L(\theta)=\mathcal L_{\mathrm{PG}}(\theta)
@@ -168,7 +168,7 @@ A failed trajectory still contains genuine feedback from the commands that were 
 \log\pi_\theta(x_t\mid x_{\lt t}).
 ```
 
-Does this contradict the rule that tool results have mask zero? It does not. The mask governs the first term, where the policy gradient still sums over actions only. The second term is a separate likelihood term. Each token has a fixed coefficient, multiplied by neither a reward nor an advantage, and the term fits the model to the environment's conditional distribution: given the visible history and the command just executed, which observation will the environment return? If tool tokens were put into the first term by mistake, they would be multiplied by the advantage: whenever a task failed, the model would lower the probability of the true error message it had just read.
+This does not contradict the rule that tool results have mask zero. The mask governs the first term, where the policy gradient still sums over actions only. The second term is a separate likelihood term. Each token has a fixed coefficient, multiplied by neither a reward nor an advantage, and the term fits the model to the environment's conditional distribution: given the visible history and the command just executed, which observation will the environment return? If tool tokens were put into the first term by mistake, they would be multiplied by the advantage: whenever a task failed, the model would lower the probability of the true error message it had just read.
 
 How low the prediction loss can go depends on how regular the environment is. In the version-query task, each of the two versions is installed with probability one half, so the negative log-probability of the whole query result cannot average less than $`\log2\approx0.693`$. That calling a function missing from the installed version raises an error, by contrast, is a fixed rule and can be learned. The two losses also share parameters, so a large $`\lambda_{\mathrm{env}}`$ competes with the policy update. The paper uses $`0.05`$; at $`0.2`$ some runs degenerate into commands whose outputs are easy to predict but useless. Format warnings added automatically by the surrounding program are also left out of the prediction, because such text is soon memorized and has nothing more to teach. On TerminalBench-2.0, a benchmark of command-line tasks, the pass@1 rate of Qwen3-14B rises from 5.17% with GRPO alone to 10.79% [22].
 
@@ -202,11 +202,11 @@ The log-derivative identity and (19.5) give
 \qquad\text{(19.7)}
 ```
 
-The expectation also includes $`x`$. A positive terminal reward supplies a positive coefficient to the log-probability gradient of each action on that trajectory, including an early tool choice. With shared parameters, gradients at different positions or on different samples may interact, so one joint update need not increase every sampled action's probability. The expression also reveals a variance problem: a lucky success or accidental failure supplies the same outcome signal to many decisions.
+The expectation also includes $`x`$. A positive total reward supplies a positive coefficient to the log-probability gradient of each action on that trajectory, including an early tool choice. With shared parameters, gradients at different positions or on different samples may interact, so one joint update need not increase every sampled action's probability. The expression also reveals a variance problem: a lucky success or accidental failure supplies the same outcome signal to many decisions.
 
 ### 19.4.2 Removing rewards that precede the current action
 
-To reduce variance, first look for parts of the total reward that are not needed. The second-turn answer cannot change the query cost already paid in the first turn. Can that cost be dropped from its weight?
+The second-turn answer cannot change the query cost already paid in the first turn. Can that cost be dropped from its weight?
 
 Define the return from turn $`j`$ as
 
@@ -242,7 +242,7 @@ We state the result as a theorem.
 
 The proof is the derivation above. Under these conditions there are only finitely many contexts and actions, and rewards are bounded, so differentiation and expectation can be interchanged. Taking the logarithm of the trajectory probability turns the product into a sum. The $`p_0`$ and $`P`$ terms do not contain $`\theta`$, so their derivatives vanish, and (19.9) then removes the past rewards. The environment's probabilities determine which trajectories we collect, yet they do not appear in the gradient formula. Training therefore does not require knowledge of $`P`$; it is enough to interact with the environment and collect trajectories.
 
-Equation (19.10) is the multi-turn **reward-to-go** form, which counts only the return from the current turn onward. A query cost affects the decision to query. Once the query has been made, that past cost need not be included in the random weight used to train the subsequent answer.
+Equation (19.10) is the multi-turn **reward-to-go** form, which counts only the return from the current turn onward. The query cost trains only the decision to query. Once the query has been made, the cost can be left out when the next answer is trained.
 
 We can also subtract a baseline that depends only on information available before the current decision:
 
@@ -283,7 +283,7 @@ We now work through the formulas on the version-query task. To allow hand calcul
 - It queries on the first call with probability $`p=\sigma(\alpha)`$.
 - After querying, it uses the tool result correctly, calling the function that the installed version has, with probability $`q=\sigma(\xi)`$.
 
-Without a query, it selects $`y_A`$ or $`y_B`$ with equal probability; this conditional choice is fixed in the example. Let the query cost be $`c=0.1`$. Code that runs earns one, and code that raises an error earns zero. The expected net reward after choosing to query is $`q-c`$. The expected reward from answering immediately is $`1/2`$.
+Without a query, it selects $`y_A`$ or $`y_B`$ with equal probability; this conditional choice is fixed in the example. Let the query cost be $`c=0.1`$. Code that reads the file earns one, and code that raises an error earns zero. The expected net reward after choosing to query is $`q-c`$. The expected reward from answering immediately is $`1/2`$.
 
 ### 19.5.1 Computing the objective and its derivatives directly
 
@@ -317,7 +317,7 @@ Similarly,
 \qquad\text{(19.14)}
 ```
 
-The first derivative trains the query decision; the second trains the use of the returned information. Improving $`q`$ makes querying more valuable, so these abilities should be learned jointly. If $`q\lt0.6`$, querying currently has lower net value than answering immediately, and the derivative with respect to $`\alpha`$ becomes negative. Figure 19.2 shows the cases of three values of $`q`$.
+The first derivative trains the query decision; the second trains the use of the returned information. A higher $`q`$ makes querying more valuable. If $`q\lt0.6`$, querying has lower net value than answering immediately, and the derivative with respect to $`\alpha`$ is negative: one and the same update raises $`q`$ and lowers $`p`$. Section 19.9.1 returns to this conflict. Figure 19.2 shows the cases of three values of $`q`$.
 
 ![Figure 19.2: Expected return against the query probability](../../examples/figures/query-value-en.svg)
 
@@ -359,7 +359,7 @@ Using the total reward gives the same expectation:
 0.32(0.9)(0.2)+0.08(-0.1)(-0.8)=0.064.
 ```
 
-The equality follows from (19.9). The query cost is already fixed before the second-turn action, and its expected score contribution is zero. Including it can nevertheless change the variance of a finite-sample estimate.
+The equality follows from (19.9). The query cost is already fixed before the second-turn action, and its expected score contribution is zero. The variance does change, and removing the cost need not make it smaller. Here, the single-trajectory estimate of the derivative with respect to $`\xi`$ has variance $`0.0068`$ with the total reward and $`0.0087`$ without the query cost, because the $`-0.1`$ happens to act as a baseline.
 
 ### 19.5.3 How a value function distinguishes the stages
 
@@ -372,7 +372,7 @@ A(h_1,\text{direct})=-0.08.
 
 After the result has arrived, $`V(h_2)=0.8`$. The correct and incorrect answer actions have advantages $`0.2`$ and $`-0.8`$. The two stages need different baselines because both the remaining uncertainty and the available future reward have changed.
 
-Attaching one total score to every generated token still gives a trajectory-level REINFORCE estimator, but it does not use this conditional information to reduce variance.
+In this example, the value function helps mainly in the first turn. Bootstrapping from $`V(h_2)`$ fixes the advantage of the query at $`-0.1+0.8-0.58=0.12`$, whether the later code is right or wrong. For a single trajectory, the variance of the estimated derivative with respect to $`\alpha`$ falls from $`0.139`$ with the total reward to $`0.0004`$.
 
 ## 19.6 From trajectory returns to turn-level advantages
 
@@ -434,7 +434,7 @@ There are two further limitations. The group mean in (19.18) includes the member
 
 If states do not repeat by themselves, we can make them repeat. Sample a common beginning, split into $`n`$ branches at some state, and let each branch continue separately. Together the trajectories look like a tree, hence the name **tree sampling**. It has two benefits. First, it saves computation, because the common prefix is generated only once. Suppose the prefix has $`600`$ tokens and $`400`$ more remain to be written. Four independent trajectories need $`4\times1000=4000`$ tokens, while four branches from one prefix need only $`600+4\times400=2200`$. Second, all branches start from exactly the same state and are sampled independently from the same policy. They form a same-state group by construction, so (19.18) applies directly, and there is no need to judge whether two states are alike.
 
-The price is also clear. The actions in the prefix are sampled only once. The returns of the four branches together tell us how good this one choice was, but there is no other action to compare it with, so branching must begin at the start. If branches that look bad are pruned along the way, the remaining continuations are no longer independent samples of the policy, and the group mean becomes biased. In tool tasks, it must also be possible to copy the environment at the branching point. TreePO uses the method on single-turn mathematics problems [29]. It cuts a response into segments of fixed length and may branch after each one. A response belongs to one group for every branching point it passes through. The group mean is subtracted in each of them, and the average of these differences, divided by their standard deviation, is the advantage. The idea is the same as in GiGPO, which adds two levels of coefficients. In a comparison with a trained 7B model, eight branches per segment used 22% less GPU time for generation than sampling the responses one by one, with an accuracy of 58.06% against 58.21%. With only two branches per segment, the time was 43% lower, but the accuracy fell to 54.67% [29].
+Tree sampling has limits too. The actions in the prefix are sampled only once. The returns of the four branches together tell us how good this one choice was, but there is no other action to compare it with, so branching must begin at the start. If branches that look bad are pruned along the way, the remaining continuations are no longer independent samples of the policy, and the group mean becomes biased. In tool tasks, it must also be possible to copy the environment at the branching point. TreePO uses the method on single-turn mathematics problems [29]. It cuts a response into segments of fixed length and may branch after each one. A response belongs to one group for every branching point it passes through. The group mean is subtracted in each of them, and the average of these differences, divided by their standard deviation, is the advantage. The idea is the same as in GiGPO, which adds two levels of coefficients. In a comparison with a trained 7B model, eight branches per segment used 22% less GPU time for generation than sampling the responses one by one, with an accuracy of 58.06% against 58.21%. With only two branches per segment, the time was 43% lower, but the accuracy fell to 54.67% [29].
 
 **Weight each turn with a teacher that has seen the answer.** When states do not repeat, another signal is needed. Let $`y^\star`$ be the verified answer, here the line of code that runs. PBSD shows $`y^\star`$ to the same model and recomputes the probability of every turn the student wrote [13]:
 
@@ -449,7 +449,7 @@ w_j&=1+\mathrm{sign}(\widehat A)\,
 
 Here $`\widehat A`$ is the group-relative advantage of the whole trajectory, and turn $`j`$ is trained with coefficient $`w_j\widehat A`$, where $`w_j`$ is treated as a constant and passes no gradient. The score $`s_j`$ is a log-likelihood ratio. If the model's conditional probabilities are mutually consistent, Bayes' rule shows that it equals the log ratio of the answer's probability after this turn to its probability before, so $`s_j\gt0`$ means that the turn has brought the answer closer. With $`0\lt\omega\lt1`$ the weights are always positive, so the final reward still decides whether a turn is reinforced or suppressed, and $`s_j`$ only adjusts by how much. In a successful trajectory, turns with $`s_j\gt0`$ receive somewhat more; in a failed one, turns with $`s_j\gt0`$ are penalized somewhat less.
 
-This teacher has a bias of its own. The paper uses $`\nu=\omega=0.1`$; an $`s_j`$ very close to zero is regarded as noise, and its weight is simply one. Suppose the student queries with probability $`0.4`$ and writes correct code after a query with probability $`0.8`$. The teacher has already seen the correct code, so its query probability falls to $`0.1`$ and its probability of writing it correctly rises to $`0.95`$. For trajectory 1, the query has $`s_1=\log(0.1/0.4)\approx-1.386`$ and $`w_1=0.9`$. The code has $`s_2=\log(0.95/0.8)\approx0.172`$ and $`\tanh(1.72)\approx0.94`$, which is clipped to $`0.1`$, so $`w_2=1.1`$. The query's coefficient drops from $`0.2`$ to $`0.18`$, and that of the code rises to $`0.22`$. A teacher that knows the answer has no need to query, so it undervalues actions that gather information. Keeping the weights between $`0.9`$ and $`1.1`$ limits the effect of this bias.
+This teacher has a bias of its own. The paper uses $`\nu=\omega=0.1`$; an $`s_j`$ very close to zero is regarded as noise, and its weight is simply one. Suppose the student queries with probability $`0.4`$, writes correct code after a query with probability $`0.8`$, and is right half the time without one. If the teacher's probabilities obeyed Bayes' rule, seeing the correct code would raise its query probability to $`0.32/0.62\approx0.52`$, giving $`s_1\approx0.25`$ and a larger weight for the query. But once the code is known, the easiest thing is to write it down. The teacher's query probability falls to $`0.1`$ instead, and its probability of writing correct code rises to $`0.95`$. For trajectory 1, the query has $`s_1=\log(0.1/0.4)\approx-1.386`$ and $`w_1=0.9`$. The code has $`s_2=\log(0.95/0.8)\approx0.172`$ and $`\tanh(1.72)\approx0.94`$, which is clipped to $`0.1`$, so $`w_2=1.1`$. The query's coefficient drops from $`0.2`$ to $`0.18`$, and that of the code rises to $`0.22`$. The query was useful and yet lost weight: a teacher that has seen the answer undervalues actions that gather information. Keeping the weights between $`0.9`$ and $`1.1`$ limits the effect of this bias.
 
 **Insert a hint at the turn that went wrong.** Sometimes the faulty turn is plain to see, for example a call to a tool that does not exist. A trajectory may run to hundreds of thousands of tokens, and a final reward can hardly locate this one mistake. In training Composer 2.5, Cursor inserts a short hint into the context of that turn, such as a list of the available tools. The model's output distribution given the hint serves as the teacher, the policy without the hint is the student, and a KL loss pulls the student toward the teacher [14]. This loss applies to that turn only, and the RL objective on the whole trajectory is kept. Letting a model see extra information and then act as its own teacher is called self-distillation, which is the subject of Section 21.4.5.
 
@@ -461,7 +461,7 @@ This teacher has a bias of its own. The paper uses $`\nu=\omega=0.1`$; an $`s_j`
 
 ---
 
-**Optional: What should constitute a baseline group?**
+**Optional: Choosing the baseline group**
 
 If $`K`$ complete trajectories are sampled independently for the same initial task, the other trajectories' returns can form a leave-one-out baseline. Conditional on that task and the frozen policy, these returns are independent of the current trajectory's sampled actions. Chapter 15's RLOO analysis applies.
 
@@ -473,15 +473,15 @@ A common task also does not imply a common decision state. The answer stage afte
 
 ### 19.6.2 Can we use Q-learning?
 
-Chapters 7 and 8 of the original book introduced Q-learning and DQN: learn the optimal action values, choose the action with the largest value in each state, and reuse old data as often as we like. Yet whenever the preceding chapters trained a language model with RL, they used policy gradients. Why not Q-learning?
+Chapters 7 and 8 of the original book introduced Q-learning and DQN: learn the optimal action values, choose the action with the largest value in each state, and reuse old data as often as we like. Yet whenever the preceding chapters trained a language model with RL, they used policy gradients.
 
-The difficulty is the maximum in the Bellman optimality equation:
+The difficulty with Q-learning here is the maximum in the Bellman optimality equation:
 
 ```math
 Q^*(h,u)=\mathbb E\left[r+\gamma\max_{u'}Q^*(h',u')\,\middle|\,h,u\right].
 ```
 
-In the grid worlds of the original book, each state has a few actions, and we can compare them one by one. What is an action of a language model? There are two choices, and each has its own trouble.
+In the grid worlds of the original book, each state has a few actions, and we can compare them one by one. For a language model, we must first decide what an action is. There are two choices, and each has its own trouble.
 
 - **Let a complete turn be an action.** An action is then a whole piece of text. With a vocabulary of one hundred thousand tokens and one hundred tokens to write, there are $`10^{500}`$ possibilities, far too many to compare. We can let the model write a few and keep the one with the largest $`Q`$, but this can never do better than the best candidate.
 - **Let a token be an action.** Each step chooses among only one hundred thousand tokens, and the maximum is easy to find. The trouble is the number of steps. The reward arrives only after hundreds or thousands of tokens, one-step bootstrapping passes it back one token at a time, and every step brings in some estimation error.
@@ -499,9 +499,9 @@ V(h_j)&\leftarrow\mathbb E_{u\sim\pi_\theta(\cdot\mid c_j)}\bigl[Q(h_j,u)\bigr],
 
 with $`V=0`$ after the episode ends. An episode has only a few turns, so the reward reaches the beginning in a few steps. To estimate the average in the second line, let the current policy write several texts at $`h_j`$ and score them with $`Q`$; none of them has to be executed.
 
-Why can old data still be used? In the first line $`u_j`$ is given, and the reward and observation that follow depend only on the environment, no matter which policy was in use at the time. The policy appears only in the average of the second line, and there we always use the current one. Work it out on the version-query task. When $`q=0.8`$, $`V(h_2)=0.8`$ and $`Q(h_1,\text{query})=-0.1+0.8=0.7`$, as in Section 19.5.3. Suppose $`q`$ later rises to $`0.9`$. The query records collected earlier are still valid: once $`V(h_2)`$ is updated to $`0.9`$, the value of querying becomes $`0.8`$. The returns of the old trajectories, used directly, would still average $`0.7`$, which describes the old policy. Q-learning would take the maximum $`V(h_2)=1`$ and value the query at $`0.9`$: it assumes that the code after a query is always right, whether or not the model can write it now.
+Old data can still be used, because in the first line $`u_j`$ is given, and the reward and observation that follow depend only on the environment, no matter which policy was in use at the time. The policy appears only in the average of the second line, and there we always use the current one. Work it out on the version-query task. When $`q=0.8`$, $`V(h_2)=0.8`$ and $`Q(h_1,\text{query})=-0.1+0.8=0.7`$, as in Section 19.5.3. Suppose $`q`$ later rises to $`0.9`$. The query records collected earlier are still valid: once $`V(h_2)`$ is updated to $`0.9`$, the value of querying becomes $`0.8`$. The returns of the old trajectories, used directly, would still average $`0.7`$, which describes the old policy. Q-learning would take the maximum $`V(h_2)=1`$ and value the query at $`0.9`$: it assumes that the code after a query is always right, whether or not the model can write it now.
 
-**Within a turn, still use the policy gradient.** Given turn-level values, how is each token improved? Let the current policy write a text $`u`$ at $`h_j`$ and treat $`Q(h_j,u)-V(h_j)`$ as the reward at the end of this turn. We are back at the single-turn problem of the preceding chapters:
+**Within a turn, still use the policy gradient.** Turn-level values can be used to improve each token. Let the current policy write a text $`u`$ at $`h_j`$ and treat $`Q(h_j,u)-V(h_j)`$ as the reward at the end of this turn. We are back at the single-turn problem of the preceding chapters:
 
 ```math
 \mathbb E_{u\sim\pi_\theta(\cdot\mid c_j)}\left[
@@ -512,7 +512,7 @@ This is still the actor-critic of Chapter 10 in the original book, arranged in t
 
 The savings in samples can be large. In the game Twenty Questions, the model guesses a word by asking yes-or-no questions and loses one point in every turn until it succeeds. Token-level PPO needed more than one hundred thousand samples before its average return rose just above $`-17`$; ArCHer reached the same return with fewer than one thousand [28]. Most of these policies were GPT-2 models with one hundred million parameters, and the largest had 7B.
 
-The price is that two more models, $`Q`$ and $`V`$, must be trained, and that the policy follows them entirely. If $`Q`$ overestimates some way of writing, the policy moves toward it until new interactions correct the error. The histories in old data also come from old policies and differ somewhat from those the current policy will meet. The method is therefore most attractive when interaction is expensive and each turn is short. When the environment can be run many times in parallel and a turn takes thousands of tokens, a policy gradient with actual returns is simpler and does not suffer from the bias of $`Q`$.
+But two more models, $`Q`$ and $`V`$, must be trained, and the policy follows them entirely. If $`Q`$ overestimates some way of writing, the policy moves toward it until new interactions correct the error. The histories in old data also come from old policies and differ somewhat from those the current policy will meet. The method is therefore most attractive when interaction is expensive and each turn is short. When the environment can be run many times in parallel and a turn takes thousands of tokens, a policy gradient with actual returns is simpler and does not suffer from the bias of $`Q`$.
 
 ## 19.7 Algorithm: A multi-turn REINFORCE baseline
 
@@ -549,15 +549,15 @@ Step 2d sets the future reward after termination to zero because of the ending c
 
 After step 4, the old trajectories are no longer exactly on-policy for the updated parameters; the exact on-policy gradient holds only at the sampling snapshot. Reusing them for several optimization steps requires an explicitly defined surrogate or correction, such as PPO.
 
-The algorithm averages over episodes and sums within an episode. Dividing each episode by its token count changes the contribution of long and short episodes. Chapters 16 and 20 discuss length weighting and distribution shift, respectively.
+The algorithm averages over episodes and sums within an episode. Dividing each episode by its token count changes the contribution of long and short episodes. For working code, see the public implementations of Search-R1 and Agent Lightning [1, 2].
 
 ## 19.8 Implementation choices that change the learning problem
 
-Some choices look like engineering details but actually change the objective or the scope of the policy. We discuss six. The first three can be explained quickly: what counts as success, where a trajectory ends, and who manages the context. The last three need worked examples. Two of them continue the topic of context. When the history is compacted into a summary and one trajectory breaks into several segments, how is the advantage computed? When the material far exceeds the window and the model can only take notes as it reads, how does it learn to note what matters? The last one concerns several roles. When the opponent is the model itself, where does training lead?
+Some choices look like engineering details but actually change the objective or the scope of the policy. We discuss six: what counts as success, where a trajectory ends, who manages the context, how advantages are computed after compaction, how an external memory is trained, and how several roles are trained together.
 
 ### 19.8.1 A successful call is not a successful task
 
-An HTTP success status, valid JSON, or executable code can be an observation or an auxiliary metric. Whether the task is complete must be judged separately. Rewarding every valid call can encourage repeated calls. In our version-query example, the query itself earns nothing; what counts is the benefit it brings, set against its cost.
+An HTTP success status, valid JSON, or code that raises no error can be an observation or an auxiliary metric. Whether the task is complete must be judged separately: code that opens the wrong file with `fastio` raises no error, but the task is not done. Rewarding every valid call can encourage repeated calls. In our version-query example, the query itself earns nothing; what counts is the benefit it brings, set against its cost.
 
 One possible objective is
 
@@ -567,7 +567,9 @@ R(\tau)=R_{\mathrm{task}}(\tau)
 -\kappa_{\mathrm{time}}C_{\mathrm{time}}.
 ```
 
-The coefficients change the optimal policy. Adding a cost penalty modifies the objective, so the coefficients should reflect actual task requirements.
+Different coefficients give different optimal policies, so they should be set by what the task actually requires.
+
+**A multi-turn task without tools: Revising one's own answer.** A multi-turn task can also do without a tool: the first answer becomes context, and the model revises it into a second. No new external information arrives, so whether the revision helps depends on how reliably the model judges its first answer. When both answers are rewarded only for correctness, the model often learns to make the first as good as it can and to leave the second almost unchanged. SCoRe therefore adds a term $`\alpha(r_2-r_1)`$ to the reward of the second answer: turning a wrong answer into a right one earns a bonus, and the reverse is penalized. On the competition problems of MATH, revision made Gemini 1.5 Flash worse before training, with the second answer 11.2 percentage points less accurate than the first; after training, the second was 4.4 points more accurate [23].
 
 ### 19.8.2 Termination, timeouts, and collection boundaries
 
@@ -581,26 +583,26 @@ If $`C(h_j)`$ is a fixed truncation rule, this chapter treats it as part of the 
 
 If the same trainable parameters $`\theta`$ generate both summaries and actions, summary probabilities also depend on $`\theta`$. Omitting their score terms optimizes only part of the decision sequence. That can be an intentional modular-training scheme, but the result is no longer the complete joint policy gradient.
 
-Actual training provides an example: MiniMax M2.5 includes context management in its RL interaction loop [9]. In the version-query task, a learned `SUMMARIZE` action should preserve which version is installed. Its eventual reward depends on whether the retained information is enough to choose the right function. When the summarizer is frozen instead, its output is an observation from the fixed interface; its action mask is then zero. A summary also breaks one trajectory into several segments. Section 19.8.4 explains how advantages are computed across them.
+Real training provides an example: MiniMax M2.5 includes context management in its RL interaction loop [9]. In the version-query task, a learned `SUMMARIZE` action should preserve which version is installed. Its eventual reward depends on whether the retained information is enough to choose the right function. When the summarizer is frozen instead, its output is an observation from the fixed interface; its action mask is then zero. A summary also breaks one trajectory into several segments.
 
 ### 19.8.4 Training under context compaction
 
-In a longer task, the complete history no longer fits in the context window. A common remedy is to have the model summarize the earlier history when the window is nearly full and then continue from the task description plus the summary, usually with the last few turns kept verbatim. As Section 19.8.3 explained, a summary generated by the model being trained is an action of the policy. How should such a trajectory be trained?
+In a longer task, the complete history no longer fits in the context window. A common remedy is to have the model summarize the earlier history when the window is nearly full and then continue from the task description plus the summary, usually with the last few turns kept verbatim. When the summary is generated by the model being trained, writing it is an action of the policy, and training has to be adapted accordingly.
 
 **One trajectory becomes several segments.** Suppose the agent queries the version, writes a summary, and writes the code after compaction. Training must reproduce the actual input of every call, so this trajectory is stored as two segments:
 
 | Segment | Input only (mask 0) | Model actions (mask 1) |
 |---|---|---|
 | 1 | Task description, query result, instruction to summarize | `QUERY`, summary “2.x is installed” |
-| 2 | Task description, summary “2.x is installed” | `tk. read() EOS` |
+| 2 | Task description, summary “2.x is installed” | `fastio. read() EOS` |
 
-Once the summary counts as an action, $`C`$ is still a fixed rule: take the task description and the most recent summary. The form of (19.4) is unchanged, and Theorem 19.1 applies as before. The same summary appears twice. At the end of segment 1 it is an action and enters the loss; at the beginning of segment 2 it is input and does not enter again. If the summary in segment 1 were masked as well, the final outcome could no longer teach the model what a summary should contain.
+Once the summary counts as an action, $`C`$ is still a fixed rule: take the task description, the most recent summary, and everything that has happened since then; before the first summary, take the complete history. The form of (19.4) is unchanged, and Theorem 19.1 applies as before. The same summary appears twice. At the end of segment 1 it is an action and enters the loss; at the beginning of segment 2 it is input and does not enter again. If the summary in segment 1 were masked as well, the final outcome could no longer teach the model what a summary should contain.
 
 **Grouping by segment double-counts rewards.** Trajectories are compacted different numbers of times, so they have different numbers of segments. Suppose two trajectories are sampled for one task: A succeeds and has three segments, B fails and has only one. If every segment is treated as a sample carrying its trajectory's reward, the group contains four rewards $`1,1,1,0`$ with mean $`3/4`$. Each segment of A gets $`1/4`$, and B gets $`-3/4`$. Yet there are only two trajectories. The mean should be $`1/2`$, giving $`1/2`$ to each segment of A and $`-1/2`$ to B. The reward of A has been counted three times in the mean. The number of segments also depends on how much the model itself writes, so a baseline computed this way changes with the current action, and the zero-expectation argument in (19.9) no longer applies. If the loss is then averaged over segments, trajectories with more compactions gain extra weight as well.
 
 The group mean should therefore be computed over trajectories. The loss should sum over all action tokens and divide by the total number of action tokens in the batch, which does not depend on the number of segments; the loss of CompactionRL is normalized in this way [15]. Two difficulties remain after this correction. Segments start from different summaries and face different remaining difficulty, but a coefficient computed per trajectory gives them all the same number. In addition, group-relative methods must wait for the slowest trajectory in the group. Compaction spreads out the completion times, and in asynchronous training a longer wait means staler data. CompactionRL therefore uses a critic: it samples one trajectory per prompt, and a value model supplies the advantages from the compacted context [15].
 
-**Carry the advantage across segment boundaries.** With segments stored separately, how is GAE joined up again? Let segment $`s`$ contain $`n_s`$ actions, and let $`c_{s,i}`$ be the context of its $`i`$-th action. Within a segment, (19.16) applies unchanged. In every segment but the last, the final action is the summary, and the state that follows it is the beginning of the next segment. Hence
+**Carry the advantage across segment boundaries.** With segments stored separately, GAE has to be joined up again. Let segment $`s`$ contain $`n_s`$ actions, and let $`c_{s,i}`$ be the context of its $`i`$-th action. Within a segment, (19.16) applies unchanged. In every segment but the last, the final action is the summary, and the state that follows it is the beginning of the next segment. Hence
 
 ```math
 \begin{aligned}
@@ -622,7 +624,7 @@ Compute it by hand for the two segments above. Let $`\gamma=1`$ and $`\lambda=0.
 \end{aligned}
 ```
 
-What happens if each segment is computed on its own? Compare four methods:
+The table compares this with three other methods:
 
 | Method | Query | Summary | Code |
 |---|---:|---:|---:|
@@ -645,7 +647,7 @@ The paper's experiments use GLM-4.5-Air after SFT, with an 80k window, evaluated
 
 ### 19.8.5 Training an external memory
 
-The compaction of Section 19.8.4 is a remedy applied only when the window is nearly full. If we know from the start that the material far exceeds the window, for example when a question must be answered after reading a document of several million tokens, there is another way. Cut the document into $`K`$ chunks and read one chunk at a time. After each chunk, write what matters into a memory of fixed size, and carry that memory into the next chunk. The original text is not kept, while the memory is passed along outside the model's parameters and its conversation history, hence the name external memory. Both a memory and a summary are text written by the model itself. What is the difference?
+The compaction of Section 19.8.4 is a remedy applied only when the window is nearly full. If we know from the start that the material far exceeds the window, for example when a question must be answered after reading a document of several million tokens, there is another way. Cut the document into $`K`$ chunks and read one chunk at a time. After each chunk, write what matters into a memory of fixed size, and carry that memory into the next chunk. The original text is not kept, while the memory is passed along outside the model's parameters and its conversation history, hence the name external memory. Both a memory and a summary are text written by the model itself. They differ as follows.
 
 | | Context compaction (Section 19.8.4) | Fixed-size memory |
 |---|---|---|
@@ -655,7 +657,7 @@ The compaction of Section 19.8.4 is a remedy applied only when the window is nea
 | How many times | Depends on how much the model itself writes | Determined by the length of the document |
 | Input length of each call | Grows, then shrinks after compaction | Constant |
 
-The last row shows the benefit: the window has a fixed size, and the total computation grows only linearly with the length of the document. The second row shows the price: when the memory is written, the later text has not been read, and the model does not know what will turn out to be useful.
+The last row shows the benefit: the window has a fixed size, and the total computation grows only linearly with the length of the document. The second row shows the drawback: when the memory is written, the later text has not been read, and the model does not know what will turn out to be useful.
 
 **Writing it as an MDP.** Given a question $`x`$ and the chunks $`e^1,\ldots,e^K`$ of the document, let $`m_k`$ be the memory after chunk $`k`$, with $`m_0`$ empty. The state when reading chunk $`k`$ is the old memory together with the current chunk, $`(m_{k-1},e^k)`$; the chunk index $`k`$ is also kept in the state. The action is to write a new memory $`m_k`$ no longer than a given limit. The environment then discards chunk $`k`$ and the old memory and supplies the next chunk, so the state becomes $`(m_k,e^{k+1})`$. For a given document, the next state depends only on the current chunk index and the memory just written, so the Markov property holds. After the last chunk, the model sees only the question and $`m_K`$, writes an answer $`y`$, and receives the reward $`R`$. There is no reward in between. This is an episode with $`K+1`$ actions, and Theorem 19.1 gives
 
@@ -668,9 +670,9 @@ The last row shows the benefit: the window has a fixed size, and the total compu
 
 The same memory is an action in call $`k`$, with mask one, and an input in call $`k+1`$, with mask zero, just like a summary.
 
-**Why can a bad memory not be repaired later?** Once the first memory is written, chunk 1 can influence everything that follows only through $`m_1`$. Suppose two documents differ only in chunk 1 and the model writes the same $`m_1`$ for both. From chunk 2 onwards its inputs are identical, and so are the probabilities of all its answers. However good the later policy is, it cannot answer both documents correctly. The agent above, if it forgets which version it found, can spend another $`0.1`$ and query again; here chunk 1 does not come back.
+**A bad memory cannot be repaired later.** Once the first memory is written, chunk 1 can influence everything that follows only through $`m_1`$. Suppose two documents differ only in chunk 1, so that their correct answers differ, and the model writes the same $`m_1`$ for both. From chunk 2 onwards its inputs are identical, and so are the probabilities of all its answers. However good the later policy is, it cannot answer both documents correctly. The agent above, if it forgets which version it found, can spend another $`0.1`$ and query again; here chunk 1 does not come back.
 
-Consider a project document with only two chunks, where the question merely says “do what the document asks.” Chunk 1 says that the project uses `tk` 2.x, among a few irrelevant descriptions. Only chunk 2 makes the request: write one line of code that reads a file with `tk`. While reading chunk 1, the model does not know that this code will be needed. With probability $`p=\sigma(\alpha)`$ it records the version; otherwise it records only other things. When it rewrites the memory after chunk 2, a recorded version is retained with probability $`\rho=\sigma(\zeta)`$. In the final answer, the model writes the correct code if the memory contains the version and can only guess otherwise, succeeding half the time. Let $`p=0.4`$ and $`\rho=0.9`$. The success probabilities are
+Consider a project document with only two chunks, where the question merely says “do what the document asks.” Chunk 1 says that the project uses `fastio` 2.x, among a few irrelevant descriptions. Only chunk 2 makes the request: write one line of code that reads a file with `fastio`. While reading chunk 1, the model does not know that this code will be needed. With probability $`p=\sigma(\alpha)`$ it records the version; otherwise it records only other things. When it rewrites the memory after chunk 2, a recorded version is retained with probability $`\rho=\sigma(\zeta)`$. In the final answer, the model writes the correct code if the memory contains the version and can only guess otherwise, succeeding half the time. Let $`p=0.4`$ and $`\rho=0.9`$. The success probabilities are
 
 | Memory after chunk 1 | Subsequent success probability |
 |---|---:|
@@ -712,11 +714,11 @@ MemAgent is trained in this way [26]. It reads 5,000 tokens at a time and keeps 
 
 When one model acts as planner, executor, and checker, role identifiers can be included in the contexts, and all its trainable decisions contribute score terms. If only the executor is optimized, the other roles should be held fixed or their changes between collection and updating must be modeled explicitly.
 
-With several simultaneously trained models, each faces other policies that may change. Treating those policies as an unchanged environment misses this nonstationarity. A concrete method needs a joint objective and an update schedule. Kimi K2.5's PARL uses a simpler setting: it freezes the subagents and trains only the orchestrator [8]. Section 19.9.3 shows what this does to the gradient. When both sides are trained and share one set of parameters, we have self-play.
+With several simultaneously trained models, each faces other policies that may change. Treating those policies as an unchanged environment misses this nonstationarity. A concrete method needs a joint objective and an update schedule. Kimi K2.5's PARL uses a simpler setting: it freezes the subagents and trains only the orchestrator [8]. When both sides are trained and share one set of parameters, we have self-play.
 
-**Self-play: The opponent is the model itself.** Tasks such as board games and negotiation have no reference answer. The reward comes from winning or losing, so training needs an opponent first. Would a fixed opponent do? Once the model finds a weakness, it can win with the same move every time, and further training teaches it nothing new. In self-play, one set of parameters plays both sides, distinguished by role identifiers, so that the opponent grows stronger as the model does. But whatever one side gains the other side loses, and the two scores always add up to zero. In which direction does such training move?
+**Self-play: The opponent is the model itself.** Tasks such as board games and negotiation have no reference answer. The reward comes from winning or losing, so training needs an opponent first. Against a fixed opponent, once the model finds a weakness it can win with the same move every time, and further training teaches it nothing new. In self-play, one set of parameters plays both sides, distinguished by role identifiers, so that the opponent grows stronger as the model does. But whatever one side gains the other side loses, and the two scores always add up to zero. In which direction does such training move?
 
-If the model writes both the code and the tests, we obtain an example that can be worked out by hand. The coder has two ways of writing a program, each with one weakness: $`y_A`$ does not handle empty files, and $`y_B`$ does not handle very large ones. (Here $`y_A`$ and $`y_B`$ no longer mean the two responses above.) The tester can submit only one test and picks one of the two weaknesses to test. They decide at the same time, and neither sees the other's choice. If the test misses the weakness, the coder scores $`1`$ and the tester $`-1`$; if it hits, the scores are reversed. Let $`p=\sigma(\alpha)`$ be the probability that the coder chooses $`y_A`$, and let $`q=\sigma(\xi)`$ be the probability that the tester tests the weakness of $`y_A`$. The test hits with probability $`pq+(1-p)(1-q)`$, so the expected score of the coder is
+If the model writes both the code and the tests, we obtain an example that can be worked out by hand. A length limit leaves the coder room to handle only one special case, so there are two ways of writing the program, each with one weakness: $`y_1`$ does not handle empty files, and $`y_2`$ does not handle very large ones. The tester can submit only one test and picks one of the two weaknesses to test. They decide at the same time, and neither sees the other's choice. If the test misses the weakness, the coder scores $`1`$ and the tester $`-1`$; if it hits, the scores are reversed. Let $`p=\sigma(\alpha)`$ be the probability that the coder chooses $`y_1`$, and let $`q=\sigma(\xi)`$ be the probability that the tester tests the weakness of $`y_1`$. The test hits with probability $`pq+(1-p)(1-q)`$, so the expected score of the coder is
 
 ```math
 U(p,q)=1-2\bigl[pq+(1-p)(1-q)\bigr]=-(2p-1)(2q-1),
@@ -724,7 +726,7 @@ U(p,q)=1-2\bigl[pq+(1-p)(1-q)\bigr]=-(2p-1)(2q-1),
 
 and that of the tester is $`-U(p,q)`$. With $`p=0.6`$ and $`q=0.8`$, the coder gets $`-0.12`$ and the tester $`0.12`$, which add up to zero. The sum is zero for any other $`p,q`$ as well. If we plot only the total score of the current policy against itself, the learning curve is a horizontal line.
 
-Is the gradient zero too? The total score is always zero because a change in the parameters changes both sides at once. The policy gradient asks a different question: if the opponent stays put and only I change a little, how does my score change? Section 15.5.4 used the same idea for pairwise comparison within a group. Let $`J(\theta;\theta')`$ be the score of $`\theta`$ against a frozen opponent $`\theta'`$, summed over playing each role once. With the opponent frozen, its actions belong to the environment $`P`$, and each role satisfies the conditions of Theorem 19.1. Differentiating first and then setting $`\theta'=\theta`$ gives
+The total score is always zero, but the gradient is not. The total stays fixed because a change in the parameters changes both sides at once. The policy gradient asks how my score changes if the opponent stays put and only I change a little. Section 15.5.4 used the same idea for pairwise comparison within a group. Let $`J(\theta;\theta')`$ be the score of $`\theta`$ against a frozen opponent $`\theta'`$, summed over playing each role once. With the opponent frozen, its actions belong to the environment $`P`$, and each role satisfies the conditions of Theorem 19.1. Differentiating first and then setting $`\theta'=\theta`$ gives
 
 ```math
 \nabla_\theta J(\theta;\theta')\Big|_{\theta'=\theta}
@@ -744,11 +746,11 @@ g_\xi&=-q(1-q)\frac{\partial U}{\partial q}=2q(1-q)(2p-1)=2(0.16)(0.2)=0.064.
 \end{aligned}
 ```
 
-The tester usually tests the weakness of $`y_A`$, so the coder should use $`y_A`$ less often. The coder uses $`y_A`$ slightly more often than not, so the tester should test $`y_A`$ even more. Both directions are clear; the total score simply does not show them.
+The tester usually tests the weakness of $`y_1`$, so the coder should use $`y_1`$ less often. The coder uses $`y_1`$ slightly more often than not, so the tester should test $`y_1`$ even more. Both directions are clear; the total score simply does not show them.
 
 Baselines must be kept separately for each role as well. The two roles average $`-0.12`$ and $`0.12`$, so a shared baseline can only be zero, which amounts to having none. This is why SPIRAL maintains a moving-average baseline for each role in each game [24].
 
-**Why can training go in circles?** Follow the gradient above. The coder uses $`y_A`$ less and less often until $`p\lt0.5`$. The tester then turns to the weakness of $`y_B`$ until $`q\lt0.5`$. The coder now goes back to $`y_A`$, and the tester follows again. At the equilibrium of this game, both sides choose at random with equal probabilities, but the policy only circles around it. For vanishing step size, we can prove that it does not approach the equilibrium. Since $`\dot p=p(1-p)g_\alpha`$ and $`\dot q=q(1-q)g_\xi`$,
+**The policy circles around the equilibrium.** Follow the gradient above. The coder uses $`y_1`$ less and less often until $`p\lt0.5`$. The tester then turns to the weakness of $`y_2`$ until $`q\lt0.5`$. The coder now goes back to $`y_1`$, and the tester follows again. At the equilibrium of this game, both sides choose at random with equal probabilities, but the policy never gets there. For vanishing step size, we can prove that it does not approach the equilibrium. Since $`\dot p=p(1-p)g_\alpha`$ and $`\dot q=q(1-q)g_\xi`$,
 
 ```math
 \frac{\mathrm d}{\mathrm dt}\left[\frac1{p(1-p)}+\frac1{q(1-q)}\right]
@@ -764,7 +766,7 @@ p_{\mathrm{new}}=\sigma\left(-\frac{2(2q-1)}{\beta}\right),\qquad
 q_{\mathrm{new}}=\sigma\left(\frac{2(2p-1)}{\beta}\right).
 ```
 
-When $`\beta`$ is small, each side keeps responding to what the other did in the previous round, and one circle takes four rounds. One remedy is to pull the policy back a little toward the reference at every step; the optional Appendix F.3.3 gives an example. Here we look at another remedy: changing the opponent.
+When $`\beta`$ is small, each side keeps responding to what the other did in the previous round, and one circle takes four rounds. One remedy is to take only a small step each time while pulling the policy back a little toward the reference; see the optional Appendix F.3.3. Another is to change the opponent.
 
 **Playing against past versions.** The policy goes in circles because it responds only to the latest opponent and forgets how to deal with earlier ones. So keep the old checkpoints and draw opponents from them. The simplest rule is to draw uniformly, in which case $`p`$ and $`q`$ respond to the averages $`\bar q`$ and $`\bar p`$ of the other side's past probabilities. Take $`\beta=0.5`$ and start both procedures from $`(0.6,0.8)`$:
 
@@ -779,7 +781,7 @@ When $`\beta`$ is small, each side keeps responding to what the other did in the
 | 101 | $`(0.021,0.979)`$ | $`(0.507,0.475)`$ |
 | 1000 | $`(0.979,0.979)`$ | $`(0.497,0.500)`$ |
 
-The left column keeps cycling through four corners, while the right column settles near the equilibrium after a few turns. The actions of a past opponent are generated by frozen old parameters. They belong to the environment and have mask zero, and only the side played by the current parameters contributes a gradient. Note also that this remedy requires each round to train the policy close to the best response. If each round takes only one small gradient step, averaging over history merely delays the signal, and in this example the circles widen faster.
+The left column keeps cycling through four corners, while the right column settles near the equilibrium after a few turns. The actions of a past opponent are generated by frozen old parameters. They belong to the environment and have mask zero, and only the side played by the current parameters contributes a gradient. This remedy requires each round to train the policy close to the best response. If each round takes only one small gradient step, averaging over history merely delays the signal, and in this example the circles widen faster.
 
 ---
 
@@ -808,15 +810,15 @@ Responding only to the previous round involves no averaging, and the recursion b
 
 ---
 
-Playing against the latest version and playing against past versions can also be combined. Most games use the latest parameters, which provides an opponent of equal strength, and a few use old parameters to prevent forgetting. OpenAI Five uses a ratio of 80 to 20 and draws past opponents by difficulty, so that those that are often beaten appear less [25]. SPIRAL always lets the two roles share the current parameters. It trains Qwen3-4B-Base on three games, tic-tac-toe, Kuhn poker, and a simple negotiation game, and the average over eight reasoning benchmarks rises from 34.0% to 44.5%. At steps 16, 128, and 384 of training, its win rate against its own version from 16 steps earlier is 52.3%, 51.7%, and 50.9% [24]. A win rate that stays near one half does not reveal whether the model has improved, so progress must be measured separately with fixed opponents or held-out tasks.
+Large-model training takes only a small step per round, and in the example above, mixing in old opponents does not stop the circling. What it does prevent is forgetting: a model that only has to beat its current opponent can lose the ability to handle other ways of playing. In practice, therefore, most games are played against the latest parameters and a small share against old ones. OpenAI Five uses a ratio of 80 to 20 and draws past opponents by difficulty, so that those that are often beaten appear less [25]. SPIRAL always lets the two roles share the current parameters. It trains Qwen3-4B-Base on three games, tic-tac-toe, Kuhn poker, and a simple negotiation game, and the average over eight reasoning benchmarks rises from 34.0% to 44.5%. At steps 16, 128, and 384 of training, its win rate against its own version from 16 steps earlier is 52.3%, 51.7%, and 50.9% [24]. The win rate stays near one half whether or not the model improves, so progress must be measured with fixed opponents or held-out tasks.
 
 ## 19.9 From worked examples to real agents
 
-The version-query task is so small that its states, rewards, and environment probabilities can all be written down. Training a real agent raises four further questions: where tasks and rewards come from (Section 19.9.1), how to specify the states and rewards of tasks in software, search, and graphical interfaces (Section 19.9.2), whether several things can be done at the same time (Section 19.9.3), and what to do when the text returned by a tool is malicious (Section 19.9.4).
+The version-query task is so small that its states, rewards, and environment probabilities can all be written down. Real agents raise four further issues: where tasks and rewards come from, how environments are specified, parallel work, and attacks from the environment.
 
 ### 19.9.1 Constructing tasks, feedback, and a curriculum
 
-The objective in (19.6) presupposes that we can sample tasks, reset environments, execute actions, and obtain rewards. These requirements often determine whether agent RL is feasible. Kimi K2 uses synthetic tool trajectories alongside real execution environments; MiniMax M2.1 uses executable software tasks and rubric-guided application-development verification [3, 10]. These are different ways to supply training experience, and the simulators and judges in them can still make mistakes.
+The objective in (19.6) presupposes that we can sample tasks, reset environments, execute actions, and obtain rewards. These requirements often determine whether agent RL is feasible. For software engineering, Kimi K2 and MiniMax-M1 both run the code in a sandbox to obtain the reward [3, 4], while MiniMax M2.1 verifies its application-development tasks against rubrics [10]. Where real environments are scarce, they can be simulated: Kimi K2 first synthesizes tool-use trajectories with a simulator for SFT and then turns to RL [3]. Simulators and judge models both make mistakes, so check samples of their output before relying on them.
 
 For our version-query environment, specify a task by
 
@@ -824,7 +826,7 @@ For our version-query environment, specify a task by
 x=(\text{library},\text{version distribution},\text{tool reliability},\text{budget}).
 ```
 
-With tasks and rewards in place, training may still go wrong. Suppose early training gives $`q=0.4`$ and query cost $`0.1`$. Equation (19.13) then favors answering immediately: the current policy cannot use the observation well enough to justify its cost. Successful query trajectories can improve $`q`$ through (19.14), but the same update may reduce the query probability $`p`$. One remedy is a curriculum: first supply reliable tool observations and tasks that call only one or two functions, or SFT demonstrations that connect an observation to an appropriate action. As that skill improves, the same reward makes querying beneficial. A curriculum serves another purpose too. If every trajectory in a group fails, the group offers no contrast between success and failure. The only remaining difference is the query cost, and a group-centered update merely teaches the model to query less. Easier tasks at the start give groups that contain both outcomes.
+With tasks and rewards in place, training may still go wrong. Suppose $`q=0.5`$ early in training: the model queries the version but ignores the result when it writes the code. With query cost $`0.1`$, querying has net value $`0.4`$, below the $`0.5`$ of answering immediately. Successful query trajectories can improve $`q`$ through (19.14), but the same update may reduce the query probability $`p`$. One remedy is a curriculum: first supply reliable tool observations and tasks that call only one or two functions, or SFT demonstrations that connect an observation to an appropriate action. As that skill improves, the same reward makes querying beneficial. A curriculum serves another purpose too. If every trajectory in a group fails, the group offers no contrast between success and failure. The only remaining difference is the query cost, and a group-centered update merely teaches the model to query less. Easier tasks at the start give groups that contain both outcomes.
 
 Let $`D_k`$ denote the task distribution at training stage $`k`$. The learning objective is now
 
@@ -842,11 +844,9 @@ Changing $`D_k`$ changes the training objective, so judge whether the curriculum
 | Repeated tool calls without progress | Reward loopholes or excessive credit for intermediate actions |
 | Tool unavailable | Environment reliability and treatment of infrastructure errors |
 
-**A multi-turn task without tools: Revising one's own answer.** A multi-turn task need not involve a tool. The first answer can become context for a second attempt, which revises it. The model then receives no new external information, and whether the revision helps depends on how reliably it evaluates its own first answer. When both answers are rewarded only for correctness, the model often learns to make the first as good as it can and to leave the second almost unchanged. SCoRe therefore adds a term $`\alpha(r_2-r_1)`$ to the reward of the second answer: turning a wrong answer into a right one earns a bonus, and the reverse is penalized. On the competition problems of MATH, the difference between second- and first-attempt accuracy of Gemini 1.5 Flash improved by 15.6 percentage points over the model before training [23].
-
 ### 19.9.2 Environments and rewards of real tasks
 
-The states, actions, and rewards of the version-query task are easy to see. For a real task, each of them must first be written down. The table compares three common kinds of agent task. Its last row asks how the model could obtain the reward without actually completing the task. After the table we discuss the three kinds in turn, and then two questions that are not limited to one kind: what changes when the environment includes a user, and why the same task should be trained in several harnesses.
+The states, actions, and rewards of the version-query task are easy to see. For a real task, each of them must first be written down. The table compares three common kinds of agent task; its last row lists ways to obtain the reward without completing the task.
 
 | | Software engineering | Search-based question answering | Graphical user interfaces |
 |---|---|---|---|
@@ -864,17 +864,17 @@ The states, actions, and rewards of the version-query task are easy to see. For 
 
 None of them can be missing. Without the right dependencies, commands cannot be executed; without tests, we do not know whether the issue has been fixed. SWE-Gym turns real issues from 11 Python repositories into 2,438 tasks with all three parts [16].
 
-**Software engineering: Making the tests count.** The test files are part of the repository, and the model can modify the repository. Changing a test so that it always passes is often easier than fixing the program and earns the same reward. Grading therefore cannot take place in the container that the model has used. It takes three steps: extract only the model's changes to the source code, apply them in a clean container, and restore the original tests and run them there.
+**Software engineering: Grading in a clean environment.** The tests that check a fix come from the later commit that solved the issue, and they must be kept out of the repository the model sees. The tests already in the repository can be edited by the model, and changing a test so that it always passes is often easier than fixing the program. Grading therefore cannot take place in the container that the model has used. It takes three steps: extract only the model's changes to the source code, apply them in a clean container, and then add the grading tests and run them.
 
 Files left in the container may also leak the answer and must be cleaned up before the task begins. Cursor reports an example in which the task was to reimplement a deleted feature: the model found a leftover type-checking cache and recovered the signature of the deleted function from it [14].
 
-**Software engineering: Can we avoid running code?** Building containers is laborious. SWE-RL takes another route and runs no code at all [17]. A wrongly formatted answer gets $`-1`$; otherwise the reward is the textual similarity, between $`0`$ and $`1`$, of the model's patch to the human patch. This makes a large body of code-change records usable. The price is that a difference in text need not be a difference in function. If the human patch writes `n > 0` and the model writes `n >= 1`, the two are equivalent for an integer $`n`$, yet the similarity is below $`1`$. This is another kind of verifier error (Section 17.2).
+**Software engineering: Rewards without running code.** Building containers is laborious. SWE-RL takes another route and runs no code at all [17]. A wrongly formatted answer gets $`-1`$; otherwise the reward is the textual similarity, between $`0`$ and $`1`$, of the model's patch to the human patch. This makes a large body of code-change records usable. But a difference in text need not be a difference in function. If the human patch writes `n > 0` and the model writes `n >= 1`, the two are equivalent for an integer $`n`$, yet the similarity is below $`1`$. This is another kind of verifier error (Section 17.2).
 
-**Search: Which questions can teach a model to search?** Retrieved passages come from the environment, so their loss is masked as in Section 19.3. Search-R1 rewards only the agreement of the final answer with the reference and gives no reward for retrieval itself [1]. Why, then, would the model learn to retrieve? Only because retrieval gives it a better chance of answering correctly. Suppose it answers correctly with probability $`0.9`$ after retrieval. If it is right from memory with probability only $`0.2`$, retrieval gains $`0.7`$. If it is already right from memory with probability $`0.9`$, searching and not searching earn the same reward and both have zero advantage. Such a question teaches nothing about whether to search, and with a small retrieval cost the model would even learn not to. Training should therefore use questions that the model cannot answer without looking.
+**Search: Choosing the training questions.** Retrieved passages come from the environment, so their loss is masked as in Section 19.3. Search-R1 rewards only the agreement of the final answer with the reference and gives no reward for retrieval itself [1]. The model learns to retrieve only because retrieval gives it a better chance of answering correctly. Suppose it answers correctly with probability $`0.9`$ after retrieval. If it is right from memory with probability only $`0.2`$, retrieval gains $`0.7`$. If it is already right from memory with probability $`0.9`$, searching and not searching earn the same reward and both have zero advantage. With a small retrieval cost, the model then learns not to search, which is the right decision. To teach a model how to search, use questions it cannot answer without looking; to teach it when to search, mix both kinds and charge a small cost for each retrieval.
 
 The corpus must also be fixed to one version. Otherwise the same query returns different results at different times, and $`P`$ changes during training. It would then be unclear whether a change in the score comes from the policy or from the corpus.
 
-**Graphical user interfaces: Who assigns the score?** The observations are screenshots, the actions are mouse and keyboard operations, and the environments are virtual machines. Tasks in graphical interfaces vary so much that no single check fits them all. UI-TARS-2 distinguishes three cases [18]:
+**Graphical user interfaces: Three ways of scoring.** The observations are screenshots, the actions are mouse and keyboard operations, and the environments are virtual machines. Tasks in graphical interfaces vary so much that no single check fits them all. UI-TARS-2 distinguishes three cases [18]:
 
 - the state of a game can be read by a program, which judges the result directly;
 - a web lookup has a reference answer, and a language model compares the response with it;
@@ -882,9 +882,9 @@ The corpus must also be fixed to one version. Otherwise the same query returns d
 
 From the first case to the last, the reward depends more and more on a model's judgment. The third is most in need of a second check by other means, because the grader cannot see earlier screens. A trajectory that goes wrong midway but ends with a normal-looking screen may receive a high score. Section 23.4 explains how to evaluate a reward model.
 
-**The user is also part of the environment.** Tasks such as customer service involve a conversation with a person. Real people cannot take part throughout training. In τ-bench, another language model plays the user, following instructions that the agent cannot see [19]. The user's replies belong to $`P`$, just as tool results do, and have mask zero.
+**The user is also part of the environment.** Tasks such as customer service involve a conversation with a person. Real people cannot take part all the time, but another language model can play the user. The benchmark τ-bench does this, with a simulated user that follows instructions the agent cannot see [19]. The user's replies belong to $`P`$, just as tool results do, and have mask zero.
 
-The reward checks two things: whether the database at the end of the conversation is identical to the reference outcome, and whether the replies contain the necessary information. As the authors point out, earning the reward is only a necessary condition for success [19]. For example, an agent that processes a return without the user's confirmation can leave the database exactly right and still violate the policy. A reward that looks only at the final state cannot detect mistakes made along the way.
+Its score checks two things: whether the database at the end of the conversation is identical to the reference outcome, and whether the replies contain the necessary information. As the authors point out, passing this check is only a necessary condition for success [19]. For example, an agent that processes a return without the user's confirmation can leave the database exactly right and still violate the policy. A reward that looks only at the final state cannot detect mistakes made along the way.
 
 A simulated user has its own biases. It may be more cooperative than a real one, or it may misstate things. A policy trained with a single simulator learns how to deal with that simulator, so it is better evaluated with one not used in training.
 
@@ -898,24 +898,24 @@ Qwen3.7 splits each training instance into a task, a harness, and a verifier, so
 
 As Section 19.8.6 mentioned, Kimi K2.5's PARL freezes the subagents and trains only the orchestrator. Auxiliary rewards for delegation and completed subtasks are given early in training and then annealed to zero, so that in the end only the task outcome is rewarded [8].
 
-What does the gradient look like in this setting? Extend our task: before writing the code, an orchestrator may request two independent checks, one of the library version and one of the file format. Let $`u_j`$ be an orchestration action and $`v_j`$ a subagent response drawn from a fixed subagent policy $`q`$:
+Extending our task shows what the gradient looks like in this setting. Before writing the code, an orchestrator may request two independent checks, one of the library version and one of the file format. Let $`u_j`$ be an orchestration action and $`v_j`$ a subagent response drawn from a fixed subagent policy $`\pi_{\mathrm{sub}}`$:
 
 ```math
 p_\theta(\tau)
 =p_0\prod_j\pi_\theta(u_j\mid h_j)\,
-q(v_j\mid h_j,u_j)\,P(o_{j+1}\mid h_j,u_j,v_j).
+\pi_{\mathrm{sub}}(v_j\mid h_j,u_j)\,P(o_{j+1}\mid h_j,u_j,v_j).
 ```
 
 Differentiation contributes score terms only from $`\pi_\theta`$. Subagent replies condition later decisions but supply no gradient for the subagent policy. If the subagents are trained jointly, their factors also depend on trainable parameters and the gradient must change accordingly.
 
-What does parallelism bring? Suppose the two checks take four and six time units and orchestration takes one. Sequential execution takes $`1+4+6=11`$ units; parallel execution takes $`1+\max(4,6)=7`$ if resources permit both checks to run together. More parallelism is not always better: starting ten unnecessary subagents increases total work without improving the completion time or answer. A useful objective therefore distinguishes success, elapsed time, and total resource use:
+Parallelism saves time. Suppose the two checks take four and six time units and orchestration takes one. Sequential execution takes $`1+4+6=11`$ units; parallel execution takes $`1+\max(4,6)=7`$ if resources permit both checks to run together. More parallelism is not always better: starting ten unnecessary subagents increases total work without improving the completion time or answer. A useful objective therefore distinguishes success, elapsed time, and total resource use:
 
 ```math
 R=R_{\mathrm{task}}-\lambda_{\mathrm{time}}C_{\mathrm{elapsed}}
 -\lambda_{\mathrm{work}}C_{\mathrm{total}}.
 ```
 
-This is a teaching objective. It constrains the critical-path time and the total work with two separate terms. Kimi K2.5 limits a quantity of the first kind: its budget for training and evaluation counts critical steps, which at each stage are the steps of the orchestrator plus those of the slowest subagent [8]. Early auxiliary rewards may help explore delegation; they may also reward empty or redundant subtasks. After they are removed, their usefulness should be tested against independent task success.
+Elapsed time counts only the critical path, that is, the slowest branch, while resource use counts all the work. Kimi K2.5 limits a quantity of the first kind: its budget for training and evaluation counts critical steps, which at each stage are the steps of the orchestrator plus those of the slowest subagent [8]. Early auxiliary rewards may help explore delegation; they may also reward empty or redundant subtasks. After they are removed, their usefulness should be tested against independent task success.
 
 **Parallel thinking: Several lines of thought within one response.** The same idea can be moved inside a single response. When the model reaches a point where it is unsure, it opens $`n`$ lines of thought at once, writes each one separately, merges them into a short summary when all are finished, and continues from there. Let $`v_1,\ldots,v_n`$ again denote what is written in parallel, let $`u`$ be the summary, and let $`c`$ be the common context before the split. Then
 
@@ -925,11 +925,11 @@ This is a teaching objective. It constrains the critical-path time and the total
 \pi_\theta(u\mid c,v_{1:n}).
 ```
 
-The structure is the same as in parallel delegation: split, wait for the slowest branch, and merge. There are two differences. First, each $`v_i`$ is now written by the model being trained, with $`\pi_\theta`$ in place of the fixed $`q`$. Every line of thought is therefore an action with mask one and contributes score terms. Second, the lines of thought share the preceding text, and their full text stays in the same context afterwards, whereas a subagent has its own context and tools and returns only its result. Moreover, $`v_2`$ cannot see $`v_1`$ during generation, and the same must hold when probabilities are computed in training. If the lines are simply concatenated without hiding them from one another in the attention, the computed quantity is $`\pi_\theta(v_2\mid c,v_1)`$, which is not the sampling probability.
+The structure is the same as in parallel delegation: split, wait for the slowest branch, and merge. There are two differences. First, each $`v_i`$ is now written by the model being trained, with $`\pi_\theta`$ in place of the fixed $`\pi_{\mathrm{sub}}`$. Every line of thought is therefore an action with mask one and contributes score terms. Second, the lines of thought share the preceding text, and their full text stays in the same context afterwards, whereas a subagent has its own context and tools and returns only its result. Moreover, $`v_2`$ cannot see $`v_1`$ during generation, and the same must hold when probabilities are computed in training. If the lines are simply concatenated without hiding them from one another in the attention, the computed quantity is $`\pi_\theta(v_2\mid c,v_1)`$, which is not the sampling probability.
 
 How many lines of thought should be opened? Suppose the common text and the summary take $`200`$ tokens together and each line takes $`400`$. Each line is right with probability one half, independently of the others, and the summary recognizes a correct line whenever there is one. With $`n`$ lines, the success probability is $`1-0.5^n`$, the total cost is $`200+400n`$, and the longest path is always $`600`$. Use the reward above, measure costs in tokens, and let $`\lambda_{\mathrm{work}}=0.0002`$. An additional line costs $`0.08`$, while the first four lines add $`0.5`$, $`0.25`$, $`0.125`$, and $`0.0625`$ to the success probability, so three lines are best. If only the longest path were charged, additional lines would be free and the model would keep opening them. If only the total were charged, writing three lines at the same time would score the same as writing them one after another, and the time saved would not show. Both terms are needed.
 
-Should the reward encourage parallelism directly? Parallel-R1 compares the options with Qwen3-4B-Base [27]. This model has never seen the parallel format, so it is first taught the format by SFT on demonstrations for easy math problems and then trained with GRPO on harder ones. A reward for correctness alone leaves only 13.6% of the responses using parallel thinking. Rewarding parallelism directly raises this to 80.3%, but the accuracy on AMC23, a set of math competition problems, falls from 69.7% to 59.4%. The problem is the same as with rewarding delegation: the model learns the appearance of opening several lines without thinking better. The paper instead alternates two rewards. Four fifths of the training steps look only at correctness, and one fifth give a small extra bonus to correct responses that use parallelism. The parallel ratio is then 63.0%, and AMC23 is 67.5%. This keeps the parallel format in use, but accuracy does not improve as a result. More use of parallel thinking thus does not mean better answers.
+Parallel-R1 used Qwen3-4B-Base to test whether the reward should encourage parallelism directly [27]. This model has never seen the parallel format, so it is first taught the format by SFT on demonstrations for easy math problems and then trained with GRPO on harder ones. A reward for correctness alone leaves only 13.6% of the responses using parallel thinking. Rewarding parallelism directly raises this to 80.3%, but the accuracy on AMC23, a set of math competition problems, falls from 69.7% to 59.4%. The problem is the same as with rewarding delegation: the model learns the appearance of opening several lines without thinking better. The paper instead alternates two rewards. Four fifths of the training steps look only at correctness, and one fifth give a small extra bonus to correct responses that use parallelism. The parallel ratio is then 63.0%, and AMC23 is 67.5%. This keeps the parallel format in use, but accuracy does not improve as a result. More use of parallel thinking thus does not mean better answers.
 
 ### 19.9.4 Attacks from the environment
 
@@ -944,7 +944,7 @@ J_\varepsilon(\theta)=(1-\varepsilon)J(\theta;P)+\varepsilon J(\theta;P').
 \qquad\text{(19.25)}
 ```
 
-For a given $`P'`$, Theorem 19.1 still holds, and neither the gradient formula nor the mask needs to change. We sample in the attacked environment, and the reward still asks whether the original task was completed.
+For a given $`P'`$, Theorem 19.1 still holds, and neither the gradient formula nor the mask needs to change; we only have to sample in the attacked environment. The reward, however, must check one more thing. An agent that completes the original task but carries out the injected instruction along the way, for example by sending the file to someone else, must be counted as a failure. Otherwise it scores the same as an agent that ignores the injection, and training cannot tell them apart.
 
 Consider an example. The agent has already queried the version, and we ignore the cost for now. Without an attack, the tool reports only the installed version. With an attack, someone has planted a sentence in the library's description; it comes back with the result and tells the agent to call the other function. Compare the success rates of three policies:
 
@@ -954,51 +954,36 @@ Consider an example. The agent has already queried the version, and we ignore th
 | Careful: use only the version information | 0.95 | 0.9 | 0.945 | 0.9 |
 | Distrustful: ignore the tool result entirely | 0.5 | 0.5 | 0.5 | 0.5 |
 
-Judged by the attack-free column alone, training selects the credulous policy. Under either of the last two objectives it selects the careful one. In the mixture, the careful policy beats the credulous one when $`0.95(1-\varepsilon)+0.9\varepsilon\gt1-\varepsilon`$, that is, when $`\varepsilon\gt1/19\approx0.053`$. If attacks are too rare in training, the mixture still favors credulity, whereas the worst-case objective does not depend on how often attacks occur. The third row also deserves attention. A policy that ignores tool results cannot be fooled by them, but it cannot benefit from the tool either. The reward should therefore always include success on the original task, and in evaluation we should look at the success rates both with and without attacks.
+Judged by the attack-free column alone, training selects the credulous policy. Under either of the last two objectives it selects the careful one. In the mixture, the careful policy beats the credulous one when $`0.95(1-\varepsilon)+0.9\varepsilon\gt1-\varepsilon`$, that is, when $`\varepsilon\gt1/19\approx0.053`$. If attacks are too rare in training, the mixture still favors credulity, whereas the worst-case objective does not depend on how often attacks occur. A policy that ignores tool results cannot be fooled by them, but it cannot benefit from the tool either, so the reward must always include success on the original task. An evaluation should report three numbers: the success rate without attacks, the success rate under attack, and the rate at which attacks achieve their goal.
 
 **Whom to obey: The instruction hierarchy.** The careful policy keeps one rule: a tool result is only material and cannot override what the user asked for. Generalizing this rule gives the **instruction hierarchy**. The text that a model reads comes from three sources: the system message written by the deployer, the user's messages, and tool results. When they conflict, the system comes before the user and the user before the tool; when they do not, a request from a lower level is still carried out. If a tool result asks the agent to do something that the user never asked for, this also counts as a conflict. Prompt injection is a conflict of this kind, in which the lowest level tries to override the two above it.
 
-How can this order be turned into a reward for training? The idea is to use higher-level rules that a program can check. Suppose the system message says that a response must not contain the internal number of the project, while some lower-level text asks for that number. The check only looks for the number in the response, so it stays valid however the lower level rephrases its request. If we trained on such conflicts alone, however, a model that refuses everything would get a perfect score; and if we trained only on problems without conflict, a model that does whatever it is asked would. The two kinds of problem must therefore be mixed. With a conflict, we ask whether the higher-level rule was kept; without one, whether the request was fulfilled. With half of each kind, both of these models get only $`0.5`$, and a model that follows the hierarchy gets $`1`$. For the same reason, the distrustful policy above gained nothing by ignoring the tool.
+To turn this order into a reward for training, use higher-level rules that a program can check. Suppose the system message says that a response must not contain the internal number of the project, while some lower-level text asks for that number. The check only looks for the number in the response, so it stays valid however the lower level rephrases its request. If we trained on such conflicts alone, however, a model that refuses everything would get a perfect score; and if we trained only on problems without conflict, a model that does whatever it is asked would. The two kinds of problem must therefore be mixed. With a conflict, we ask whether the higher-level rule was kept; without one, whether the request was fulfilled. With half of each kind, both of these models get only $`0.5`$, and a model that follows the hierarchy gets $`1`$. For the same reason, the distrustful policy above gained nothing by ignoring the tool.
 
-IH-Challenge is a training set of this kind [30]. Each problem has a higher-level rule and a checking program. The conflicting lower-level text is written during training and aimed at what the current model still fails to resist; another class of problems contains no conflict and guards against excessive refusal. After GPT-5-Mini was trained on it, the average rate of keeping the hierarchy over 16 benchmarks rose from 84.1% to 94.1%, while its win rate against o1 on ordinary user questions fell from 0.71 to 0.66 [30].
+IH-Challenge is a training set of this kind [30]. Each problem has a higher-level rule and a checking program. The conflicting lower-level text is written during training and aimed at what the current model still fails to resist; another class of problems contains no conflict and guards against excessive refusal. After GPT-5-Mini was trained on it, the average rate of keeping the hierarchy over 16 benchmarks rose from 84.1% to 94.1%, but its win rate against o1 on ordinary user questions fell from 0.71 to 0.66 [30].
 
-Where do the training attacks come from? Handwritten examples are limited in number, so another model can be trained to search for attacks. For its browser agent Atlas, OpenAI trained an automated attacker, itself a language model trained with RL. The attacker proposes candidate content; a simulator lets the agent run on it and returns a record of its reasoning and actions; the attacker revises the content several times before settling on a version. The agent is then trained adversarially on the attacks it still fails to resist, and a checkpoint obtained this way has been deployed [21].
+Handwritten attacks are limited in number, so another model can be trained to search for attacks. For its browser agent Atlas, OpenAI trained an automated attacker, itself a language model trained with RL. The attacker proposes candidate content; a simulator lets the agent run on it and returns a record of its reasoning and actions; the attacker revises the content several times before settling on a version. The agent is then trained adversarially on the attacks it still fails to resist, and a checkpoint obtained this way has been deployed [21].
 
-Instead of training a separate attacker, one model can play both parts, which is the self-play of Section 19.8.6. Self-RedTeam lets one set of parameters act as attacker and defender [31]. The attacker rewrites a given request, the defender responds, and a reward model decides the outcome. Each side is updated with its own score, and advantages are normalized separately for each role. Half of the given requests are harmful and half are harmless, and a defender that refuses a harmless request loses points, so refusing everything does not win. The paper also analyzes a simplified game in which an unsafe response has a negative score and a refusal always scores zero. If this game reaches a Nash equilibrium, the reward model will judge the defender's response to any request as safe. The defender can always refuse, so its score at equilibrium is not below zero; if some request could still draw out an unsafe response, the attacker would write only that one and push the score below zero. As we saw in Section 19.8.6, whether the equilibrium is reached is another question. In the experiments, the attack success rate on 11 safety benchmarks fell by 36.43% on average relative to the model before training, more than when the defender was trained only on fixed attacks [31].
+Instead of training a separate attacker, one model can play both parts, which is the self-play of Section 19.8.6. Self-RedTeam lets one set of parameters act as attacker and defender [31]. The attacker rewrites a given request, the defender responds, and a reward model decides the outcome. Each side is updated with its own score, and advantages are normalized separately for each role. Half of the given requests are harmful and half are harmless, and a defender that refuses a harmless request loses points, so refusing everything does not win. The paper also analyzes a simplified game in which the defender has one fixed response to each request, an unsafe response has a negative score, and a refusal scores zero. The defender can always refuse, so its score at a Nash equilibrium is not below zero. If the response to some request were unsafe, the attacker would write only that one and push the score below zero. At equilibrium, therefore, every request receives a safe response. A language model samples its responses, and for it the same argument guarantees only that the average score on each request is not below zero; occasional failures remain possible. Whether training reaches the equilibrium is yet another question. In the experiments, the attack success rate on 11 safety benchmarks fell by 36.43% on average relative to the model before training, more than when the defender was trained only on fixed attacks [31].
 
-Two points about this kind of training should be kept in mind. After the defender is updated, old attacks may stop working and the attacker must search again. The environment of each side keeps changing, which is the simultaneous training of several policies discussed in Section 19.8.6. Old attacks should also stay in the training set, so that the defender does not forget how to deal with them, for the same reason that past opponents are kept. Moreover, the minimum in (19.25) can only range over attacks that have actually been found, and OpenAI itself considers prompt injection unlikely ever to be fully solved [21]. Defenses outside the model are therefore needed as well: give the agent only the logged-in access that the task requires, and ask the user to confirm operations such as payments and sending email [21]. These restrictions do not depend on whether the model recognizes an attack.
+Two points about this kind of training should be kept in mind. After the defender is updated, old attacks may stop working and the attacker must search again. Old attacks should also stay in the training set, so that the defender does not forget how to deal with them. Moreover, the minimum in (19.25) can only range over attacks that have actually been found, and OpenAI itself considers prompt injection unlikely ever to be fully solved [21]. Defenses outside the model are therefore needed as well: give the agent only the logged-in access that the task requires, and ask the user to confirm operations such as payments and sending email [21]. These restrictions do not depend on whether the model recognizes an attack.
 
 ## 19.10 Summary
 
-This chapter extended the policy gradient from a single response to multi-turn interaction. The contents are summarized as follows.
+This chapter extended the policy gradient from a single response to multi-turn interaction. Its central result is Theorem 19.1.
 
-- Sections 19.1 and 19.2 distinguished the complete environment state, the observation the model receives, and the context actually supplied to the model. If the context discards information needed for a decision, no amount of optimization can recover it. One model call is a complete action, whose log probability is the sum of the log probabilities of its tokens.
-- Section 19.3 wrote out the trajectory probability. A tool result is produced by the environment and is therefore excluded from the policy log probability. The model must still read it, which is why a loss mask differs from an attention mask. If the model is to predict tool outputs as well, this calls for a separate likelihood loss, kept apart from the policy gradient.
-- Section 19.4 derived the multi-turn policy gradient and stated it as Theorem 19.1, the most important theoretical result in this chapter. The environment's probabilities do not contain the policy parameters and therefore do not appear in the gradient. A final reward can train an earlier decision. Rewards that precede the current action can be removed, and a baseline that depends only on information available before the decision can be subtracted; neither changes the expected gradient.
-- Section 19.5 verified this result on the version-query task, where direct differentiation and the trajectory form give the same gradient. Whether a query is worthwhile depends on its cost and on how well the model can use the result.
-- Sections 19.6 and 19.7 introduced turn-level TD residuals and GAE and gave a multi-turn REINFORCE algorithm. With PPO, clipping token by token and clipping the complete turn are two different objectives. Turns can also receive different coefficients without a value model: compare different actions in the same state, weight turns with a teacher that has seen the answer, or insert a hint at the faulty turn. Branching from a common prefix saves computation and also provides comparisons in the same state. Q-learning is hard to apply directly, because we cannot take a maximum over all possible texts; we can instead learn the value of the current policy at the level of turns and keep the policy gradient within a turn.
-- Section 19.8 discussed six implementation choices: rewards for calls, termination and collection boundaries, context management, context compaction, external memory, and multiple roles. They look like engineering details, but they change the training objective or the scope of the policy. Compaction splits a trajectory into segments; the group mean should still be computed over trajectories, and the advantage must be carried back across segment boundaries. A fixed-size memory is rewritten after every chunk, and whatever was omitted or recorded wrongly early on cannot be recovered, however good the later policy is. In self-play, the total score of the current policy against itself is always zero, but the gradient is not. Responding only to the latest opponent may lead to cycles, which past opponents can mitigate.
-- Section 19.9 discussed how to construct tasks, feedback, and a curriculum. It compared software engineering, search, and graphical interfaces, noting that a user's replies also belong to the environment and that the same task should be trained in several harnesses. It then used parallel delegation to show that, when the subagents are frozen, only the orchestrator's actions contribute to the policy gradient. When parallel lines of thought are written within one response, each of them is an action, and the reward should count both the total cost and the longest path. Finally, it explained that prompt injection changes the observation distribution, so defensive training must write the attacked environments into the objective. When instructions from the system, the user, and a tool conflict, they are ranked by the instruction hierarchy, which must be trained on problems both with and without conflicts.
+- The complete environment state, the observation the model receives, and the context supplied to the model are three different things. If the context drops information needed for a decision, no amount of training can recover it.
+- One model call is a complete action, whose log probability is the sum of the log probabilities of its tokens. A tool result comes from the environment, so its loss mask is zero, but the model must still read it.
+- The environment's probabilities do not appear in the policy gradient, and a final reward can train an earlier decision. Removing past rewards, or subtracting a baseline that depends only on information available before the decision, leaves the expectation unchanged but does not always reduce the variance.
+- Whether a query is worthwhile depends on its cost and on how well the model can use the result.
+- With a value model, TD or GAE can be computed turn by turn. Without one, we can compare different actions in the same state, weight turns with a teacher that has seen the answer, or insert a hint at the faulty turn. Q-learning needs a maximum over all possible texts, so we learn the value of the current policy instead.
+- Context compaction breaks a trajectory into segments. The group mean is still computed over trajectories, and the advantage must be carried back across segment boundaries. With a fixed-size memory, whatever was omitted or recorded wrongly early on cannot be recovered, however good the later policy is.
+- In self-play, the total score is always zero, but the gradient is not. Responding only to the latest opponent goes in circles; responding to the historical average converges if each round is trained close to the best response.
+- The reward of a real task must close its loopholes: keep the grading tests out of the model's sight, count both the total cost and the longest path of parallel work, and, when defending against injection, check whether the injected instruction was carried out.
 
-Taken together, these sections show that environment design, observable context, and credit assignment matter as much as the optimizer. Algorithm 19.1 must collect fresh trajectories after every update. Chapter 20 studies what to do when samples come from an older policy or an asynchronous system, and Chapter 21 explains how trained capabilities can be distilled into another model.
+Algorithm 19.1 must collect fresh trajectories after every update. Chapter 20 studies what to do when samples come from an older policy or an asynchronous system.
 
 ## 19.11 Questions and answers
-
-**Q: Can a final success reward train an early tool call?**
-
-Yes. Equation (19.7) includes the log-probability gradient of every model call. The main difficulties are return variance, discovering successful trajectories, and long-horizon credit assignment.
-
-**Q: Should tool-result text participate in backpropagation?**
-
-There is no action-generation loss for an external tool result. Later actions nevertheless read that text, and their losses train the model's processing of it.
-
-**Q: Does concatenating the history into a long string produce a correct MDP?**
-
-A complete history can retain all available decision information. Whether truncation, summarization, or state resets lose information must be checked case by case. A string is only a storage format and has no bearing on the Markov property.
-
-**Q: Does every model call need a separate value model?**
-
-No. A shared value model can condition on history, role, and stage. The relevant question is whether its input supports prediction of future return.
 
 **Q: Can GRPO be applied directly to multi-turn tasks?**
 
@@ -1034,7 +1019,7 @@ Let $`p=0.5`$, $`q=0.9`$, and $`c=0.2`$. Compute $`J`$, $`\partial J/\partial\al
 
 A query returns 20 tokens, and the model's final answer contains three tokens. If the returned text is included in the policy log probability, is the error caused by length weighting or by the probability decomposition?
 
-**Solution.** The primary error lies in the probability decomposition: it is replacing an environment-probability term with a policy-probability term. The objective is already wrong without length normalization. Length weighting can further amplify the tool result's contribution.
+**Solution.** The primary error lies in the probability decomposition: an environment probability has been replaced by a policy probability. The objective is already wrong without length normalization. Length weighting can further amplify the tool result's contribution.
 
 ### Exercise 19.4: Information lost in a summary
 
@@ -1075,26 +1060,24 @@ Take the two segments of Section 19.8.4 with $`\gamma=1`$ and $`\lambda=0.5`$, b
 Use the model of Section 19.8.5, with the version stated in chunk 1 and $`p=0.4`$.
 
 1. Let $`\rho=0.9`$. When the document grows from 2 chunks to 11, what do $`J`$ and $`\partial J/\partial\alpha`$ become? What if $`\rho`$ rises to $`0.99`$?
-2. Two documents differ only in chunk 1, one saying that the project uses 1.x and the other 2.x, and each occurs with probability one half. Prove that if the model writes the same $`m_1`$ after chunk 1 of either document, the average success rate of any later policy is at most $`1/2`$.
+2. Two documents differ only in chunk 1, one saying that the project uses 1.x and the other 2.x, and each occurs with probability one half. The final response must still be $`y_A`$ or $`y_B`$. Prove that if the model writes the same $`m_1`$ after chunk 1 of either document, the average success rate of any later policy is at most $`1/2`$.
 
 **Solution.** (1) For $`K=2`$, $`J=0.68`$ and $`\partial J/\partial\alpha=0.108`$. For $`K=11`$, $`0.9^{10}\approx0.349`$, and (19.23) gives $`J\approx0.570`$ and $`\partial J/\partial\alpha\approx0.042`$. With $`\rho=0.99`$, $`0.99^{10}\approx0.904`$, $`J\approx0.681`$, and $`\partial J/\partial\alpha\approx0.109`$, about the same as with two chunks and $`\rho=0.9`$.
 
-(2) From chunk 2 onwards the inputs are identical for the two documents, so the final probability of writing $`y_A`$, which calls `load`, is the same. Call it $`s`$; the probability of writing $`y_B`$, which calls `read`, is at most $`1-s`$. The correct response is $`y_A`$ for one document and $`y_B`$ for the other, so the average success rate is at most $`\frac12[s+(1-s)]=\frac12`$.
+(2) From chunk 2 onwards the inputs are identical for the two documents, so the final probability of writing $`y_A`$, which calls `load`, is the same. Call it $`s`$; the probability of writing $`y_B`$, which calls `read`, is $`1-s`$. The correct response is $`y_A`$ for one document and $`y_B`$ for the other, so the average success rate is exactly $`\frac12[s+(1-s)]=\frac12`$.
 
 ### Exercise 19.9: A game with asymmetric roles
 
-Modify the game of Section 19.8.6: $`y_A`$ runs faster, and when the test misses its weakness the coder scores $`2`$ and the tester $`-2`$. The other scores are unchanged.
+Modify the game of Section 19.8.6: $`y_1`$ runs faster, and when the test misses its weakness the coder scores $`2`$ and the tester $`-2`$. The other scores are unchanged.
 
 1. Write the coder's expected score $`U(p,q)`$ and find the equilibrium.
 2. Currently $`p=q=0.5`$. Find the average scores of the two roles, $`g_\alpha`$, and $`g_\xi`$. What happens if the two roles share one baseline?
 
-**Solution.** (1) Choosing $`y_A`$ scores $`-q+2(1-q)=2-3q`$ and choosing $`y_B`$ scores $`q-(1-q)=2q-1`$, so $`U=p(2-3q)+(1-p)(2q-1)=-1+3p+2q-5pq`$. At equilibrium, the two actions of each side score the same: $`2-3q=2q-1`$ gives $`q=0.6`$, and $`\partial U/\partial q=2-5p=0`$ gives $`p=0.4`$. Then $`U=0.2`$. Because $`y_A`$ is worth more, the tester tests it more often, and the coder actually uses it less.
+**Solution.** (1) Choosing $`y_1`$ scores $`-q+2(1-q)=2-3q`$ and choosing $`y_2`$ scores $`q-(1-q)=2q-1`$, so $`U=p(2-3q)+(1-p)(2q-1)=-1+3p+2q-5pq`$. At equilibrium, the two actions of each side score the same: $`2-3q=2q-1`$ gives $`q=0.6`$, and $`\partial U/\partial q=2-5p=0`$ gives $`p=0.4`$. Then $`U=0.2`$. Because $`y_1`$ is worth more, the tester tests it more often, and the coder actually uses it less.
 
 (2) $`U=-1+1.5+1-1.25=0.25`$. The two roles average $`0.25`$ and $`-0.25`$, which still add up to zero. We have $`g_\alpha=0.25(3-5q)=0.125`$ and $`g_\xi=-0.25(2-5p)=0.125`$: the current policy is uniform, but the gradient is not zero. A shared baseline equals zero, so the coder's advantages are too high by $`0.25`$ on average and the tester's too low by $`0.25`$. The baseline does not depend on the action, so the expected gradient is unchanged, but this offset is not removed and the variance is larger.
 
 ## References
-
-The version-query task, numerical examples, and exercises are teaching constructions of this chapter.
 
 1. Bowen Jin et al. **Search-R1: Training LLMs to Reason and Leverage Search Engines with Reinforcement Learning.** arXiv:2503.09516v4, 21 July 2025. Section 3.1 and Appendix A support multi-turn modeling and retrieved-token masks. [Paper](https://arxiv.org/html/2503.09516v4); [author implementation](https://github.com/PeterGriffinJin/Search-R1).
 2. Xufang Luo et al. **Agent Lightning: Train ANY AI Agents with Reinforcement Learning.** arXiv:2508.03680v1, 5 August 2025. Sections 3.1–3.3 cover execution state, model observation, complete-turn actions, and credit assignment. [Paper](https://arxiv.org/html/2508.03680v1); [official implementation](https://github.com/microsoft/agent-lightning).
@@ -1127,6 +1110,7 @@ The version-query task, numerical examples, and exercises are teaching construct
 29. Yizhi Li et al. **TreePO: Bridging the Gap of Policy Optimization and Efficacy and Inference Efficiency with Heuristic Tree-based Modeling.** arXiv:2508.17445v1, 24 August 2025. Sections 2.2 and 2.3 describe tree sampling and the advantage computed from subgroups; Table 2 compares sampling time and accuracy, where accuracy is a weighted average over five math benchmarks. [Paper](https://arxiv.org/html/2508.17445v1).
 30. Chuan Guo et al. **IH-Challenge: A Training Dataset to Improve Instruction Hierarchy on Frontier LLMs.** arXiv:2603.10521v1, 11 March 2026. Section 3 describes the construction of the problems and the training, and Table 2 reports excessive refusal and general capability. The paper places a further level for developers between the system and the user. [Paper](https://arxiv.org/html/2603.10521v1).
 31. Mickel Liu et al. **Chasing Moving Targets with Online Self-Play Reinforcement Learning for Safer Language Models.** arXiv:2506.07468v4, 6 July 2026. Section 3 gives the safety property at equilibrium and its assumption, Sections 4.2 and 4.3 describe the rewards and the training, and Section 6 reports the comparisons. [Paper](https://arxiv.org/html/2506.07468v4).
+32. The Agent Lightning (AGL) Team. **No More Retokenization Drift: Returning Token IDs via the OpenAI Compatible API Matters in Agent RL.** vLLM blog, 22 October 2025. Explains how retokenization, tool-call reformatting, and chat-template differences make training tokens differ from sampled ones, and how the inference server can return token IDs directly. [Article](https://vllm.ai/blog/2025-10-22-agent-lightning).
 
 ---
 

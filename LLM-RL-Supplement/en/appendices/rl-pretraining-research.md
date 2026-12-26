@@ -1,8 +1,8 @@
 # Appendix E: Optional — RL Objectives Derived from Ordinary Text
 
-Nobody scores ordinary text. Can it still be used for reinforcement learning? This appendix answers the question through three studies: RPT, Quiet-STaR, and RLP. We first turn next-token prediction into a task that can be scored, then replace right-or-wrong scoring with predictive improvement, and finally ask whether the parameters inside the reward are differentiated.
+Nobody scores ordinary text, yet it can still be used for reinforcement learning. This appendix covers three studies. RPT turns next-token prediction into a task that can be scored, while Quiet-STaR and RLP replace right-or-wrong scoring with the improvement in prediction.
 
-Prerequisites are the next-token objective and policy gradient from Chapter 11 and the group baselines from Chapter 15. The appendix complements Chapter 21, which covers conventional pretraining, filtered SFT, reasoning RL, and specialist consolidation. The other chapters do not depend on it.
+You will need the next-token objective and policy gradient of Chapter 11 and the group baselines of Chapter 15.
 
 ## E.1 Constructing reinforcement-learning tasks from ordinary text
 
@@ -22,7 +22,7 @@ The data supply the label, the model samples the actions, and a correct guess ea
 
 ### E.1.2 RPT and prefix-matching rewards
 
-Reinforcement Pre-Training, or RPT, turns text prefixes into reasoning tasks and checks predictions against the observed continuation [1]. Its actual prediction rule is more detailed than the single-token idealization (E.1). A prediction can span several tokens, so it compares byte prefixes and requires the predicted length to end at a ground-truth token boundary.
+Reinforcement Pre-Training, or RPT, turns text prefixes into reasoning tasks and checks predictions against the observed continuation [1]. In practice a prediction may cover several tokens, not just one as in (E.1). RPT therefore compares bytes, and it requires the prediction to end exactly at a token boundary of the true text.
 
 Let $`b_{\mathrm{gt}}`$ be the true continuation bytes, $`b_{\mathrm{pred}}`$ the predicted bytes, $`\ell`$ their predicted length, and $`\mathcal B`$ the valid ground-truth token-boundary lengths. Then
 
@@ -32,21 +32,21 @@ R_{\mathrm{RPT}}
 \qquad\text{(E.2)}
 ```
 
-Answer extraction, boundaries, and formatting rules therefore affect the reward. The training can use the GRPO machinery already developed in earlier chapters.
+How the answer is extracted, where the boundaries lie, and what format is required all affect the reward. Once the reward is defined, GRPO can be applied directly.
 
-The v1 experiments initialize from DeepSeek-R1-Distill-Qwen-14B, use OmniMATH text, and filter positions for prediction difficulty [1, Section 3.3]. Their conclusions therefore concern a model that already reasons and a mathematical corpus; general pretraining from random initialization needs its own experiments.
+The experiments start from DeepSeek-R1-Distill-Qwen-14B, use OmniMATH text, and select training positions by how hard they are to predict [1, Section 3.3]. At positions of medium difficulty, the original model predicted directly with an accuracy of 29.46%; after training, reasoning before predicting reached 33.56%. The downstream reasoning score also rose from 51.2 to 56.3. Ordinary next-token training on the same corpus instead lowered the reasoning score to 10.7 [1, Tables 1 and 2]. This starting model already reasons, and the corpus is mathematical; general pretraining from random initialization is another matter.
 
 ### E.1.3 The observed next token and a plausible next token
 
-A corpus supplies one observed continuation at a position. Another continuation may be plausible and still receive zero matching reward. Evaluation should therefore match the purpose. Probability calibration requires cross-entropy or distributional evaluation; exact guessing requires match accuracy; reasoning transfer requires separate downstream tasks.
+At each position, a corpus supplies only one actual continuation. Another continuation may be just as plausible and still earn no matching reward. The evaluation should therefore fit the purpose: cross-entropy or the full distribution for calibration, match accuracy for exact guesses, and separate downstream tasks for reasoning transfer.
 
-The true continuation $`v`$ must also remain unavailable to the thought-generating policy. The scorer can read it. Giving it to the policy in advance changes the information available and leaks the target.
+Only the scorer may read the true continuation $`v`$. Showing it to the policy that writes the thought would leak the answer.
 
 ## E.2 Replacing binary matching with predictive improvement
 
 ### E.2.1 A log-likelihood-ratio reward
 
-Binary matches can be sparse. Alternatively, ask whether a thought improves prediction of the observed continuation. Let $`p_\omega(v\mid u,c)`$ be a thought-conditioned predictor and $`p_{\bar\omega}(v\mid u)`$ a no-thought baseline. Define
+Rewards for exact matches can be sparse. We can ask instead whether a thought makes the actual continuation easier to predict. Let $`p_\omega(v\mid u,c)`$ be a predictor that sees the thought and $`p_{\bar\omega}(v\mid u)`$ a baseline without it. Define
 
 ```math
 R_{\mathrm{gain}}(u,v,c)
@@ -62,7 +62,7 @@ First freeze both predictors and optimize only the thought policy $`\pi_\theta(c
 \qquad\text{(E.4)}
 ```
 
-What does the expected reward mean? At fixed $`u,c`$, expectation over $`p_{\mathrm{data}}(v\mid u)`$ gives
+Now take the expectation of this reward. With $`u,c`$ fixed, averaging over $`p_{\mathrm{data}}(v\mid u)`$ gives
 
 ```math
 \begin{aligned}
@@ -75,7 +75,7 @@ What does the expected reward mean? At fixed $`u,c`$, expectation over $`p_{\mat
 \qquad\text{(E.5)}
 ```
 
-The expected score is the reduction in cross-entropy relative to the baseline. On a single sample, a positive score says that the predictor assigns that sample more probability; whether the thought's content is correct must be checked separately.
+The expected reward is exactly the reduction in cross-entropy relative to the baseline. On a single sample, a positive score means that the thought raised the probability of the actual continuation; whether the thought is correct has to be checked separately.
 
 ### Example E.1: Two thoughts with opposite predictive effects
 
@@ -87,7 +87,7 @@ R_2=-\log2\approx-0.6931.
 \qquad\text{(E.6)}
 ```
 
-If the thoughts are equally likely, mean reward is zero. With $`P(c_1)=\sigma(\alpha)`$, the derivative at probability $`1/2`$ is
+If the two thoughts are equally likely, the average reward is zero. With $`P(c_1)=\sigma(\alpha)`$, the derivative at probability $`1/2`$ is
 
 ```math
 \frac{\partial J}{\partial\alpha}
@@ -95,17 +95,15 @@ If the thoughts are equally likely, mean reward is zero. With $`P(c_1)=\sigma(\a
 \qquad\text{(E.7)}
 ```
 
-An ascent step increases the first thought's probability.
+One step of gradient ascent makes the first thought more likely.
 
 ### E.2.2 Quiet-STaR and RLP
 
-Quiet-STaR generates internal thoughts at text positions and obtains REINFORCE feedback from prediction of subsequent observed tokens. Its implementation generates thoughts in parallel and includes a mixing head, which decides how much weight the predictions with and without the thought receive [2]. Text therefore supplies feedback without requiring a human-written rationale at every training position.
+At each position in a text, Quiet-STaR first lets the model write an internal thought and then looks at how well the actual tokens that follow are predicted; this gives the REINFORCE feedback. The thoughts at different positions are generated in parallel, and a mixing head decides how much weight the predictions with and without the thought receive [2]. The text itself thus provides the feedback, and nobody has to write out the reasoning at every position.
 
-Quiet-STaR also includes a negative-log-likelihood loss for predicting observed text. That term trains the prediction/mixing components and supplies a next-token signal to the base model, alongside the REINFORCE update for rationale generation. Its v2 procedure suppresses negative rewards in the latter term as a stability heuristic; the paper explicitly notes possible bias [2, Section 4.4.3]. The method thus combines learning which thoughts to generate with learning to predict from them. The frozen-predictor derivation above isolates only the first mechanism.
+Quiet-STaR also has a negative-log-likelihood loss on the actual text. It trains the prediction and the mixing, and it keeps teaching the base model to predict the next token, alongside the REINFORCE update of the thoughts. For stability, v2 drops negative rewards from the REINFORCE term, and the paper acknowledges that this may introduce bias [2, Section 4.4.3]. The method therefore learns two things at once: which thoughts to write, and how to use them in prediction. The derivation above, with frozen predictors, covers only the first.
 
-RLP, *Reinforcement as a Pretraining Objective*, v2 compares a thought-conditioned predictor with a no-thought EMA teacher, whose parameters are an exponential moving average of the current network's, using a reward of the form (E.3). It shares network parameters between thought generation and prediction, while stopping the reward-scoring gradient in the policy update [3, Section 2].
-
-**Version-specific reading.** Section 2.4 and Algorithm 1 of v2 specify no additional standard next-token-prediction (NTP) loss; policy updates act on generated thought tokens. The introduction also mentions interleaving with likelihood training, which is inconsistent with that description. Here we follow the method section and the algorithm.
+RLP (*Reinforcement as a Pretraining Objective*) v2 uses a reward of the same form as (E.3). It compares a predictor that sees the thought with an EMA teacher that does not, whose parameters are an exponential moving average of the current network's. One network both writes the thoughts and makes the predictions, but the policy update does not differentiate through the scoring of the reward. No next-token prediction loss is added, and only the thought tokens are updated [3, Section 2].
 
 RLP's corrected group advantage is
 
@@ -115,11 +113,13 @@ RLP's corrected group advantage is
 \qquad\text{(E.8)}
 ```
 
-This equals the leave-one-out advantage of Chapter 15. The update also uses token ratios, clipping, and thought-length normalization. The leave-one-out baseline is itself unbiased; whether the whole update remains unbiased after clipping, normalization, and a changing scorer needs separate analysis.
+This equals the leave-one-out advantage of Chapter 15. The update also uses token ratios, clipping, and normalization by thought length.
 
-### E.2.3 Shared parameters require a precise derivative
+Both methods help, and both start from a trained model. Trained on the web corpus C4, Quiet-STaR raised Mistral 7B from 5.9% to 8.1% on GSM8K [2, Section 5.1]. On Qwen3-1.7B, the average score of RLP was 17% higher, in relative terms, than continued pretraining on the same text. Writing a thought at every position would be too expensive, so RLP does it for one randomly chosen token in each sequence [3, Section 4 and appendix].
 
-Section E.2.1 froze the predictors. If the scorer also uses current parameters, the reward is $`R_\theta(c)`$. The full derivative is
+### E.2.3 Shared parameters: What is differentiated?
+
+Section E.2.1 froze the predictors. If the scorer also uses the current parameters, the reward becomes $`R_\theta(c)`$, and the full derivative is
 
 ```math
 \nabla_\theta\mathbb E_{c\sim\pi_\theta}[R_\theta(c)]
@@ -128,20 +128,22 @@ Section E.2.1 froze the predictors. If the scorer also uses current parameters, 
 \qquad\text{(E.9)}
 ```
 
-Detaching the reward retains only the first term. One interpretation freezes the scored rewards for an update and optimizes behavior against them. When shared network parameters later change, the scorer may change too. This can be an intentional algorithm, but its update is not the full derivative in (E.9).
+Stopping the gradient of the reward keeps only the first term. In other words, each update first fixes the computed rewards and then improves the policy against them. After the update the shared network has changed, and the scorer may have changed with it. An algorithm can be designed this way, but its update is no longer the full derivative in (E.9).
 
-Three things should therefore be kept apart: the cross-entropy identity (E.5), the policy gradient for a frozen reward, and the stability of training a shared network. The first two have been derived. The third also involves finite-step optimization, clipping, function approximation, and a moving scorer, so monotonic improvement needs a separate argument. The derivative distinction here is this textbook's analysis of the stated objective, not a theorem in [3].
+Neither the cross-entropy identity (E.5) nor the policy gradient for a fixed reward therefore shows that training a shared network keeps improving. That also depends on finite-step optimization, clipping, and a scorer that keeps changing.
 
 ### E.2.4 What group centering removes
 
-Finally, what does the baseline do inside a group advantage? For one prefix, suppose the baseline score $`B=\log p_{\bar\omega}(v\mid u)`$ is identical for all sampled thoughts. Let their conditioned scores be $`S_i`$. Since $`R_i=S_i-B`$,
+For one prefix, suppose that all sampled thoughts share the baseline score $`B=\log p_{\bar\omega}(v\mid u)`$, and let $`S_i`$ be the score after seeing thought $`i`$. Since $`R_i=S_i-B`$,
 
 ```math
 R_i-\bar R=(S_i-B)-(\bar S-B)=S_i-\bar S.
 \qquad\text{(E.10)}
 ```
 
-The common baseline cancels. If the policy coefficient uses only group-centered rewards, the value of the baseline does not affect the update. The baseline can still be used to report absolute improvement, or in an additional filtering or scaling step, and only then does it change training.
+The common baseline cancels. If the policy coefficient uses only rewards with the group mean subtracted, the value of the baseline does not affect the update.
+
+This is the case in RLP. Equation (E.8) subtracts the group mean, so whether the no-thought EMA teacher is updated quickly or slowly makes no difference to the policy update; it can only be used to report how much prediction improved. What earns a reward is being more helpful than the other thoughts in the group. If every thought in a group hurts prediction, the least harmful one is still reinforced.
 
 ---
 
@@ -160,14 +162,14 @@ Concavity of the logarithm gives
 \leq\log\widetilde p(v\mid u).
 ```
 
-Equality holds when all thoughts with positive probability assign the same probability to this $`v`$. Optimizing the expected sampled-thought log score can therefore be viewed as optimizing a lower bound on the marginal log score. When the lower bound rises, the marginal log score itself need not rise at every step, especially when the scorer also changes.
+Equality holds when all thoughts with positive probability assign the same probability to this $`v`$. Raising the average log score of the thoughts therefore raises a lower bound on the marginal log score. When the bound rises, the marginal log score itself need not rise at every step.
 
 ---
 
 ## References
 
-1. Qingxiu Dong et al. **Reinforcement Pre-Training.** arXiv:2506.08007v1, 9 June 2025. Section 3 and equation (3) define prefix-matching rewards; Section 3.3 specifies the starting model and corpus. [Paper](https://arxiv.org/html/2506.08007v1).
-2. Eric Zelikman et al. **Quiet-STaR: Language Models Can Teach Themselves to Think Before Speaking.** arXiv:2403.09629v2, 18 March 2024. Sections 4.3–4.4 cover prediction mixing, rationale-policy feedback, the additional likelihood loss, and negative-reward suppression. [Paper](https://arxiv.org/html/2403.09629v2).
-3. Ali Hatamizadeh et al. **RLP: Reinforcement as a Pretraining Objective.** ICLR 2026 camera-ready; arXiv:2510.01265v2, 1 March 2026. Section 2, equations (5)–(8), and Algorithm 1 support the specified reward and update. Sections E.2.3–E.2.4 of this appendix separately analyze shared-parameter differentiation and baseline cancellation. [Paper](https://arxiv.org/html/2510.01265v2).
+1. Qingxiu Dong et al. **Reinforcement Pre-Training.** arXiv:2506.08007v1, 9 June 2025. Section 3 and equation (3) define prefix-matching rewards; Section 3.3 specifies the starting model and corpus; Tables 1 and 2 give the results. [Paper](https://arxiv.org/html/2506.08007v1).
+2. Eric Zelikman et al. **Quiet-STaR: Language Models Can Teach Themselves to Think Before Speaking.** arXiv:2403.09629v2, 18 March 2024. Sections 4.3–4.4 cover prediction mixing, rationale-policy feedback, the additional likelihood loss, and negative-reward suppression; Section 5.1 reports downstream scores. [Paper](https://arxiv.org/html/2403.09629v2).
+3. Ali Hatamizadeh et al. **RLP: Reinforcement as a Pretraining Objective.** ICLR 2026 camera-ready; arXiv:2510.01265v2, 1 March 2026. Section 2, equations (5)–(8), and Algorithm 1 give the reward and the update, Section 4 the scores, and “Computational Cost and FLOP Analysis of RLP” in the appendix the cost. The introduction speaks of alternating with likelihood training, unlike Section 2 and Algorithm 1; we follow the latter. [Paper](https://arxiv.org/html/2510.01265v2).
 
 [Return to Chapter 21](../chapters/21-pretraining-distillation.md) · [English contents](../README.md)

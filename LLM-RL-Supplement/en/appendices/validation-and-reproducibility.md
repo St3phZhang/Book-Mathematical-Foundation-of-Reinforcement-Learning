@@ -1,6 +1,6 @@
 # Appendix D: Validation and reproducibility
 
-Can you check the derivations in the text for yourself? Yes. The running example has only three candidate responses, so expectations can be enumerated term by term and gradients can be recomputed by finite differences. This appendix shows how to run those calculations, and how to check and rebuild the text after editing it. All commands are run from the repository root.
+The running example has only three candidate responses, so expectations can be enumerated term by term and gradients can be recomputed by finite differences. This appendix shows how to run those calculations, and how to check and rebuild the text after editing it. All commands are run from the repository root.
 
 ## D.1 Running the experiments
 
@@ -11,14 +11,16 @@ python3 LLM-RL-Supplement/examples/toy_text_policy.py --check --plot --output /t
 
 The program depends only on NumPy; `--plot` also needs Matplotlib. It downloads no model and makes no network requests. The output directory will contain `report.json`, `training.csv`, and the convergence plot `convergence.svg`.
 
-`--check` runs 33 numerical checks. All of them pass in the [results stored in the repository](../../examples/results/report.json), with a largest absolute error of about $`1.08\times10^{-10}`$, which comes from finite differences. The checks are as follows.
+`--check` runs 36 numerical checks. All of them pass in the [results stored in the repository](../../examples/results/report.json), with a largest absolute error of about $`1.08\times10^{-10}`$, which comes from finite differences. The checks are as follows.
 
 | Question | Method | Chapters | Checks |
 |---|---|---|---:|
 | Do the probabilities, rewards, and ending rules of the three responses match the example? | Multiply token probabilities to obtain response probabilities; also test an unfinished response and text after `EOS` | 11 | 4 |
 | Are the gradients of the KL-regularized objective and DPO correct? | Compare analytic gradients with central finite differences | 12, 14 | 2 |
 | Is the closed-form optimal policy a stationary point of both objectives? | Evaluate both gradients at that policy | 12, 14 | 2 |
+| Do both methods reach the closed-form optimum after 3,000 steps from the reference policy? | Compare the end points of training with the optimum computed directly | 12, 14 | 1 |
 | What happens when a group baseline includes the current sample? | Enumerate all sample combinations for group sizes 2, 3, and 4, and compare with RLOO | 15 | 6 |
+| What is the expected gradient after division by the within-group standard deviation? | Enumerate 81 groups and compare with a closed form worked out by hand | 15 | 1 |
 | How do true termination and collection cutoff affect GAE? | Use a zero and a nonzero successor value in turn | 13 | 2 |
 | How does PPO clipping differ for positive and negative advantages? | Calculate the two cases separately | 13 | 2 |
 | Does adding one constant to every reward in a group matter after centering? | Compare centered coefficients for two different constants | 15 | 2 |
@@ -26,6 +28,7 @@ The program depends only on NumPy; `--plot` also needs Matplotlib. It downloads 
 | Are the gradient variances under different baselines correct? | Enumerate second moments for four baselines, one of them the analytic optimum | 15 | 4 |
 | Does a denominator that varies with response length change the mean update direction? | Normalize each possible batch before taking the expectation | 16 | 2 |
 | Does correcting only the current action's probability ratio correct the prefix distribution? | Compare the local correction with the full-trajectory correction | 20 | 2 |
+| What do exact importance weights, truncated weights, and V-trace each give? | Compute directly with two actions and compare with $`0.6`$, $`0.2`$, and $`(2/3,1/3)`$ | 20 | 1 |
 | Can mean success fall while mean log acceptance rises? | Calculate directly from the acceptance rates of two tasks | 21 | 2 |
 | Is the pass@k estimator unbiased? | Enumerate the binomial distribution of the success count | 23 | 1 |
 
@@ -37,7 +40,7 @@ Starting from the same reference policy, the program also runs 3,000 steps of ex
 \pi^*=(0.7989726093,\;0.1469627985,\;0.0540645922).
 ```
 
-Why do the two methods reach the same answer? The conditions here are ideal: the preference probabilities equal the population probabilities of the Bradley–Terry model, every pair of responses is compared, and the policy can represent any distribution over the three responses with all entries positive. With finite preference data or a less expressive policy, the two will generally separate. Even in this example they take different paths to the end point, as the [training record](../../examples/results/training.csv) and [convergence plot](../../examples/results/convergence.svg) show. [Chapter 22](../chapters/22-finite-experiments.md) gives the derivation and discussion.
+The two methods agree because the conditions are ideal: the preference probabilities equal the population probabilities of the Bradley–Terry model, every pair of responses is compared, and the policy can represent any distribution over the three responses with all entries positive. With little preference data or a less expressive policy, the results generally differ. Even here only the end points agree; the paths do not, as the [training record](../../examples/results/training.csv) and [convergence plot](../../examples/results/convergence.svg) show. [Chapter 22](../chapters/22-finite-experiments.md) gives the derivation and discussion.
 
 ## D.3 Checking the text
 
@@ -63,7 +66,7 @@ node LLM-RL-Supplement/scripts/check_math.cjs --language en \
 
 Successful compilation shows only that a formula can be displayed; whether it is correct still has to be checked by derivation and example.
 
-**Chapter examples.** Besides the 33 checks in D.1, three scripts that use only the standard library check finite examples found throughout the chapters.
+**Chapter examples.** Besides the 36 checks in D.1, three scripts that use only the standard library check finite examples found throughout the chapters.
 
 ```bash
 python3 LLM-RL-Supplement/scripts/check_pedagogy_examples.py
@@ -94,8 +97,6 @@ Use `--language cn` for the Chinese edition. `--revision` sets the version that 
 
 ## D.5 What has not been reproduced
 
-This supplement runs only the small calculations above; it trains no real language model. The model performance figures quoted in the text come from the original papers or official reports and were not reproduced on the same hardware and data. The course projects in Chapter 23 are exercises for the reader and have no ready-made results.
-
-Records of the writing and checking process are kept in [a fixed version of the repository](https://github.com/St3phZhang/Book-Mathematical-Foundation-of-Reinforcement-Learning/tree/1fe13736df0d3858ccce77b954c44172607cdf63/LLM-RL-Supplement).
+This supplement runs only the small calculations above; it trains no real language model. The course project in Chapter 23 is an exercise for the reader and has no ready-made results.
 
 [English contents](../README.md) · [Source guide](source-guide.md)

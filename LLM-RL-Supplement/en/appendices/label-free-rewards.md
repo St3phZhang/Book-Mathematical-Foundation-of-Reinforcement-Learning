@@ -1,6 +1,6 @@
 # Appendix G: Optional — Learning Signals without Reference Answers
 
-Chapters 17 and 18 had problems and a verification rule to work with. Can RL still be used when there are problems but no answers? What if there are no problems either? This appendix looks at two approaches: rewarding agreement among repeated answers of one model, and letting the model propose its own problems. The mixed-group probability and the difficulty bands come from Section 18.2.
+In Chapters 17 and 18 a response could be checked against an answer or scored with a rubric. Can RL still be used when a right answer exists but we do not have it? What if there are no problems either? This appendix looks at two approaches: rewarding agreement among repeated answers of one model, and letting the model propose its own problems.
 
 ## G.1 Replacing the reference answer with a majority vote
 
@@ -11,9 +11,9 @@ r_i=\mathbf1\{\mathrm{ans}(y_i)=\mathrm{ans}_{\mathrm{maj}}\}.
 \qquad\text{(G.1)}
 ```
 
-In the calculations below, a tie is broken by choosing one of the tied answers at random.
+A tie is broken by choosing one of the tied answers at random.
 
-Does this reward push the policy toward the correct answer? Take the simplest case: $`K=3`$, only two possible answers, independent samples, and probability $`p`$ of being right. A right response scores 1 whenever at least one of the other two is also right, which has probability $`1-(1-p)^2`$. By the same argument, a wrong response scores 1 with probability $`1-p^2`$. Subtracting,
+To see whether this reward pushes the policy toward the correct answer, take the simplest case: $`K=3`$, only two possible answers, independent samples, and probability $`p`$ of being right. A right response scores 1 whenever at least one of the other two is also right, which has probability $`1-(1-p)^2`$. By the same argument, a wrong response scores 1 with probability $`1-p^2`$. Subtracting,
 
 ```math
 \mathbb E[r\mid\text{right}]-\mathbb E[r\mid\text{wrong}]
@@ -34,13 +34,13 @@ With more than two possible answers, the correct one does not need a majority; i
 
 The two problems start equally well and end in opposite places.
 
-Which row do real data resemble? The TTRL authors trained Qwen2.5-Math-7B on AIME 2024 using the problems without their answers, and single-attempt accuracy rose from 12.9% to 40.2%. They found that only about 37% of the initial voted labels were correct, yet about 92% of the resulting rewards were [1]. This is close to the second row. The base model's wrong answers were scattered, so even when the vote picked a wrong label, the other wrong responses still scored 0, and those zeros were deserved. The gain does depend on difficulty: when the authors trained a 1.5B model on MATH-500 separately by difficulty level, harder levels improved less [1]. If a model keeps making the same mistake on some type of problem, it falls into the first row.
+Which row do real data resemble? The TTRL authors trained Qwen2.5-Math-7B on AIME 2024 using the problems without their answers, and single-attempt accuracy rose from 12.9% to 40.2%. They found that only about 37% of the initial voted labels were correct, yet about 92% of the resulting rewards were [1]. This is close to the second row. The base model's wrong answers were scattered; even the most frequent answer made up only 16.6% of its predictions. When the vote picked a wrong label, the other wrong responses still scored 0, and those zeros were deserved. The gain does depend on difficulty: when the authors trained a 1.5B model on MATH-500 separately by difficulty level, harder levels improved less [1]. If a model keeps making the same mistake on some type of problem, it falls into the first row.
 
-Two further points deserve attention. The problems used for training here are the evaluation problems themselves, so the result shows how much the model improved on this set; performance on other problems must be measured separately. Moreover, with only two answers, (G.2) always pushes $`p`$ away from $`1/2`$, so the entropy of the answer can only fall and the difficulty of Section 18.3 arrives sooner.
+The problems used for training here are the evaluation problems themselves. The authors also tested benchmarks not used for training and found clear gains there as well [1]. With only two answers there is a side effect: by (G.2), training always pushes $`p`$ away from $`1/2`$, so the entropy of the answer can only fall and the difficulty of Section 18.3 arrives sooner.
 
 ## G.2 Letting the model propose its own problems
 
-If the problems must also be created, two questions come first. Who decides the answer, and which problems are worth proposing?
+If the problems must also be created, two questions come first: who decides the answer, and which problems are worth proposing.
 
 In Absolute Zero, one model alternates between proposing and solving [2]. The problems are small programs: given a program and an input, find the output; given a program and an output, find an input that works; given several input–output pairs, write the program. A code executor determines the answer by running the code, without any vote, so the first question has a reliable basis.
 
@@ -72,13 +72,13 @@ Compare the three difficulty bands of Section 18.2.3 with $`n=4`$:
 
 Both columns rank the middle band first, but they separate the other two differently. The mixed-group probability peaks at $`p=1/2`$, while the proposer reward peaks at $`p=1-n^{-1/(n-1)}`$. That is about $`0.37`$ for $`n=4`$ and about $`0.26`$ for the paper's $`n=8`$. The proposer thus favors problems somewhat harder than those solved half of the time, while problems that are far too hard earn little because all attempts usually fail.
 
-This reward measures difficulty alone. The executor must check that a problem is valid and that the same input always gives the same output. Whether problems repeat, and whether they are useful, must be tracked separately, and an external evaluation set must confirm that ability has improved. The authors also report that, when training Llama-3.1-8B, the chain of thought occasionally contained concerning statements, so such training still needs supervision [2].
+This reward measures difficulty alone. The executor checks that a problem is valid and that the same input always gives the same output. Duplicates must be tracked separately, and an external evaluation set shows whether ability has improved. The authors also report that, when training Llama-3.1-8B, the chain of thought occasionally contained concerning statements, so such training still needs supervision [2].
 
 ## G.3 Questions and answers
 
-**Q: The majority-vote reward keeps rising. Does that show the model is improving?**
+**Q: How do we know whether majority voting is a suitable reward for a set of problems?**
 
-No. It measures how much the responses agree. If the policy concentrates on one wrong answer, the reward also rises to 1. Keep at least a small set of problems with reference answers and measure true accuracy on it regularly. It also helps to look at the initial model's answer distribution first: if the most common answer is often wrong, voting is not a suitable reward.
+Look at the initial model's answer distribution. If the most common answer is often wrong, voting is not suitable. During training, the reward cannot show progress either: it measures how much the responses agree, and it also rises to 1 when the policy concentrates on one wrong answer. Keep at least a small set of problems with reference answers and measure true accuracy on it regularly.
 
 ## G.4 Exercises and solutions
 
@@ -95,8 +95,6 @@ Use (G.4) to derive the success probability that maximizes the expected reward. 
 **Solution.** Let $`q=1-p`$. Setting the derivative of $`q-q^n`$ to zero gives $`nq^{n-1}=1`$, so $`p=1-n^{-1/(n-1)}`$. For $`n=2`$ the expected reward is $`p(1-p)`$, which peaks at $`p=0.5`$; for $`n=8`$ the maximizer is about $`0.257`$. With more attempts, a hard problem has a better chance of being solved at least once, so it is less often treated as possibly unsolvable and given zero.
 
 ## References
-
-The examples in this appendix are teaching constructions.
 
 1. Zuo et al. *TTRL: Test-Time Reinforcement Learning*. NeurIPS 2025; checked version: arXiv:2504.16084v3, 30 June 2025, Sections 2.2, 3.2, and 4.2–4.3. Majority-vote rewards, AIME 2024 results, the accuracy of labels and rewards, and gains by difficulty. [Conference page](https://neurips.cc/virtual/2025/poster/117645); [checked paper version](https://arxiv.org/html/2504.16084v3).
 2. Zhao et al. *Absolute Zero: Reinforced Self-play Reasoning with Zero Data*. arXiv:2505.03335v3, 16 October 2025, Section 3, Equations (4)–(5), and Table 3. Proposer reward, three types of program problems, and executor verification. [Checked paper version](https://arxiv.org/html/2505.03335v3).

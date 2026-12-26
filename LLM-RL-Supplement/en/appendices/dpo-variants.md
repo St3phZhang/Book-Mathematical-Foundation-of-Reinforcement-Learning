@@ -4,7 +4,7 @@ DPO in Chapter 14 rests on several premises: preferences follow the Bradley–Te
 
 ## F.1 IPO: A finite target margin
 
-DPO's logistic likelihood has a particular property: when the preference direction of a pair is deterministic, a larger margin always gives a smaller loss, so training keeps favoring larger margins. Can the target margin be finite? Identity Preference Optimization (IPO) starts elsewhere. Instead of fitting scalar reward differences, it optimizes a response's average probability of winning against responses from a behavior distribution $`\mu`$ [1].
+DPO's logistic likelihood has a particular property: when the preference direction of a pair is deterministic, a larger margin always gives a smaller loss, so training keeps favoring larger margins. Can the target margin be finite? Identity Preference Optimization (IPO) starts elsewhere. Instead of fitting scalar reward differences, it optimizes a response's average probability of winning against responses from a behavior distribution $`\mu`$, the policy that wrote the responses in the data [1].
 
 For a fixed input, define
 
@@ -33,7 +33,7 @@ The problem has the same form as in Chapter 12, with $`g`$ as the reward. The cl
 
 Because $`g`$ is bounded, so is the right-hand side, and the target margin is finite.
 
-What remains is that $`g`$ is not observed directly; we only see who won each comparison. For independently sampled candidates from the same $`\mu`$ and complementary preferences under pair reversal, the population fitting problem yields
+But $`g`$ is not observed directly; we only see who won each comparison. For independently sampled candidates from the same $`\mu`$ and complementary preferences under pair reversal, the population fitting problem yields
 
 ```math
 L_{\mathrm{IPO}}(\theta)
@@ -41,7 +41,7 @@ L_{\mathrm{IPO}}(\theta)
 \qquad\text{(F.4)}
 ```
 
-Where does the factor $`1/2`$ come from? Write $`\tau=\tau_{\mathrm{IPO}}`$ and treat an observed comparison and its reverse together: their labels are 1 and 0, while their log-ratio differences are $`h`$ and $`-h`$. Thus $`\tfrac12[(h-1/\tau)^2+(-h)^2]=(h-1/(2\tau))^2+1/(4\tau^2)`$. The last term is constant and does not affect the optimum.
+The factor $`1/2`$ comes from symmetry. Write $`\tau=\tau_{\mathrm{IPO}}`$ and treat an observed comparison and its reverse together: their labels are 1 and 0, while their log-ratio differences are $`h`$ and $`-h`$. Thus $`\tfrac12[(h-1/\tau)^2+(-h)^2]=(h-1/(2\tau))^2+1/(4\tau^2)`$. The last term is constant and does not affect the optimum.
 
 We must also explain why win labels can replace differences of $`g`$ and still fit (F.3). Let $`f(y)=u_\theta(x,y)`$, so $`h(y,y')=f(y)-f(y')`$, and let $`I`$ indicate that $`y`$ wins. For $`y,y'\overset{\mathrm{iid}}\sim\mu`$ and complementary comparison probabilities,
 
@@ -53,25 +53,39 @@ We must also explain why win labels can replace differences of $`g`$ and still f
 
 Write the two squared losses with targets $`I/\tau_{\mathrm{IPO}}`$ and $`(g(y)-g(y'))/\tau_{\mathrm{IPO}}`$ and expand them. By the identity above, their parameter-dependent cross-terms agree and the remaining difference is constant in the policy, so they have the same optimum. This holds after averaging over candidate pairs; for an individual pair the two targets are generally different.
 
-Recovering the entire ideal policy additionally requires matched support of $`\mu`$ and $`\pi_{\mathrm{ref}}`$, a model that can represent the target, and adequate optimization. If pairs were filtered beforehand, independent sampling may fail and the population argument has to be rechecked [1].
+Recovering the entire ideal policy additionally requires matched support of $`\mu`$ and $`\pi_{\mathrm{ref}}`$, a model that can represent the target, and adequate optimization. If pairs were filtered beforehand, independent sampling fails and the argument above does not carry over [1].
 
 Finally, a numerical case. Take two responses, a uniform reference, $`\tau_{\mathrm{IPO}}=0.5`$, and a deterministic preference direction. DPO keeps enlarging the margin, whereas (F.4) is minimized at a margin of 1, where the preferred response probability is $`\sigma(1)\approx0.7311`$. Only the margin of this pair is controlled. If there were other responses outside the comparison, their probabilities would still not be directly constrained, as in Section 14.3.1.
 
 ## F.2 KTO, ORPO, SimPO, and length normalization
 
-Each of these methods changes one or more premises of DPO. KTO does not require pairs of responses to the same input; an approval or disapproval label on a single response is enough. ORPO drops the reference policy and merges supervised learning with a comparison of response scores into one objective. SimPO also drops the reference policy, compares average token log probabilities, and asks for a target margin between them [2–4].
+**KTO: Approval or disapproval only.** Paired comparisons are expensive to collect. More often, users approve or disapprove of a single response. Let $`s=+1`$ for approval and $`s=-1`$ for disapproval. KTO computes a loss for each response on its own [2]:
 
-| Method | Question it changes | Main limitation to inspect |
-|---|---|---|
-| KTO | Can an individual response be approved or disapproved without a same-input pair? | Class imbalance, saturation and reference-point estimation |
-| ORPO | Can supervised learning be combined with a comparison based on normalized response scores? | Meaning of the score and the supervised-token mask |
-| SimPO | Can normalized log probabilities be compared with a target margin, without a reference policy? | Length weighting, score scale and remaining length effects |
+```math
+\ell_{\mathrm{KTO}}=\lambda_s\left[1-\sigma\big(s\beta(u_\theta(x,y)-z_0)\big)\right],
+\qquad s\in\{+1,-1\}.
+```
 
-Now consider their scores and losses. KTO uses a bounded sigmoid utility rather than DPO's log likelihood, so gradients saturate on extreme samples, and the reference-point estimate and class balance also matter. ORPO fits the preferred response while comparing the odds of two normalized scores. SimPO compares average token log probabilities directly. The original papers give the exact losses [2–4].
+Here $`z_0`$ is a reference point: an approved response should score above it and a disapproved one below. The paper takes it to be the KL divergence between the current and reference policies, estimated from mismatched prompts and responses in the batch, with its gradient stopped. Unlike the DPO loss, this loss is bounded: the gradient saturates for samples that score far from the reference point, whether they are on the right side or not. When one label is much more common, choose $`\lambda_{+1}`$ and $`\lambda_{-1}`$ so that the two classes have similar total weight.
 
-Both ORPO and SimPO use length normalization. What does it change? Define $`\overline\ell(y)=T^{-1}\log\pi_\theta(y\mid x)`$. Its exponential is the geometric mean of the token probabilities. Summed over all responses it generally does not equal 1, so it is not a probability distribution over responses.
+**ORPO and SimPO: No reference policy.** Training then stores one model fewer and saves a forward pass. Both use the average token log probability $`\overline\ell(y)=T^{-1}\log\pi_\theta(y\mid x)`$ as the score. ORPO adds a preference term to the SFT loss of the preferred response; the preference term compares the odds of the two responses [3]:
 
-As an example, let a three-token response have total log probability $`-3`$ and a two-token response have $`-2.4`$. The total probability ranks the shorter response higher; the averages $`-1`$ and $`-1.2`$ rank the longer one higher. The order is reversed. Changing the response score changes the objective, and the derivation in Section 14.2, which starts from complete-response probabilities, does not carry over directly.
+```math
+\ell_{\mathrm{ORPO}}=-\overline\ell(y_w)
+-\lambda\log\sigma\left(
+\log\frac{e^{\overline\ell(y_w)}}{1-e^{\overline\ell(y_w)}}
+-\log\frac{e^{\overline\ell(y_l)}}{1-e^{\overline\ell(y_l)}}
+\right),
+```
+
+SimPO keeps only a preference term and asks that $`\beta`$ times the score difference exceed a target margin $`\gamma>0`$ [4]:
+
+```math
+\ell_{\mathrm{SimPO}}=-\log\sigma\left(
+\beta\left[\overline\ell(y_w)-\overline\ell(y_l)\right]-\gamma\right).
+```
+
+The exponential $`e^{\overline\ell(y)}`$ is the geometric mean of the token probabilities. Summed over all responses it generally does not equal 1, so it is not a probability distribution over responses. Length normalization can also change the ranking. Let a three-token response have total log probability $`-3`$ and a two-token response have $`-2.4`$. The total probability ranks the shorter response higher; the averages $`-1`$ and $`-1.2`$ rank the longer one higher. A different score means a different objective, and the derivation in Section 14.2, which starts from complete-response probabilities, does not carry over directly.
 
 ## F.3 When preferences form a cycle: Finding the equilibrium of a game
 
@@ -79,13 +93,13 @@ The previous two sections changed the target, the feedback type, or the response
 
 ### F.3.1 A cycle of three responses
 
-Three annotators compare three responses that are all correct. Response $`y_1`$ gives only `3+4 =7 EOS`, $`y_2`$ adds one sentence of reasoning, and $`y_3`$ explains every step. The first annotator likes short answers and ranks $`y_1\succ y_2\succ y_3`$. The second wants a reason but finds the full explanation too long, and ranks $`y_2\succ y_3\succ y_1`$. The third wants either the full explanation or nothing but the expression and the answer, and ranks $`y_3\succ y_1\succ y_2`$. Each ranking is consistent. If one annotator is chosen at random for each comparison, however, the result is a cycle:
+Section 15.5.4 gives an example. Three annotators compare three responses that are all correct: $`y_1`$ gives only `3+4 =7 EOS`, $`y_2`$ adds one sentence of reasoning, and $`y_3`$ explains every step. Each annotator's ranking is consistent, but if one annotator is chosen at random for each comparison, the result is a cycle:
 
 ```math
 P(y_1\succ y_2)=P(y_2\succ y_3)=P(y_3\succ y_1)=\frac23.
 ```
 
-What happens if we fit a Bradley–Terry model? If the three pairs are compared equally often, the win rates of every response add up to $`2/3+1/3=1`$, which equals the total $`1/2+1/2`$ under equal scores. The maximum-likelihood solution therefore gives all three responses the same score, and the cycle disappears from view. If $`y_1`$ and $`y_2`$ are compared twice as often as the other pairs, the fitted score of $`y_1`$ becomes the highest: it exceeds that of $`y_3`$ by 0.134 and that of $`y_2`$ by 0.268. Optimizing this score favors $`y_1`$, although $`y_1`$ loses to $`y_3`$ with probability $`2/3`$. Which response scores highest depends on which pair was compared most often, and this is clearly not what we want.
+A fitted Bradley–Terry model is not reliable here. If the three pairs are compared equally often, the win rates of every response add up to $`2/3+1/3=1`$, which equals the total $`1/2+1/2`$ under equal scores. The maximum-likelihood solution therefore gives all three responses the same score, and the cycle disappears from view. If $`y_1`$ and $`y_2`$ are compared twice as often as the other pairs, the fitted score of $`y_1`$ becomes the highest: it exceeds that of $`y_3`$ by 0.134 and that of $`y_2`$ by 0.268. Optimizing this score favors $`y_1`$, although $`y_1`$ loses to $`y_3`$ with probability $`2/3`$. Which response scores highest thus depends on which pair was compared most often.
 
 ### F.3.2 A different question: Finding a policy that does not lose
 
@@ -124,7 +138,7 @@ The probability $`P(\pi'\succ\pi)`$ is the average of these three win rates weig
 
 The three differences add up to zero, so the largest of them is never negative. It equals zero only when all three are zero, that is, when $`\pi=(1/3,1/3,1/3)`$. The equilibrium is therefore the uniform distribution, whose win rate against every opponent is $`1/2`$. By comparison, a policy that always gives $`y_1`$ has a win rate of only $`1/3`$ against $`y_3`$.
 
-Is the win rate at equilibrium always $`1/2`$? For a finite response set, it is. A policy wins against itself with probability exactly $`1/2`$, so the maximum in (F.5) is at most $`1/2`$. By the minimax theorem, the win rates that the two sides can guarantee add up to 1, and the two sides are in the same position, so the value is exactly $`1/2`$. If some response has a win rate of at least $`1/2`$ against every other response, always giving that response is an equilibrium. So when there is no cycle, the new objective still selects the response that beats all the others.
+For a finite response set, the win rate at equilibrium is always $`1/2`$. A policy wins against itself with probability exactly $`1/2`$, so the maximum in (F.5) is at most $`1/2`$. By the minimax theorem, the win rates that the two sides can guarantee add up to 1, and the two sides are in the same position, so the value is exactly $`1/2`$. If some response has a win rate of at least $`1/2`$ against every other response, always giving that response is an equilibrium. So when there is no cycle, the new objective still selects the response that beats all the others.
 
 ### F.3.3 Adding KL regularization
 
@@ -193,7 +207,7 @@ Return to the example with three responses. If the reference is uniform, substit
 
 With $`\beta=1`$ the equilibrium stays close to the reference, but $`y_3`$ is already above $`y_2`$: the reference favors $`y_1`$, and $`y_3`$ is the response that beats $`y_1`$. As $`\beta`$ decreases, the reference has less influence and the equilibrium approaches the uniform distribution. With Bradley–Terry rewards that give the three responses equal scores, the optimal policy would stay at the reference for every $`\beta`$.
 
-How do we find the equilibrium? The most direct idea is to respond repeatedly: treat the current policy as the opponent, compute the best response to it, and use that response as the next opponent. For small $`\beta`$ this does not converge. With $`\beta=0.05`$ and starting from $`\pi_{\mathrm{ref}}`$, the most probable response is first $`y_3`$, then $`y_2`$, then $`y_1`$, and then $`y_3`$ again. The iteration keeps circling, and after a few steps one response holds about nine tenths of the probability each time. The policy has to change slowly and to be pulled back toward the reference as it moves. In each step, the Nash-MD method of Munos et al. first forms a geometric mixture of the current policy and the reference, and then takes a small step toward the responses with higher win rates [5]:
+To find the equilibrium, the most direct idea is to respond repeatedly: treat the current policy as the opponent, compute the best response to it, and use that response as the next opponent. For small $`\beta`$ this does not converge. With $`\beta=0.05`$ and starting from $`\pi_{\mathrm{ref}}`$, the most probable response is first $`y_3`$, then $`y_2`$, then $`y_1`$, and then $`y_3`$ again. The iteration keeps circling, and after a few steps one response holds about nine tenths of the probability each time. The policy has to change slowly and to be pulled back toward the reference as it moves. In each step, the Nash-MD method of Munos et al. first forms a geometric mixture of the current policy and the reference, and then takes a small step toward the responses with higher win rates [5]:
 
 ```math
 \bar\pi_t(y)\propto\pi_t(y)^{1-\eta_t\beta}\,\pi_{\mathrm{ref}}(y)^{\eta_t\beta},
@@ -204,15 +218,15 @@ How do we find the equilibrium? The most direct idea is to respond repeatedly: t
 
 With $`\eta_t=2/(\beta(t+2))`$ for $`t=0,1,\ldots`$, they prove that $`D_{\mathrm{KL}}(\pi^*\|\pi_t)`$ decreases to zero at the rate $`1/t`$ [5]. In the example with $`\beta=0.05`$, one thousand steps give $`(0.367,0.263,0.370)`$, which differs from the equilibrium in the table by at most 0.001.
 
-For a language model, the responses cannot be enumerated. Instead, the current policy and the mixture policy each write a response, a pairwise preference model gives the win rate, and the win rate minus $`1/2`$, less the KL penalty, serves as the reward in a policy gradient. Munos et al. compared such methods on the TL;DR summarization task with T5X-L policies, using PaLM 2 Large as the judge. The opponent was a geometric mixture of the current policy and the reference policy. When the exponent of the reference was between 0.125 and 0.375, the results were better than playing directly against oneself and better than always playing against the reference [5].
+For a language model, the responses cannot be enumerated. Instead, the current policy and the mixture policy each write a response, a pairwise preference model gives the win rate, and the win rate minus $`1/2`$, less the KL penalty, serves as the reward in a policy gradient. Munos et al. compared such methods on the TL;DR summarization task with T5X-L policies, using PaLM 2 Large as the judge. There are several choices of opponent. One is a geometric mixture of the current policy and the reference policy. With the exponent of the reference between 0.125 and 0.375, the results were better than playing directly against oneself and better than always playing against the reference [5].
 
-The paired comparisons within a group in Section 15.5.4 belong to the same game. With the win rate within the group as the reward, RLOO improves the win rate against the frozen current policy. Without a KL penalty, the update is zero at the equilibrium but may circle around it; Exercise 15.7 finds where the updates stop once the penalty is added.
+The paired comparisons within a group in Section 15.5.4 belong to the same game. With the win rate within the group as the reward, RLOO improves the win rate against the frozen current policy. Without a KL penalty, the update is zero at the equilibrium but the policy circles around it; Exercise 15.7 finds where the updates stop once the penalty is added.
 
 ## F.4 Questions and answers
 
-**Q: Does deleting DPO's reference term give SimPO?**
+**Q: Is SimPO just DPO without the reference term?**
 
-Not by itself. SimPO also replaces the sum of log probabilities with an average and adds a target margin. Both choices must be specified separately.
+Not quite. SimPO also replaces the sum of log probabilities with an average and adds a target margin.
 
 **Q: If the preferences follow the Bradley–Terry model, does the equilibrium agree with learning a reward model and then optimizing it?**
 
